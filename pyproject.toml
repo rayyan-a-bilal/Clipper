@@ -59,7 +59,7 @@ dev = [
 ]
 
 [project.scripts]
-clipper = "src.clipper.cli:app"
+clipper = "clipper.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
