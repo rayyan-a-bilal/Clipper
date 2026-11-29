@@ -292,3 +292,12 @@ Field lists, bounds, and literals: see m9.md m9-1, m9-8, m9-9, m9-3, m9-5.
 
 Unchanged: RenderArtifact, WordsArtifact, SentencesArtifact, ScoresArtifact,
 SelectionArtifact, CandidatesArtifact, ClipLayoutArtifact, JobReport, StageReport.
+
+**M9f note (recorded 2026-11-28): NO contract changes.** M9f ships the
+read-only web stack (`src/clipper/web/`: FastAPI + Jinja2 + vendored HTMX,
+`clipper web` CLI) reading the EXISTING contract models above (ClipPlan / 
+SelectionArtifact / ScoresArtifact / CandidatesArtifact / RenderArtifact /
+RenderHistory / JobOverrides / FontInventory / StylePreset / CaptionsConfig /
+FacesConfig via the m9-1/m9-9 resolvers) — it defines no new models, writes
+no new artifacts, and adds no mutation surface (GET-only; POST/PUT/DELETE →
+405; the worker lock is read-reported, never acquired).

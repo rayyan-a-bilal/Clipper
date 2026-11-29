@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}clipper QC{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  {# m9-7: HTMX is vendored static — NOT a pip dependency #}
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    {% set locks = locks | default({}, true) %}
+    <a class="brand" href="/">clipper&nbsp;QC</a>
+    <span class="readonly" title="mutations stay CLI for M9f: clipper approve / reject / export / force-select / rerender / preview">
+      read-only (M9f)
+    </span>
+    <span class="lock">
+      worker:
+      {% if locks.held %}<b class="warn">held</b>{% else %}<b class="ok">free</b>{% endif %}
+    </span>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

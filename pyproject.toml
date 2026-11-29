@@ -40,6 +40,13 @@ dependencies = [
     "httpx",
     "pytest",
     "ruff",
+    # M9f (m9-7 APPROVED: web stack) — FastAPI + Jinja2 in `src/clipper/web/`;
+    # uvicorn only for the `clipper web` server (imported lazily by the CLI).
+    # HTMX is a VENDORED static asset (`src/clipper/web/static/htmx.min.js`),
+    # NOT a Python dependency.
+    "fastapi>=0.115,<1.0",
+    "uvicorn>=0.30,<1.0",
+    "jinja2>=3.1",
 ]
 
 [project.optional-dependencies]

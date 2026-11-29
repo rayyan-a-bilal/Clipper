@@ -573,5 +573,45 @@ def report(
         typer.echo(f"Error: {e}")
         raise typer.Exit(1) from e
 
+@app.command()
+def web(
+    host: str = typer.Option(
+        "127.0.0.1",
+        "--host",
+        help="Interface to bind (read-only dashboard; keep 127.0.0.1 in v1).",
+    ),
+    port: int = typer.Option(8000, "--port", help="Port to listen on."),
+):
+    """
+    Serve the READ-ONLY QC dashboard (M9f, docs/spec/m9.md m9-7).
+
+    No authentication in v1 — bind 127.0.0.1 and reach it through an SSH
+    tunnel from your client machine:
+
+      ssh -L 8000:127.0.0.1:8000 rbilal@rai-server   # then
+      http://localhost:8000
+
+    There is no POST/PUT/DELETE endpoint (mutations stay CLI) and no
+    upload endpoint (m9-7).
+    """
+    try:
+        import uvicorn
+
+        from clipper.web import create_app
+
+        config = get_config()
+        app = create_app(config)
+        typer.echo(f"Serving the read-only QC dashboard on http://{host}:{port}")
+        typer.echo(
+            "No auth (v1) — tunnel: ssh -L 8000:127.0.0.1:8000 rbilal@rai-server"
+        )
+        typer.echo("Ctrl-C to stop.")
+        uvicorn.run(app, host=host, port=port, log_level="warning")
+    except typer.Exit:
+        raise
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+
 if __name__ == "__main__":
     app()

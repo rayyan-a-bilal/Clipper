@@ -1,0 +1,117 @@
+"""M9f — server-hosted READ-ONLY QC dashboard (docs/spec/m9.md m9-7).
+
+Stack (m9-7, approved): FastAPI + Jinja2 + HTMX.  HTMX is a VENDORED static
+asset (``static/htmx.min.js``), NOT a pip dependency.  The package lives in
+``src/clipper/web/`` (the empty M0 placeholder is consumed by this package).
+
+Surface (M9f, read-only):
+- ``create_app(cfg) -> FastAPI`` with GET-only routes (``routes.py``);
+- a read-only media route (``/media/<path>`` under the data dir, Range
+  support for ``<video>`` seeking) — NEVER serves files outside the data dir;
+- ``/static`` — the vendored ``htmx.min.js`` + ``app.css``.
+
+v1 access rules (documented per the M9f card):
+- Bound to ``127.0.0.1`` by default (the ``clipper web`` CLI default).
+- NO authentication in v1 — the dashboard is reached ONLY through an SSH
+  tunnel:
+      ssh -L 8000:127.0.0.1:8000 rbilal@rai-server  ->  http://localhost:8000
+- NO upload endpoint (m9-7): ingest stays CLI / watch folder.
+
+Mutation policy (M9f): there is NO POST/PUT/DELETE endpoint anywhere in the
+app — the dashboard never writes state.  Mutation actions stay CLI for M9f
+(``clipper approve`` / ``reject`` / ``export`` / ``force-select`` /
+``rerender`` / ``preview``); a web route receiving any write method answers
+405 (FastAPI default for GET-only routes).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from clipper.adapters import assets as assets_mod
+from clipper.config import Config
+from clipper.db import Database
+from clipper.models import FontInventory, StylePreset
+
+from . import routes
+
+__all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
+
+# web/app.py -> clipper/ -> src/ -> <repo root> (M9e-J pattern).
+REPO_ROOT = Path(__file__).resolve().parents[3]
+PACKAGE_DIR = Path(__file__).resolve().parent
+
+DEFAULT_HOST = "127.0.0.1"
+
+
+def assets_root(cfg: Config, assets_dir: str | Path | None = None) -> Path:
+    """Where the M9c asset tree (fonts/ styles/ safe_zones.json) lives.
+
+    Explicit ``assets_dir`` wins (injected by tests / alternate installs);
+    otherwise the repo-relative ``assets/`` next to ``src/``.
+    """
+    if assets_dir is not None:
+        return Path(assets_dir)
+    return REPO_ROOT / "assets"
+
+
+def _load_best_effort(fn, *args, default):
+    """M9f-J4: a corrupted read-only asset shows "unavailable" in the UI,
+    never a 500 — the dashboard stays readable for the pipeline state."""
+    try:
+        return fn(*args)
+    except ValueError:
+        return default
+
+
+def create_app(
+    cfg: Config,
+    assets_dir: str | Path | None = None,
+) -> FastAPI:
+    """Build the read-only QC dashboard app (m9-7 stack).
+
+    ``assets_dir`` points at the ``assets/`` tree (fonts inventory, style
+    presets, safe-zone bundles) — the repo default in production, a fixture
+    directory in tests (M9f-J5 — keeps the suite self-contained).
+    """
+    root = cfg.resolved_data_dir
+    assets = assets_root(cfg, assets_dir)
+
+    safe_zones = _load_best_effort(
+        assets_mod.load_safe_zones, assets / "safe_zones.json", default={}
+    )
+    styles = _load_best_effort(
+        assets_mod.load_styles, assets / "styles", default={}
+    )
+    fonts = _load_best_effort(
+        assets_mod.load_font_inventory, assets / "fonts" / "inventory.json",
+        default=FontInventory(fonts=[]),
+    )
+
+    app = FastAPI(
+        title="clipper QC dashboard (read-only)",
+        docs_url=None,
+        redoc_url=None,
+    )
+    app.state.cfg = cfg
+    app.state.root = root
+    app.state.assets = assets
+    app.state.safe_zones: dict = safe_zones
+    app.state.styles: dict[str, StylePreset] = styles
+    app.state.fonts: FontInventory = fonts
+    app.state.db = Database(cfg)  # opens its connection per request
+    app.state.templates = Jinja2Templates(directory=str(PACKAGE_DIR / "templates"))
+
+    # Vendored HTMX + stylesheet (m9-7: HTMX is static, not a pip dep).
+    app.mount(
+        "/static",
+        StaticFiles(directory=str(PACKAGE_DIR / "static")),
+        name="static",
+    )
+
+    routes.register(app)
+    return app

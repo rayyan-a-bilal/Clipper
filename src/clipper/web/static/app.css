@@ -1,0 +1,84 @@
+/* M9f — QC dashboard (read-only). Deliberately minimal, system font, readable on rai-server. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --panel: #171a21;
+  --line: #262b36;
+  --text: #e8ebf0;
+  --dim: #98a1b3;
+  --accent: #6ea8fe;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --err: #f87171;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1.2rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; color: var(--text); text-decoration: none; letter-spacing: 0.02em; }
+.readonly { color: var(--warn); font-size: 0.85rem; }
+.lock { margin-left: auto; color: var(--dim); font-size: 0.85rem; }
+main { max-width: 1100px; margin: 0 auto; padding: 1.2rem; }
+h1 { font-size: 1.45rem; margin: 0.4rem 0 0.8rem; }
+h2 { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
+h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
+.crumbs { color: var(--dim); font-size: 0.85rem; }
+.crumbs a, .dim a { color: var(--accent); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.dim { color: var(--dim); }
+.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; color: var(--dim); }
+.meta { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.6rem 0; }
+.meta dt { color: var(--dim); }
+.meta dd { margin: 0; }
+table.data { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; }
+table.data th, table.data td {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+table.data th { color: var(--dim); font-weight: 600; font-size: 0.85rem; }
+table.data tbody tr:hover { background: #1b1f28; }
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  margin: 0 0.15rem 0.1rem 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: var(--panel);
+}
+.badge.ok { color: var(--ok); border-color: var(--ok); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.badge.err { color: var(--err); border-color: var(--err); }
+.badge.state-DONE, .badge.state-APPROVED { color: var(--ok); }
+.badge.state-PENDING, .badge.state-NONCE { color: var(--dim); }
+.badge.state-FAILED, .badge.state-REJECTED, .badge.state-BLOCKED { color: var(--err); }
+.badge.state-AWAITING_QC, .badge.state-APPROVED_EXPORT, .badge.state-EXPORTED { color: var(--accent); }
+.badge.state-SELECTED { color: var(--ok); }
+.badge.layer-clip { color: #f0abfc; border-color: #f0abfc; }
+.badge.layer-job { color: #fdba74; border-color: #fdba74; }
+.badge.layer-preset { color: var(--accent); border-color: var(--accent); }
+.badge.layer-config { color: var(--dim); }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }
+.err { color: var(--err); }
+.empty { color: var(--dim); font-style: italic; }
+.errlist { margin: 0.3rem 0; padding-left: 1.2rem; color: var(--err); }
+video { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #000; }
+details { margin: 0.5rem 0; }
+details > summary { cursor: pointer; color: var(--dim); }
+.stagecell { margin-right: 0.8rem; white-space: nowrap; }

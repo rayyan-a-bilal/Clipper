@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}clipper QC — {{ clip.clip_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs">
+  <a href="/">jobs</a> /
+  <a href="/jobs/{{ job_id }}#clips">{{ job_id }}</a> /
+  <b>{{ clip.clip_id }}</b>
+</nav>
+<h1>{{ clip.clip_id }}
+  <span class="badge state-{{ clip.status }}">{{ clip.status }}</span>
+  {% if plan.forced %}<span class="badge warn" title="{{ plan.force_reason }}">FORCED</span>{% endif %}
+</h1>
+
+<section id="video">
+  <h2>Latest render (v{{ history.versions[0].n if history and history.versions else "latest" }})</h2>
+  {% if rendered %}
+    <video controls preload="metadata" src="{{ video_src }}" poster="{{ thumbnail_src }}"></video>
+  {% else %}
+    <p class="empty">Not rendered yet — render via CLI (M9f is read-only).</p>
+  {% endif %}
+</section>
+
+<section id="plan">
+  <h2>Plan</h2>
+  <dl class="meta">
+    <dt>metadata</dt>
+    <dd>
+      <b>{{ plan.title or "(untitled)" }}</b>
+      {% if plan.hook_overlay %}<span class="dim"> — {{ plan.hook_overlay }}</span>{% endif %}
+      {% if plan.description %}<div class="dim">{{ plan.description }}</div>{% endif %}
+      {% if plan.hashtags %}{% for h in plan.hashtags %}<span class="badge">{{ h }}</span>{% endfor %}{% endif %}
+    </dd>
+    <dt>weighted</dt><dd>{{ plan.weighted_score | round(2) }}</dd>
+    <dt>style preset</dt>
+    <dd>
+      {{ plan.style_id or "(config default)" }}
+      {% if provenance.preset %}<span class="dim">— {{ provenance.preset.label }}</span>
+      {% elif plan.style_id %}<span class="err">preset not in styles/ (check assets)</span>{% endif %}
+    </dd>
+    <dt>planned cut</dt>
+    <dd>
+      {{ plan.start | round }}s – {{ plan.end | round }}s ({{ (plan.end - plan.start) | round }}s)
+      {% if plan.manual_start is not none and plan.manual_end is not none %}
+        <span class="warn">MANUAL {{ plan.manual_start | round }}s – {{ plan.manual_end | round }}s</span>
+      {% endif %}
+    </dd>
+    <dt>effective cut (m9-5 rules)</dt>
+    <dd>
+      {% if effective_cut %}
+        {{ effective_cut[0] | round }}s – {{ effective_cut[1] | round }}s ({{ (effective_cut[1] - effective_cut[0]) | round }}s)
+      {% else %}
+        <span class="err">{{ effective_error }}</span>
+      {% endif %}
+    </dd>
+    <dt>layout (M6e)</dt>
+    <dd>
+      {% if layout %}
+        {{ layout.layout }}{% if layout.detector %} · detector {{ layout.detector }}{% endif %}
+        · {{ layout.face_track_count }} face track(s) · source {{ layout.source_width }}×{{ layout.source_height }} @ {{ layout.native_fps }}fps
+        · layout_source {{ layout.layout_source }}
+      {% else %}
+        pending (layout.json not on disk)
+      {% endif %}
+    </dd>
+    <dt>render artifact</dt>
+    <dd>
+      {% if render %}
+        {{ render.final_path }} ({{ (render.width or 0) }}×{{ render.height or 0 }})
+        · thumbnail <code>{{ render.thumbnail_path }}</code>
+        · <a href="{{ video_src }}">stream</a>
+      {% else %}
+        pending (render.json not on disk)
+      {% endif %}
+    </dd>
+  </dl>
+</section>
+
+<section id="provenance">
+  <h2>Style provenance (m9-9) — winning layer per key</h2>
+  {% if provenance.resolution_error %}
+    <p class="err">Resolution unavailable: <b>{{ provenance.resolution_error }}</b></p>
+    <p class="dim">Raw clip overrides (as stored on the plan):
+      {% if plan.caption_overrides %}caption={{ plan.caption_overrides }}{% else %}caption=-{% endif %}
+      {% if plan.layout_overrides %}layout={{ plan.layout_overrides }}{% else %}layout=-{% endif %}
+    </p>
+  {% elif provenance.caption %}
+    {% set cap = provenance.caption %}
+    <table class="data">
+      <thead><tr><th>Caption knob</th><th>Resolved value</th><th>Winning layer</th></tr></thead>
+      <tbody>
+      {% set caption_keys = ["enabled", "hook_enabled", "burn_in", "font", "size", "margin_v", "margin_l", "margin_r", "safe_top", "safe_right", "max_words", "max_line_chars", "max_lines", "primary", "highlight", "outline", "shadow", "bold", "karaoke"] %}
+      {% for key in caption_keys %}
+        {% if key in cap or key in cap.sources %}
+          <tr>
+            <td><code>{{ key }}</code></td>
+            <td>{{ cap[key] }}</td>
+            <td><span class="badge layer-{{ cap.sources.get(key) }}">{{ cap.sources.get(key, "config") }}</span></td>
+          </tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+    <details>
+      <summary class="dim">raw layers (for auditing)</summary>
+      <p>config.caption: <code>{{ app_config_summary }}</code></p>
+      <p>preset ({{ plan.style_id or "-" }}): caption=<code>{{ provenance.preset.caption if provenance.preset else None }}</code> layout=<code>{{ provenance.preset.layout if provenance.preset else None }}</code></p>
+      <p>job_overrides: <code>{{ provenance.job_overrides.model_dump(mode="json") }}</code></p>
+      <p>clip: caption=<code>{{ plan.caption_overrides.model_dump(mode="json") if plan.caption_overrides else None }}</code> layout=<code>{{ plan.layout_overrides.model_dump(mode="json") if plan.layout_overrides else None }}</code></p>
+    </details>
+    {% if provenance.layout %}
+    <h3>Layout knobs</h3>
+    <table class="data">
+      <thead><tr><th>Layout knob</th><th>Resolved value</th><th>Winning layer</th></tr></thead>
+      <tbody>
+      {% for key, layer in provenance.layout.sources.items() %}
+        <tr>
+          <td><code>{{ key }}</code></td>
+          <td>{{ provenance.layout[key] }}</td>
+          <td><span class="badge layer-{{ layer }}">{{ layer }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  {% else %}
+    <p class="empty">No resolved style available (no preset, no safe-zone bundles, or resolution error above).</p>
+  {% endif %}
+</section>
+
+<section id="versions">
+  <h2>Render versions (m9-5)</h2>
+  {% if history and history.versions %}
+  <table class="data">
+    <thead><tr><th>v</th><th>created</th><th>dirty</th><th>render time</th><th>plan snapshot (m9-12)</th><th>final</th></tr></thead>
+    <tbody>
+    {% for v in history.versions %}
+      <tr>
+        <td>v{{ v.n }}</td>
+        <td class="dim">{{ v.created_at }}</td>
+        <td>{% if v.dirty %}{% for d in v.dirty %}<span class="badge">{{ d }}</span>{% endfor %}{% else %}<span class="dim">initial</span>{% endif %}</td>
+        <td class="dim">{% if v.render_seconds %}{{ "%.1f"|format(v.render_seconds) }}s{% else %}-{% endif %}</td>
+        <td>
+          {% if v.plan_snapshot %}<span class="ok">recorded</span><span class="dim"> — {{ v.plan_snapshot.clip_id }}</span>
+          {% else %}<span class="dim">pre-m9-12 (absent)</span>{% endif %}
+        </td>
+        <td class="dim">{{ relative(v.final_path) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="dim">Latest version is always <code>final.mp4</code>; pruned versions stay as <code>final.v&lt;N&gt;.mp4</code>.</p>
+  {% else %}
+    <p class="empty">No version history yet (initial render only — rerenders are written by <code>clipper rerender</code>).</p>
+  {% endif %}
+</section>
+{% endblock %}

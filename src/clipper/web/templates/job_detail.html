@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}clipper QC — {{ job.job_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/">jobs</a> / <b>{{ job.job_id }}</b></nav>
+<h1>{{ job.job_id }}
+  <span class="badge state-{{ job.state }}">{{ job.state }}</span>
+</h1>
+<dl class="meta">
+  <dt>source</dt><dd class="dim">{{ job.source_path or "-" }}</dd>
+  <dt>niche / client</dt><dd>{{ job.niche or "-" }} / {{ job.client or "-" }}</dd>
+  <dt>created</dt><dd class="dim">{{ job.created_at }}</dd>
+</dl>
+
+{% if locks.held %}<p class="warn">Worker lock HELD — the mutation CLI (approve/reject/export/rerender/force-select) would refuse until it is free.</p>{% endif %}
+
+<section id="report">
+  <h2>Pipeline report</h2>
+  {% if report %}
+    <dl class="meta">
+      <dt>state</dt><dd><span class="badge state-{{ report.state }}">{{ report.state }}</span></dd>
+      <dt>clips</dt><dd>{{ report.clip_count }}</dd>
+      <dt>started / finished</dt><dd class="dim">{{ report.started_at or "-" }} / {{ report.finished_at or "-" }}</dd>
+      <dt>error</dt><dd>{% if report.error %}<span class="err">{{ report.error }}</span>{% else %}<span class="ok">none</span>{% endif %}</dd>
+    </dl>
+    {% set failed = report.stages | selectattr("error") | list %}
+    {% if failed %}
+    <ul class="errlist">
+      {% for s in failed %}<li>{{ s.name }}: {{ s.error }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  {% else %}
+    <p class="empty">pending (report.json not written yet)</p>
+  {% endif %}
+</section>
+
+<section id="stages">
+  <h2>Stage status (m9-2 coarse / m9-3 fine)</h2>
+  <table class="data">
+    <thead><tr><th>Coarse stage</th><th>Status</th><th>Fine-grained DB stages</th></tr></thead>
+    <tbody>
+    {% for stage in stages %}
+      <tr>
+        <td>{{ stage.name }}</td>
+        <td>{% if stage.done %}<span class="badge ok">done</span>{% else %}<span class="badge state-PENDING">in-flight</span>{% endif %}</td>
+        <td>
+          {% for f in stage.fines %}
+            <span class="stagecell">{{ f.name }}: <span class="badge state-{{ f.state }}">{{ f.state }}</span></span>
+          {% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section id="clips">
+  <h2>Clips ({{ clips | length }})</h2>
+  {% if not clips %}
+    <p class="empty">No clips selected yet (zero-clip state is valid — see the candidate registry below for why).</p>
+  {% else %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Clip</th><th>Status</th><th>Cut</th><th>Effective cut</th>
+        <th>Version</th><th>Rendered</th><th>Metadata</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in clips %}
+      <tr>
+        <td><a href="/clips/{{ c.plan.clip_id }}">{{ c.plan.clip_id }}</a>{% if c.forced %} <span class="badge warn" title="{{ c.force_reason }}">FORCED</span>{% endif %}</td>
+        <td><span class="badge state-{{ c.status }}">{{ c.status }}</span></td>
+        <td>
+          {{ c.plan.start | round }}s – {{ c.plan.end | round }}s
+          {% if c.plan.manual_start is not none and c.plan.manual_end is not none %}
+            <span class="warn">manual {{ c.plan.manual_start | round }}–{{ c.plan.manual_end | round }}s</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if c.effective_cut %}
+            {{ c.effective_cut[0] | round }}s – {{ c.effective_cut[1] | round }}s
+            {% set d = c.effective_cut[1] - c.effective_cut[0] %}
+            ({{ d | round }}s)
+          {% else %}
+            <span class="err">{{ c.effective_error }}</span>
+          {% endif %}
+        </td>
+        <td>{{ c.version_count }}{% if c.latest_version %} (v{{ c.latest_version }}){% endif %}</td>
+        <td>{% if c.rendered %}<span class="ok">yes</span>{% else %}<span class="dim">no</span>{% endif %}</td>
+        <td class="dim">{{ c.plan.title or "" }}{% if c.plan.hashtags %} · {{ c.plan.hashtags | length }} tags{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section id="candidates">
+  <h2>Candidate registry (m9-4) — <a href="/candidates/{{ job.job_id }}">full page</a></h2>
+  {% if not registry.available %}
+    <p class="empty">{{ registry.note }}</p>
+  {% else %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Candidate</th><th>Window</th><th>Weighted</th><th>Selected</th>
+        <th>Gate reasons / suppression</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in registry.rows %}
+      <tr>
+        <td>{{ r.cand_id }}</td>
+        <td class="dim">{{ r.start | round }}s – {{ r.end | round }}s ({{ r.duration | round }}s)</td>
+        <td>{{ r.weighted if r.weighted is not none else "-" }}</td>
+        <td>
+          {% if r.selected %}<span class="ok">yes</span>
+          {% else %}<span class="dim">no</span>
+            {% if r.suppressed_by %} <span class="badge warn">suppressed by {{ r.suppressed_by }}</span>{% endif %}
+            {% if r.cut_reject_reason %} <span class="err">cut: {{ r.cut_reject_reason }}</span>{% endif %}
+          {% endif %}
+        </td>
+        <td>
+          {% if r.gate_reasons %}
+            {% for g in r.gate_reasons %}<span class="badge warn">{{ g }}</span>{% endfor %}
+          {% elif r.eligible %}<span class="ok">eligible</span>
+          {% else %}<span class="dim">n/a</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}

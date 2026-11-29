@@ -1,0 +1,468 @@
+"""M9f — read-only GET routes for the QC dashboard (docs/spec/m9.md m9-7).
+
+Every route here is a plain GET against read-only sources (`jobs` / `stages`
+/ `clips` DB rows, `<data_dir>/jobs/<job_id>/*` artifacts, the assets tree).
+There is no POST/PUT/DELETE route in this module — and M9f ships no
+mutation endpoint at all (mutations stay CLI: `clipper approve` / `reject`
+/ `export` / `force-select` / `rerender` / `preview`).
+
+Judgement notes (M9f-J):
+- **J1 media traversal**: `/media/<path>` is a plain route (not a StaticFiles
+  mount) so the data-dir boundary is enforced by `safe_join`; escaping
+  paths — raw `../..` or percent-encoded — resolve back OUTSIDE the data
+  dir and 404.  Only files INSIDE the data dir are ever served.
+- **J2 Range support**: Starlette's `FileResponse` answers Range requests
+  (206 + partial body) — the mechanism that lets `<video>` seek.
+- **J3 per-request DB connection**: `Database.get_connection()` opens a
+  fresh SQLite connection per request and closes it after the response —
+  read-only readers never block the CLI writer (WAL) and no connection
+  outlives a request.
+- **J4 graceful degradation**: missing/corrupted artifacts render as
+  "pending/unavailable" sections — the dashboard stays readable even
+  mid-pipeline or on a half-way job.
+- **J5 read-only worker lock**: the dashboard only REPORTS the presence of
+  `<data_dir>/run/worker.lock` (held → the mutation CLI would refuse).
+- **J6 candidates page**: the registry is rendered at its own GET
+  `/candidates/{job_id}` (a judgment addition over the card's core pages,
+  used by the job page link); the job page ALSO inlines the registry with
+  scores + gate reasons (the card's m9-4 surface).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from mimetypes import guess_type
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ValidationError
+
+from clipper import overrides
+from clipper.adapters import assets as assets_mod
+from clipper.db import Database
+from clipper.models import (
+    CandidatesArtifact,
+    ClipLayoutArtifact,
+    ClipPlansArtifact,
+    JobReport,
+    RenderArtifact,
+    RenderHistory,
+    ScoresArtifact,
+    SelectionArtifact,
+    StylePreset,
+)
+from clipper.worker_plan import STAGE_PLAN, is_coarse_done
+
+SCHEMA_VERSION = 1
+
+
+# ---------------------------------------------------------------------------
+# Helpers (read-only)
+# ---------------------------------------------------------------------------
+
+
+def safe_join(root: Path, rel: str) -> Path:
+    """Resolve ``rel`` under ``root``; refuse anything escaping it (J1)."""
+    root_resolved = root.resolve()
+    target = (root_resolved / rel.lstrip("/")).resolve()
+    if target != root_resolved and root_resolved not in target.parents:
+        raise HTTPException(status_code=404, detail="not found")
+    return target
+
+
+def _media_url(job_id: str, rel: str) -> str:
+    """URL for a file under `<data>/jobs/<job_id>/` (for `<video>`/`<img>`)."""
+    return f"/media/jobs/{job_id}/{rel}"
+
+
+def _read_model(path: Path, model: type[BaseModel]):
+    """Read + validate one artifact; None when absent or unusable (J4)."""
+    if not path.is_file():
+        return None
+    try:
+        return model.model_validate_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, ValidationError):
+        return None
+
+
+@contextmanager
+def _conn(app: FastAPI) -> Iterator[object]:
+    """One fresh SQLite connection per request (J3)."""
+    db: Database = app.state.db
+    conn = db.get_connection()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def _job_or_404(app: FastAPI, job_id: str) -> dict:
+    with _conn(app) as conn:
+        row = conn.execute(
+            "SELECT * FROM jobs WHERE job_id = ?", (job_id,)
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"unknown job: {job_id}")
+    return dict(row)
+
+
+def _job_dir(app: FastAPI, job_id: str) -> Path:
+    return app.state.root / "jobs" / job_id
+
+
+def _clip_count(app: FastAPI, job_id: str) -> int:
+    with _conn(app) as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM clips WHERE job_id = ?", (job_id,)
+        ).fetchone()
+    return int(row["n"])
+
+
+def _stage_rows(app: FastAPI, job_id: str) -> list[dict]:
+    """Coarse (m9-2) + fine-grained (m9-3) stage status for ONE job."""
+    with _conn(app) as conn:
+        fine = {
+            r["name"]: r["state"]
+            for r in conn.execute(
+                "SELECT name, state, error FROM stages WHERE job_id = ?",
+                (job_id,),
+            )
+        }
+        coarse = []
+        for spec in STAGE_PLAN:
+            coarse.append(
+                {
+                    "name": spec.name,
+                    "done": bool(is_coarse_done(conn, job_id, spec)),
+                    "fines": [
+                        {"name": n, "state": fine.get(n, "PENDING")}
+                        for n in spec.required
+                    ],
+                    "artifacts": list(spec.artifacts),
+                }
+            )
+    return coarse
+
+
+def lock_state(app: FastAPI) -> dict:
+    """Read-only view of the worker lock (J5).  Presence = held by a worker."""
+    db: Database = app.state.db
+    path = db.config.resolved_data_dir / "run" / "worker.lock"
+    held = path.is_file() and path.stat().st_size > 0
+    return {
+        "path": str(path),
+        "held": held,
+        "note": (
+            "the mutation CLI would refuse until it is free (one worker at a "
+            "time, M8 decision 2)"
+            if held
+            else "no worker running"
+        ),
+    }
+
+
+def candidate_registry(app: FastAPI, job_id: str) -> dict:
+    """scores + gate decisions + selection per candidate (m9-4 registry)."""
+    job_dir = _job_dir(app, job_id)
+    candidates = _read_model(job_dir / "candidates.json", CandidatesArtifact)
+    scores = _read_model(job_dir / "scores.json", ScoresArtifact)
+    selection = _read_model(job_dir / "selection.json", SelectionArtifact)
+    if candidates is None or selection is None:
+        return {
+            "available": False,
+            "note": "pending (candidates.json / selection.json not on disk)",
+            "rows": [],
+        }
+    score_by_cand = {s.cand_id: s for s in scores.scores} if scores else {}
+    decision_by_cand = {d.cand_id: d for d in selection.decisions}
+    rows = []
+    for cand in candidates.candidates:
+        sc = score_by_cand.get(cand.cand_id)
+        dec = decision_by_cand.get(cand.cand_id)
+        rows.append(
+            {
+                "cand_id": cand.cand_id,
+                "start": cand.start,
+                "end": cand.end,
+                "duration": round(cand.end - cand.start, 3),
+                "cheap_score": cand.cheap_score,
+                "weighted": dec.weighted if dec else None,
+                "scoring": {
+                    "hook": sc.hook,
+                    "payoff": sc.payoff,
+                    "self_contained": sc.self_contained,
+                    "emotion": sc.emotion,
+                    "clarity": sc.clarity,
+                }
+                if sc
+                else {},
+                "suggested": (
+                    (sc.suggested_in, sc.suggested_out)
+                    if sc and sc.suggested_in > 0
+                    else None
+                ),
+                "reject_reason": sc.reject_reason if sc else None,
+                "eligible": bool(dec.eligible) if dec else None,
+                "gate_reasons": list(dec.gate_reasons) if dec else [],
+                "suppressed_by": dec.suppressed_by if dec else None,
+                "cut_reject_reason": dec.cut_reject_reason if dec else None,
+                "selected": bool(dec.selected) if dec else False,
+                "refined": (
+                    (dec.refined_start, dec.refined_end)
+                    if dec and dec.refined_start is not None
+                    else None
+                ),
+            }
+        )
+    return {
+        "available": True,
+        "note": None,
+        "rows": sorted(rows, key=lambda r: r["weighted"] is None,
+                       reverse=True),
+    }
+
+
+def _clip_rail(app: FastAPI, job: dict) -> list[dict]:
+    """One row per DRAFT ClipPlan (source of truth: clip_plans.json)."""
+    job_id = job["job_id"]
+    job_dir = _job_dir(app, job_id)
+    plans = _read_model(job_dir / "clip_plans.json", ClipPlansArtifact)
+    rows: list[dict] = []
+    with _conn(app) as conn:
+        statuses = {
+            r["clip_id"]: r["status"]
+            for r in conn.execute(
+                "SELECT clip_id, status FROM clips WHERE job_id = ?", (job_id,)
+            )
+        }
+    if plans is None:
+        return rows
+    for plan in plans.plans:
+        clip_dir = job_dir / "clips" / plan.clip_id
+        render = _read_model(clip_dir / "render.json", RenderArtifact)
+        history = _read_model(clip_dir / "render_history.json", RenderHistory)
+        try:
+            effective = overrides.effective_cut(plan)
+            effective_error = None
+        except ValueError as exc:
+            effective = None
+            effective_error = str(exc)
+        if history:
+            latest_version = history.versions[0].n if history.versions else None
+        else:
+            latest_version = None
+        rows.append(
+            {
+                "plan": plan,
+                "status": statuses.get(plan.clip_id, "NEW"),
+                "render": render,
+                "rendered": bool(render and Path(render.final_path).is_file()),
+                "latest_version": latest_version,
+                "version_count": len(history.versions) if history else 0,
+                "effective_cut": effective,
+                "effective_error": effective_error,
+                "forced": bool(plan.forced),
+                "force_reason": plan.force_reason,
+            }
+        )
+    return rows
+
+
+def _provenance(app: FastAPI, job: dict, plan) -> dict:
+    """Resolved caption/layout + per-key winning layer (m9-9).
+
+    A missing platform bundle or a corrupt `job_overrides.json` is reported
+    in `resolution_error` with the raw plan values still shown (J4).
+    """
+    styles: dict[str, StylePreset] = app.state.styles
+    safe_zones = app.state.safe_zones
+    preset = styles.get(plan.style_id) if plan.style_id else None
+    job_ovr = assets_mod.read_job_overrides(_job_dir(app, job["job_id"]))
+    result = {
+        "style_id": plan.style_id,
+        "preset": preset,
+        "preset_available": preset is not None,
+        "job_overrides": job_ovr,
+        "caption": None,
+        "layout": None,
+        "resolution_error": None,
+    }
+    try:
+        result["caption"] = overrides.resolve_caption(
+            app.state.cfg.captions, preset, job_ovr, plan.caption_overrides,
+            safe_zones,
+        )
+        result["layout"] = overrides.resolve_layout(
+            app.state.cfg.faces, preset, job_ovr, plan.layout_overrides,
+        )
+    except ValueError as exc:
+        result["resolution_error"] = str(exc)
+    return result
+
+
+def _clip_detail(app: FastAPI, clip_id: str) -> dict:
+    with _conn(app) as conn:
+        row = conn.execute(
+            "SELECT * FROM clips WHERE clip_id = ?", (clip_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"unknown clip: {clip_id}")
+        job = dict(
+            conn.execute("SELECT * FROM jobs WHERE job_id = ?",
+                         (row["job_id"],)).fetchone()
+        )
+    job_id = job["job_id"]
+    job_dir = _job_dir(app, job_id)
+    plans = _read_model(job_dir / "clip_plans.json", ClipPlansArtifact)
+    plan = next((p for p in plans.plans if p.clip_id == clip_id), None)
+    if plan is None:
+        raise HTTPException(
+            status_code=404,
+            detail="clip has a DB row but no ClipPlan in clip_plans.json",
+        )
+    clip_dir = job_dir / "clips" / clip_id
+    rendered = False
+    history = _read_model(clip_dir / "render_history.json", RenderHistory)
+    layout = _read_model(clip_dir / "layout.json", ClipLayoutArtifact)
+    provenance = _provenance(app, job, plan)
+    try:
+        effective = overrides.effective_cut(plan)
+        effective_error = None
+    except ValueError as exc:
+        effective = None
+        effective_error = str(exc)
+    if history:
+        for version in history.versions:
+            rendered = rendered or Path(version.final_path).is_file()
+    detail = {
+        "clip": dict(row),
+        "job_id": job_id,
+        "plan": plan,
+        "render": _read_model(clip_dir / "render.json", RenderArtifact),
+        "rendered": rendered,
+        "layout": layout,
+        "history": history,
+        "provenance": provenance,
+        "effective_cut": effective,
+        "effective_error": effective_error,
+        "video_src": _media_url(job_id, f"clips/{clip_id}/final.mp4"),
+        "thumbnail_src": _media_url(job_id, f"clips/{clip_id}/thumbnail.jpg"),
+        "app_config_summary": dict(app.state.cfg.captions),
+    }
+    return detail
+
+
+def _relative(path: str, root: Path) -> str:
+    """Artifact path (absolute on disk) → /media-relative display, best-effort."""
+    if not path:
+        return "-"
+    try:
+        return str(Path(path).resolve().relative_to(root.resolve()))
+    except ValueError:
+        return path
+
+
+def _fmt_time(value: float | None) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.2f}s"
+
+
+# ---------------------------------------------------------------------------
+# Route registration
+# ---------------------------------------------------------------------------
+
+
+def register(app: FastAPI) -> None:
+    """Wire every M9f read-only route (GET only — no mutations here)."""
+
+    # -- media: read-only, data-dir-only, Range-capable (J1/J2) -------------
+
+    @app.get("/media/{path:path}")
+    async def media_file(path: str) -> FileResponse:
+        target = safe_join(app.state.root, path)
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail="not found")
+        media_type = guess_type(target.name)[0] or "application/octet-stream"
+        return FileResponse(target, media_type=media_type)
+
+    templates = app.state.templates
+    root: Path = app.state.root
+
+    # -- dashboard pages ----------------------------------------------------
+
+    @app.get("/", include_in_schema=False)
+    async def jobs_page(request: Request):
+        with _conn(app) as conn:
+            rows = []
+            for r in conn.execute(
+                "SELECT job_id, state, source_path, client, niche, created_at "
+                "FROM jobs ORDER BY created_at DESC"
+            ):
+                d = dict(r)
+                d["clip_count"] = _clip_count(app, d["job_id"])
+                d["rail"] = _clip_rail(app, d)
+                rows.append(d)
+        return templates.TemplateResponse(
+            request, "jobs.html",
+            {"jobs": rows, "locks": lock_state(app)},
+        )
+
+    @app.get("/jobs/{job_id}", include_in_schema=False)
+    async def job_page(request: Request, job_id: str):
+        job = _job_or_404(app, job_id)
+        job_dir = _job_dir(app, job_id)
+        report = _read_model(job_dir / "report.json", JobReport)
+        rails = _clip_rail(app, job)
+        registry = candidate_registry(app, job_id)
+        context = {
+            "job": job,
+            "report": report,
+            "stages": _stage_rows(app, job_id),
+            "clips": rails,
+            "registry": registry,
+            "locks": lock_state(app),
+            "relative": lambda p: _relative(p, root),
+        }
+        return templates.TemplateResponse(request, "job_detail.html", context)
+
+    @app.get("/clips/{clip_id}", include_in_schema=False)
+    async def clip_page(request: Request, clip_id: str):
+        detail = _clip_detail(app, clip_id)
+        detail["relative"] = lambda p: _relative(p, root)
+        detail["locks"] = lock_state(app)
+        return templates.TemplateResponse(
+            request, "clip_detail.html", detail,
+        )
+
+    @app.get("/candidates/{job_id}", include_in_schema=False)
+    async def candidates_page(request: Request, job_id: str):
+        job = _job_or_404(app, job_id)
+        registry = candidate_registry(app, job_id)
+        return templates.TemplateResponse(
+            request, "candidates.html",
+            {"job": job, "registry": registry, "locks": lock_state(app)},
+        )
+
+    # -- read-only JSON APIs (m9-3 font inventory; style presets) -----------
+
+    @app.get("/api/fonts", include_in_schema=False)
+    async def fonts_api():
+        fonts: object = app.state.fonts
+        entries = [f.model_dump(mode="json") for f in fonts.fonts]
+        return {
+            "schema_version": fonts.schema_version,
+            "fonts": entries,
+        }
+
+    @app.get("/api/styles", include_in_schema=False)
+    async def styles_api():
+        styles: dict[str, StylePreset] = app.state.styles
+        return {
+            "styles": [
+                {"id": sid, "label": s.label, "file": f"assets/styles/{sid}.json"}
+                for sid, s in styles.items()
+            ]
+        }

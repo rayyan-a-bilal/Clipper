@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}clipper QC — candidates {{ job.job_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs">
+  <a href="/">jobs</a> /
+  <a href="/jobs/{{ job.job_id }}">{{ job.job_id }}</a> /
+  <b>candidates</b>
+</nav>
+<h1>Candidate registry — {{ job.job_id }}</h1>
+<p class="dim">Scores (M5b) + gate decisions (M5c selection) + suppression — the audit trail behind
+"which clip was / wasn't picked" (m9-4). Forced selections appear on the
+<a href="/jobs/{{ job.job_id }}#clips">clip rail</a> of the job page.</p>
+{% if not registry.available %}
+  <p class="empty">{{ registry.note }}</p>
+{% else %}
+  {% set ranked = registry.rows %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>#</th><th>Candidate</th><th>Window</th><th>Weights</th>
+        <th>Gate / suppression</th><th>Decision</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in ranked %}
+      <tr>
+        <td class="dim">{{ loop.index }}</td>
+        <td>{{ r.cand_id }}</td>
+        <td class="dim">{{ r.start | round }}s – {{ r.end | round }}s ({{ r.duration | round }}s)</td>
+        <td>
+          cheap {{ r.cheap_score }}
+          {% if r.weighted is not none %}
+            / <b>w {{ r.weighted }}</b>
+            {% if r.scoring %}
+              <span class="dim">(</span>
+              {% for name, value in r.scoring.items() %}<span class="badge dim">{{ name }} {{ value }}</span>{% endfor %}
+              <span class="dim">)</span>
+            {% endif %}
+            {% if r.suggested %}<div class="dim">suggested {{ r.suggested[0] | round }}s – {{ r.suggested[1] | round }}s</div>{% endif %}
+          {% endif %}
+          {% if r.reject_reason %}<div class="dim">{{ r.reject_reason }}</div>{% endif %}
+        </td>
+        <td>
+          {% if r.gate_reasons %}
+            {% for g in r.gate_reasons %}<span class="badge warn">{{ g }}</span>{% endfor %}
+          {% else %}
+            {% if r.eligible is true %}<span class="ok">eligible</span>
+            {% elif r.eligible is false %}<span class="warn">ineligible</span>
+            {% else %}<span class="dim">n/a</span>{% endif %}
+          {% endif %}
+          {% if r.suppressed_by %}<div class="dim">suppressed by {{ r.suppressed_by }}</div>{% endif %}
+          {% if r.cut_reject_reason %}<div class="err">cut rejected: {{ r.cut_reject_reason }}</div>{% endif %}
+        </td>
+        <td>
+          {% if r.selected %}
+            <span class="ok">SELECTED</span>
+            {% if r.refined %}<div class="dim">refined {{ r.refined[0] | round }}s – {{ r.refined[1] | round }}s</div>{% endif %}
+          {% else %}
+            <span class="dim">not selected</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}
