@@ -287,17 +287,46 @@ ClipPlan additions (old value for every field: ABSENT):
   style_id:          str  | None = None
 
 New models: CaptionOverrides, LayoutOverrides, ResolvedCaption, ResolvedLayout,
-StylePreset, JobOverrides, FontInventory, FontEntry, RenderHistory, RenderVersion.
-Field lists, bounds, and literals: see m9.md m9-1, m9-8, m9-9, m9-3, m9-5.
+StylePreset, JobOverrides, FontInventory, FontEntry, RenderHistory, RenderVersion,
+QcUndoSnapshot (m9-13, M9g).
+Field lists, bounds, and literals: see m9.md m9-1, m9-8, m9-9, m9-3, m9-5, m9-13.
 
 Unchanged: RenderArtifact, WordsArtifact, SentencesArtifact, ScoresArtifact,
 SelectionArtifact, CandidatesArtifact, ClipLayoutArtifact, JobReport, StageReport.
 
 **M9f note (recorded 2026-11-28): NO contract changes.** M9f ships the
 read-only web stack (`src/clipper/web/`: FastAPI + Jinja2 + vendored HTMX,
-`clipper web` CLI) reading the EXISTING contract models above (ClipPlan / 
+`clipper web` CLI) reading the EXISTING contract models above (ClipPlan /
 SelectionArtifact / ScoresArtifact / CandidatesArtifact / RenderArtifact /
 RenderHistory / JobOverrides / FontInventory / StylePreset / CaptionsConfig /
 FacesConfig via the m9-1/m9-9 resolvers) — it defines no new models, writes
 no new artifacts, and adds no mutation surface (GET-only; POST/PUT/DELETE →
 405; the worker lock is read-reported, never acquired).
+
+**M9g change (recorded 2026-12-03, m9-13): QC Undo Snapshot.** ONE new
+additive model, `QcUndoSnapshot` (`extra="forbid"`) in
+`src/clipper/models/m9_models.py` (re-exported from `clipper.models`):
+
+```
+class QcUndoSnapshot(BaseModel):
+    schema_version: int = 1
+    job_id: str
+    created_at: str
+    action: Literal["batch_apply"] = "batch_apply"
+    clips: dict[str, ClipPlan] = {}        # full before-state per clip
+```
+
+Stored at `data/jobs/<job_id>/qc_undo.json` — an override channel, NOT a
+stage artifact (not in the `stages` table, never a pipeline input;
+I/O via `adapters.qc.read_qc_undo` / `write_qc_undo` / `remove_qc_undo`,
+atomic write). Written atomically BEFORE the M9g `batch-apply` confirm
+mutates any `ClipPlan` (replacing any previous snapshot → at most ONE
+restorable step), and consumed by exactly one `undo`
+(`POST /jobs/<job_id>/undo`), which restores the listed plans exactly
+(clip_plans.json + `clips` rows) and removes the file; missing/corrupt
+snapshot → clean error (HTTP 409). No existing model or artifact field is
+renamed, removed, or re-typed; `ClipPlan` / `ClipPlansArtifact` and
+every M0–M8 contract are unchanged (M9g adds `clipper.qc_edits` edit
+services + HTMX POST routes over them, `src/clipper/web/mutations.py`;
+CPU-only tests `tests/test_m9g_mutations.py`; judgment notes M9g-J1…J4
+in docs/spec/m9.md).

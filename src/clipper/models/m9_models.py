@@ -11,13 +11,15 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 if TYPE_CHECKING:
     # M9-12 (docs/spec/m9.md): only for the `RenderVersion.plan_snapshot`
     # annotation — resolved AFTER `clipper.models` defines `ClipPlan` via
     # `RenderVersion.model_rebuild(...)` (m9_models.py is imported by
     # clipper.models, so a runtime import here would be circular).
+    # m9-13 (M9g): `QcUndoSnapshot.clips` uses the same deferred
+    # resolution.
     from clipper.models import ClipPlan
 
 # m9-1: colours stay ASS-native BGR hex, validated by regex, no hex
@@ -274,3 +276,22 @@ class RenderHistory(BaseModel):
     schema_version: int = 1
     clip_id: str
     versions: list[RenderVersion] = []
+
+
+class QcUndoSnapshot(BaseModel):
+    """M9g — one-step undo of the latest QC edit (docs/spec/m9.md m9-13).
+
+    Recorded `data/jobs/<job_id>/qc_undo.json` — an override channel (the
+    M9-9 "not a stage artifact" shape), written ATOMICALLY BEFORE the
+    batch-apply confirm mutates any plan and consumed by EXACTLY ONE
+    `undo`. `clips` maps `clip_id` -> the FULL before-state `ClipPlan`
+    (restore is exact, not diff-based). Each new batch-apply REPLACES the
+    previous snapshot: at most one step is ever restorable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: int = 1
+    job_id: str
+    created_at: str
+    action: Literal["batch_apply"] = "batch_apply"
+    clips: dict[str, ClipPlan] = Field(default_factory=dict)

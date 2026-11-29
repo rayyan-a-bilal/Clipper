@@ -103,6 +103,7 @@ __all__ = [
     "RENDER_HISTORY_FILENAME",
     "RerenderError",
     "preview_frame",
+    "preview_unavailable_reason",
     "rerender_clip",
 ]
 
@@ -819,3 +820,22 @@ def preview_frame(
                 f"preview frame burn for {clip_id} failed: {exc}"
             ) from exc
         return Path(out)
+
+
+def preview_unavailable_reason(
+    clip_id: str,
+    cfg: Config,
+    conn,
+) -> str | None:
+    """M9g (docs/spec/m9.md M9g-J2) — public Tier-2 availability check.
+
+    READ-ONLY, no lock: `None` when `preview_frame(clip_id, ...)` could
+    burn a frame right now, otherwise the CONCRETE stale reason (missing
+    mezzanine/captions.ass, or a pending `trim`/`layout` change relative
+    to the m9-12 `before` state) — the text the UI shows on the disabled
+    Tier-2 button. `preview_frame` re-checks under the worker lock; the
+    check here only drives the disabled-with-reason state (m9-10)."""
+    job_id, plan = _clip_from_conn(conn, clip_id)
+    clip_dir = _job_dir(cfg, job_id) / "clips" / clip_id
+    history = _read_history(clip_dir, clip_id)
+    return _stale_reason(clip_id, clip_dir, plan, history)

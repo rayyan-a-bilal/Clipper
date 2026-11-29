@@ -1,0 +1,65 @@
+{# M9g-J2 PHASE 1 fragment — renders into #batch-diff (HX-Retarget).
+   Zero state change was made to render this; the confirm form below
+   re-submits the SAME selection (hidden inputs) with _confirm=1. #}
+<div class="batch-diff">
+  <h3>Diff preview — {{ diff.clips | length }} clip(s)</h3>
+  {# Jinja `{% set %}` inside a loop is loop-scoped — accumulate with a
+     namespace so `changed_any` survives the loop (the confirm form's
+     render condition). #}
+  {% set ns = namespace(changed_any=false) %}
+  {% for c in diff.clips %}
+    {% if c.style.changed or (c.caption.values() | selectattr("changed") | list) or (c.layout.values() | selectattr("changed") | list) %}{% set ns.changed_any = true %}{% endif %}
+    <h4>{{ c.clip_id }}</h4>
+    {% if c.style.changed %}
+      <p>style: <b>{{ c.style.before or "(inherit)" }}</b> → <b>{{ c.style.after or "(inherit)" }}</b></p>
+    {% endif %}
+    <table class="data">
+      <thead><tr><th>Knob</th><th>Before</th><th>→</th><th>After</th><th>Winning layer (after)</th></tr></thead>
+      <tbody>
+      {% for key, d in c.caption.items() %}
+        {% if d.changed %}
+        <tr><td><code>caption.{{ key }}</code></td>
+            <td>{{ d.before if d.before is not none else "(inherit)" }} <span class="badge layer-{{ d.before_source or "config" }}">{{ d.before_source or "config" }}</span></td>
+            <td>→</td>
+            <td>{{ d.after if d.after is not none else "(inherit)" }}</td>
+            <td><span class="badge layer-{{ d.after_source or "config" }}">{{ d.after_source or "config" }}</span></td></tr>
+        {% endif %}
+      {% endfor %}
+      {% for key, d in c.layout.items() %}
+        {% if d.changed %}
+        <tr><td><code>layout.{{ key }}</code></td>
+            <td>{{ d.before if d.before is not none else "(inherit)" }} <span class="badge layer-{{ d.before_source or "config" }}">{{ d.before_source or "config" }}</span></td>
+            <td>→</td>
+            <td>{{ d.after if d.after is not none else "(inherit)" }}</td>
+            <td><span class="badge layer-{{ d.after_source or "config" }}">{{ d.after_source or "config" }}</span></td></tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+
+  {% if ns.changed_any %}
+  <form class="batch-confirm" method="post"
+        hx-post="/jobs/{{ job_id }}/batch-apply/confirm" hx-swap="none">
+    <input type="hidden" name="_confirm" value="1">
+    {% for c in diff.clips %}<input type="hidden" name="clip_ids" value="{{ c.clip_id }}">{% endfor %}
+    <input type="hidden" name="style" value="{{ style or "" }}">
+    {% if caps %}
+      {% for key, value in caps.model_dump().items() if value is not none %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+      {% endfor %}
+    {% endif %}
+    {% if lc %}
+      {% for key, value in lc.model_dump().items() if value is not none %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+      {% endfor %}
+    {% endif %}
+    <div class="row">
+      <button type="submit">APPLY TO {{ diff.clips | length }} CLIP(S) — explicit confirm</button>
+      <span class="dim">writes the one-step undo snapshot FIRST (m9-13), then the plans</span>
+    </div>
+  </form>
+  {% else %}
+  <p class="ok">No resolved-value changes for this selection — nothing to apply.</p>
+  {% endif %}
+</div>

@@ -8,6 +8,11 @@ Centralizes ALL file I/O for `clipper.qc_actions` (same discipline as
 - per-clip render outputs `final.mp4` / `thumbnail.jpg` (read / copy ONLY)
 - `data/exports/<job_id>/` export destination (write)
 
+M9g (docs/spec/m9.md m9-13, 2026-12-03): the QC undo snapshot
+`qc_undo.json` (an override channel, NOT a stage artifact) is read /
+replaced / removed here (`read_qc_undo` / `write_qc_undo` /
+`remove_qc_undo`) for `clipper.qc_edits`.
+
 NEVER touched (M5/M9 invariants): `scores.json`, `selection.json`,
 `candidates.json`, `words.json` — these are immutable for QC actions
 (m9-5: "words.json, scores.json, selection.json, candidates.json are
@@ -22,12 +27,13 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from clipper.models import ClipPlansArtifact, SentencesArtifact
+from clipper.models import ClipPlansArtifact, QcUndoSnapshot, SentencesArtifact
 
 CLIP_PLANS_FILENAME = "clip_plans.json"
 SENTENCES_FILENAME = "sentences.json"
 FINAL_FILENAME = "final.mp4"
 THUMBNAIL_FILENAME = "thumbnail.jpg"
+QC_UNDO_FILENAME = "qc_undo.json"  # m9-13 (M9g)
 
 
 def read_clip_plans(job_dir: Path | str) -> ClipPlansArtifact:
@@ -87,6 +93,62 @@ def read_sentences(job_dir: Path | str) -> SentencesArtifact:
 def has_file(path: Path | str) -> bool:
     """Existence check for a specific file (never a directory)."""
     return Path(path).is_file()
+
+
+# ---------------------------------------------------------------------------
+# m9-13 (M9g, 2026-12-03) — QC undo snapshot (override channel, NOT a stage
+# artifact; docs/spec/m9.md m9-13 + M9g-J1)
+# ---------------------------------------------------------------------------
+
+
+def read_qc_undo(job_dir: Path | str) -> QcUndoSnapshot | None:
+    """Read the pending one-step undo snapshot for a job (m9-13).
+
+    A MISSING file is `None` (nothing to undo). Present but unparsable /
+    schema-mismatched content, or a snapshot for ANOTHER job, is a concrete
+    `ValueError` — `write_qc_undo` writes under the worker lock, so a
+    corrupt file means tampering or a torn pre-lock write, and `undo` must
+    fail loudly rather than half-restore.
+    """
+    path = Path(job_dir) / QC_UNDO_FILENAME
+    if not path.is_file():
+        return None
+    try:
+        snapshot = QcUndoSnapshot.model_validate_json(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError(f"invalid {path}: {exc}") from exc
+    if snapshot.job_id != Path(job_dir).name:
+        raise ValueError(
+            f"{path} is a snapshot for job {snapshot.job_id!r} but lives in "
+            f"{Path(job_dir)!r} — refusing to restore another job's state"
+        )
+    return snapshot
+
+
+def write_qc_undo(job_dir: Path | str, snapshot: QcUndoSnapshot) -> Path:
+    """Atomically REPLACE the job's undo snapshot (m9-13: one step only).
+
+    Same atomic discipline as `write_clip_plans` (temp file in the SAME
+directory + `os.replace`)."""
+    directory = Path(job_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    _write_atomic(
+        directory,
+        QC_UNDO_FILENAME,
+        snapshot.model_dump_json(indent=2) + "\n",
+    )
+    return directory / QC_UNDO_FILENAME
+
+
+def remove_qc_undo(job_dir: Path | str) -> None:
+    """Remove the snapshot after a successful `undo` (m9-13).
+
+    A missing file is fine — `undo` only ever removes what it just
+    validated, and concurrent `undo`s are serialized by the worker lock
+    anyway."""
+    path = Path(job_dir) / QC_UNDO_FILENAME
+    with contextlib.suppress(FileNotFoundError):
+        path.unlink()
 
 
 def copy_file(src: Path | str, dst: Path | str) -> Path:

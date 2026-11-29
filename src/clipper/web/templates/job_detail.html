@@ -53,7 +53,7 @@
   </table>
 </section>
 
-<section id="clips">
+<section id="clips" data-clip-order="{{ clips | map(attribute='plan.clip_id') | join(',') }}">
   <h2>Clips ({{ clips | length }})</h2>
   {% if not clips %}
     <p class="empty">No clips selected yet (zero-clip state is valid — see the candidate registry below for why).</p>
@@ -63,11 +63,12 @@
       <tr>
         <th>Clip</th><th>Status</th><th>Cut</th><th>Effective cut</th>
         <th>Version</th><th>Rendered</th><th>Metadata</th>
+        <th>Batch</th><th>Actions (M9g)</th>
       </tr>
     </thead>
     <tbody>
     {% for c in clips %}
-      <tr>
+      <tr data-clip="{{ c.plan.clip_id }}">
         <td><a href="/clips/{{ c.plan.clip_id }}">{{ c.plan.clip_id }}</a>{% if c.forced %} <span class="badge warn" title="{{ c.force_reason }}">FORCED</span>{% endif %}</td>
         <td><span class="badge state-{{ c.status }}">{{ c.status }}</span></td>
         <td>
@@ -88,11 +89,50 @@
         <td>{{ c.version_count }}{% if c.latest_version %} (v{{ c.latest_version }}){% endif %}</td>
         <td>{% if c.rendered %}<span class="ok">yes</span>{% else %}<span class="dim">no</span>{% endif %}</td>
         <td class="dim">{{ c.plan.title or "" }}{% if c.plan.hashtags %} · {{ c.plan.hashtags | length }} tags{% endif %}</td>
+        <td><label title="select for batch-apply"><input type="checkbox" name="clip_ids" value="{{ c.plan.clip_id }}" class="batch-sel"></label></td>
+        <td class="actions">
+          <button type="button" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
+          <button type="button" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
+          <button type="button" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none" title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
+        </td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
   {% endif %}
+</section>
+
+<section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}' {% if not clips %}class="empty"{% endif %}>
+  <h2>Batch-apply (style + knobs &rarr; selected clips)</h2>
+  <p class="dim">
+    Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change,
+    no snapshot); the explicit confirm (phase&nbsp;2) applies it and keeps ONE
+    undo step (m9-13).
+  </p>
+  <form id="batch-form"
+        {% if clips %}hx-post="/jobs/{{ job.job_id }}/batch-apply" hx-target="#batch-diff" hx-swap="innerHTML" hx-include=".batch-sel"{% endif %}>
+    <div id="batch-fields" class="batch-fields"></div>
+    <div class="row">
+      <button type="submit" {% if not clips %}disabled{% endif %}>Preview diff</button>
+      <span class="dim" id="batch-hint"></span>
+    </div>
+  </form>
+  <div id="batch-diff"></div>
+  <p class="row">
+    <button type="button" {% if not clips %}disabled{% endif %}
+            hx-post="/jobs/{{ job.job_id }}/undo" hx-swap="none">Undo last batch-apply (one step)</button>
+    <span class="dim" id="batch-pending"></span>
+  </p>
+</section>
+
+<section id="gate">
+  <h2>Quality-gate thresholds (M5c) — READ-ONLY</h2>
+  <p class="dim">The gate is fixed by <code>cfg.clips.gate</code> (M5 spec) — M9g renders it for audit only; there is no input element for it and no re-scoring control (card rule).</p>
+  <dl class="meta">
+    <dt>weighted &ge;</dt><dd>{{ gate.weighted }}</dd>
+    <dt>hook &ge;</dt><dd>{{ gate.hook }}</dd>
+    <dt>self_contained &ge;</dt><dd>{{ gate.self_contained }}</dd>
+  </dl>
 </section>
 
 <section id="candidates">
@@ -104,7 +144,7 @@
     <thead>
       <tr>
         <th>Candidate</th><th>Window</th><th>Weighted</th><th>Selected</th>
-        <th>Gate reasons / suppression</th>
+        <th>Gate reasons / suppression</th><th>Force-select (M9g, no LLM)</th>
       </tr>
     </thead>
     <tbody>
@@ -125,6 +165,13 @@
             {% for g in r.gate_reasons %}<span class="badge warn">{{ g }}</span>{% endfor %}
           {% elif r.eligible %}<span class="ok">eligible</span>
           {% else %}<span class="dim">n/a</span>{% endif %}
+        </td>
+        <td>
+          <form class="forcesel" hx-post="/jobs/{{ job.job_id }}/force-select/{{ r.cand_id }}" hx-swap="none"
+                hx-encoding="multipart/form-data">
+            <input type="text" name="reason" required placeholder="reason (required) — why this candidate despite the scores?">
+            <button type="submit">force-select</button>
+          </form>
         </td>
       </tr>
     {% endfor %}

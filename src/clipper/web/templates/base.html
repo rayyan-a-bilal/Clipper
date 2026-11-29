@@ -7,19 +7,23 @@
   <link rel="stylesheet" href="/static/app.css">
   {# m9-7: HTMX is vendored static — NOT a pip dependency #}
   <script src="/static/htmx.min.js" defer></script>
+  {# M9g-J3: editors, keyboard shortcuts, tier-1 preview (plain JS) #}
+  <script src="/static/mutations.js" defer></script>
 </head>
 <body>
   <header class="topbar">
     {% set locks = locks | default({}, true) %}
     <a class="brand" href="/">clipper&nbsp;QC</a>
-    <span class="readonly" title="mutations stay CLI for M9f: clipper approve / reject / export / force-select / rerender / preview">
-      read-only (M9f)
+    <span class="readonly" title="M9g mutations POST to the existing M9d/M9e services under the worker lock; export stays CLI">
+      interactive (M9g)
     </span>
     <span class="lock">
       worker:
       {% if locks.held %}<b class="warn">held</b>{% else %}<b class="ok">free</b>{% endif %}
     </span>
   </header>
+  {# M9g-J2: error fragments retarget here (the page stays) #}
+  <div id="flash"></div>
   <main>
     {% block content %}{% endblock %}
   </main>

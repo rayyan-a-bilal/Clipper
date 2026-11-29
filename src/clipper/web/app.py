@@ -37,7 +37,7 @@ from clipper.config import Config
 from clipper.db import Database
 from clipper.models import FontInventory, StylePreset
 
-from . import routes
+from . import mutations, routes
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
 
@@ -114,4 +114,7 @@ def create_app(
     )
 
     routes.register(app)
+    # M9g: interactive mutation POST routes (delegate to the M9d/M9e/M9g
+    # services; M9f GET routes above stay intact).
+    mutations.register(app)
     return app

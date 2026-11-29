@@ -40,7 +40,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ValidationError
 
 from clipper import overrides
+from clipper import rerender as rerender_mod
 from clipper.adapters import assets as assets_mod
+from clipper.adapters import qc as qc_mod
 from clipper.db import Database
 from clipper.models import (
     CandidatesArtifact,
@@ -350,6 +352,8 @@ def _clip_detail(app: FastAPI, clip_id: str) -> dict:
         "video_src": _media_url(job_id, f"clips/{clip_id}/final.mp4"),
         "thumbnail_src": _media_url(job_id, f"clips/{clip_id}/thumbnail.jpg"),
         "app_config_summary": dict(app.state.cfg.captions),
+        # M9g keyboard: j/k navigate the job's ordered selected rails
+        "clip_order": [c["plan"].clip_id for c in _clip_rail(app, job)],
     }
     return detail
 
@@ -410,6 +414,22 @@ def register(app: FastAPI) -> None:
             {"jobs": rows, "locks": lock_state(app)},
         )
 
+    def _window_sentences(app: FastAPI, job_id: str, plan, cut) -> list[dict]:
+        """M9g-J3 — trim helpers: the sentences overlapping the effective
+        window (click-select a bound). Missing/corrupt `sentences.json` → []
+        (the trim form still works with plain numbers; J4: render, don't 500)."""
+        try:
+            artifact = qc_mod.read_sentences(_job_dir(app, job_id))
+        except ValueError:
+            return []
+        start, end = cut if cut else (plan.start, plan.end)
+        rows = [
+            {"text": s.text, "start": round(s.start, 3), "end": round(s.end, 3)}
+            for s in artifact.sentences
+            if s.start < end and s.end > start
+        ]
+        return rows[:200]
+
     @app.get("/jobs/{job_id}", include_in_schema=False)
     async def job_page(request: Request, job_id: str):
         job = _job_or_404(app, job_id)
@@ -424,6 +444,15 @@ def register(app: FastAPI) -> None:
             "clips": rails,
             "registry": registry,
             "locks": lock_state(app),
+            # M9g batch panel + read-only gate (J3: thresholds render
+            # READ-ONLY — there is no input element for them)
+            "gate": app.state.cfg.clips.gate,
+            "styles": [
+                {"id": sid, "label": s.label}
+                for sid, s in app.state.styles.items()
+            ],
+            "fonts": [f.model_dump() for f in app.state.fonts.fonts],
+            "safe_zone_names": sorted(app.state.safe_zones),
             "relative": lambda p: _relative(p, root),
         }
         return templates.TemplateResponse(request, "job_detail.html", context)
@@ -433,6 +462,30 @@ def register(app: FastAPI) -> None:
         detail = _clip_detail(app, clip_id)
         detail["relative"] = lambda p: _relative(p, root)
         detail["locks"] = lock_state(app)
+        # M9g editor context: installed-only pickers (J3) + trim sentence
+        # rows + Tier-2 stale reason (M9g-J2, via the public M9e wrapper)
+        detail["styles"] = [
+            {"id": sid, "label": s.label}
+            for sid, s in app.state.styles.items()
+        ]
+        detail["fonts"] = [f.model_dump() for f in app.state.fonts.fonts]
+        detail["safe_zone_names"] = sorted(app.state.safe_zones)
+        if "plan" in detail and detail["plan"] is not None:
+            detail["sentences"] = _window_sentences(
+                app, detail["job_id"], detail["plan"], detail.get("effective_cut")
+            )
+            try:
+                with _conn(app) as conn:
+                    detail["preview_reason"] = (
+                        rerender_mod.preview_unavailable_reason(
+                            clip_id, app.state.cfg, conn
+                        )
+                    )
+            except Exception:
+                detail["preview_reason"] = None
+        else:
+            detail["sentences"] = []
+            detail["preview_reason"] = None
         return templates.TemplateResponse(
             request, "clip_detail.html", detail,
         )

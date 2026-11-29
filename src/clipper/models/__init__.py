@@ -19,6 +19,7 @@ from .m9_models import RenderHistory as RenderHistory  # noqa: F401
 from .m9_models import RenderVersion as RenderVersion  # noqa: F401
 from .m9_models import ResolvedCaption as ResolvedCaption  # noqa: F401
 from .m9_models import ResolvedLayout as ResolvedLayout  # noqa: F401
+from .m9_models import QcUndoSnapshot as QcUndoSnapshot  # noqa: F401
 from .m9_models import StylePreset as StylePreset  # noqa: F401
 
 
@@ -196,4 +197,7 @@ from .worker_artifacts import StageReport as StageReport  # noqa: E402
 # so its `TYPE_CHECKING`-only import leaves the annotation deferred until
 # this explicit rebuild (keeps `RenderVersion` fully usable for
 # validation/dumping; old entries stay valid with the field ABSENT).
+# m9-13 (M9g, 2026-12-03): `QcUndoSnapshot.clips` uses the SAME deferred
+# resolution — rebuilt here next to `RenderVersion`.
 RenderVersion.model_rebuild(_types_namespace={"ClipPlan": ClipPlan})
+QcUndoSnapshot.model_rebuild(_types_namespace={"ClipPlan": ClipPlan})
