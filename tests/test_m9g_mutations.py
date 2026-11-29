@@ -24,7 +24,9 @@ Surface under test (M9g card, "route + UI" + m9-13):
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -598,6 +600,36 @@ def test_clip_ui_has_edit_panel(env, client):
     assert r.status_code == 200
     assert "data-reset-caption" in r.text
     assert "hx-post" in r.text
+
+def test_clip_ui_data_plan_html_safe_on_apostrophes(env, client):
+    """Regression: LLM metadata (title/hook/description) routinely contains
+    apostrophes. `mutations.js` does ONE `JSON.parse` of `data-plan` to build
+    the whole editor, so the attribute MUST be HTML-quote-safe (escaped via
+    `| tojson` — raw `model_dump_json()` broke the attribute and left the
+    editor panel unbuilt)."""
+    bad = _plan(C1, 30.0, 46.0, 0.78)
+    bad.title = "Don't miss it's hook"
+    bad.hook_overlay = "It's bold & worth it"
+    qc_adapters.write_clip_plans(
+        env["data"] / "jobs" / JOB,
+        ClipPlansArtifact(
+            schema_version=1, plans=[bad, _plan(C2, 100.0, 116.0, 0.31)]
+        ),
+    )
+    html = client.get(f"/clips/{C1}").text
+    assert html.count("</section") == html.count("</section>")  # well-formed
+    m = re.search(r"data-plan='([^']*)'", html)
+    assert m is not None, "data-plan attribute broken by an unescaped quote"
+    loaded = json.loads(unescape(m.group(1)))
+    assert loaded["title"] == "Don't miss it's hook"
+    assert loaded["hook_overlay"] == "It's bold & worth it"
+    m_res = re.search(r"data-resolved='([^']*)'", html)
+    assert m_res is not None
+    assert json.loads(unescape(m_res.group(1))) is not None
+    # and the Tier-1 preview JS maps ASS BGR hex (yellow = &H00FFFF&) first-as-blue
+    js = client.get("/static/mutations.js").text
+    assert "rgb(${n & 0xff}" in js
+
 
 def test_font_asset_serving_and_traversal_refused(env, client):
     ok = client.get("/fonts/Montserrat-ExtraBold.ttf")

@@ -201,11 +201,12 @@
 
   // -------------------------------------------------------- tier-1 CSS preview
   function assToCss(color) {
-    // ASS BGR &HBBGGRR& / &HAABBGGRR& -> css rgb()
+    // ASS BGR &HBBGGRR& / &HAABBGGRR& -> css rgb().  ASS is BGR, so the
+    // FIRST hex pair is BLUE (last in CSS): &H00FFFF& = yellow, &H0000FF& = red.
     const m = /^&H([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?&$/.exec(color || "");
     if (!m) return null;
     const n = parseInt(m[1], 16);
-    return `rgb(${(n >> 16) & 0xff}, ${(n >> 8) & 0xff}, ${n & 0xff})`;
+    return `rgb(${n & 0xff}, ${(n >> 8) & 0xff}, ${(n >> 16) & 0xff})`;
   }
 
   function buildTier1(section, resolved, fonts, defaultFile) {

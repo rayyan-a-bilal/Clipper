@@ -15,11 +15,11 @@ from .m9_models import FontEntry as FontEntry  # noqa: F401
 from .m9_models import FontInventory as FontInventory  # noqa: F401
 from .m9_models import JobOverrides as JobOverrides  # noqa: F401
 from .m9_models import LayoutOverrides as LayoutOverrides  # noqa: F401
+from .m9_models import QcUndoSnapshot as QcUndoSnapshot  # noqa: F401
 from .m9_models import RenderHistory as RenderHistory  # noqa: F401
 from .m9_models import RenderVersion as RenderVersion  # noqa: F401
 from .m9_models import ResolvedCaption as ResolvedCaption  # noqa: F401
 from .m9_models import ResolvedLayout as ResolvedLayout  # noqa: F401
-from .m9_models import QcUndoSnapshot as QcUndoSnapshot  # noqa: F401
 from .m9_models import StylePreset as StylePreset  # noqa: F401
 
 

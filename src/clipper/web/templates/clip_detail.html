@@ -125,14 +125,17 @@
   {% else %}
     <p class="empty">No resolved style available (no preset, no safe-zone bundles, or resolution error above).</p>
   {% endif %}
-</section
+</section>
 
 <section id="edit"
   data-clip="{{ clip.clip_id }}"
   data-job="{{ job_id }}"
   data-clip-order="{{ clip_order | join(',') }}"
-  data-plan='{{ plan.model_dump_json() }}'
-  data-resolved='{{ provenance.caption.model_dump_json() if provenance.caption else "null" }}'
+  {# | tojson escapes ' & < > (NOT ") — so these attributes are safe in
+     SINGLE quotes: LLM metadata (title/hook/description) routinely contains
+     apostrophes, and mutations.js JSON.parses them to build the whole editor #}
+  data-plan='{{ plan.model_dump() | tojson }}'
+  data-resolved='{{ provenance.caption.model_dump() | tojson if provenance.caption else "null" }}'
   data-styles='{{ styles | tojson }}'
   data-fonts='{{ fonts | tojson }}'
   data-safe-zones='{{ safe_zone_names | tojson }}'

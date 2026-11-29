@@ -628,7 +628,8 @@ def _clip_diff(
     cap_a, lay_a = _resolved(after)
 
     def _key_diff(resolved_b, resolved_a) -> dict:
-        keys = [k for k in resolved_b.model_fields if k != "sources"]
+        # class-level model_fields (instance access is deprecated, Pydantic 2.11+)
+        keys = [k for k in type(resolved_b).model_fields if k != "sources"]
         out: dict = {}
         for key in keys:
             b, a = getattr(resolved_b, key), getattr(resolved_a, key)
