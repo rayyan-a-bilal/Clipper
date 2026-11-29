@@ -575,3 +575,42 @@ Branch: `m9f-dashboard-readonly` (from the M9e tip, which now carries M9a–M9e 
 - Scope respected: READ-ONLY — zero POST/PUT/DELETE routes, zero upload endpoints, no mutation UI, no force-select/trims/knob edits/batch/undo from the web; NO m9-6 metadata regen, NO M10, no Ollama/systemd/sudo; M0–M9e code touched ONLY to add the `web` CLI command + consume the `web/` placeholder (all M9a–M9e behaviour/tests unchanged)
 
 **Current status: M0–M8 COMPLETE + M9 DECISIONS (m9-1…m9-12) + M9a + M9b + M9c + M9d + M9e + M9f (web stack READ-ONLY: `src/clipper/web/` FastAPI/Jinja2 pages + APIs + Range media + `clipper web`) SHIPPED — 977 passed, 1 deselected (M6b GPU oracle), ruff clean. REMAINING in M9: m9-6 per-clip metadata regen (batch=1, existing managed_ollama path, mocks in tests) + the mutation pass of the web stack (approve/reject/trim/knob edits/rerender/preview endpoints on top of the existing CLI services — NOT built in M9f per card). Then M10 (posting).**
+
+---
+
+## M9g — dashboard mutations (recorded here post-commit; spec: docs/spec/m9.md §M9g)
+Commit: `c3b86c1` on `main` (2026-12-03). The M9f-deferred mutation pass:
+- `src/clipper/qc_edits.py` — service layer: set_caption_overrides / set_layout_overrides / set_style / set_manual_cut (validate-before-write, existing `effective_cut` 15–75s hard bounds), regenerate_metadata (m9-6 batch=1, deterministic fallback, job never fails), batch_preview (phase 1, zero writes) / batch_apply (phase 2, m9-13 snapshot FIRST then apply) / undo_qc (one-step, `QcUndoSnapshot`, `qc_undo.json` replace+restore+remove). Every mutation under the EXISTING `worker.worker_lock` (contended → clean `WorkerError` → route 409). No stage logic reimplemented; `clip_plans.json` entry + `clips` row always updated together.
+- `src/clipper/web/mutations.py` — POST routes only (M9f GET routes untouched): clip approve/reject/trim/caption/layout/metadata/rerender/preview + job force-select/batch-apply/batch-apply/confirm/undo + `/fonts/{file}` (Tier-1 CSS). Error→HTTP: WorkerError→409, QCEditsNotFound→404, QCEditsConflict→409, QCEditsError/QCActionsError/RerenderError→422 (concrete text verbatim). Success→200 + `HX-Redirect`; failure→4xx + `HX-Retarget: #flash`.
+- `static/mutations.js` — builds the clip editors (20 caption knobs + 3 layout knobs + style/font/platform pickers, all "empty = inherit"), batch panel, Tier-1 CSS caption preview, sentence click-select, keyboard shortcuts (j/k/a/x/r).
+- New additive model `QcUndoSnapshot` (m9_models.py + `clipper.models` rebuild); `python-multipart>=0.0.9` added (Starlette form parsing — required for `request.form()`).
+- 25 new CPU-only tests (`tests/test_m9g_mutations.py`): **suite 1002 passed** (not gpu), ruff clean AT THAT COMMIT (see review below).
+
+---
+
+## 2026-12-03 — M8→M9 pre-UI-test review + fixes (THIS SESSION)
+User request: lookover of M8→M9 code before the browser test, no UI available on our side. Findings + fixes (all CPU-only, tests green):
+- **BUG (would have broken the UI on real jobs)**: `clip_detail.html` embedded `data-plan` / `data-resolved` as `{{ plan.model_dump_json() }}` — raw JSON with `'` unescaped inside a `'`-quoted attribute. Any apostrophe in LLM metadata (title/description/hook_overlay — extremely common) breaks the attribute → `mutations.js` JSON.parse throws → **whole edit panel never renders**. FIX: `data-plan='{{ plan.model_dump() | tojson }}'` / `data-resolved='{{ provenance.caption.model_dump() | tojson if ... else "null" }}'` (Jinja `tojson` escapes `'`; `"` stays legal inside `'`-quoted attribute). New regression test `test_clip_ui_data_plan_html_safe_on_apostrophes` (round-trip `"Don't miss it's hook"` through the rendered page).
+- **MALFORMED HTML**: `clip_detail.html` had a truncated `</section` (missing `>`) — now closed; asserted well-formed in the regression test.
+- **WRONG TIER-1 CAPTION COLOR**: `mutations.js::assToCss` read ASS `&HBBGGRR&` (BGR) as RGB — any non-palindrome `primary` (e.g. red `&H0000FF&`) previewed as its mirror (blue). Byte order corrected (blue pair first).
+- **RUFF REGRESSION AT TIP**: `models/__init__.py` import of `QcUndoSnapshot` landed OUT OF I001 sort order (M9g commit reported "ruff clean" — it wasn't at HEAD). Fixed (ruff now clean at tip).
+- **PYDANTIC DEPRECATION WARNING** (Pydantic 2.11, `qc_edits._clip_diff`): instance `.model_fields` access → class-level.
+- **LIVE SANITATION PASS** (real data dir, read-only + deliberately-bad POSTs): `clipper web [--host][--port]` boots; `/`/`/jobs/{id}`/`/clips/{id}`/`/candidates/{id}` 200; media Range → 206; `%2e%2e` traversal → 404; unknown clip → 404; `undo` with no snapshot → 409 (concrete text). All M9d/M9f/M9g error-mapping (404/409/422) verified by hand + by tests.
+- **KNOWN LIMITATIONS (recorded, not fixed this session — card-gated)**: (a) the layout form is a 3-step write (set_style → merge font/platform → set_layout) each under its OWN worker-lock section — if step 3 fails validation, steps 1–2 are already persisted (partial); (b) the `clipper web` CLI is OPTIONS (`--host --port`), NOT positional (skill was stale — corrected in SKILL.md); (c) `regenerate_metadata` does NOT enter the managed-ollama fallback for an empty transcript (clip-window only — by design, M5c rule); (d) keyboard `a`/`x`/`r` are unconfirmed POSTs (documented on-page).
+- ACCEPTANCE (venv): `python -m pytest -m "not gpu" -q` → **1003 passed, 1 deselected (M6b GPU oracle), ~16s** (was 1002; +1 new regression test); `python -m ruff check .` → All checks passed.
+- Scope: review + minimal fixes above + M10 design decisions (next) — NO M10 code, NO stage logic, NO new pip deps, NO Ollama/systemd/sudo.
+
+---
+
+## 2026-12-03 — M10 design decisions RECORDED (docs/spec/m10.md; NOT BUILT)
+`docs/spec/m10.md` (NEW — authoritative planning record; a task card supersedes where it differs). Key decisions:
+- **m10-1** Export is the ONLY trigger: M10 consumes the M9d `data/exports/<job_id>/<clip_id>/` set (final.mp4 + thumbnail + metadata.json), never re-renders/re-derives; zero approved = valid empty outbox
+- **m10-2** Additive contracts: `OutboxItem` (schema_version=1) + `OutboxArtifact`; canonical JSON at `data/exports/<job_id>/<platform>.outbox.json` AND a `posts` table (migration v4) — the M8a-J5 dual-record pattern again
+- **m10-3** `PostingAdapter` protocol + `FixturePostingAdapter` (CPU double, all tests) in `adapters/posting.py`; injected like media/render/llm; platform HTTP via stdlib `urllib` (no new pip dep) — a library dep is a card-level approval
+- **m10-4** v1 target = **LOCAL STAGING** (copy to `posting.outbox_dir`, zero network, zero credentials); platform adapters (TikTok/YT) are SEPARATE cards each with their own dependency/credential approval
+- **m10-5** States `pending → uploading → posted|failed`; retry is EXPLICIT ONLY (`--retry`); idempotency = `sha256(final.mp4) + clip_id + platform` (re-run = NO-OP over unchanged export); one `worker.worker_lock` per invocation
+- **m10-6** CLI: `clipper post JOB [--platform P] [--dry-run] [--retry]` + `clipper outbox JOB [--platform P]` (status surface); `--dry-run` writes the pending artifact and makes ZERO adapter calls
+- **m10-7** NO auto-approval (approve/reject stay M9d), NO silent success (failed item = concrete error), NO scheduled posting / watch folder / systemd in v1
+- **m10-8** Dashboard: READ-ONLY outbox view (M9f discipline; no new POST endpoints in v1); mutation UI for posting = later card
+- **Build order** (each its own task card): M10a (contracts + migration v4 + FixturePostingAdapter + CPU tests) → M10b (staging adapter + CLI + idempotency + lock + `--dry-run`) → M10c (dashboard read-only view) → M10x (platform adapters, each its own card)
+- **NOT BUILT** — scope respected: docs-only, no M10 code, no new pip deps, no Ollama/systemd/sudo.
