@@ -330,3 +330,115 @@ every M0–M8 contract are unchanged (M9g adds `clipper.qc_edits` edit
 services + HTMX POST routes over them, `src/clipper/web/mutations.py`;
 CPU-only tests `tests/test_m9g_mutations.py`; judgment notes M9g-J1…J4
 in docs/spec/m9.md).
+
+## M10-0 — M10 posting contracts (decisions recorded 2026-12-02; **NOT implemented**)
+
+Authority: `docs/spec/m10.md` — m10-1 … m10-9 (recorded 2026-12-03,
+authoritative names: `OutboxItem` / `OutboxArtifact` m10-2,
+`PostResult` / `PostingAdapter` m10-3) **+ m10-10** (M10-0 record:
+persistence & override layer; the supplied draft was audited and
+stripped per the NN-1 … NN-6 resolutions in `m10.md` — this mirror is
+the resolved form). **STATUS: decisions only — no models, migration,
+adapters, CLI, or config exist on `main` yet; M10a (build card)
+implements.**
+
+New type aliases + models (additive; build-time home: new module,
+e.g. `src/clipper/models/posting_artifacts.py`, re-exported from
+`clipper.models`):
+
+```python
+PostPlatform = Literal["youtube_shorts", "manual", "tiktok", "instagram"]
+PostPrivacy  = Literal["private", "unlisted", "public"]
+PostState    = Literal["pending", "posting", "published", "failed",
+                       "blocked", "cancelled", "dry_run"]
+
+class PostPayload(BaseModel):
+    clip_id: str
+    platform: PostPlatform
+    title: str
+    description: str
+    hashtags: list[str]
+    privacy: PostPrivacy = "private"
+    category_id: str | None = None
+    media_path: str
+
+class PostRecord(BaseModel):
+    schema_version: int = 1
+    id: str
+    clip_id: str
+    platform: PostPlatform
+    state: PostState
+    payload: PostPayload
+    platform_post_id: str | None = None
+    attempts: int = 0
+    last_error: str | None = None
+    next_attempt_at: str | None = None
+    published_at: str | None = None
+    dry_run: bool = True
+    created_at: str
+    updated_at: str
+
+class PostingOverrides(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    daily_cap: int | None = None        # Field(ge=1, le=50)
+    privacy: PostPrivacy | None = None
+    title: str | None = None
+    description: str | None = None
+    hashtags: list[str] | None = None
+```
+
+Notes (m10-10):
+- `PostPlatform` = payload target NAMES only; v1 adapter path is
+  staging-only (m10-4) — no live platform adapter in v1.
+- `PostState` has NO `"scheduled"` (m10-7 stands); the m10-5
+  `OutboxItem` state vocabulary stays authoritative for the outbox
+  artifact.
+- `attempts` / `next_attempt_at` = explicit-retry bookkeeping (m10-5);
+  `platform_post_id` ≙ m10-2/m10-3 `post_url` at the persistence layer.
+- `PostRecord` is the only model in this set with `schema_version`;
+  `PostPayload` / `PostingOverrides` are nested value objects.
+- `PostResult` is **NOT redefined** — m10-3 shape (`ok`, `posted_at`,
+  `post_url`, `error`) on `post(item: OutboxItem, dest)` stands
+  unchanged; the draft's `retryable` / `dry_run` fields do not enter
+  the v1 contract (retry bookkeeping = `PostRecord` fields; dry-run =
+  `PostRecord.dry_run` + m10-6 marker).
+
+Additive field on an existing model:
+
+```
+JobOverrides.posting: PostingOverrides | None = None   # old value: absent
+```
+
+**NOT extended (explicit, per the M10-0 card):** **`ClipPlan` is
+unchanged — no `"published"` literal in `ClipPlan.status`** (tops out
+at `"exported"`); publishing state is authoritative only in the
+`posts` table (m10-1/m10-2). All M0–M9 contracts
+(`OutboxItem` / `OutboxArtifact`, `PostResult`, `RenderArtifact`,
+`RenderHistory`, `RenderVersion`, `WordsArtifact`, `SentencesArtifact`,
+`ScoresArtifact`, `SelectionArtifact`, `CandidatesArtifact`,
+`ClipLayoutArtifact`, `JobReport`, `StageReport`, `CaptionOverrides`,
+`LayoutOverrides`, `ResolvedCaption`, `ResolvedLayout`, `StylePreset`,
+`FontInventory`, `FontEntry`, `QcUndoSnapshot`) are unchanged except
+for the additive `JobOverrides.posting` field.
+
+`posts` migration v4 (additive; v1–v3 never edited; baseline = the M0
+columns on `main`'s `db.py`, verified 2026-12-02: `id, clip_id,
+platform, state, payload_json, created_at, updated_at`):
+
+```
+Added columns:  platform_post_id TEXT
+                attempts INTEGER NOT NULL DEFAULT 0
+                last_error TEXT
+                published_at TEXT
+                dry_run INTEGER NOT NULL DEFAULT 1
+                next_attempt_at TEXT
+
+Added index:    CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_clip_platform
+                ON posts(clip_id, platform);
+```
+
+Persistence mapping: `payload_json` ← `PostPayload.model_dump_json()`;
+`dry_run` INTEGER 0/1 ↔ `PostRecord.dry_run` bool; `state` ← `PostState`
+TEXT. Invariants: no credential surface in v1 (staging-only, m10-4;
+env/`.env` `CLIPPER_`-prefixed rule applies only if a live adapter is
+carded); no new pip deps (m10-9); no network in tests (m10-3).

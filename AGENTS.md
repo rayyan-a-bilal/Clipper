@@ -614,3 +614,15 @@ User request: lookover of M8→M9 code before the browser test, no UI available 
 - **m10-8** Dashboard: READ-ONLY outbox view (M9f discipline; no new POST endpoints in v1); mutation UI for posting = later card
 - **Build order** (each its own task card): M10a (contracts + migration v4 + FixturePostingAdapter + CPU tests) → M10b (staging adapter + CLI + idempotency + lock + `--dry-run`) → M10c (dashboard read-only view) → M10x (platform adapters, each its own card)
 - **NOT BUILT** — scope respected: docs-only, no M10 code, no new pip deps, no Ollama/systemd/sudo.
+
+## 2026-12-02 — M10-0 COMPLETE: decision set extended to m10-1…m10-10 (docs-only)
+
+Branch `m10-0-decisions` (from `main` tip `56bddf6`, which carries M9g ✓; main does NOT lag for this card — M9 scope per card is M9a–M9g).
+
+Supplied decision blocks were **audited before insertion** (repo-wins gate): the draft's self-numbering contradicted the canonical `docs/spec/m10.md` (m10-1…m10-9 of the 2026-12-03 record), and it clashed with recorded m10-7 (scheduling), m10-4 (v1 staging-only), and m10-2/m10-3 (contract names). Contradictions were recorded as **NN-1…NN-6** in `docs/spec/m10.md`, user rulings came back, and the entry was recorded per the rulings:
+
+- **`m10-10` — M10 persistence & override contracts (NOW RECORDED in `docs/spec/m10.md`, m10-1…m10-9 UNCHANGED):** additive `PostPlatform` / `PostPrivacy` / `PostState` literals + `PostPayload` + `PostRecord` (schema_version=1) + `PostingOverrides` (`extra="forbid"`), additive `JobOverrides.posting: PostingOverrides | None = None`; **`posts` migration v4 additive column set** fixed (M0 baseline verified on `main`'s db.py) + unique `idx_posts_clip_platform ON posts(clip_id, platform)`; persistence mapping (payload_json / dry_run 0-1 / state TEXT); `ClipPlan` explicitly NOT extended; m10-2/m10-3 names authoritative (`PostResult` NOT redefined).
+- **Stripped per NN resolutions (binding):** `"scheduled"` state, `scheduled_at`, `min_spacing_s` (m10-7 stands); `youtube_shorts` survives as payload target NAME only (staging-only v1 per m10-4 — no live adapter, no credential/urllib ruling); draft's `PostResult` extras → `PostRecord` bookkeeping (`attempts`/`next_attempt_at` = explicit-retry ONLY, not scheduling); no `credentials.py` / 0600-file / token exchange in v1 (env/`.env` `CLIPPER_` rule of m10-4 applies only when a live adapter is carded); the upload-mechanism entry (void m10-11) **NOT added** (multipart/live-yt conflicts with m10-4; only its privacy-default rule survived inside `PostPayload`).
+- **Mirrored:** `docs/spec/contracts.md` gains an "M10-0" section (models, v4 columns/index, ClipPlan-status-explicit note). `docs/spec/milestones.md` status updated.
+- ACCEPTANCE: `pytest -m "not gpu"` **1003 passed, 1 deselected**; `ruff check .` **All checks passed** (docs-only change; suite re-run as proof).
+- STOPPED here per card: NO code, NO migration, NO adapters, NO CLI/web, NO config/dep edits, NO M10 build.

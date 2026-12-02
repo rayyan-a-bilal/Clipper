@@ -525,3 +525,22 @@ Branch: `m9f-dashboard-readonly` (from the M9e tip, now on `main`). Scope per ca
 Branch: `main` tip (committed as `c3b86c1`), carries M9a–M9f. Scope: the m9-7 mutation pass the M9f card deferred — approve/reject/trim/caption/layout/style/metadata-regen/rerender/preview POST routes + batch-apply (phase-1 diff → phase-2 confirm) + m9-13 one-step undo + force-select from the job page + read-only quality gate + Tier-1 CSS caption preview + sentence click-select + keyboard nav. Detail + judgment notes **M9g-J1…J4** in `docs/spec/m9.md` §M9g. New: `src/clipper/qc_edits.py` (service layer), `src/clipper/web/mutations.py` (routes + error→HTTP mapping 404/409/422 + HX-Redirect/HX-Retarget), `static/mutations.js`, `partials/batch_diff.html`, `QcUndoSnapshot` model (additive), `python-multipart` dep (Starlette form parsing). 25 new CPU-only tests (`tests/test_m9g_mutations.py`).
 
 **Current status: M0–M8 COMPLETE + M9 DECISIONS (m9-1…m9-13) + M9a–M9g ALL SHIPPED — 1002 passed, 1 deselected (M6b GPU oracle), ruff clean (post-review; see the 2026-12-03 review entry in AGENTS.md). NEXT: M10 (posting) — DESIGN DECISIONS RECORDED 2026-12-03 in `docs/spec/m10.md` (m10-1…m9; v1 = local staging adapter, platform adapters are separate cards). NOT BUILT — needs a task card.**
+
+## M10-0 — COMPLETE (2026-12-02, branch `m10-0-decisions`, docs-only)
+
+Decision set for M10 extended to **m10-1 … m10-10** (m10-1…m10-9 of the
+2026-12-03 record UNCHANGED; the supplied draft block was audited against
+the canonical file — contradictions recorded as NN-1…NN-6 in
+`docs/spec/m10.md` and resolved by user rulings before insertion).
+**m10-10** records the additive persistence & override contract layer:
+`PostPlatform`/`PostPrivacy`/`PostState` literals, `PostPayload`,
+`PostRecord` (schema_version=1), `PostingOverrides` (`extra="forbid"`),
+additive `JobOverrides.posting`, the **`posts` migration-v4 additive
+column set + unique `idx_posts_clip_platform`**, persistence mapping,
+and explicit invariants: **`ClipPlan`/`ClipPlan.status` NOT extended**
+(publishing authoritative only in the `posts` table), m10-2/m10-3 contract
+names authoritative (`PostResult` NOT redefined), staging-only v1 (m10-4),
+no scheduling (m10-7), no credential surface in v1. `contracts.md` mirror
+added (see "M10-0" section). **NOT BUILT** — next build card: M10a
+(contracts + migration v4 + pure eligibility/scheduling per the card).
+Suite at close: 1003 passed, 1 deselected (not gpu); ruff clean.
