@@ -171,6 +171,20 @@ class RenderConfig(BaseSettings):
     hwaccel: str = "cuda"
     cpu_render: bool = False
 
+class PostingConfig(BaseSettings):
+    """M10a — posting surface (docs/spec/m10.md m10-4; M10-0 record m10-10).
+
+    v1 target = LOCAL STAGING ONLY (m10-4): zero network, zero
+    credentials — platform adapters are their own later cards (m10-4,
+    m10-9). Backward compatible: brand-new section, existing configs
+    (and env without CLIPPER_POSTING_*) load unchanged."""
+
+    model_config = SettingsConfigDict(env_prefix="CLIPPER_")
+
+    adapter: str = "staging"  # m10-4: "staging" is the only v1 adapter
+    outbox_dir: str = "data/outbox"  # m10-4 staging destination default
+
+
 class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
@@ -182,6 +196,7 @@ class Config(BaseSettings):
     faces: FacesConfig = FacesConfig()
     captions: CaptionsConfig = CaptionsConfig()
     render: RenderConfig = RenderConfig()
+    posting: PostingConfig = PostingConfig()  # M10a (m10-4) — new section
 
     @property
     def data_dir(self) -> Path:

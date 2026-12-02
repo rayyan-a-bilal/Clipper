@@ -170,6 +170,18 @@ from .analysis_artifacts import ShotsArtifact as ShotsArtifact  # noqa: E402
 from .analysis_artifacts import SilenceArtifact as SilenceArtifact  # noqa: E402
 from .analysis_artifacts import SilenceRegion as SilenceRegion  # noqa: E402
 from .candidate_artifacts import CandidatesArtifact as CandidatesArtifact  # noqa: E402
+from .posting_artifacts import PostingOverrides as PostingOverrides  # noqa: E402
+
+# M10a (docs/spec/m10.md m10-10): posting contracts — `posting_artifacts`
+# is standalone (imports nothing from this package), so no circularity;
+# kept in the re-export block for pattern parity with the other
+# `*_artifacts` modules above.
+from .posting_artifacts import PostPayload as PostPayload  # noqa: E402
+from .posting_artifacts import PostPlatform as PostPlatform  # noqa: E402
+from .posting_artifacts import PostPrivacy as PostPrivacy  # noqa: E402
+from .posting_artifacts import PostRecord as PostRecord  # noqa: E402
+from .posting_artifacts import PostResult as PostResult  # noqa: E402
+from .posting_artifacts import PostState as PostState  # noqa: E402
 from .render_artifacts import ClipAudioInfo as ClipAudioInfo  # noqa: E402
 from .render_artifacts import MezzanineInfo as MezzanineInfo  # noqa: E402
 from .render_artifacts import RenderArtifact as RenderArtifact  # noqa: E402

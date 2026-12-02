@@ -4,7 +4,7 @@ docs/spec/cards/m0-db-init-timeout.md — fresh `Database(cfg)` init used to
 cost ~10s (two 5s sqlite busy timeouts: `set_schema_version` committed from
 a SECOND connection while `init_db` held the WAL write lock, swallowed by
 `except: pass`; the schema-version row was never recorded). A fresh init
-must now be fast (< 5s) and record schema version 3 immediately.
+must now be fast (< 5s) and record the current schema version immediately.
 """
 
 import time
@@ -14,7 +14,7 @@ import pytest
 from clipper.config import Config, PathsConfig
 from clipper.db import Database
 
-EXPECT_VERSION = 3
+EXPECT_VERSION = 4  # M10a: migration v4 (M10-0 record m10-10) added posts M10 columns
 FRESH_INIT_BUDGET_S = 5.0  # bug measured 10.0s before the fix
 
 

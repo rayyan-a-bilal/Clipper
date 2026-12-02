@@ -109,3 +109,12 @@ render:
   nvenc_preset: "p5"
   hwaccel: cuda
   cpu_render: false
+
+# M10a (docs/spec/m10.md m10-4, m10-10 / M10-0 record) — posting surface.
+# v1 = LOCAL STAGING ONLY (zero network, zero credentials); the
+# platform adapters (youtube_shorts/tiktok/instagram) are later cards.
+# Backward compatible: this whole section may be deleted — defaults in
+# config.py preserve the same values.
+posting:
+  adapter: "staging"
+  outbox_dir: "data/outbox"

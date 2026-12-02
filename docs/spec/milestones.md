@@ -544,3 +544,71 @@ no scheduling (m10-7), no credential surface in v1. `contracts.md` mirror
 added (see "M10-0" section). **NOT BUILT** — next build card: M10a
 (contracts + migration v4 + pure eligibility/scheduling per the card).
 Suite at close: 1003 passed, 1 deselected (not gpu); ruff clean.
+## M10a — COMPLETE (2026-12-02, branch `m10a-posting-contracts`)
+
+Implements the M10-0 record **m10-10** + m10-1…m10-7 (all UNCHANGED; the
+NN-1…NN-6 conflict notes were resolved by user rulings before M10-0
+closed, so M10a builds to the canonical stripped record — NO drift).
+Staging-only (m10-4), CPU-only, NO new pip deps, additive M0–M9
+untouched, NO platform adapter / CLI / worker / dashboard (those are
+M10b/M10c — STOP after M10a per acceptance).
+
+- `src/clipper/models/posting_artifacts.py` (NEW): `PostPlatform`
+  (youtube_shorts/tiktok/instagram/manual — manual-only for now),
+  `PostPrivacy` (private default / unlisted / public), `PostState`
+  (pending/posting/published/failed/blocked/cancelled/dry_run — NO
+  `"scheduled"`, m10-7), `PostPayload`, `PostRecord` (schema_version=1;
+  dry_run=True default; attempts / last_error / published_at /
+  next_attempt_at = explicit-retry bookkeeping; NO credentials field),
+  `PostResult` (m10-3 authoritative shape: ok / posted_at / post_url /
+  error — NOT redefined), `PostingOverrides` (`extra="forbid"`,
+  daily_cap 1..50); re-exported from `clipper.models`
+- Additive: `JobOverrides.posting: PostingOverrides | None = None`
+  (m10-6; old jobs parse unchanged); **`ClipPlan` / `ClipPlan.status`
+  NOT modified** (test-asserted invariance — no `"published"` literal,
+  no `posting` field); `config.py` + `config.yaml`: additive `posting`
+  section (`adapter="staging"`, `outbox_dir="data/outbox"`; m10-4
+  surface — adapter is a config value, no credential keys)
+- `src/clipper/posting.py` (NEW; PURE — zero I/O by contract,
+  import-hygiene test-asserted): `is_eligible` (m10-1 trigger: clip
+  approved/exported + export final present + job not failed; clean
+  exhaustive failure reasons; NO auto-approve — m10-7), `build_payload`
+  (precedence job-override > config > plan-defaults > hard-defaults;
+  privacy `private` unless specified), `next_due` (daily cap + explicit
+  `next_attempt_at` gate + ordering earliest-due > lower attempts >
+  clip_id at a frozen ISO-8601 clock), `backoff_delay`
+  (base·2^attempts, monotonic, capped 86400 s), `classify_error`
+  (retryable: 5xx/408/425/429/timeout-like exc kinds; blocked:
+  4xx/format/validation/unknown — fail CLOSED), `can_transition`
+  (state machine over exactly the m10-10 PostState set;
+  `published`/`cancelled` terminal; no scheduled/queued path)
+- `src/clipper/db.py`: **migration v4** (additive — 6 new columns
+  `platform_post_id` / `attempts` / `last_error` / `published_at` /
+  `dry_run` / `next_attempt_at` + `UNIQUE idx_posts_clip_platform`;
+  M0 baseline columns + migrations v1–v3 never edited; NO `scheduled_at`
+  column) + additive helpers `upsert_post` (idempotent; conflict on
+  (clip_id, platform) keeps the stable `id`), `get_post`, `list_posts`,
+  `set_post_state`, `due_posts`, `count_published_since` (daily-cap
+  safety feed); `_post_to_record` best-effort-falls-back on legacy
+  NULL payloads
+- Tests (26 new, all CPU-only): `tests/test_m10a_models.py` (contract
+  shapes + `extra="forbid"` boundaries, `PostResult` shape, Config
+  posting defaults, eligibility truth table, payload precedence + privacy
+  default, `next_due` cap/gate/ordering, `backoff_delay` monotonic cap,
+  `classify_error` fail-closed, legal/illegal `can_transition`,
+  `ClipPlan` invariance, `JobOverrides.posting` additive, `posting.py`
+  import-hygiene/purity) + `tests/test_m10a_db.py` (fresh init → v4
+  column set + index + no scheduled_at + idempotent re-init, simulated
+  legacy v1/v2/v3 DBs migrate to v4 with old rows intact defaulting
+  0/1/NULL, upsert idempotency + conflict-stable identity, `due_posts`
+  backoff gate, `count_published_since` window + platform scope);
+  `tests/test_db_init.py` `EXPECT_VERSION` 3→4 (M10a)
+- ACCEPTANCE (venv): `python -m pytest -m "not gpu" -q` → **1029 passed,
+  1 deselected (M6b GPU oracle), ~17 s** (baseline 1003 at M10-0; +26);
+  `python -m ruff check .` → All checks passed
+- Scope respected as recorded: staging-only (NO platform-adapter code,
+  NO network, NO credentials, NO Ollama/systemd/sudo), NO
+  adapter/CLI/worker/dashboard, NO new pip deps, NO M0–M9 logic edits
+  (additive only; 2 NEW files + additive fields/migration/config key +
+  1 test constant). **STOP after M10a** — next card M10b (staging
+  adapter + CLI + idempotency + lock + `--dry-run`) is a separate task.

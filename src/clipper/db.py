@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from .config import Config
-from .models import JobReport
+from .models import JobReport, PostPayload, PostRecord
 
 
 class Database:
@@ -152,6 +152,34 @@ class Database:
             except Exception:
                 pass
             self._record_schema_version(cursor, 3)
+
+        # Migration v4: posts table — M10 posting records (M10-0 record
+        # m10-10, docs/spec/m10.md). Additive ONLY: the M0 baseline
+        # columns (id, clip_id, platform, state, payload_json,
+        # created_at, updated_at) are untouched; six columns + one
+        # UNIQUE index added; migrations v1–v3 are never edited.
+        if version < 4:
+            for ddl in (
+                "ALTER TABLE posts ADD COLUMN platform_post_id TEXT",
+                "ALTER TABLE posts ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE posts ADD COLUMN last_error TEXT",
+                "ALTER TABLE posts ADD COLUMN published_at TEXT",
+                "ALTER TABLE posts ADD COLUMN dry_run INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE posts ADD COLUMN next_attempt_at TEXT",
+            ):
+                try:
+                    cursor.execute(ddl)
+                except Exception:
+                    # Column already present (e.g. DB built by a newer
+                    # init) — the v4 change for this column is
+                    # effectively applied (same discipline as v2).
+                    pass
+            cursor.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_clip_platform "
+                "ON posts(clip_id, platform)"
+            )
+            # Record on THIS connection (M0 db-init fix pattern).
+            self._record_schema_version(cursor, 4)
 
     def _record_schema_version(self, cursor, version: int) -> None:
         """Record a migration on the caller's open cursor/connection.
@@ -573,3 +601,176 @@ def write_job_report(
     )
     conn.commit()
     return report_json
+
+
+# ---------------------------------------------------------------------------
+# M10a — posts-table helpers (docs/spec/m10.md m10-10; migration v4).
+# Follows the M8a additive pattern (module-level `conn` first argument).
+# ---------------------------------------------------------------------------
+
+def _post_to_record(row: dict[str, Any]) -> PostRecord:
+    """Map a `posts` row to a `PostRecord` (m10-10 mapping rules).
+
+    `payload_json` is the canonical `PostPayload.model_dump_json()`;
+    legacy M0-era rows (NULL payload) fall back to a minimal payload
+    built from the row's own clip_id/platform so `get_post` never
+    crashes on pre-v4 rows."""
+    payload_json = row.get("payload_json")
+    if payload_json:
+        payload = PostPayload.model_validate_json(payload_json)
+    else:  # M0-era row — best-effort reconstruction, no I/O
+        payload = PostPayload(
+            clip_id=row["clip_id"],
+            platform=row["platform"],
+            title="",
+            description="",
+            hashtags=[],
+            media_path="",
+        )
+    return PostRecord(
+        schema_version=1,
+        id=row["id"],
+        clip_id=row["clip_id"],
+        platform=row["platform"],
+        state=row["state"],
+        payload=payload,
+        platform_post_id=row.get("platform_post_id"),
+        attempts=row.get("attempts") or 0,
+        last_error=row.get("last_error"),
+        published_at=row.get("published_at"),
+        dry_run=bool(row.get("dry_run", 1)),
+        next_attempt_at=row.get("next_attempt_at"),
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
+def upsert_post(conn: sqlite3.Connection, record: PostRecord) -> None:
+    """Insert-or-update a `PostRecord` keyed by (clip_id, platform).
+
+    The v4 UNIQUE index `idx_posts_clip_platform` defines the identity:
+    one post per clip per platform (m10-5 idempotency surface). On
+    conflict the M10 mutable fields are replaced with the caller's
+    values, but the EXISTING row's stable `id` and `created_at` are
+    kept (m10-1: the row's handle is stable across its lifetime; the
+    identity is (clip_id, platform)); `updated_at` always reflects
+    this write. Calling twice with the same record is idempotent."""
+    now = _now_iso()
+    conn.execute(
+        """
+        INSERT INTO posts
+            (id, clip_id, platform, state, payload_json,
+             platform_post_id, attempts, last_error, published_at,
+             dry_run, next_attempt_at, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(clip_id, platform) DO UPDATE SET
+            state = excluded.state,
+            payload_json = excluded.payload_json,
+            platform_post_id = excluded.platform_post_id,
+            attempts = excluded.attempts,
+            last_error = excluded.last_error,
+            published_at = excluded.published_at,
+            dry_run = excluded.dry_run,
+            next_attempt_at = excluded.next_attempt_at,
+            updated_at = excluded.updated_at
+        """,
+        (
+            record.id,
+            record.clip_id,
+            record.platform,
+            record.state,
+            record.payload.model_dump_json(),
+            record.platform_post_id,
+            record.attempts,
+            record.last_error,
+            record.published_at,
+            1 if record.dry_run else 0,
+            record.next_attempt_at,
+            record.created_at,
+            now,
+        ),
+    )
+    conn.commit()
+
+
+def get_post(
+    conn: sqlite3.Connection, clip_id: str, platform: str
+) -> PostRecord | None:
+    """Fetch one post record by its (clip_id, platform) identity."""
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT * FROM posts WHERE clip_id = ? AND platform = ?",
+        (clip_id, platform),
+    )
+    row = cursor.fetchone()
+    return _post_to_record(dict(row)) if row else None
+
+
+def list_posts(
+    conn: sqlite3.Connection,
+    state: str | None = None,
+    clip_id: str | None = None,
+) -> list[PostRecord]:
+    """List post records, optionally filtered by `state` and/or `clip_id`."""
+    sql = "SELECT * FROM posts"
+    conds: list[str] = []
+    args: list[Any] = []
+    if state is not None:
+        conds.append("state = ?")
+        args.append(state)
+    if clip_id is not None:
+        conds.append("clip_id = ?")
+        args.append(clip_id)
+    if conds:
+        sql += " WHERE " + " AND ".join(conds)
+    sql += " ORDER BY created_at ASC, clip_id ASC"
+    cursor = conn.cursor()
+    cursor.execute(sql, args)
+    return [_post_to_record(dict(row)) for row in cursor.fetchall()]
+
+
+def set_post_state(
+    conn: sqlite3.Connection, clip_id: str, platform: str, state: str
+) -> None:
+    """Transition a post's `state` (validate with `posting.can_transition`
+    BEFORE calling — this is the persistence half, not the rule half)."""
+    conn.execute(
+        "UPDATE posts SET state = ?, updated_at = ? "
+        "WHERE clip_id = ? AND platform = ?",
+        (state, _now_iso(), clip_id, platform),
+    )
+    conn.commit()
+
+
+def due_posts(conn: sqlite3.Connection, now: str) -> list[PostRecord]:
+    """`pending` posts whose explicit-retry backoff has elapsed (m10-5).
+
+    `next_attempt_at IS NULL` = never attempted / no backoff pending;
+    otherwise due iff `next_attempt_at <= now` (ISO-8601 strings). NOT a
+    scheduler (m10-7) — order only: earliest backoff first, then
+    created order. Caller applies the daily cap / single-record pick
+    (pure `posting.next_due`)."""
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT * FROM posts "
+        "WHERE state = 'pending' AND (next_attempt_at IS NULL "
+        "OR next_attempt_at <= ?) "
+        "ORDER BY COALESCE(next_attempt_at, created_at) ASC, clip_id ASC",
+        (now,),
+    )
+    return [_post_to_record(dict(row)) for row in cursor.fetchall()]
+
+
+def count_published_since(
+    conn: sqlite3.Connection, platform: str, since: str
+) -> int:
+    """Count `published` posts on `platform` at/after `since` (ISO-8601
+    string compare) — feeds the `daily_cap` safety check (m10-10)."""
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT COUNT(*) FROM posts "
+        "WHERE state = 'published' AND platform = ? AND published_at >= ?",
+        (platform, since),
+    )
+    row = cursor.fetchone()
+    return int(row[0]) if row else 0

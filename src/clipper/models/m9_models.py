@@ -13,6 +13,11 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+# Runtime import is safe: posting_artifacts.py imports nothing from the
+# clipper package (no circle — unlike `ClipPlan`, which is TYPE_CHECKING
+# only below).
+from clipper.models.posting_artifacts import PostingOverrides
+
 if TYPE_CHECKING:
     # M9-12 (docs/spec/m9.md): only for the `RenderVersion.plan_snapshot`
     # annotation — resolved AFTER `clipper.models` defines `ClipPlan` via
@@ -228,6 +233,10 @@ class JobOverrides(BaseModel):
     style_id: str | None = None
     caption_overrides: CaptionOverrides | None = None
     layout_overrides: LayoutOverrides | None = None
+    # M10 (docs/spec/m10.md m10-10, M10-0 record): additive posting
+    # override channel (m9-9 "NOT a stage artifact" pattern). Old value:
+    # ABSENT — pre-M10 job_overrides.json parse unchanged.
+    posting: PostingOverrides | None = None
 
 
 class FontEntry(BaseModel):
