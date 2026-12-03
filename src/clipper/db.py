@@ -706,6 +706,15 @@ def get_post(
     return _post_to_record(dict(row)) if row else None
 
 
+def get_post_by_id(conn: sqlite3.Connection, post_id: str) -> PostRecord | None:
+    """Fetch one post record by its stable `id` (M10c `post-retry` /
+    `post-cancel` address it by this handle)."""
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM posts WHERE id = ?", (post_id,))
+    row = cursor.fetchone()
+    return _post_to_record(dict(row)) if row else None
+
+
 def list_posts(
     conn: sqlite3.Connection,
     state: str | None = None,
@@ -743,7 +752,8 @@ def set_post_state(
 
 
 def due_posts(conn: sqlite3.Connection, now: str) -> list[PostRecord]:
-    """`pending` posts whose explicit-retry backoff has elapsed (m10-5).
+    """`pending` posts (and `scheduled` ones — m10-11 explicit `--at`
+    due time) whose backoff/due gate has elapsed (m10-5).
 
     `next_attempt_at IS NULL` = never attempted / no backoff pending;
     otherwise due iff `next_attempt_at <= now` (ISO-8601 strings). NOT a
@@ -753,8 +763,8 @@ def due_posts(conn: sqlite3.Connection, now: str) -> list[PostRecord]:
     cursor = conn.cursor()
     cursor.execute(
         "SELECT * FROM posts "
-        "WHERE state = 'pending' AND (next_attempt_at IS NULL "
-        "OR next_attempt_at <= ?) "
+        "WHERE (state = 'pending' OR state = 'scheduled') "
+        "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) "
         "ORDER BY COALESCE(next_attempt_at, created_at) ASC, clip_id ASC",
         (now,),
     )

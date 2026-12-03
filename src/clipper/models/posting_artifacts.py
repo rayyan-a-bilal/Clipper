@@ -33,9 +33,13 @@ PostPlatform = Literal["youtube_shorts", "manual", "tiktok", "instagram"]
 
 PostPrivacy = Literal["private", "unlisted", "public"]
 
-# m10-10 / NN-1: NO "scheduled" (m10-7 stands).
+# m10-10/NN-1: originally NO "scheduled". **m10-11 (M10c card,
+# 2026-12-03 — later card supersedes, docs/spec/m10.md §m10-11):**
+# `"scheduled"` ADDED — the explicit `--at` due time set at enqueue;
+# `scheduled_at` / `min_spacing_s` field names still do not exist.
 PostState = Literal[
-    "pending", "posting", "published", "failed", "blocked", "cancelled", "dry_run"
+    "pending", "posting", "published", "failed",
+    "blocked", "cancelled", "dry_run", "scheduled",
 ]
 
 

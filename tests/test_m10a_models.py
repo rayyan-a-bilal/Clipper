@@ -114,9 +114,11 @@ def test_literal_sets_match_m10_10():
         "blocked",
         "cancelled",
         "dry_run",
+        # m10-11 (M10c card, 2026-12-03 — later card supersedes NN-1 for
+        # this value): explicit `--at` scheduling.
+        "scheduled",
     }
-    # m10-7 stands — no autonomous timeline in v1 (NN-1 resolution).
-    assert "scheduled" not in set(get_args(PostState))
+    # NN-1 wording still stands for the FIELD names: no scheduled_at / min_spacing_s
 
 
 def test_postpayload_shape_and_defaults():

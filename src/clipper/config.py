@@ -193,6 +193,12 @@ class PostingConfig(BaseSettings):
     # an explicitly constructed live adapter (youtube_shorts) or a carded
     # live path — the v1 default flow never touches them.
     timeout_s: float = 30.0  # httpx.Client timeout for live platform calls
+    # M10c (m10-11, 2026-12-03): worker retry knobs — feed
+    # `posting.backoff_delay(attempts, retry_base_s)` on retryable
+    # failures; `attempts >= max_attempts` -> `failed` (terminal until
+    # explicit `post-retry`). Additive, backward compatible.
+    max_attempts: int = Field(default=3, ge=1)
+    retry_base_s: float = Field(default=60.0, ge=0.0)
     # 0600 JSON credential fallback (the env triple ALWAYS takes
     # precedence); the default path keeps missing-credential errors
     # concrete (m10-4 rule; a non-0600 file is refused at load time).

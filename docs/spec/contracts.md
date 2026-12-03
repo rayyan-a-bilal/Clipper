@@ -331,7 +331,7 @@ services + HTMX POST routes over them, `src/clipper/web/mutations.py`;
 CPU-only tests `tests/test_m9g_mutations.py`; judgment notes M9g-J1…J4
 in docs/spec/m9.md).
 
-## M10-0 — M10 posting contracts (decisions recorded 2026-12-02; **NOT implemented**)
+## M10-0 — M10 posting contracts (decisions recorded 2026-12-02; **m10-1…m10-10 SHIPPED — M10a/M10b on `main`; M10c card (2026-12-03) adds m10-11 below**)
 
 Authority: `docs/spec/m10.md` — m10-1 … m10-9 (recorded 2026-12-03,
 authoritative names: `OutboxItem` / `OutboxArtifact` m10-2,
@@ -350,7 +350,8 @@ e.g. `src/clipper/models/posting_artifacts.py`, re-exported from
 PostPlatform = Literal["youtube_shorts", "manual", "tiktok", "instagram"]
 PostPrivacy  = Literal["private", "unlisted", "public"]
 PostState    = Literal["pending", "posting", "published", "failed",
-                       "blocked", "cancelled", "dry_run"]
+                       "blocked", "cancelled", "dry_run",
+                       "scheduled"]   # + "scheduled" per m10-11 (M10c card)
 
 class PostPayload(BaseModel):
     clip_id: str
@@ -390,9 +391,13 @@ class PostingOverrides(BaseModel):
 Notes (m10-10):
 - `PostPlatform` = payload target NAMES only; v1 adapter path is
   staging-only (m10-4) — no live platform adapter in v1.
-- `PostState` has NO `"scheduled"` (m10-7 stands); the m10-5
+- `PostState`: m10-11 (M10c card, 2026-12-03 — later card supersedes)
+  ADDED `"scheduled"` (explicit `--at` per-post due time; NN-1's
+  "NO scheduled" is superseded by that card). `scheduled_at` /
+  `min_spacing_s` field names still do not exist. The m10-5
   `OutboxItem` state vocabulary stays authoritative for the outbox
-  artifact.
+  artifact. (Old text: "`PostState` has NO `'scheduled'` (m10-7
+  stands)" — replaced.)
 - `attempts` / `next_attempt_at` = explicit-retry bookkeeping (m10-5);
   `platform_post_id` ≙ m10-2/m10-3 `post_url` at the persistence layer.
 - `PostRecord` is the only model in this set with `schema_version`;

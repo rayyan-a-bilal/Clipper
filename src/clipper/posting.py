@@ -12,10 +12,12 @@ resolutions, `docs/spec/m10.md`):
 - `is_eligible` follows m10-1 (export is the ONLY trigger) under m10-7's
   "no auto-approval / no silent success" discipline; it NEVER mutates
   `ClipPlan.status`.
-- NO `"scheduled"` state, NO `scheduled_at`, NO `min_spacing_s`
-  anywhere (NN-1: m10-7 stands — no scheduled/queued posting in v1).
-  `next_due` therefore takes no spacing argument and only honours the
-  explicit-retry bookkeeping field `next_attempt_at` (m10-5).
+- NO `scheduled_at` / `min_spacing_s` field names anywhere (NN-1
+  wording stands). **m10-11 (M10c card, 2026-12-03):** the `"scheduled"`
+  STATE is in the vocabulary (explicit `--at` due time, `docs/spec/m10.md`
+  §m10-11) — `next_due` honours it: a scheduled record is due once
+  `next_attempt_at (= at)` has passed, exactly like the explicit-retry
+  backoff gate.
 - `classify_error` feeds the m10-10 `PostState` set (`retryable` → the
   item may be re-attempted via EXPLICIT `--retry`, m10-5; `blocked` →
   terminal for this item until a human re-queues it).
@@ -65,17 +67,20 @@ BLOCKED_EXC_KINDS = frozenset(
      "not_found"}
 )
 
-# Explicit state machine (m10-10 PostState; m10-5 retry semantics: failed
-# items go back to `pending` via EXPLICIT retry only; posted/published +
-# cancelled are terminal).
+# Explicit state machine (m10-10 PostState + m10-11 scheduled/dry-run
+# edges; m10-5 retry semantics: failed items go back to `pending` via
+# EXPLICIT retry only; published + cancelled are terminal).
 TRANSITIONS: dict[PostState, frozenset[PostState]] = {
-    "pending": frozenset({"posting", "cancelled"}),
-    "posting": frozenset({"published", "failed", "blocked"}),
+    "pending": frozenset({"posting", "dry_run", "cancelled"}),
+    "posting": frozenset({"published", "failed", "blocked", "dry_run"}),
     "failed": frozenset({"pending"}),
     "blocked": frozenset({"pending"}),
     "dry_run": frozenset({"pending"}),
     "cancelled": frozenset(),   # terminal — only a HUMAN re-queues it
     "published": frozenset(),   # terminal — never re-posted (m10-5)
+    # m10-11 (M10c card): explicit `--at` scheduling — due once
+    # `next_attempt_at (= at)` has passed.
+    "scheduled": frozenset({"posting", "dry_run", "cancelled"}),
 }
 
 
@@ -160,14 +165,15 @@ def next_due(
 ) -> PostRecord | None:
     """Pick the one record to attempt now (pure scheduling-ADJACENT logic).
 
-    m10-7: this is NOT a scheduler — no autonomous timeline exists. It
-    only orders EXPLICIT work: among `pending` records whose
-    explicit-retry backoff (`next_attempt_at`, m10-5) has elapsed, pick
-    the record to attempt. Ordering: a record WITHOUT a backoff set
-    (`next_attempt_at` NULL — never attempted) is most urgent and comes
-    first; the rest sort by `next_attempt_at`, then lower `attempts`,
-    then `clip_id` (deterministic). Returns None when (a) the daily
-    safety cap is reached (`daily_cap` given and
+    m10-7: this is NOT an autonomous scheduler — no self-generated
+    timeline exists. It only orders EXPLICIT work: among `pending`
+    records and `scheduled` records (m10-11: the explicit `--at` due
+    time) whose due/backoff gate (`next_attempt_at`, m10-5) has
+    elapsed, pick the record to attempt. Ordering: a record WITHOUT a
+    backoff set (`next_attempt_at` NULL — never attempted) is most
+    urgent and comes first; the rest sort by `next_attempt_at`, then
+    lower `attempts`, then `clip_id` (deterministic). Returns None when
+    (a) the daily safety cap is reached (`daily_cap` given and
     `published_today >= daily_cap`) or (b) no record is due. `now`/
     `next_attempt_at` are ISO-8601 strings (lexicographic order =
     chronological for same-format timestamps).
@@ -177,7 +183,7 @@ def next_due(
     due = [
         r
         for r in records
-        if r.state == "pending"
+        if r.state in ("pending", "scheduled")  # m10-11: scheduled = explicit `--at`
         and (r.next_attempt_at is None or r.next_attempt_at <= now)
     ]
     if not due:

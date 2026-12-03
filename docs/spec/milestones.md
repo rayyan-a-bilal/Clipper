@@ -691,3 +691,73 @@ CPU-only tests via `httpx.MockTransport`.
   `clipper post` / `clipper outbox` CLI + idempotency/lock/`--dry-run`
   card, then M10c (dashboard read-only outbox view), then M10x
   (platform-specific adapters).
+
+---
+
+## M10c — COMPLETE (2026-12-03, branch `m10c-post-worker`)
+Branch from `main` tip `97fb166` (carries M10b). Card implements
+m10-3/m10-4/m10-7/m10-8 against shipped m10-1…m10-10; the card's own
+deltas are recorded as **m10-11** in `docs/spec/m10.md` (later-card
+supersedes) + mirrored in `docs/spec/contracts.md`. NO web surface —
+the `posts` table is the status surface; `run`/`status`/`ls`/`report`/
+`rerender`/`web` untouched.
+- `src/clipper/post_worker.py` (NEW): `enqueue` (eligibility via the
+  M10a PURE `posting.is_eligible` — ineligible → concrete error, NO
+  row; `UNIQUE(clip_id, platform)` — existing `published`/`dry_run`
+  REFUSED, never double-post (m10-5); `dry_run = not live` (dry-run is
+  the DEFAULT); `state = "scheduled"` iff `--at` (validated ISO-8601,
+  = the `next_attempt_at` due gate) else `"pending"`) · `process_due`
+  (acquires `data/run/post.lock` ONLY — exclusive non-blocking
+  `flock`, contention = clean refusal; **NEVER `worker.worker_lock`**
+  — the posting path does not even import `clipper.worker`; one post
+  in flight via pure `posting.next_due`; state → `posting` → adapter
+  `publish(payload, dry_run)`: dry-run → `dry_run` (ZERO network),
+  ok → `published` + `platform_post_id` + `published_at`, `retryable:`
+  → `attempts+1` + `next_attempt_at = now + backoff_delay`,
+  `attempts >= max_attempts` → `failed`, `blocked:` (e.g. 401) →
+  `blocked` with `next_attempt_at` NULL (no retry scheduling, m10-7);
+  unexpected adapter exceptions FAIL CLOSED to `blocked`; lock
+  released on success AND every exception) · `run_loop` (`once` or
+  poll loop, clean `KeyboardInterrupt` exit) · `retry_post`
+  (`failed`/`blocked` → `pending`, `attempts=0`; `published` refused —
+  never re-posted) · `cancel_post` (→ `cancelled`, terminal). The
+  clock is an argument everywhere (frozen ISO-8601 in tests).
+- `src/clipper/cli.py` (additive only; other commands untouched):
+  `clipper post CLIP_ID [--platform youtube_shorts] [--at ISO8601]
+  [--live]` (dry-run default; `--live` logs a LOUD warning naming the
+  clip and platform — m10-7 no-silent-success) · `clipper posts
+  [--state S] [--clip C]` · `clipper post-retry POST_ID` ·
+  `clipper post-cancel POST_ID` · `clipper post-run [--loop]
+  [--poll SECONDS]` (real M10b adapters via the
+  `clipper.cli.get_post_adapter` test hook)
+- Additive logic/DB/config: `posting.py` — `PostState` + `TRANSITIONS`
+  gain `"scheduled"` (m10-11; `pending`/`posting` also gain
+  `→ dry_run`), `next_due` honours `scheduled` (due once `at`
+  passes); `scheduled_at`/`min_spacing_s` field names still absent
+  (NN-1 stands). `db.py` + `get_post_by_id`, `due_posts` includes
+  `scheduled`. `config.py` `PostingConfig` + `max_attempts: int = 3`
+  + `retry_base_s: float = 60.0` (feed `posting.backoff_delay`).
+  `models/posting_artifacts.py` `PostState` literal + `"scheduled"`.
+- Tests (23 new, CPU-only: fake adapters, tmp DB, frozen clock):
+  `tests/test_m10c_post_worker.py` — ineligible/duplicate enqueue
+  refusals (no row / single row); dry-run ZERO live calls → `dry_run`;
+  live → `published` fields; `published` never re-processed;
+  retryable → attempts + 120s/240s backoff → exhausted `failed`;
+  blocked 401 → no reschedule; missing adapter clean error; `post.lock`
+  held → clean refusal; **`worker.lock` never acquired (spy + no lock
+  file)**; lock released on adapter exception; retry
+  failed/blocked-only (published/unknown refused); cancel lifecycle;
+  `scheduled` honoured by `next_due`; CLI (CliRunner): post default
+  dry-run + `--live` loud stderr, unknown platform, posts listing +
+  filters, retry/cancel refusals, post-run dry-run end-to-end,
+  post-run missing-adapter clean failure.
+- ACCEPTANCE (venv): `python -m pytest -m "not gpu" -q` → **1093
+  passed, 1 deselected (M6b GPU oracle)** (baseline 1070 at M10b;
+  +23); `python -m ruff check .` → All checks passed
+- Scope respected as carded: NO web routes/dashboard posting UI, NO
+  TikTok/Meta live implementations, NO resumable upload / in-app OAuth
+  / new deps / systemd / sudo / Ollama changes, NO M0–M9 edits, NO
+  `worker.lock` acquisition, `docs/spec/gpu.md` untouched.
+  **STOP after M10c** — remaining build order: M10x
+  (platform-specific adapters, each its own card); the dashboard
+  read-only outbox view (m10-8) stays a later card.

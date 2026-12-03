@@ -7,17 +7,21 @@ from pathlib import Path
 
 import typer
 
-from . import qc_actions, worker
+from . import post_worker, qc_actions, worker
 from . import rerender as rerender_mod
 from .adapters.media import get_adapter
+from .adapters.post import get_post_adapter
 from .config import Config
-from .db import Database
+from .db import Database, list_posts
 from .db import list_jobs as list_jobs_db
 from .devices import DeviceManager
 from .stages.ingest import run_ingest
 from .worker_plan import STAGE_PLAN, is_coarse_done
 
 app = typer.Typer()
+
+# M10c posting platforms (the PostPlatform literal — m10-10/m10-11).
+POST_PLATFORMS = ("youtube_shorts", "manual", "tiktok", "instagram")
 
 def get_config() -> Config:
     """Get the configuration."""
@@ -612,6 +616,214 @@ def web(
     except Exception as e:
         typer.echo(f"Error: {e}")
         raise typer.Exit(1) from e
+
+# ---------------------------------------------------------------------------
+# M10c — posting outbox worker + CLI (docs/spec/m10.md m10-3/m10-4/m10-
+# 7/m10-8 + card decision m10-11). No web surface; the `posts` table is
+# the status surface. run/status/ls/report/rerender/web are untouched.
+# ---------------------------------------------------------------------------
+
+
+@app.command()
+def post(
+    clip_id: str = typer.Argument(..., help="Clip ID to enqueue for posting"),
+    platform: str = typer.Option(
+        "youtube_shorts", "--platform",
+        help=f"Target platform ({', '.join(POST_PLATFORMS)})",
+    ),
+    at: str | None = typer.Option(
+        None, "--at",
+        help="ISO-8601 due time (schedules the post; otherwise pending)",
+    ),
+    live: bool = typer.Option(
+        False, "--live",
+        help="LIVE posting (real adapter calls). Default is DRY-RUN.",
+    ),
+):
+    """
+    Enqueue ONE clip for posting (M10c). Default is dry-run; --live is
+    explicit and warns loudly (m10-7 no-silent-success).
+    """
+    try:
+        if platform not in POST_PLATFORMS:
+            typer.echo(
+                f"error: unknown platform {platform!r} — expected one of: "
+                + ", ".join(POST_PLATFORMS)
+            )
+            raise typer.Exit(1)
+        if live:
+            typer.echo(
+                f"*** LIVE POSTING ENABLED — clip '{clip_id}' will be"
+                f" REALLY posted to platform '{platform}' (real network"
+                " calls once `post-run` processes it). Default is DRY-RUN. ***",
+                err=True,
+            )
+        config = get_config()
+        database = get_db(config)
+        conn = database.get_connection()
+        try:
+            record = post_worker.enqueue(
+                clip_id, platform, config, conn, at=at, live=live
+            )
+        finally:
+            conn.close()
+        mode = "LIVE" if live else "DRY-RUN (default — use --live for real posting)"
+        typer.echo(
+            f"queued post {record.id}: clip={record.clip_id} "
+            f"platform={record.platform} state={record.state} mode={mode}"
+        )
+        if record.next_attempt_at:
+            typer.echo(f"due at: {record.next_attempt_at}")
+        typer.echo("process due posts with: clipper post-run")
+        raise typer.Exit(0)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+
+
+@app.command()
+def posts(
+    state: str | None = typer.Option(None, "--state", help="Filter posts by state"),
+    clip_id: str | None = typer.Option(None, "--clip", help="Filter posts by clip ID"),
+):
+    """
+    List posts (the `posts` table is the posting status surface, M10c).
+    """
+    try:
+        config = get_config()
+        db = get_db(config)
+        conn = db.get_connection()
+        try:
+            records = list_posts(conn, state=state, clip_id=clip_id)
+        finally:
+            conn.close()
+        if not records:
+            note = ""
+            if state:
+                note += f" (state={state})"
+            if clip_id:
+                note += f" (clip={clip_id})"
+            typer.echo(f"No posts{note}")
+            raise typer.Exit(0)
+        typer.echo(
+            f"{'POST ID':<34} {'CLIP ID':<30} {'PLATFORM':<16} {'STATE':<10}"
+            f" {'ATTEMPTS':<9} {'NEXT ATTEMPT':<22} LAST ERROR"
+        )
+        for record in records:
+            typer.echo(
+                f"{record.id:<34} {record.clip_id:<30} {record.platform:<16} "
+                f"{record.state:<10} {record.attempts:<9} "
+                f"{(record.next_attempt_at or '-'):<22} {record.last_error or '-'}"
+            )
+        raise typer.Exit(0)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+
+
+@app.command("post-retry")
+def post_retry(
+    post_id: str = typer.Argument(..., help="Post ID to retry (failed/blocked)"),
+):
+    """
+    Explicitly retry ONE failed/blocked post (attempts reset to 0, M10c).
+    Published posts are NEVER re-posted — refused with a clear error.
+    """
+    try:
+        config = get_config()
+        db = get_db(config)
+        conn = db.get_connection()
+        try:
+            record = post_worker.retry_post(conn, post_id)
+        finally:
+            conn.close()
+        typer.echo(f"post {record.id}: {record.state} (attempts={record.attempts})")
+        raise typer.Exit(0)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+
+
+@app.command("post-cancel")
+def post_cancel(
+    post_id: str = typer.Argument(..., help="Post ID to cancel"),
+):
+    """
+    Cancel ONE not-yet-published post (M10c). Published posts are
+    refused (never re-postable, m10-5).
+    """
+    try:
+        config = get_config()
+        db = get_db(config)
+        conn = db.get_connection()
+        try:
+            record = post_worker.cancel_post(conn, post_id)
+        finally:
+            conn.close()
+        typer.echo(f"post {record.id}: {record.state}")
+        raise typer.Exit(0)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+
+
+def _post_adapters(config: Config) -> dict[str, object]:
+    """The REAL posting adapters for `clipper post-run` (M10c).
+
+    Tests monkeypatch `clipper.cli.get_post_adapter` to inject fakes
+    (same hook style as `_stage_runners`)."""
+    return {
+        platform: get_post_adapter(platform, config) for platform in POST_PLATFORMS
+    }
+
+
+@app.command("post-run")
+def post_run(
+    loop: bool = typer.Option(
+        False, "--loop", help="Keep polling for due posts"
+    ),
+    poll: float = typer.Option(
+        2.0, "--poll", help="Poll interval in seconds (with --loop)"
+    ),
+):
+    """
+    Process due posts, one in flight under data/run/post.lock (M10c
+    worker — NEVER acquires the M8 worker.lock).
+    """
+    try:
+        config = get_config()
+        db = get_db(config)
+        conn = db.get_connection()
+        try:
+            result = post_worker.run_loop(
+                config, conn, _post_adapters(config), poll, once=not loop
+            )
+        finally:
+            conn.close()
+        if result is None:
+            typer.echo("No due posts")
+            raise typer.Exit(0)
+        if result.ok:
+            typer.echo(
+                f"post ok: {result.post_url or 'dry-run validated (zero network)'}"
+            )
+            raise typer.Exit(0)
+        typer.echo(f"post attempt failed: {result.error}")
+        raise typer.Exit(1)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+
 
 if __name__ == "__main__":
     app()
