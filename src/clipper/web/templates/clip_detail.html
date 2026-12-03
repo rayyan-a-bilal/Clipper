@@ -10,6 +10,12 @@
   <span class="badge state-{{ clip.status }}">{{ clip.status }}</span>
   {% if plan.forced %}<span class="badge warn" title="{{ plan.force_reason }}">FORCED</span>{% endif %}
 </h1>
+{# M10d: the clip's posting surface (outbox entry, dry-run default). #}
+<p class="row">
+  <a class="postlink" href="/clips/{{ clip.clip_id }}/posting" title="Eligibility, payload preview, DRY-RUN/LIVE post (M10d)">
+    Posting → <span class="dim">(outbox, dry-run default)</span>
+  </a>
+</p>
 
 <section id="video">
   <h2>Latest render (v{{ history.versions[0].n if history and history.versions else "latest" }})</h2>

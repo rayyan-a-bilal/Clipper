@@ -14,13 +14,24 @@
   <header class="topbar">
     {% set locks = locks | default({}, true) %}
     <a class="brand" href="/">clipper&nbsp;QC</a>
-    <span class="readonly" title="M9g mutations POST to the existing M9d/M9e services under the worker lock; export stays CLI">
-      interactive (M9g)
+    <a class="navlink" href="/posts">posts (outbox)</a>
+    <span class="readonly" title="M9g mutations POST to the existing M9d/M9e services under the worker lock; M10d posting delegates to the M10c worker under the SEPARATE post lock; export stays CLI">
+      interactive (M9g/M10d)
     </span>
     <span class="lock">
       worker:
       {% if locks.held %}<b class="warn">held</b>{% else %}<b class="ok">free</b>{% endif %}
     </span>
+    {# M10d: the posting lane is a SEPARATE lock (post.lock) — reported
+       read-only (exact flock probe) where it is in context (/posts,
+       clip posting). #}
+    {% set postlocks = postlocks | default({}, true) %}
+    {% if postlocks %}
+    <span class="lock">
+      post:
+      {% if postlocks.held %}<b class="warn">held{% if postlocks.pid %} (pid {{ postlocks.pid }}){% endif %}</b>{% else %}<b class="ok">free</b>{% endif %}
+    </span>
+    {% endif %}
   </header>
   {# M9g-J2: error fragments retarget here (the page stays) #}
   <div id="flash"></div>

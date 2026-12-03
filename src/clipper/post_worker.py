@@ -43,6 +43,7 @@ argument — tests pass a frozen ISO-8601 string).
 from __future__ import annotations
 
 import fcntl
+import os
 import sqlite3
 import time
 from collections.abc import Iterator, Mapping
@@ -90,7 +91,13 @@ def post_lock(cfg: Config) -> Iterator[object]:
 
     Raises `PostWorkerError` when another posting worker already holds
     it — this is how "one post in flight" is enforced even across
-    processes (and keeps the contention CPU-testable, M8b pattern)."""
+    processes (and keeps the contention CPU-testable, M8b pattern).
+
+    M10d (409 with holder): the lock FILE carries the holder's PID
+    (written on acquire, best-effort) so a contender can name WHO holds
+    it — the dashboard 409 body and the CLI error both surface it; a
+    holder that predates the pid write degrades to "another posting
+    worker" (the lock semantics are unchanged)."""
     path = lock_path(cfg)
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = path.open("a+", encoding="utf-8")
@@ -98,9 +105,19 @@ def post_lock(cfg: Config) -> Iterator[object]:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as exc:
         raise PostWorkerError(
-            f"post lock held by another posting worker: {path} ({exc}); "
-            "one post in flight (M10c, m10-11)"
+            f"post lock held by {_holder_of(handle)} — another posting "
+            f"worker is running ({path}); one post in flight (M10c, "
+            "m10-11). Wait for it or cancel its post."
         ) from exc
+    # Claim the lock: record THIS process's pid so a later contender can
+    # name the holder (best-effort — the flock stays authoritative).
+    try:
+        handle.seek(0)
+        handle.truncate(0)
+        handle.write(str(os.getpid()))
+        handle.flush()
+    except OSError:
+        pass
     try:
         yield handle
     finally:
@@ -108,6 +125,23 @@ def post_lock(cfg: Config) -> Iterator[object]:
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         finally:
             handle.close()
+
+
+def _holder_of(handle) -> str:
+    """Best-effort holder description from the lock FILE (pid).
+
+    A read failure just degrades the message (\"another posting
+    worker\") — never the lock semantics."""
+    try:
+        handle.seek(0)
+        raw = handle.read(64).strip()
+    except OSError:
+        raw = ""
+    if raw.isdigit():
+        return f"holder pid {raw}"
+    if raw:
+        return f"holder {raw!r}"
+    return "another posting worker (pid unknown)"
 
 
 def _require_transition(record: PostRecord, to_state: str) -> None:

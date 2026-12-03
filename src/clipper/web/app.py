@@ -17,11 +17,13 @@ v1 access rules (documented per the M9f card):
       ssh -L 8000:127.0.0.1:8000 rbilal@rai-server  ->  http://localhost:8000
 - NO upload endpoint (m9-7): ingest stays CLI / watch folder.
 
-Mutation policy (M9f): there is NO POST/PUT/DELETE endpoint anywhere in the
-app — the dashboard never writes state.  Mutation actions stay CLI for M9f
-(``clipper approve`` / ``reject`` / ``export`` / ``force-select`` /
-``rerender`` / ``preview``); a web route receiving any write method answers
-405 (FastAPI default for GET-only routes).
+Mutation policy: mutation actions are HTMX **POST** routes that DELEGATE
+to the existing services — never re-implemented (M9g ``mutations.py``:
+QC approvals/trims/edits over the M9d/M9e services under ``worker.lock``;
+M10d ``posts.py``: posting enqueue/retry/cancel over the M10c
+``post_worker`` under the SEPARATE ``post.lock`` lane, dry-run default).
+GET routes stay read-only (a GET route receiving a write method answers
+405 — FastAPI default).
 """
 
 from __future__ import annotations
@@ -37,7 +39,7 @@ from clipper.config import Config
 from clipper.db import Database
 from clipper.models import FontInventory, StylePreset
 
-from . import mutations, routes
+from . import mutations, posts, routes
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
 
@@ -117,4 +119,8 @@ def create_app(
     # M9g: interactive mutation POST routes (delegate to the M9d/M9e/M9g
     # services; M9f GET routes above stay intact).
     mutations.register(app)
+    # M10d: posting outbox surface (GET /posts + clip posting page +
+    # enqueue/retry/cancel POSTs delegating to post_worker, dry-run
+    # default; the separate post.lock lane — never worker.lock).
+    posts.register(app)
     return app

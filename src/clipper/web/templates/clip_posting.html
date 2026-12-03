@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}clipper — posting — {{ clip_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs">
+  <a href="/">jobs</a> /
+  <a href="/jobs/{{ job_id }}#clips">{{ job_id }}</a> /
+  <a href="/clips/{{ clip_id }}">{{ clip_id }}</a> /
+  <b>posting</b>
+</nav>
+<h1>Posting — <code>{{ clip_id }}</code>
+  <span class="badge state-{{ plan.status }}">{{ plan.status }}</span>
+</h1>
+
+<section id="eligibility">
+  <h2>Eligibility (m10-1: the export is the ONLY trigger)</h2>
+  {% if eligible %}
+    <p>
+      <span class="badge ok">eligible</span>
+      clip status <code>{{ plan.status }}</code> (needs <code>approved</code>/<code>exported</code>)
+      · job state <code>{{ job_state }}</code> (must not be <code>failed</code>)
+      · export final present.
+    </p>
+  {% else %}
+    <p><span class="badge err">not eligible</span> — the Post buttons below are disabled.</p>
+    <ul>
+      {% for reason in reasons %}<li class="err">{{ reason }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+<section id="existing">
+  <h2>Existing post (identity: clip + platform, UNIQUE)</h2>
+  {% if posts %}
+    <table class="data">
+      <thead>
+        <tr><th>platform</th><th>state</th><th>mode</th><th>attempts</th>
+          <th>next attempt</th><th>last error</th><th>published</th><th>actions</th></tr>
+      </thead>
+      <tbody>
+        {% for r in posts %}
+          <tr>
+            <td>{{ r.platform }}</td>
+            <td><span class="badge state-{{ r.state }}">{{ r.state }}</span></td>
+            <td>
+              {% if r.dry_run %}<span class="badge mode-dryrun">DRY-RUN</span>
+              {% else %}<span class="badge mode-live">LIVE</span>{% endif %}
+            </td>
+            <td>{{ r.attempts }}</td>
+            <td class="dim">{{ r.next_attempt_at or "—" }}</td>
+            <td>
+              {% if r.last_error %}<span class="err pre">{{ r.last_error }}</span>
+              {% else %}<span class="dim">—</span>{% endif %}
+            </td>
+            <td>
+              {% if r.published_at %}
+                {{ r.published_at }}
+                {% if r.platform_post_id %}<div class="dim">{{ r.platform_post_id }}</div>{% endif %}
+              {% else %}<span class="dim">—</span>{% endif %}
+            </td>
+            <td class="actions">
+              {% if r.state in ("failed", "blocked") %}
+                <button type="button" hx-post="/posts/{{ r.id }}/retry" hx-swap="none">retry</button>
+              {% endif %}
+              {% if r.state in ("pending", "scheduled") %}
+                <button type="button" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none" class="danger">cancel</button>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">
+      <code>published</code>/<code>dry_run</code>/<code>cancelled</code> slots are
+      final for this (clip, platform): re-enqueue of a live state is refused by the
+      worker (never double-posted, m10-5). A <code>cancelled</code> post frees the slot
+      for a fresh enqueue below.
+    </p>
+  {% else %}
+    <p class="empty">No post yet for this clip.</p>
+  {% endif %}
+</section>
+
+<section id="payload">
+  <h2>Payload preview (what the adapter will see)</h2>
+  <dl class="meta">
+    <dt>title</dt><dd>{{ payload.title or "(untitled — the adapter will refuse an empty title)" }}</dd>
+    {% if plan.hook_overlay %}<dt>hook</dt><dd class="dim">{{ plan.hook_overlay }}</dd>{% endif %}
+    <dt>description</dt><dd>{{ payload.description or "(none)" }}</dd>
+    <dt>hashtags</dt><dd>
+      {% if payload.hashtags %}{% for h in payload.hashtags %}<span class="badge">{{ h }}</span>{% endfor %}
+      {% else %}<span class="dim">none</span>{% endif %}
+    </dd>
+    <dt>privacy</dt><dd>
+      <span class="badge {% if payload.privacy == "private" %}ok{% else %}warn{% endif %}">{{ payload.privacy }}</span>
+      <span class="dim">hard default <code>private</code> (m10-10) — a mis-configured
+      invocation can never publish publicly</span>
+    </dd>
+    <dt>media</dt><dd><code>{{ payload_media_path }}</code>
+      <span class="dim">(the M9d export final — byte-identical, copy-only; M10 never
+      re-renders)</span></dd>
+  </dl>
+  <p class="hint">
+    No credential values appear anywhere on this page — the v1 surface has none
+    (m10-10/NN-5); any error text is redacted ({{ redacted_marker }}).
+  </p>
+</section>
+
+<section id="post-action">
+  <h2>Post</h2>
+  <p class="hint">
+    Default action is <b>DRY-RUN</b> (m10-3): the adapter validates, ZERO network.
+    <b>LIVE</b> is the explicit two-step: click <code>Post LIVE</code> AND type the
+    clip id <code>{{ clip_id }}</code> into the confirmation field — anything else
+    stays dry-run; live without the confirmation is refused (422, no row).
+  </p>
+  <fieldset class="postbox" {% if not eligible %}disabled title="fix the eligibility reasons above first"{% else %}{{ "" }}{% endif %}>
+    <form id="post-form" hx-post="/clips/{{ clip_id }}/post" hx-swap="none">
+      <label>
+        platform
+        <select name="platform">
+          {% for p in platforms %}
+            <option value="{{ p }}">{{ p }}{% if p in unimplemented_now %} (v1: not implemented — fails closed){% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        live confirmation — type the clip id:
+        <input type="text" name="live_confirm" placeholder="{{ clip_id }}" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="btns">
+        <button type="submit" title="enqueue dry-run (the default) and validate NOW — zero network">
+          Post — DRY-RUN (default)
+        </button>
+        <button type="submit" name="live" value="1" class="danger"
+          title="real platform call — needs the live confirmation filled above">
+          Post LIVE (real call)
+        </button>
+      </p>
+    </form>
+  </fieldset>
+  {% if not eligible %}<p class="hint">Buttons disabled — resolve the eligibility reasons above first (approve the clip / fix the job state / run the M9d export).</p>{% endif %}
+</section>
+{% endblock %}

@@ -111,3 +111,48 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 #css-preview { margin: 0 0.8rem 0.5rem; line-height: 1.25; white-space: pre-wrap; text-shadow: 0 2px 3px rgba(0,0,0,0.85); }
 .batch-diff { border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.9rem; margin: 0.5rem 0; }
 .batch-diff h4 { margin: 0.6rem 0 0.2rem; }
+
+/* ---- M10d (posting dashboard) --------------------------------------- */
+.navlink { color: var(--dim); font-size: 0.9rem; margin-left: 0.4rem; }
+.navlink:hover { color: var(--accent); }
+.pre { white-space: pre-wrap; word-break: break-word; }
+.flash-err { color: var(--err); background: #2a1518; border: 1px solid var(--err);
+  border-left: 4px solid var(--err); padding: 0.6rem 0.9rem; border-radius: 8px; }
+.badge.state-pending, .badge.state-scheduled { color: var(--dim); }
+.badge.state-posting { color: var(--warn); border-color: var(--warn); }
+.badge.state-dry_run { color: var(--accent); border-color: var(--accent); }
+.badge.state-published { color: var(--ok); border-color: var(--ok); }
+.badge.state-failed, .badge.state-blocked { color: var(--err); border-color: var(--err); }
+.badge.state-cancelled { color: var(--dim); font-style: italic; }
+.badge.mode-dryrun { color: var(--accent); border-color: var(--accent); font-weight: 700; }
+.badge.mode-live { color: var(--warn); border-color: var(--warn); font-weight: 700; }
+fieldset.postbox {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  margin: 0.4rem 0;
+}
+fieldset.postbox[disabled] { opacity: 0.65; }
+.postbox label { display: block; margin: 0.4rem 0; color: var(--dim); }
+.postbox select { margin-right: 0.4rem; background: #1e242b; color: var(--text);
+  border: 1px solid #3a4753; border-radius: 6px; padding: 0.2rem 0.4rem; }
+.postbox input { background: #1e242b; color: var(--text); border: 1px solid #3a4753;
+  border-radius: 6px; padding: 0.2rem 0.4rem; min-width: 14rem; }
+p.btns { margin: 0.6rem 0 0.2rem; white-space: nowrap; }
+.postbox button, p.btns button {
+  background: #1e242b; border: 1px solid #3a4753; color: var(--text);
+  padding: 0.3rem 0.8rem; border-radius: 6px; cursor: pointer; margin-right: 0.4rem;
+}
+.postbox button:hover, p.btns button:hover { border-color: var(--accent); }
+button.danger, .postbox button.danger { border-color: var(--warn); color: var(--warn); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.postlink {
+  display: inline-block;
+  border: 1px solid #3a4753;
+  background: #1e242b;
+  border-radius: 6px;
+  padding: 0.35rem 0.9rem;
+  color: var(--text);
+  font-weight: 600;
+}
+.postlink:hover { border-color: var(--accent); text-decoration: none; }
