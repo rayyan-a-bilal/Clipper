@@ -110,11 +110,18 @@ render:
   hwaccel: cuda
   cpu_render: false
 
-# M10a (docs/spec/m10.md m10-4, m10-10 / M10-0 record) — posting surface.
-# v1 = LOCAL STAGING ONLY (zero network, zero credentials); the
-# platform adapters (youtube_shorts/tiktok/instagram) are later cards.
+# M10a (docs/spec/m10.md m10-4, m10-10 / M10-0 record) + M10b (adapters)
+# — posting surface.
+# v1 default path = LOCAL STAGING ONLY (zero network, zero credentials).
+# The two M10b keys below are read ONLY by an explicitly constructed
+# live adapter (youtube_shorts): `timeout_s` bounds the http client,
+# `credentials_file` is the 0600-JSON credential fallback (the env triple
+# CLIPPER_YT_CLIENT_ID / CLIPPER_YT_CLIENT_SECRET / CLIPPER_YT_REFRESH_TOKEN
+# ALWAYS takes precedence over the file; a non-0600 file is refused).
 # Backward compatible: this whole section may be deleted — defaults in
 # config.py preserve the same values.
 posting:
   adapter: "staging"
   outbox_dir: "data/outbox"
+  timeout_s: 30.0
+  credentials_file: "data/credentials/youtube.json"

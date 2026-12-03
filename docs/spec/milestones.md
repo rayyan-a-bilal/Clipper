@@ -612,3 +612,82 @@ M10b/M10c — STOP after M10a per acceptance).
   (additive only; 2 NEW files + additive fields/migration/config key +
   1 test constant). **STOP after M10a** — next card M10b (staging
   adapter + CLI + idempotency + lock + `--dry-run`) is a separate task.
+
+## M10b — COMPLETE (2026-12-03, branch `m10b-post-adapters`)
+
+Implements the m10-4 **carded live-adapter surface** (m10-3's I/O
+boundary): the platform `PostAdapter` protocol + `YouTubeShortsAdapter`
+(dry-run zero-network / live OAuth + one multipart upload) +
+`ManualPackageAdapter` (local export-package copy) + tiktok/instagram
+`NotImplementedError` surfaces + `get_post_adapter` factory + the
+m10-4 credential channel (env-triple-first, 0600-JSON-file fallback).
+m10-1…m10-10 UNCHANGED; **`PostResult` shape NOT extended** (test-
+asserted — the dry-run marker stays on `PostRecord.dry_run` per NN-4);
+NO worker/CLI/scheduling (that carding remains separate — m10-5/m10-7);
+NO new pip deps (httpx already in-tree from M5a, card-authorized);
+CPU-only tests via `httpx.MockTransport`.
+
+- `src/clipper/adapters/credentials.py` (NEW): `Credentials`
+  (dataclass; `__repr__`/`__str__` NEVER expose secret values —
+  test-asserted; identity field `client_id` visible), `CredentialError`
+  (concrete — names the exact env vars / file keys), `load_youtube`
+  (precedence: complete env triple `CLIPPER_YT_CLIENT_ID` /
+  `CLIPPER_YT_CLIENT_SECRET` / `CLIPPER_YT_REFRESH_TOKEN` FIRST, else
+  `cfg.posting.credentials_file`; a partial env triple is a
+  misconfiguration → the file channel decides; a file with mode other
+  than 0600 is REFUSED; invalid JSON / missing keys → concrete errors;
+  never returns a partial credential set)
+- `src/clipper/adapters/post.py` (NEW): `PostAdapter` protocol
+  (`publish(payload, dry_run) -> PostResult`, `name()`);
+  `YouTubeShortsAdapter` (dry_run = ZERO network — the client is not
+  even constructed; live = refresh-token exchange
+  (`client_id`/`client_secret`/`refresh_token`/`grant_type=refresh_token`)
+  then ONE `multipart/related` POST to
+  `…/upload/youtube/v3/videos?uploadType=multipart&part=snippet,status`
+  with `snippet(title, description, categoryId?)` +
+  `status(privacyStatus)` + EXACT media bytes; errors map through
+  `clipper.posting.classify_error` — the `retryable:`/`blocked:`
+  verdict prefix rides in `PostResult.error`; HTTP and transport
+  failures NEVER raise out of `publish()`; client_secret /
+  refresh_token / access_token redacted from every error string AND
+  log record — caplog-tested; `httpx.Client(timeout=cfg.posting.
+  timeout_s)`); `ManualPackageAdapter` (copies `final.mp4` + optional
+  `thumbnail.jpg`/`metadata.json` byte-identical to
+  `data/exports/<job>/manual/<clip_id>/`; dry_run writes nothing;
+  missing `final.mp4` → `blocked:` per m10-1); `TikTokAdapter` /
+  `InstagramAdapter` (raise `NotImplementedError` — carded, app-review
+  first); `get_post_adapter` factory (concrete `ValueError` on unknown
+  platform)
+- `src/clipper/adapters/__init__.py`: re-exports of the new names
+  (llm/media/render pattern)
+- `config.py`: `PostingConfig` additive `timeout_s: float = 30.0` +
+  `credentials_file: str | None = "data/credentials/youtube.json"`
+  (card defaults) + docstring updated for M10b; `config.yaml`:
+  documented
+- Tests (41 new, all CPU-only): `tests/test_m10b_credentials.py` (env
+  beats file, file channel, partial-env → file fallback, concrete
+  errors for missing / missing-key / invalid-JSON / mode-0644,
+  repr/str redaction, attribute readability for the adapter) +
+  `tests/test_m10b_post_adapters.py` (protocol + factory + concrete
+  unknown-platform error; **`PostResult` model_fields exactly
+  {schema_version, ok, posted_at, post_url, error}** — NN-4; adapter
+  module import-hygiene: no db/artifacts/jobs coupling; YouTube dry-run
+  zero-network (even credential-less), live FULL WIRE CONTRACT (form
+  fields, Bearer auth, exact multipart metadata + media bytes,
+  categoryId omitted when empty), 4xx → `blocked:` / 5xx +
+  transport-timeouts → `retryable:`, no-raise on HTTP/transport/
+  unexpected errors, full redaction across error strings + caplog,
+  missing media/title block before any client, credential-less live →
+  concrete `blocked: credentials:` naming the env triple; manual
+  byte-identical package + no-write dry-run + missing-final block;
+  tiktok/instagram `NotImplementedError`)
+- ACCEPTANCE (venv): `python -m pytest -m "not gpu" -q` → **1070
+  passed, 1 deselected (M6b GPU oracle), ~18 s** (baseline 1029 at
+  M10a; +41); `python -m ruff check .` → All checks passed
+- Scope respected as carded: NO worker/CLI/dashboard/scheduling, NO new
+  pip deps, NO M0–M9 logic edits (adapter layer + additive config
+  keys only), NO Ollama/systemd/sudo, zero live network (MockTransport
+  only). **STOP after M10b** — remaining M10 build order: the
+  `clipper post` / `clipper outbox` CLI + idempotency/lock/`--dry-run`
+  card, then M10c (dashboard read-only outbox view), then M10x
+  (platform-specific adapters).

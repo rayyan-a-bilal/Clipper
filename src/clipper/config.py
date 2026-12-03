@@ -174,15 +174,29 @@ class RenderConfig(BaseSettings):
 class PostingConfig(BaseSettings):
     """M10a — posting surface (docs/spec/m10.md m10-4; M10-0 record m10-10).
 
-    v1 target = LOCAL STAGING ONLY (m10-4): zero network, zero
-    credentials — platform adapters are their own later cards (m10-4,
-    m10-9). Backward compatible: brand-new section, existing configs
-    (and env without CLIPPER_POSTING_*) load unchanged."""
+    v1 target = LOCAL STAGING ONLY (m10-4) by default — platform adapters
+    are their own later cards (m10-4), and M10b is exactly such a carded
+    surface: `timeout_s` + `credentials_file` are additive keys read
+    ONLY by an explicitly constructed live adapter (never by the v1
+    staging path). The v1 path (default `adapter="staging"`) stays
+    zero-network / zero-credential. Backward compatible: existing configs
+    (and env without CLIPPER_POSTING_*) load unchanged; both M10b keys
+    have safe defaults (the credentials path is a canonical location,
+    not a required file — a missing file is a clean `CredentialError`)."""
 
     model_config = SettingsConfigDict(env_prefix="CLIPPER_")
 
     adapter: str = "staging"  # m10-4: "staging" is the only v1 adapter
     outbox_dir: str = "data/outbox"  # m10-4 staging destination default
+    # M10b (platform-adapter card): additive live-adapter surface. The
+    # adapter is still "staging" by default; these keys are read ONLY by
+    # an explicitly constructed live adapter (youtube_shorts) or a carded
+    # live path — the v1 default flow never touches them.
+    timeout_s: float = 30.0  # httpx.Client timeout for live platform calls
+    # 0600 JSON credential fallback (the env triple ALWAYS takes
+    # precedence); the default path keeps missing-credential errors
+    # concrete (m10-4 rule; a non-0600 file is refused at load time).
+    credentials_file: str | None = "data/credentials/youtube.json"
 
 
 class Config(BaseSettings):
