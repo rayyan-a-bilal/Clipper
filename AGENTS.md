@@ -24,18 +24,20 @@
 - Blocked after 3 attempts -> write BLOCKED.md and ask
 - Definition of done: acceptance commands pass, ruff clean, tests green
 
-## Future Milestones (M0-M10)
-M0 - Scaffold & CLI
-M1 - Input processing pipeline
-M2 - Transcription
-M3 - Scene analysis  
-M4 - Clip candidates generation
-M5 - LLM scoring
-M6 - Quality gate & selection
-M7 - Cut refinement
-M8 - Reframe rendering
-M9 - Caption generation/composition
-M10 - QC workflow + Outbox
+## Milestones (current — the block above this line was the SUPERSEDED pre-M5 plan; replaced 2026-12-04)
+M0 - Scaffold / CLI / DB (COMPLETE, incl. init-timeout fix)
+M1 - Ingest: probe, proxy, audio (COMPLETE)
+M2 - Transcription (COMPLETE)
+M3 - Scene/shot analysis (COMPLETE)
+M4 - Clip candidates generation (COMPLETE)
+M5 - LLM scoring + selection + cuts + draft ClipPlans (COMPLETE, M5a/b/c)
+M6 - GPU face analysis, tracking, layout decision, crop path (COMPLETE, M6a-g incl. face_follow + bridge_tracks)
+M7 - GPU render NVDEC/NVENC + captions + hook (COMPLETE, M7a-h incl. Dialogue: case + karaoke fixes; bench proof pending)
+M8 - Worker orchestration, one job at a time (COMPLETE, M8a/b/c — `clipper run` drives the real pipeline)
+M9 - QC dashboard (server-hosted FastAPI/Jinja2/HTMX) (COMPLETE, M9a-g)
+M10 - Posting outbox (COMPLETE M10a-d; M10x platform adapters REMAIN — own cards)
+
+Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+rerender, M10x.
 
 ## Testing Rules
 - All tests must run in CPU-only environment

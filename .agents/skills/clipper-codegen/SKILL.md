@@ -1,0 +1,77 @@
+---
+name: clipper-codegen
+description: Use when writing or extending pipeline code in /home/rbilal/clipper — new stage wiring, adapters, services, pure-logic modules, DB helpers, or CLI commands. Defines exactly WHERE code goes, the red-green test discipline, the "write only what the card requires" rules, and the clipper invariants (pure core, schema_version, zero-is-valid, lock discipline).
+---
+
+# Clipper codegen skill
+
+Load `.agents/skills/clipper-project/SKILL.md` for paths, venv ritual, milestone state, and DoD. This skill governs HOW code gets written.
+
+## Golden rules (in priority order)
+
+1. **The card is the spec.** Implement exactly the numbered steps in the task card. Not the next milestone. Not "while I'm here" improvements. Not an abstraction for a caller that doesn't exist yet.
+2. **Reuse before write.** A coarse stage runner must wrap EXACTLY ONE existing stage function (M8c precedent) — never reimplement M1–M7 logic. If a behavior exists in `qc_edits`/`post_worker`/`stages/*`, delegate.
+3. **Pure logic first, I/O behind adapters — no exceptions.** New business logic lives as a pure top-level module (`src/clipper/<name>.py`, no disk/network/GPU imports at module load). New I/O goes in `adapters/` with a CPU-only Fixture/Mock written in the SAME commit.
+4. **Contracts live only in `models/`** with `schema_version=1`, re-exported from `clipper.models`. Artifacts written canonical: `model_dump_json(indent=2)` + newline; golden fixtures stay byte-identical.
+5. **Zero is valid.** Every path must be tested for the empty case (0 candidates, 0 clips, missing overrides = empty). An empty result is SUCCESS, not an error.
+6. **No new dependencies without explicit approval.** The pyproject header comments are law (scenedetect `--no-deps`, headless-only cv2, vendored htmx).
+7. **Spec-first for shipped behavior:** constants/contracts of COMPLETE milestones change only via a dated decision entry in `docs/spec/m#.md` (old values recorded) BEFORE the code.
+8. **Surgical edits:** changed lines trace to the card only. Match existing style; no drive-by refactors; unrelated dead code/quirks get MENTIONED in the report, never deleted (rule: don't delete user work without asking).
+9. **Goal-driven steps:** before coding, write the card's steps as `step → verify: concrete check`; tick each from fresh output. Multi-step changes with weak per-step checks are how "M5b done" hides a broken M5c input.
+
+## Code placement map
+
+| Thing | Goes in |
+|---|---|
+| Data shapes | `models/` (one file per artifact family, `schema_version=1`) |
+| Disk/ffmpeg/network/LLM/face I/O | `adapters/` + `get_*` factory |
+| Orchestration of one stage | `stages/<name>.py` (typed in → artifact → typed out) |
+| Business rules (selection, cuts, overrides, posting logic, tracking, layouts, captions) | pure top-level modules |
+| Concurrency/lock ownership | `worker.py` / `post_worker.py` ONLY — one lane one lock |
+| Thin CLI + job scripts | `cli.py` / `scripts/*_job.py` |
+| Browser surface | `web/` (see `clipper-ui` skill) |
+
+## Red-green discipline (TDD, clipper flavor)
+
+```
+RED      add test in the owning tests/test_<module>.py FIRST — one behavior,
+         real code path, fixture/mock adapter, CPU-only.
+watch it fail correctly (not an import error, not a typo error)
+GREEN    minimal code to pass. The smallest function the card names —
+         no options objects, no hooks, no generics.
+watch it pass + run the FULL suite (pytest -m "not gpu" -q) + ruff BEFORE
+         considering anything done. A green file is not a green suite.
+```
+
+Test hygiene (landmines already paid for):
+- NEVER pop a parent package from `sys.modules` in a test (the M5 `clipper.adapters` incident). Pop/restore leaf modules only; monkeypatch the exact bound module object (e.g. `worker_stages.media_adapters.get_adapter`).
+- Mock the factories (`get_llm_client` / `get_adapter` / `get_scene_adapter`); never real Ollama, ffmpeg, or nvidia-smi in tests.
+- Render/caption/ASS changes need the render assay: burn a tiny real fixture through ffmpeg+libass and inspect pixels — string-assertion tests cannot see them.
+- Full suite should stay ~10–20s wall; minutes means a fixture/DB timeout regression (M0 db-init precedent) — investigate, don't wait.
+- Assumption of environment failures: read the ACTUAL exception first (M6d `cv2.Mat` vs ndarray, sqlite busy-timeout swallowed by `except: pass`).
+
+## Standard patterns to copy (read one example before writing)
+
+- **Stage:** `stages/layout.py` (adapters injected, artifact write, `StageError` naming the missing artifact + producer).
+- **Adapter with factory + mock:** `adapters/faces.py` / `adapters/llm.py` (fail loudly on wrong backend; lazy heavy imports inside functions — `adapters/scenes.py` pattern keeps package import light).
+- **Service under a lock with typed errors + 409/PID:** `qc_edits.py` (`worker_lock`) and `post_worker.py` (`post.lock`).
+- **Pure resolver with layer precedence:** `overrides.py`.
+- **Dirty-set rerender + versioned outputs:** `rerender.py`.
+- **CLI command:** `cli.py` (typer group; flags not positional for services like `web`).
+- **DB helper (additive):** `db.py` — migrations are APPEND-only; the version row is written on `init_db`'s own connection (M0 lesson).
+- **Config knob:** `config.py` field (`CLIPPER_` env / `.env`) + `config.yaml` entry + (if per-item) an override parameter threaded as a plain function argument (`forced_layout` pattern).
+
+## Error-handling style
+
+- Typed domain error per lane (`StageError`, `WorkerError`, `QCEditsError` family, `PostWorkerError`, `CutError` with reason). The message names the concrete missing piece (artifact, file, lock holder, platform) and what produces it.
+- Metadata/LLM failures: retry → deterministic fallback + warning → job continues (a slow dependency never fails the job). Hard I/O failures in required stages: raise typed, clean, no stack-trace 500-equivalents.
+- Secrets never in messages/logs; redact at the lane boundary (`posts.redact()` precedent).
+
+## Definition of done (unchanged, non-negotiable)
+
+```bash
+cd /home/rbilal/clipper && source .venv/bin/activate
+python -m pytest -m "not gpu" -q     # paste: N passed
+python -m ruff check .              # paste: All checks passed!
+```
+Plus: card steps 1:1, spec entry if behavior changed, AGENTS.md + milestones.md status line updated, committed on the card's branch, skill files fixed if any long-lived fact changed. STOP at the milestone boundary.
