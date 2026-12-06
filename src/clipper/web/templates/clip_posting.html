@@ -2,35 +2,131 @@
 {% block title %}clipper — posting — {{ clip_id }}{% endblock %}
 {% block content %}
 <nav class="crumbs">
-  <a href="/">jobs</a> /
-  <a href="/jobs/{{ job_id }}#clips">{{ job_id }}</a> /
-  <a href="/clips/{{ clip_id }}">{{ clip_id }}</a> /
+  <a href="/">jobs</a><span class="sep">/</span>
+  <a href="/jobs/{{ job_id }}#clips">{{ job_id }}</a><span class="sep">/</span>
+  <a href="/clips/{{ clip_id }}">{{ clip_id }}</a><span class="sep">/</span>
   <b>posting</b>
 </nav>
-<h1>Posting — <code>{{ clip_id }}</code>
-  <span class="badge state-{{ plan.status }}">{{ plan.status }}</span>
-</h1>
 
-<section id="eligibility">
-  <h2>Eligibility (m10-1: the export is the ONLY trigger)</h2>
-  {% if eligible %}
-    <p>
-      <span class="badge ok">eligible</span>
-      clip status <code>{{ plan.status }}</code> (needs <code>approved</code>/<code>exported</code>)
-      · job state <code>{{ job_state }}</code> (must not be <code>failed</code>)
-      · export final present.
-    </p>
-  {% else %}
-    <p><span class="badge err">not eligible</span> — the Post buttons below are disabled.</p>
-    <ul>
-      {% for reason in reasons %}<li class="err">{{ reason }}</li>{% endfor %}
-    </ul>
-  {% endif %}
+<section class="pagehead">
+  <div class="klabel">Publish</div>
+  <h1>
+    <span class="mono" style="font-weight:400; font-size:0.82em; letter-spacing:0">{{ clip_id }}</span>
+    <span class="badge state-{{ plan.status }}" style="margin-left:14px; vertical-align:middle">{{ plan.status }}</span>
+    <span class="badge" style="margin-left:8px; vertical-align:middle">{{ platforms | first if platforms else "youtube_shorts" }}</span>
+  </h1>
+  <p class="page-meta">
+    The payload IS the approved plan (m10-1: the M9d export final is the only
+    media source — never re-rendered by the posting lane). Default action is
+    <b style="color:var(--text); font-weight:600">DRY-RUN</b> — validated, ZERO network.
+    <span class="hint">No credential values appear anywhere on this page;
+    error text is redacted ({{ redacted_marker }}).</span>
+  </p>
 </section>
 
+<div class="postlayout">
+  <aside>
+    <div class="postframe noimg" style="background:
+      radial-gradient(120% 70% at 50% 0%, #1b1e25 0%, #0a0b0e 62%), #050608;">
+      <span class="pf-watermark">frame preview</span>
+      <span class="pfc">
+        <span class="pf-title">{{ payload.title or plan.title or "(untitled)" }}</span>
+        {% if plan.hook_overlay %}<span class="pf-desc" style="font-weight:600; color:#fff">{{ plan.hook_overlay }}</span>{% endif %}
+        {% if payload.description %}<span class="pf-desc">{{ payload.description }}</span>{% endif %}
+        {% if payload.hashtags %}<span class="pf-tags">{{ payload.hashtags | join(" ") }}</span>{% endif %}
+      </span>
+    </div>
+    <p class="hint">Aspect 9:14 — the published export's frame, not the source.</p>
+
+    <h3 style="display:block">Payload preview (what the adapter will see)</h3>
+    <dl class="meta">
+      <dt>title</dt><dd>{{ payload.title or "(untitled — the adapter will refuse an empty title)" }}</dd>
+      {% if plan.hook_overlay %}<dt>hook</dt><dd class="dim">{{ plan.hook_overlay }}</dd>{% endif %}
+      <dt>description</dt><dd>{{ payload.description or "(none)" }}</dd>
+      <dt>hashtags</dt><dd>
+        {% if payload.hashtags %}{% for h in payload.hashtags %}<span class="badge">{{ h }}</span> {% endfor %}
+        {% else %}<span class="dim">none</span>{% endif %}
+      </dd>
+      <dt>privacy</dt><dd>
+        <span class="badge {% if payload.privacy == "private" %}ok{% else %}warn{% endif %}">{{ payload.privacy }}</span>
+        <span class="hint" style="display:block; margin-top:7px">hard default
+        <code>private</code> (m10-10) — a mis-configured invocation can never
+        publish publicly</span>
+      </dd>
+      <dt>media</dt><dd><code>{{ payload_media_path }}</code>
+        <span class="hint" style="display:block; margin-top:7px">the M9d export final —
+        byte-identical, copy-only; M10 never re-renders</span></dd>
+    </dl>
+  </aside>
+
+  <div>
+    <section id="eligibility">
+      <h2>Eligibility (m10-1: the export is the ONLY trigger) <span class="secafter"></span></h2>
+      {% if eligible %}
+        <p>
+          <span class="badge ok">eligible</span>
+          <span class="hint" style="display:block; margin-top:10px">
+            clip status <code>{{ plan.status }}</code> (needs <code>approved</code>/<code>exported</code>)
+            · job state <code>{{ job_state }}</code> (must not be <code>failed</code>)
+            · export final present.
+          </span>
+        </p>
+      {% else %}
+        <p class="panel" style="border-left:3px solid rgba(225,123,112,.5)">
+          <span class="badge err">not eligible</span>
+          <span class="hint"> — the Post buttons below are disabled.</span>
+          <ul class="reasons" style="margin-bottom:0">
+            {% for reason in reasons %}<li><span class="rk">✕</span>{{ reason }}</li>{% endfor %}
+          </ul>
+        </p>
+      {% endif %}
+    </section>
+
+    <section id="post-action" style="margin-bottom:44px">
+      <h2>Post <span class="secafter"></span></h2>
+      <p class="hint" style="max-width:76ch; margin:0 0 14px">
+        <b style="color:var(--text); font-weight:600">DRY-RUN</b> (m10-3): the adapter
+        validates, ZERO network — that is the default on the left. <b style="color:var(--warn); font-weight:600">LIVE</b>
+        is the explicit two-step: click <code>Post LIVE</code> AND type the clip id
+        <span class="mono">{{ clip_id }}</span> into the confirmation field — anything else stays
+        dry-run; live without the confirmation is refused (422, no row). At most ONE
+        API call per click; a retry is a separate explicit action in the
+        <a href="/posts">outbox</a>.
+      </p>
+      <fieldset class="postbox" {% if not eligible %}disabled title="fix the eligibility reasons above first"{% endif %}>
+        <form id="post-form" hx-post="/clips/{{ clip_id }}/post" hx-swap="none">
+          <label>
+            platform
+            <select name="platform">
+              {% for p in platforms %}
+                <option value="{{ p }}">{{ p }}{% if p in unimplemented_now %} (v1: not implemented — fails closed){% endif %}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            live confirmation — type the clip id:
+            <input type="text" name="live_confirm" placeholder="{{ clip_id }}" autocomplete="off" spellcheck="false" style="flex:1">
+          </label>
+          <p class="btns" style="display:flex; gap:10px; flex-wrap:wrap; margin:16px 0 0">
+            <button type="submit" class="primary" title="enqueue dry-run (the default) and validate NOW — zero network">
+              Post — DRY-RUN (default)
+            </button>
+            <button type="submit" name="live" value="1" class="danger"
+              title="real platform call — needs the live confirmation filled above">
+              Post LIVE (real call)
+            </button>
+          </p>
+        </form>
+      </fieldset>
+      {% if not eligible %}<p class="hint">Buttons disabled — resolve the eligibility reasons above first (approve the clip / fix the job state / run the M9d export).</p>{% endif %}
+    </section>
+  </div>
+</div>
+
 <section id="existing">
-  <h2>Existing post (identity: clip + platform, UNIQUE)</h2>
+  <h2>Existing post (identity: clip + platform, UNIQUE) <span class="secafter"></span></h2>
   {% if posts %}
+    <div class="tablewrap">
     <table class="data">
       <thead>
         <tr><th>platform</th><th>state</th><th>mode</th><th>attempts</th>
@@ -45,99 +141,39 @@
               {% if r.dry_run %}<span class="badge mode-dryrun">DRY-RUN</span>
               {% else %}<span class="badge mode-live">LIVE</span>{% endif %}
             </td>
-            <td>{{ r.attempts }}</td>
-            <td class="dim">{{ r.next_attempt_at or "—" }}</td>
+            <td class="tnum" style="text-align:right">{{ r.attempts }}</td>
+            <td class="dim mono" style="white-space:nowrap; font-size:12px">{{ r.next_attempt_at or "—" }}</td>
             <td>
-              {% if r.last_error %}<span class="err pre">{{ r.last_error }}</span>
+              {% if r.last_error %}<span class="err pre" style="font-size:12.5px">{{ r.last_error }}</span>
               {% else %}<span class="dim">—</span>{% endif %}
             </td>
-            <td>
+            <td style="white-space:nowrap">
               {% if r.published_at %}
-                {{ r.published_at }}
-                {% if r.platform_post_id %}<div class="dim">{{ r.platform_post_id }}</div>{% endif %}
+                <span class="dim mono" style="font-size:12px">{{ r.published_at }}</span>
+                {% if r.platform_post_id %}<div class="hint mono" style="word-break:break-all">{{ r.platform_post_id }}</div>{% endif %}
               {% else %}<span class="dim">—</span>{% endif %}
             </td>
             <td class="actions">
               {% if r.state in ("failed", "blocked") %}
-                <button type="button" hx-post="/posts/{{ r.id }}/retry" hx-swap="none">retry</button>
+                <button type="button" class="compact" hx-post="/posts/{{ r.id }}/retry" hx-swap="none">retry</button>
               {% endif %}
               {% if r.state in ("pending", "scheduled") %}
-                <button type="button" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none" class="danger">cancel</button>
+                <button type="button" class="danger compact" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none">cancel</button>
               {% endif %}
             </td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
-    <p class="hint">
+    </div>
+    <p class="hint" style="max-width:100ch">
       <code>published</code>/<code>dry_run</code>/<code>cancelled</code> slots are
       final for this (clip, platform): re-enqueue of a live state is refused by the
       worker (never double-posted, m10-5). A <code>cancelled</code> post frees the slot
-      for a fresh enqueue below.
+      for a fresh enqueue above.
     </p>
   {% else %}
     <p class="empty">No post yet for this clip.</p>
   {% endif %}
-</section>
-
-<section id="payload">
-  <h2>Payload preview (what the adapter will see)</h2>
-  <dl class="meta">
-    <dt>title</dt><dd>{{ payload.title or "(untitled — the adapter will refuse an empty title)" }}</dd>
-    {% if plan.hook_overlay %}<dt>hook</dt><dd class="dim">{{ plan.hook_overlay }}</dd>{% endif %}
-    <dt>description</dt><dd>{{ payload.description or "(none)" }}</dd>
-    <dt>hashtags</dt><dd>
-      {% if payload.hashtags %}{% for h in payload.hashtags %}<span class="badge">{{ h }}</span>{% endfor %}
-      {% else %}<span class="dim">none</span>{% endif %}
-    </dd>
-    <dt>privacy</dt><dd>
-      <span class="badge {% if payload.privacy == "private" %}ok{% else %}warn{% endif %}">{{ payload.privacy }}</span>
-      <span class="dim">hard default <code>private</code> (m10-10) — a mis-configured
-      invocation can never publish publicly</span>
-    </dd>
-    <dt>media</dt><dd><code>{{ payload_media_path }}</code>
-      <span class="dim">(the M9d export final — byte-identical, copy-only; M10 never
-      re-renders)</span></dd>
-  </dl>
-  <p class="hint">
-    No credential values appear anywhere on this page — the v1 surface has none
-    (m10-10/NN-5); any error text is redacted ({{ redacted_marker }}).
-  </p>
-</section>
-
-<section id="post-action">
-  <h2>Post</h2>
-  <p class="hint">
-    Default action is <b>DRY-RUN</b> (m10-3): the adapter validates, ZERO network.
-    <b>LIVE</b> is the explicit two-step: click <code>Post LIVE</code> AND type the
-    clip id <code>{{ clip_id }}</code> into the confirmation field — anything else
-    stays dry-run; live without the confirmation is refused (422, no row).
-  </p>
-  <fieldset class="postbox" {% if not eligible %}disabled title="fix the eligibility reasons above first"{% else %}{{ "" }}{% endif %}>
-    <form id="post-form" hx-post="/clips/{{ clip_id }}/post" hx-swap="none">
-      <label>
-        platform
-        <select name="platform">
-          {% for p in platforms %}
-            <option value="{{ p }}">{{ p }}{% if p in unimplemented_now %} (v1: not implemented — fails closed){% endif %}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>
-        live confirmation — type the clip id:
-        <input type="text" name="live_confirm" placeholder="{{ clip_id }}" autocomplete="off" spellcheck="false">
-      </label>
-      <p class="btns">
-        <button type="submit" title="enqueue dry-run (the default) and validate NOW — zero network">
-          Post — DRY-RUN (default)
-        </button>
-        <button type="submit" name="live" value="1" class="danger"
-          title="real platform call — needs the live confirmation filled above">
-          Post LIVE (real call)
-        </button>
-      </p>
-    </form>
-  </fieldset>
-  {% if not eligible %}<p class="hint">Buttons disabled — resolve the eligibility reasons above first (approve the clip / fix the job state / run the M9d export).</p>{% endif %}
 </section>
 {% endblock %}

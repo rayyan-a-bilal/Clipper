@@ -1,182 +1,225 @@
 {% extends "base.html" %}
 {% block title %}clipper QC — {{ job.job_id }}{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="/">jobs</a> / <b>{{ job.job_id }}</b></nav>
-<h1>{{ job.job_id }}
-  <span class="badge state-{{ job.state }}">{{ job.state }}</span>
-</h1>
-<dl class="meta">
-  <dt>source</dt><dd class="dim">{{ job.source_path or "-" }}</dd>
-  <dt>niche / client</dt><dd>{{ job.niche or "-" }} / {{ job.client or "-" }}</dd>
-  <dt>created</dt><dd class="dim">{{ job.created_at }}</dd>
-</dl>
+<nav class="crumbs">
+  <a href="/">jobs</a><span class="sep">/</span>
+  <b class="mono">{{ job.job_id }}</b>
+</nav>
 
-{% if locks.held %}<p class="warn">Worker lock HELD — the mutation CLI (approve/reject/export/rerender/force-select) would refuse until it is free.</p>{% endif %}
-
-<section id="report">
-  <h2>Pipeline report</h2>
-  {% if report %}
-    <dl class="meta">
-      <dt>state</dt><dd><span class="badge state-{{ report.state }}">{{ report.state }}</span></dd>
-      <dt>clips</dt><dd>{{ report.clip_count }}</dd>
-      <dt>started / finished</dt><dd class="dim">{{ report.started_at or "-" }} / {{ report.finished_at or "-" }}</dd>
-      <dt>error</dt><dd>{% if report.error %}<span class="err">{{ report.error }}</span>{% else %}<span class="ok">none</span>{% endif %}</dd>
-    </dl>
-    {% set failed = report.stages | selectattr("error") | list %}
-    {% if failed %}
-    <ul class="errlist">
-      {% for s in failed %}<li>{{ s.name }}: {{ s.error }}</li>{% endfor %}
-    </ul>
+<section class="pagehead" id="report">
+  <div class="klabel">Job</div>
+  <h1>
+    <span class="mono" style="font-weight:400; font-size:0.82em; letter-spacing:0">{{ job.job_id }}</span>
+    <span class="badge state-{{ job.state }}" style="margin-left:14px; vertical-align:middle">{{ job.state }}</span>
+  </h1>
+  <p class="page-meta">
+    <span class="mono">{{ job.source_path or "no source" }}</span>
+    &nbsp;·&nbsp; {{ job.niche or "general" }} / {{ job.client or "no client" }}
+    &nbsp;·&nbsp; created <span class="mono">{{ job.created_at }}</span>
+    {% if report %}
+      &nbsp;·&nbsp;
+      {% if report.error %}<span class="err">{{ report.error }}</span>
+      {% else %}<span class="ok">no errors</span>{% endif %}
+      {%- set failed = report.stages | selectattr("error") | list -%}
+      {% if failed %}
+        &nbsp;·&nbsp;
+        <span class="err">
+          {% for s in failed %}{{ s.name }}: {{ s.error }}{% if not loop.last %}; &nbsp;{% endif %}{% endfor %}
+        </span>
+      {% endif %}
+    {% else %}
+      &nbsp;·&nbsp; <span class="hint">report.json pending (pipeline still running)</span>
     {% endif %}
-  {% else %}
-    <p class="empty">pending (report.json not written yet)</p>
-  {% endif %}
+  </p>
 </section>
 
+{% if locks.held %}
+  <p class="empty" style="margin-bottom:36px; border-left:3px solid var(--warn); border-color:var(--warn); color:var(--warn)">
+    Worker lock HELD — mutations (approve / reject / edit / rerender) will answer
+    409 until the pipeline stage holding it finishes.
+  </p>
+{% endif %}
+
 <section id="stages">
-  <h2>Stage status (m9-2 coarse / m9-3 fine)</h2>
-  <table class="data">
-    <thead><tr><th>Coarse stage</th><th>Status</th><th>Fine-grained DB stages</th></tr></thead>
-    <tbody>
+  <h2>Pipeline <span class="secafter"></span>
+    <span style="margin-left:auto; font:inherit; color:var(--dim); text-transform:none; letter-spacing:0">
+      coarse (m9-2) + fine grain (m9-3) · left → right = run order
+    </span>
+  </h2>
+  <div class="stepper">
     {% for stage in stages %}
-      <tr>
-        <td>{{ stage.name }}</td>
-        <td>{% if stage.done %}<span class="badge ok">done</span>{% else %}<span class="badge state-PENDING">in-flight</span>{% endif %}</td>
-        <td>
+      <div class="step {% if stage.done %}done{% else %}inflight{% endif %}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }} · {% endfor %}">
+        <div class="stepn">{% if stage.done %}✓{% else %}◌{% endif %}&nbsp;&nbsp;{{ "%02d"|format(loop.index) }}</div>
+        <div class="stepnm">{{ stage.name }}</div>
+        <div class="stepst">
+          <span class="dot {% if stage.done %}ok{% else %}warn pulse{% endif %}"></span>
+          {{ "done" if stage.done else "in-flight" }}
+        </div>
+        <div class="fines">
           {% for f in stage.fines %}
-            <span class="stagecell">{{ f.name }}: <span class="badge state-{{ f.state }}">{{ f.state }}</span></span>
+            <span class="fchip" title="{{ f.name }} — {{ f.state }}">
+              <span class="dot {% if f.state in ("done", "completed") %}ok{% elif "pending" in f.state.lower() %}{% else %}warn{% endif %}"></span>
+              {{ f.name }}
+            </span>
           {% endfor %}
-        </td>
-      </tr>
+        </div>
+      </div>
     {% endfor %}
-    </tbody>
-  </table>
+  </div>
 </section>
 
 <section id="clips" data-clip-order="{{ clips | map(attribute='plan.clip_id') | join(',') }}">
-  <h2>Clips ({{ clips | length }})</h2>
+  <h2>Clips — {{ clips | length }} <span class="secafter"></span>
+    <span style="margin-left:auto; font:500 12px var(--font); text-transform:none; letter-spacing:-0.01em; color:var(--dim)">use the batch checkboxes for multi-clip apply</span>
+  </h2>
   {% if not clips %}
-    <p class="empty">No clips selected yet (zero-clip state is valid — see the candidate registry below for why).</p>
+    <p class="empty">No clips selected yet — a zero-clip job is a valid success
+    (the candidate registry below shows why nothing cleared the gate).</p>
   {% else %}
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Clip</th><th>Status</th><th>Cut</th><th>Effective cut</th>
-        <th>Version</th><th>Rendered</th><th>Metadata</th>
-        <th>Batch</th><th>Actions (M9g)</th>
-      </tr>
-    </thead>
-    <tbody>
+  <div class="clipgrid">
     {% for c in clips %}
-      <tr data-clip="{{ c.plan.clip_id }}">
-        <td><a href="/clips/{{ c.plan.clip_id }}">{{ c.plan.clip_id }}</a>{% if c.forced %} <span class="badge warn" title="{{ c.force_reason }}">FORCED</span>{% endif %}</td>
-        <td><span class="badge state-{{ c.status }}">{{ c.status }}</span></td>
-        <td>
-          {{ c.plan.start | round }}s – {{ c.plan.end | round }}s
-          {% if c.plan.manual_start is not none and c.plan.manual_end is not none %}
-            <span class="warn">manual {{ c.plan.manual_start | round }}–{{ c.plan.manual_end | round }}s</span>
-          {% endif %}
-        </td>
-        <td>
-          {% if c.effective_cut %}
-            {{ c.effective_cut[0] | round }}s – {{ c.effective_cut[1] | round }}s
-            {% set d = c.effective_cut[1] - c.effective_cut[0] %}
-            ({{ d | round }}s)
-          {% else %}
-            <span class="err">{{ c.effective_error }}</span>
-          {% endif %}
-        </td>
-        <td>{{ c.version_count }}{% if c.latest_version %} (v{{ c.latest_version }}){% endif %}</td>
-        <td>{% if c.rendered %}<span class="ok">yes</span>{% else %}<span class="dim">no</span>{% endif %}</td>
-        <td class="dim">{{ c.plan.title or "" }}{% if c.plan.hashtags %} · {{ c.plan.hashtags | length }} tags{% endif %}</td>
-        <td><label title="select for batch-apply"><input type="checkbox" name="clip_ids" value="{{ c.plan.clip_id }}" class="batch-sel"></label></td>
-        <td class="actions">
-          <button type="button" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
-          <button type="button" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
-          <button type="button" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none" title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
-        </td>
-      </tr>
+      <article class="clipcard card" data-clip="{{ c.plan.clip_id }}">
+        <a class="thumb" href="/clips/{{ c.plan.clip_id }}" aria-label="open clip {{ c.plan.clip_id }}">
+          <img src="/media/jobs/{{ job.job_id }}/clips/{{ c.plan.clip_id }}/thumbnail.jpg"
+               alt="" loading="lazy"
+               onerror="this.closest('.thumb').classList.add('noimg'); this.remove();">
+          <span class="chip-over">
+            {% if c.rendered %}<span class="badge ok">rendered · v{{ c.latest_version or "?" }}</span>
+            {% else %}<span class="badge">not rendered</span>{% endif %}
+          </span>
+        </a>
+        <div class="clipbody">
+          <div class="cline">
+            <a class="clipid" href="/clips/{{ c.plan.clip_id }}">{{ c.plan.clip_id }}</a>
+            <span>
+              {% if c.forced %}<span class="badge warn" title="{{ c.force_reason }}">FORCED</span>{% endif %}
+              <span class="badge state-{{ c.status }}">{{ c.status }}</span>
+            </span>
+          </div>
+          <div class="cliptitle">{{ c.plan.title or "(untitled)" }}</div>
+          <div class="clipmeta">
+            <span class="minifield">
+              <span class="klabel">cut</span>
+              <span class="val">
+                {{ c.plan.start | round }}s – {{ c.plan.end | round }}s
+                {% if c.plan.manual_start is not none and c.plan.manual_end is not none %}
+                  <span class="warn">· manual {{ c.plan.manual_start | round }}–{{ c.plan.manual_end | round }}s</span>
+                {% endif %}
+              </span>
+            </span>
+            <span class="minifield">
+              <span class="klabel">effective</span>
+              <span class="val">
+                {% if c.effective_cut %}
+                  {{ c.effective_cut[1] - c.effective_cut[0] | round }}s
+                {% else %}<span class="err">{{ c.effective_error }}</span>{% endif %}
+              </span>
+            </span>
+            <span class="minifield">
+              <span class="klabel">score</span>
+              <span class="val">{{ c.plan.weighted_score if c.plan.weighted_score is not none else "—" }}</span>
+            </span>
+          </div>
+          <div class="acts">
+            <button type="button" class="primary compact" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
+            <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
+            <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none"
+              title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
+            <label class="batchsel" style="margin-left:auto" title="select for batch-apply below">
+              <input type="checkbox" name="clip_ids" value="{{ c.plan.clip_id }}" class="batch-sel">
+              <span>batch</span>
+            </label>
+          </div>
+        </div>
+      </article>
     {% endfor %}
-    </tbody>
-  </table>
+  </div>
   {% endif %}
 </section>
 
-<section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}' {% if not clips %}class="empty"{% endif %}>
-  <h2>Batch-apply (style + knobs &rarr; selected clips)</h2>
-  <p class="dim">
-    Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change,
-    no snapshot); the explicit confirm (phase&nbsp;2) applies it and keeps ONE
-    undo step (m9-13).
+<section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}'>
+  <h2>Batch-apply — style + knobs → selected clips <span class="secafter"></span></h2>
+  <p class="hint" style="max-width:78ch; margin:0 0 16px">
+    Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change, no
+    snapshot). The explicit confirm (phase&nbsp;2) applies it and keeps ONE undo step
+    (m9-13). Select clips with the <i>batch</i> checkboxes above.
   </p>
   <form id="batch-form"
         {% if clips %}hx-post="/jobs/{{ job.job_id }}/batch-apply" hx-target="#batch-diff" hx-swap="innerHTML" hx-include=".batch-sel"{% endif %}>
     <div id="batch-fields" class="batch-fields"></div>
-    <div class="row">
-      <button type="submit" {% if not clips %}disabled{% endif %}>Preview diff</button>
-      <span class="dim" id="batch-hint"></span>
-    </div>
+    <p class="row">
+      <button type="submit" class="primary" {% if not clips %}disabled{% endif %}>Preview diff</button>
+      <span class="hint" id="batch-hint"></span>
+    </p>
   </form>
   <div id="batch-diff"></div>
   <p class="row">
     <button type="button" {% if not clips %}disabled{% endif %}
             hx-post="/jobs/{{ job.job_id }}/undo" hx-swap="none">Undo last batch-apply (one step)</button>
-    <span class="dim" id="batch-pending"></span>
+    <span class="hint" id="batch-pending"></span>
   </p>
 </section>
 
 <section id="gate">
-  <h2>Quality-gate thresholds (M5c) — READ-ONLY</h2>
-  <p class="dim">The gate is fixed by <code>cfg.clips.gate</code> (M5 spec) — M9g renders it for audit only; there is no input element for it and no re-scoring control (card rule).</p>
-  <dl class="meta">
-    <dt>weighted &ge;</dt><dd>{{ gate.weighted }}</dd>
-    <dt>hook &ge;</dt><dd>{{ gate.hook }}</dd>
-    <dt>self_contained &ge;</dt><dd>{{ gate.self_contained }}</dd>
-  </dl>
+  <h2>Quality-gate thresholds (M5c) — read-only <span class="secafter"></span></h2>
+  <div class="panel" style="padding:6px 0">
+    <dl class="meta" style="grid-template-columns:repeat(3, max-content); gap:18px 34px; justify-content:flex-start">
+      <div><dt>weighted ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.weighted }}</dd></div>
+      <div><dt>hook ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.hook }}</dd></div>
+      <div><dt>self-contained ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.self_contained }}</dd></div>
+    </dl>
+    <p class="hint" style="margin:10px 0 4px">The gate is fixed by <code>cfg.clips.gate</code> (M5 spec) —
+    rendered for audit only: there is no input element for it and no re-scoring control.</p>
+  </div>
 </section>
 
 <section id="candidates">
-  <h2>Candidate registry (m9-4) — <a href="/candidates/{{ job.job_id }}">full page</a></h2>
+  <h2>Candidate registry (m9-4) — why each window was / wasn't picked <span class="secafter"></span>
+    <a style="margin-left:auto" href="/candidates/{{ job.job_id }}">full page →</a>
+  </h2>
   {% if not registry.available %}
     <p class="empty">{{ registry.note }}</p>
   {% else %}
+  <div class="tablewrap">
   <table class="data">
     <thead>
       <tr>
-        <th>Candidate</th><th>Window</th><th>Weighted</th><th>Selected</th>
-        <th>Gate reasons / suppression</th><th>Force-select (M9g, no LLM)</th>
+        <th>#</th><th>Candidate</th><th>Window</th><th>Weighted</th>
+        <th>Gate / suppression</th><th>Decision / force-select</th>
       </tr>
     </thead>
     <tbody>
     {% for r in registry.rows %}
       <tr>
-        <td>{{ r.cand_id }}</td>
-        <td class="dim">{{ r.start | round }}s – {{ r.end | round }}s ({{ r.duration | round }}s)</td>
-        <td>{{ r.weighted if r.weighted is not none else "-" }}</td>
-        <td>
-          {% if r.selected %}<span class="ok">yes</span>
-          {% else %}<span class="dim">no</span>
-            {% if r.suppressed_by %} <span class="badge warn">suppressed by {{ r.suppressed_by }}</span>{% endif %}
-            {% if r.cut_reject_reason %} <span class="err">cut: {{ r.cut_reject_reason }}</span>{% endif %}
-          {% endif %}
-        </td>
+        <td class="dim tnum" style="text-align:right">{{ loop.index }}</td>
+        <td><span class="mono">{{ r.cand_id }}</span></td>
+        <td class="dim tnum" style="white-space:nowrap">{{ r.start | round }}s – {{ r.end | round }}s <span class="faint">({{ r.duration | round }}s)</span></td>
+        <td class="tnum">{% if r.weighted is not none %}{{ r.weighted }}{% else %}<span class="dim">—</span>{% endif %}</td>
         <td>
           {% if r.gate_reasons %}
             {% for g in r.gate_reasons %}<span class="badge warn">{{ g }}</span>{% endfor %}
-          {% elif r.eligible %}<span class="ok">eligible</span>
+          {% elif r.eligible %}<span class="badge ok">eligible</span>
           {% else %}<span class="dim">n/a</span>{% endif %}
+          {% if r.suppressed_by %}<div class="hint" style="margin-top:6px">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
+          {% if r.cut_reject_reason %}<div class="err" style="margin-top:6px; font-size:12.5px">cut: {{ r.cut_reject_reason }}</div>{% endif %}
         </td>
-        <td>
-          <form class="forcesel" hx-post="/jobs/{{ job.job_id }}/force-select/{{ r.cand_id }}" hx-swap="none"
-                hx-encoding="multipart/form-data">
-            <input type="text" name="reason" required placeholder="reason (required) — why this candidate despite the scores?">
-            <button type="submit">force-select</button>
-          </form>
+        <td style="min-width:280px">
+          {% if r.selected %}<span class="badge ok">selected</span>
+          {% else %}<span class="dim">not selected</span>{% endif %}
+          <div style="margin-top:8px">
+            <form class="forcesel" style="display:flex; gap:8px; align-items:center"
+                  hx-post="/jobs/{{ job.job_id }}/force-select/{{ r.cand_id }}" hx-swap="none"
+                  hx-encoding="multipart/form-data">
+              <input type="text" name="reason" required placeholder="why, despite the scores? (required)" style="flex:1; min-width:140px">
+              <button type="submit" class="compact" style="flex:none">force-select</button>
+            </form>
+          </div>
         </td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

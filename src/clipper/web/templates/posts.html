@@ -2,21 +2,30 @@
 {% block title %}clipper — posts (outbox){% endblock %}
 {% block content %}
 <nav class="crumbs">
-  <a href="/">jobs</a> / <b>posts (outbox)</b>
+  <a href="/">jobs</a><span class="sep">/</span>
+  <b>posts (outbox)</b>
 </nav>
-<h1>Posts
-  <span class="dim">— the outbox. The <code>posts</code> table is the posting authority (m10-10);
-  <code>ClipPlan.status</code> is never extended by publishing.</span>
-</h1>
+
+<section class="pagehead">
+  <div class="klabel">Publishing</div>
+  <h1>Outbox</h1>
+  <p class="page-meta">
+    The <span class="mono">posts</span> table is the posting authority (m10-10) —
+    <span class="mono">ClipPlan.status</span> is never extended by publishing.
+    Default action is <b style="color:var(--text); font-weight:600">DRY-RUN</b>
+    (validated locally, ZERO network); LIVE requires a second typed confirmation.
+  </p>
+</section>
 
 {% if not records %}
   <p class="empty">
-    No posts yet. From a clip's <code>/clips/&lt;id&gt;/posting</code> page,
+    No posts yet. From a clip's <code>/clips/&lt;id&gt;/posting</code> page:
     <b>Post — DRY-RUN</b> (the default, zero network) or Post LIVE (explicit
     two-step confirmation). Or use the CLI: <code>clipper post</code> +
     <code>clipper post-run</code>.
   </p>
 {% else %}
+  <div class="postlist tablewrap">
   <table class="data">
     <thead>
       <tr>
@@ -28,8 +37,8 @@
     <tbody>
       {% for r in records %}
         <tr>
-          <td><code>{{ r.id }}</code></td>
-          <td><a href="/clips/{{ r.clip_id }}/posting">{{ r.clip_id }}</a></td>
+          <td><span class="mono">{{ r.id }}</span></td>
+          <td><a class="clipid" href="/clips/{{ r.clip_id }}/posting">{{ r.clip_id }}</a></td>
           <td>{{ r.platform }}</td>
           <td><span class="badge state-{{ r.state }}">{{ r.state }}</span></td>
           <td>
@@ -39,37 +48,38 @@
               <span class="badge mode-live" title="live: a real platform call was made (explicit two-step confirmation)">LIVE</span>
             {% endif %}
           </td>
-          <td>{{ r.attempts }}</td>
-          <td class="dim">{{ r.next_attempt_at or "—" }}</td>
+          <td class="tnum" style="text-align:right">{{ r.attempts }}</td>
+          <td class="dim mono" style="white-space:nowrap; font-size:12px">{{ r.next_attempt_at or "—" }}</td>
           <td>
-            {% if r.last_error %}<span class="err pre">{{ r.last_error }}</span>
+            {% if r.last_error %}<span class="err pre" style="font-size:12.5px">{{ r.last_error }}</span>
             {% else %}<span class="dim">—</span>{% endif %}
           </td>
-          <td>
+          <td style="white-space:nowrap">
             {% if r.published_at %}
-              {{ r.published_at }}
-              {% if r.platform_post_id %}<div class="dim">{{ r.platform_post_id }}</div>{% endif %}
+              <span class="dim mono" style="font-size:12px">{{ r.published_at }}</span>
+              {% if r.platform_post_id %}<div class="hint mono">{{ r.platform_post_id }}</div>{% endif %}
             {% else %}<span class="dim">—</span>{% endif %}
           </td>
-          <td class="actions">
+          <td class="actions" style="white-space:nowrap">
             {% if r.state in ("failed", "blocked") %}
-              <button type="button" hx-post="/posts/{{ r.id }}/retry" hx-swap="none"
+              <button type="button" class="compact" hx-post="/posts/{{ r.id }}/retry" hx-swap="none"
                 title="explicit retry (m10-5): attempts reset, re-attempted immediately under post.lock">retry</button>
             {% endif %}
             {% if r.state in ("pending", "scheduled") %}
-              <button type="button" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none"
-                class="danger" title="cancel (terminal — re-enqueue to post again)">cancel</button>
+              <button type="button" class="danger compact" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none"
+                title="cancel (terminal — re-enqueue to post again)">cancel</button>
             {% endif %}
           </td>
         </tr>
       {% endfor %}
     </tbody>
   </table>
-  <p class="hint">
-    state vocabulary: {% for s in states %}<code>{{ s }}</code>{% if not loop.last %}&nbsp;{% endif %}{% endfor %}
-    (m10-10 + m10-11). Errors are redacted ({{ redacted_marker }}); retry and
-    cancel delegate to the M10c posting worker (separate <code>post.lock</code> lane —
-    contention answers 409 with the holder, never a hang).
+  </div>
+  <p class="hint" style="max-width:100ch">
+    state vocabulary: {% for s in states %}<span class="mono">{{ s }}</span>{% if not loop.last %}&nbsp;·&nbsp;{% endif %}{% endfor %}
+    (m10-10 + m10-11). Errors are redacted ({{ redacted_marker }}). Retry and cancel
+    delegate to the M10c posting worker under the separate <span class="mono">post.lock</span>
+    lane — contention answers 409 with the holder, never a hang.
   </p>
 {% endif %}
 {% endblock %}

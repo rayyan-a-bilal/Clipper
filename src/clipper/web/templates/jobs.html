@@ -1,36 +1,52 @@
 {% extends "base.html" %}
 {% block title %}clipper QC — jobs{% endblock %}
 {% block content %}
-<h1>Jobs</h1>
+<section class="pagehead">
+  <div class="klabel">Pipeline</div>
+  <h1>Jobs</h1>
+  <p class="page-meta">
+    Each job is one source video, one pipeline run. Open a job for the pipeline
+    report, the clip rail, and the candidate registry.
+    {% if locks.held %}<span class="warn"> — worker lock is held: pipeline
+    stages are running and mutations will wait for it.</span>{% endif %}
+  </p>
+</section>
+
 {% if not jobs %}
-  <p class="empty">No jobs yet — run <code>clipper run &lt;file&gt;</code> (CLI) to create one.</p>
+  <p class="empty">No jobs yet — run <code>clipper run &lt;file&gt;</code> (CLI)
+  to create one. The dashboard then tracks it end&nbsp;to&nbsp;end.</p>
 {% else %}
-<table class="data">
-  <thead>
-    <tr>
-      <th>Job</th><th>State</th><th>Niche</th><th>Client</th>
-      <th>Clips</th><th>Source</th><th>Created</th>
-    </tr>
-  </thead>
-  <tbody>
+<div class="joblist">
   {% for job in jobs %}
-    <tr>
-      <td><a href="/jobs/{{ job.job_id }}">{{ job.job_id }}</a></td>
-      <td><span class="badge state-{{ job.state }}">{{ job.state }}</span></td>
-      <td>{{ job.niche or "-" }}</td>
-      <td>{{ job.client or "-" }}</td>
-      <td>
-        <a href="/jobs/{{ job.job_id }}#clips">{{ job.clip_count }}</a>
-        {% if job.rail %}
-          {% set rendered_n = job.rail | selectattr("rendered") | list | length %}
-          ({{ rendered_n }} rendered)
-        {% endif %}
-      </td>
-      <td class="dim">{{ job.source_path or "-" }}</td>
-      <td class="dim">{{ job.created_at }}</td>
-    </tr>
+    {% set rendered_n = job.rail | selectattr("rendered") | list | length if job.rail else 0 %}
+    <a class="jobcard card" href="/jobs/{{ job.job_id }}">
+      <span class="jobnum">
+        <b>{{ job.clip_count }}</b>
+        <span class="klabel">clip{% if job.clip_count != 1 %}s{% endif %}</span>
+      </span>
+      <span>
+        <span class="jobid">
+          {{ job.job_id }}
+          <span class="badge state-{{ job.state }}">{{ job.state }}</span>
+        </span>
+        <span class="jobsub">
+          {{ job.niche or "general" }} · {{ job.client or "no client" }}
+          {{ " · " ~ rendered_n ~ " of " ~ job.clip_count ~ " rendered" if job.clip_count else "" }}
+        </span>
+      </span>
+      <span class="jobright">
+        <span class="minifield">
+          <span class="klabel">source</span>
+          <span class="val" title="{{ job.source_path or "-" }}">{{ job.source_path or "—" }}</span>
+        </span>
+        <span class="minifield">
+          <span class="klabel">created</span>
+          <span class="val">{{ job.created_at }}</span>
+        </span>
+        <span class="jobchev" aria-hidden="true">→</span>
+      </span>
+    </a>
   {% endfor %}
-  </tbody>
-</table>
+</div>
 {% endif %}
 {% endblock %}

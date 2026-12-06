@@ -1,81 +1,112 @@
 ---
 name: clipper-ui
-description: Use for any work on the clipper QC dashboard / web surface in /home/rbilal/clipper — FastAPI + Jinja2 + HTMX pages, mutation forms, posting controls, previews, styling in src/clipper/web/. Defines the route→service layering, HTMX response contract, lock rules, design tokens, and test patterns.
+description: Use for any work on the clipper QC dashboard / web surface in /home/rbilal/clipper — FastAPI + Jinja2 + HTMX pages, mutation forms, posting controls, previews, styling in src/clipper/web/. Defines the route→service layering, HTMX response contract, lock rules, the Runway-inspired design system (tokens/typography/components), the complete template/test/JS contract map, and test patterns.
 ---
 
-# Clipper UI skill (web surface — M9f/M9g/M10d)
+# Clipper UI skill (web surface — M9f/M9g/M10d + M9h redesign)
 
-Project rules: load `.agents/skills/clipper-project/SKILL.md` first (paths, venv, acceptance). UI work is CPU-only: FastAPI `TestClient`, fixture asset trees, MockLLM/fake adapters — NO GPU, NO live Ollama, NO browser required.
+Project rules: load `.agents/skills/clipper-project/SKILL.md` first (paths, venv, acceptance). UI work is CPU-only: FastAPI `TestClient`, fixture asset trees, MockLLM/fake adapters — NO GPU, NO live Ollama, no browser required.
+
+## Design system — Runway-inspired (adopted 2026-12-05, source: `/home/rbilal/awesome-design-md/design-md/runwayml/DESIGN.md`)
+
+Film-production-grade dark interface: **the UI stays invisible, the content (clips) is the design.**
+
+### Tokens (`app.css :root` — extend, don't invent)
+- `--bg #030303` page · `--panel #101114` card · `--panel-2 #16171c` nested · `--well #0c0d10` input/pit wells
+- `--line #27272a` single border color (Runway "Border Dark") · `--line-2 #3a3d45` hover/emphasis border
+- `--text #f4f5f7` · `--body #c9ccd1` (Runway Cool Silver) · `--dim #8a919d` (cool-slate family) · `--faint #5d6470`
+- `--ok / --warn / --err` — muted state greens/ambers/reds; keep the same 3 roles. State = **text color + 40%-alpha border**, never fills.
+- **One "accent" = white.** The positive/interactive color is `#f4f5f7` (primary button = solid near-white on near-black). No blue, no decorative gradients.
+- `--font: "Inter", system-ui, …` (abcNormal substitute; Google Fonts `<link>` in base.html is OK — browser-side, falls back offline) · `--mono: ui-monospace, …` for IDs/paths/numbers.
+
+### Type
+- Display/h1: 28–32px, weight 450–500, line-height 1.0–1.05, letter-spacing −0.5px — film-title density.
+- **Section labels (h2): 11px uppercase, +0.35px tracking, weight 500–600, `--faint`** — uppercase-as-structure is the main navigational device.
+- Body 15px/1.45, letter-spacing −0.01em. Micro labels 11px uppercase +0.35px.
+- Weights 400–600 only — **never 700+**. clip IDs, candidate IDs, job IDs, timestamps/paths = monospace.
+
+### Geometry & depth
+- Radius scale 4/6/8px — **NEVER pills** (that was the old design; badges are 4px now).
+- **Zero decorative box-shadow, zero z-index layers, zero backdrop-filter.** Depth = surface step (`--well < --panel < --bg-inverted`) + hairline borders. `:focus-visible` outline is the single allowed shadow-like effect (a11y).
+- Status dots: 7px circles (`.dot.ok/.warn/.err`) for lock chips and stage states.
+
+### Components
+- **Buttons**: 13px/600, ≥40px tall (34–36px allowed for compact in-card actions), 4px radius, hairline border, `#141519` bg; `.primary` = solid near-white/near-black text (at most ONE primary per view); `.danger` = warn-colored text + 45%-alpha border. Hover = border lightens, never color floods.
+- **Badges**: 11px uppercase +0.35px, 24px tall, 4px radius, hairline. **Layer badges are encoded by FILL, not hue**: `layer-clip` brightest (near-white fill) → `layer-job` mid-gray fill → `layer-preset` dim fill → `layer-config` outline-only. (closer to the clip = brighter — run the eye from right to left)
+- **Tables**: 11px uppercase dim headers, hairline rows, 12px cell padding, row hover `#14151a`, wrap in `.tablewrap` (overflow-x) for wide tables.
+- **Forms**: wells `--well` bg, hairline border, 4px radius, ≥40px target, 13px text, dim labels (≥11px, never placeholder-only), focus = white border + outline.
+- **Empty states are designed**: zero-clip jobs, empty outbox, unrendered clip all render calm panels, not blank areas.
+- **Video is the hero**: portrait 9:16 players get `width:100%; max-height:~68vh; background:#000; border-radius:8px`; thumbnails `.thumb` = 16:9 cover crop; the tier-1 caption stage keeps the same contract (#css-stage over poster/thumbnail).
 
 ## Map (all under `/home/rbilal/clipper/src/clipper/web/`)
 
-- `app.py::create_app(cfg, assets_dir=None)` — app factory. Inject `assets_dir` in tests (fixture tree). Per-request DB connections (WAL readers must never block the CLI writer) — do not "fix" this to a shared connection.
-- `routes.py` — ALL GET pages (jobs / job detail / clip detail / candidates) + `safe_join` media path guard + Range-capable `/media/{path}` (byte-exact `<video>` seeking). **M9g principle: GET routes are frozen for mutations — add new lane files instead of editing them.**
-- `mutations.py` — POST mutation routes (M9g) → service `qc_edits.py` under `worker.worker_lock`.
-- `posts.py` — posting lane (M10d), a **sibling to mutations.py**: GET /posts, GET /clips/{id}/posting + HTMX POSTs `post/retry/cancel` — all DELEGATE to `post_worker` (enqueue/process_due/retry_post/cancel_post) under the SEPARATE `data/run/post.lock`. **NEVER `worker.lock` on this lane.** Dry-run is the DEFAULT; LIVE requires typed clip_id; errors redacted by `posts.redact()`.
-- `templates/` — Jinja2: `base.html` (topbar, lock chips, `<div id="flash">`, vendored htmx.min.js + mutations.js), `jobs.html`, `job_detail.html`, `clip_detail.html`, `candidates.html`, `posts.html`, `clip_posting.html`, `partials/batch_diff.html`.
-- `static/app.css` (tokens below), `static/mutations.js` (editors, shortcuts, tier-1 caption preview), `static/htmx.min.js` (vendored v1.9.12 — NOT a pip dep; don't move it to CDN).
-- Services (NOT web, keep them out of `web/`): `qc_edits.py` (set_caption_overrides / set_layout_overrides / set_style / set_manual_cut / regenerate_metadata / batch_preview → batch_apply / undo_qc with one-step `QcUndoSnapshot`), `post_worker.py`, `overrides.py` (pure 4-layer provenance resolver), `rerender.py` (dirty-set matrix + `final.v<N>.mp4` history).
+- `app.py::create_app(cfg, assets_dir=None)` — factory. Inject `assets_dir` in tests. **Per-request DB connections — deliberate (WAL readers never block the CLI writer); do not "fix" to shared.**
+- `routes.py` — ALL M9 GET pages. GET routes are FROZEN for mutations (add lane files). Exposes to templates: `locks`, page contexts below.
+- `mutations.py` — M9g POST lane → `qc_edits.py` under `worker.lock`.
+- `posts.py` — M10d posting lane (SIBLING to mutations) → `post_worker` under `data/run/post.lock` — **NEVER `worker.lock`**. Dry-run default; LIVE = typed clip_id; `posts.redact()` on all errors.
+- Services (NOT web — keep out of `web/`): `qc_edits.py`, `post_worker.py`, `posting.py`, `overrides.py`, `rerender.py`.
+- Context map (Jinja vars):
+  - `/` jobs: `jobs` (job_id, state, source_path, client, niche, created_at, clip_count, rail[rail rows have `rendered`]), `locks`
+  - `/jobs/{id}`: `job`, `report`, `stages` (name/done/fines[name,state]), `clips` (rows: `plan`, `status`, `render`, `rendered`, `latest_version`, `version_count`, `effective_cut(_error)`, `forced(+reason)`), `registry`(available/note/rows), `gate`, `styles[{id,label}]`, `fonts[]`, `safe_zone_names[]`, `locks`, `relative(λ)`
+  - `/clips/{id}`: `clip`, `job_id`, `plan`, `render`, `rendered`, `layout`, `history`, `provenance`, `effective_cut(_error)`, `video_src`, `thumbnail_src`, `app_config_summary`, `clip_order[]`, `styles`, `fonts`, `safe_zone_names`, `sentences`, `preview_reason`, `locks`, `relative(λ)`
+  - `/candidates/{job_id}`: `job`, `registry`
+  - `/posts`: `records`, `states[8]`, `redacted_marker`, `postlocks`
+  - `/clips/{id}/posting`: `clip_id, job_id, plan, job_state, eligible, reasons[], posts[], payload, payload_media_path, platforms[], unimplemented_now[], redacted_marker, postlocks`
+  - **Media convention (fixed, templates may build URLs directly)**: `/media/jobs/{job_id}/clips/{clip_id}/{final.mp4|thumbnail.jpg}` — `safe_join` rejects traversal; `FileResponse` → 206 Range. Thumbnails may 404 → templates use `onerror` to drop the `<img>` (keep a designed fallback).
+- Static: `static/htmx.min.js` (vendored v1.9.12 — NOT a pip dep, never CDN), `static/mutations.js`, `static/app.css` (design system above).
 
 ## Non-negotiable layering
 
 ```
-HTML (jinja + htmx) → route (web/*.py: parse, lock, delegate, map errors) →
-service (qc_edits/post_worker: validate BEFORE write, snapshot, persist) →
-stage/adapter (NO new ffmpeg/LLM calls added by a UI feature — reuse the existing rerender path)
+HTML (jinja + htmx) → route (parse, lock, delegate, map errors) →
+service (validate BEFORE write, snapshot, persist) →
+stage/adapter (NO new ffmpeg/LLM by a UI feature — reuse the rerender path)
 ```
-
 - Routes never parse caption/layout semantics; services never know HTTP.
-- Every mutation runs under exactly ONE lock (that lane's lock). Contended → typed error → 409 with holder PID. Never spawn, never self-lock, never block a pipeline stage.
-- Validate-before-write (bounds like the hard 15–75s cut, font-in-inventory). Failure = concrete `QCEditsError`-class or `PostWorkerError` message verbatim in the response — no 500s on bad input.
-- Batch = two phases: `batch_preview` (zero writes) → `batch_apply` (snapshot FIRST for undo). Keep it that way.
+- Every mutation under exactly ONE lane lock; contended → 409 w/ holder PID. Never spawn/self-lock.
+- Batch = `batch_preview` (zero writes) → `batch_apply` (snapshot FIRST). Keep that way.
 
-## HTMX response contract (uniform across all lanes)
+## HTMX response contract (uniform)
 
 | Outcome | Response |
 |---|---|
-| Success | `200` + `HX-Redirect: <path>` (or fragment swap for in-place panels) |
-| Validation / not-allowed | `422` + `HX-Retarget: #flash` + message fragment |
-| Lock held / conflict | `409` + `HX-Retarget: #flash` + holder identity |
-| Target missing | `404` + `HX-Retarget: #flash` |
+| Success | `200` + `HX-Redirect: <path>` (or fragment swap) |
+| Validation | `422` + `HX-Retarget: #flash` + message |
+| Lock/conflict | `409` + `HX-Retarget: #flash` + holder identity |
+| Missing | `404` + `HX-Retarget: #flash` |
 
-Failure must leave the page usable: form values preserved, error inline in `#flash`. Never a blank 500 page.
+Failure fragments are `<p class="flash-err">…</p>` rendered into `<div id="flash">` (the page stays; never a 500; form values preserved).
 
-## Design system (existing tokens — extend, don't invent)
+## JS DOM contract — `mutations.js` (plain JS, no deps; it BUILDS the edit UI)
 
-Dark, minimal, system font 15px. Tokens in `app.css :root`:
-`--bg #0f1115`, `--panel #171a21`, `--line #262b36`, `--text #e8ebf0`, `--dim #98a1b3`, `--accent #6ea8fe`, `--ok #4ade80`, `--warn #fbbf24`, `--err #f87171`.
+Templates MUST keep providing: `#flash`; `#clips[data-clip-order]` with first-descendant `[data-clip]` (j/k nav); `#edit` section carrying `data-clip/job/clip-order/plan/resolved/styles/fonts/safe-zones/sentences/preview-reason/thumbnail`; **`#edit-forms` and `#css-stage > #css-preview` INSIDE `#edit`** (JS injects the Status/trim/caption/style/render/preview forms into `#edit-forms`); `#batch[data-styles][data-safe-zones]` with `#batch-fields`, `#batch-diff`, `#batch-hint`, `#batch-pending`, `#batch-form`, `.batch-sel` checkboxes (`hx-include=".batch-sel"`).
+Class hooks its markup relies on: `.editor`, `.caption-form`, `.layout-form`, `.sents li[data-start][data-end]` + `[data-bind]`, `[data-reset-caption]`, `.hint`, `.row`, `.batch-fields`. Restyle via CSS only — do not edit its structure without re-running its test surface. Keyboard: j/k navigate `data-clip-order`, a/x/r = approve/reject/rerender (inert inside form fields).
+Data attributes with JSON use Jinja `tojson` + single-quote attributes (escapes `'` `"` `<` `>` — adversarial round-trip test required for any NEW JSON attribute).
 
-- Status vocabulary: `.ok` green, `.warn` amber, `.err/.warn` red/amber chips (lock chips use them). Do not add a 4th status color casually.
-- One accent color; hierarchy via size/weight/spacing (4/8/12/16/24 scale), not color.
-- New controls: labeled (never placeholder-only), ≥40px targets, visible focus ring, tab order follows visual order.
-- Danger actions (LIVE post, forced select, batch apply): two-step or typed-confirmation ONLY where genuinely irreversible — otherwise rely on one-step server-side Undo.
-- Numerics right-aligned + `tabular-nums`; clip IDs monospace.
-- Empty states are designed ("zero clips is a valid success" — a job with 0 clips must render a calm, correct state, not a broken page).
+## Test-pinned strings — break these and the suite fails (current names; keep when restructuring)
 
-## HTML/JS pitfalls (learned — do not regress)
+- base/topbar: `href="/posts"` nav link, `post:` label, `<b …>free</b>` / held text (exact `>free<`)
+- jobs: `No jobs yet`, job ids, `awaiting_qc`
+- job detail: coarse stage names, `done`, `PENDING|pending` (fine states verbatim), `FORCED`, force reasons verbatim, weighted numbers, gate reasons verbatim (`weighted &lt; 0.7 (0.31)`-style HTML-escaped), `suppressed by`, `No clips selected`, `data-styles=` + preset id, `id="batch-fields"`, `id="batch-diff"`, `Preview diff`, `hx-post="/jobs/<id>/undo"`, `Undo last batch-apply (one step)`, `force-select/<cand>`, `name="reason"`
+- clip detail: `id="edit"`, `data-plan=`, `data-sentences=`, `data-clip-order=`, `id="css-stage"`, `id="edit-forms"`, `j/k`, knob names+values verbatim (`margin_v`, `safe_top`), `layer-job/layer-clip/layer-config`, font family name, `yunet-cpu`, **`N face track(s)`** (keep the literal `(s)`), `v1/v2`, `recorded`, `data-reset-caption`
+- posts: `No posts yet`, `youtube_shorts`, `state-dry_run`, `DRY-RUN`, `>private<` (element text), `Post — DRY-RUN`, `Post LIVE`, `name="live_confirm"`, **`<fieldset class="postbox" disabled`** (exact, when ineligible), service texts verbatim (`LIVE published to …`, `DRY-RUN validated`, `already published`, `never re-posted`, `Nothing else to cancel`, `blocked:`, `post lock held`, `holder pid`, `redacted`, secrets NEVER in HTML)
+- flash/service: `eligible`/`not eligible`, `status is &#39;pending_qc&#39;`, `export final missing`, `two-step confirmation`, `unknown platform`, `APPLY TO 1 CLIP(S)`, `name="_confirm"`, `caption.size`, `size`, `font`, `No resolved-value changes`, `final.mp4`, `htmx` (script tag), `compact`/`Compact` (preset)
+- API GETs `/api/fonts`, `/api/styles` assert JSON body keys — don't rename.
 
-- Data injected into attributes must be escaped: use Jinja `tojson` (pre-M9g review bug: raw JSON in `data-plan` broke on apostrophes in LLM metadata). Adversarial-content test REQUIRED: text with `'` `"` `</script>` must round-trip.
-- Never hand-concat HTML fragments containing `</` characters without care (malformed `</section` bug precedent).
-- CSS conversions of ASS colors: ASS is `&HAABBGGRR&` (positional, not literal hex) — a BGR-in-CSS typo shipped once (`assToCss`).
-- `python-multipart` is mandatory for Starlette `request.form()` — if it disappears from deps, every POST 500s on first form.
-- Media: `FileResponse` gives 206 Range natively; keep `safe_join` rejecting raw + `%2e%2e` traversal. No auth in v1 = access via `ssh -L 8000:127.0.0.1:8000 rbilal@rai-server` only.
-- Video is already right (`<video controls preload="metadata" poster=…>`, 206-ranged stream + `<a href=…>stream</a>` fallback) — keep that shape when adding players.
+## Design/UX rules for this app (senior)
 
-## Browser-hygiene budget (current app has NONE of these — budget before introducing them)
+- Content first: every page leads with the ARTIFACT (job list → clips; clip → video; posting → payload frame), not with forms. Forms are the second column.
+- One primary action per view; danger actions (LIVE post, cancel, batch APPLY) use `.danger` + two-step/typed-confirm only where irreversible (one-step server Undo covers the rest).
+- Hierarchy via size/weight/spacing (4/8/12/16/24/40px scale), NOT color.
+- ≥40px targets, visible focus, labels never placeholder-only, tab order = visual order.
+- Numerics right-aligned + `tabular-nums`; clip/cand/job IDs monospace.
+- Browser-hygiene budget: zero z-index scales/backdrop-filters; no forced-layout after style writes in handlers; `passive: true` scroll/touch listeners; if phone viewport ever: `100dvh` + safe-area, targets stay ≥40px; htmx full-page replaces keep unsent forms as a designed state (never add `unload` handlers).
 
-`app.css` currently uses zero z-index/fixed layers/backdrop-filter; keep it that way unless a panel demands it, and if one does:
-- One z-index scale in `:root` (e.g. `--z-sticky:10; --z-sheet:20; --z-flash:30`) — never inline `9999` (atelier runtime-ux rule: stacking layers are the #1 overlay bug source).
-- No `backdrop-filter: blur()` over the `<video>` element — re-composites every frame; use a translucent solid `--panel` layer instead.
-- Interactions in `mutations.js`: no forced-layout reads after style writes inside handlers; add `passive: true` to any scroll/touch listeners (INP budget).
-- If the dashboard ever gets a phone viewport: `100dvh` + safe-area insets; tap targets stay ≥ 40px.
-- htmx full-page replaces are bfcache-prone for unsent forms: the flash/`#flash` retarget already keeps failures on-page; if a form is left unsent on back/forward navigation, that's a designed state, not a bug — never add `unload` handlers to "fix" perceived reloads (bfcache eviction is the classic self-inflicted regression).
+## Testing pattern (CPU-only)
 
-## Testing pattern (CPU-only, the M9f/M9g/M10d way)
-
-- `create_app` with a fixture `assets_dir` tree; FastAPI `TestClient`.
-- GET: assert 200 + expected substrings (provenance, stage rows); media 206 with exact byte range; traversal 404.
-- POST: happy path 200 + `HX-Redirect`; each error class maps to its status; lock contention → 409 (fake lock), failure keeps `HX-Retarget: #flash`; posting lane: dry-run writes ZERO bytes to any export dir; LIVE needs typed confirm.
-- Redactions: assert tokens like `client_secret` values never appear in any error string / log record (caplog).
-- Adversarial text round-trip test for any attribute you put JSON in.
-- Full-suite + ruff as acceptance (venv, paste output).
+- `create_app` + fixture `assets_dir`; FastAPI `TestClient`.
+- GET: 200 + pinned substrings above; media 206 byte-exact; traversal 404; zero-state pages render (empty jobs, empty outbox, zero-clip job, unrendered clip).
+- POST: happy → 200 `HX-Redirect`; each error class → its status + `HX-Retarget: #flash` + verbatim message; lock contention → 409 + holder PID (fake lock).
+- Posting: dry-run writes ZERO bytes to export dirs; LIVE needs typed confirm; redactions — `secret`/`Bearer x`/`client_secret` values never appear in any HTML/caplog.
+- Adversarial: LLM metadata with `'"` + `</script>` round-trips through every JSON data-attribute.
+- Acceptance: `pytest -m "not gpu"` full suite + `ruff check .` (venv, paste output).

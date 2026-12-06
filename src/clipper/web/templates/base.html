@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}clipper QC{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css">
+  {# abcNormal substitute (Runway system) — browser-side, falls back to
+     system-ui offline. Never blocks first paint (display=swap). #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
   {# m9-7: HTMX is vendored static — NOT a pip dependency #}
   <script src="/static/htmx.min.js" defer></script>
   {# M9g-J3: editors, keyboard shortcuts, tier-1 preview (plain JS) #}
@@ -12,29 +17,35 @@
 </head>
 <body>
   <header class="topbar">
-    {% set locks = locks | default({}, true) %}
-    <a class="brand" href="/">clipper&nbsp;QC</a>
-    <a class="navlink" href="/posts">posts (outbox)</a>
-    <span class="readonly" title="M9g mutations POST to the existing M9d/M9e services under the worker lock; M10d posting delegates to the M10c worker under the SEPARATE post lock; export stays CLI">
-      interactive (M9g/M10d)
+    <a class="brand" href="/">clipper<span class="brandsub">QC</span></a>
+    <a class="navlink" href="/jobs">jobs</a>
+    <a class="navlink" href="/posts">outbox</a>
+    <span class="tag" title="M9g/M10d: mutations under worker lock · posting under post lock">interactive · v1</span>
+    <span class="lockzone">
+      {% set locks = locks | default({}, true) %}
+      <span class="lock" title="worker.lock — held while a pipeline stage or a mutation runs">
+        <span class="dot {% if locks.held %}warn pulse{% else %}ok{% endif %}"></span>
+        worker:
+        {% if locks.held %}<b class="warn">held</b>
+        {% else %}<b class="ok">free</b>{% endif %}
+      </span>
+      {# M10d: the posting lane is a SEPARATE lock (post.lock) — reported
+         read-only where it is in context (/posts, clip posting). #}
+      {% set postlocks = postlocks | default({}, true) %}
+      {% if postlocks %}
+      <span class="lock" title="post.lock — the M10d posting lane (separate from worker.lock)">
+        <span class="dot {% if postlocks.held %}warn pulse{% else %}ok{% endif %}"></span>
+        post:
+        {% if postlocks.held %}<b class="warn">held{% if postlocks.pid %} · pid {{ postlocks.pid }}{% endif %}</b>
+        {% else %}<b>free</b>{% endif %}
+      </span>
+      {% endif %}
     </span>
-    <span class="lock">
-      worker:
-      {% if locks.held %}<b class="warn">held</b>{% else %}<b class="ok">free</b>{% endif %}
-    </span>
-    {# M10d: the posting lane is a SEPARATE lock (post.lock) — reported
-       read-only (exact flock probe) where it is in context (/posts,
-       clip posting). #}
-    {% set postlocks = postlocks | default({}, true) %}
-    {% if postlocks %}
-    <span class="lock">
-      post:
-      {% if postlocks.held %}<b class="warn">held{% if postlocks.pid %} (pid {{ postlocks.pid }}){% endif %}</b>{% else %}<b class="ok">free</b>{% endif %}
-    </span>
-    {% endif %}
   </header>
+
   {# M9g-J2: error fragments retarget here (the page stays) #}
   <div id="flash"></div>
+
   <main>
     {% block content %}{% endblock %}
   </main>
