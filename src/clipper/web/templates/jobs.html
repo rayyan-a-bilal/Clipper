@@ -12,9 +12,34 @@
   </p>
 </section>
 
+<section class="card newjob">
+  <header class="sechead">
+    <div>
+      <div class="klabel">yt-dlp download → ingest → queued &nbsp;·&nbsp; M11</div>
+      <h2>New job from URL</h2>
+    </div>
+  </header>
+  <form hx-post="/jobs/new" hx-target="#flash" hx-swap="innerHTML">
+    <label>Video URL
+      <input type="text" name="url" placeholder="https://www.youtube.com/watch?v=&hellip;" required>
+    </label>
+    <label>Client <span style="color:var(--faint)">(optional)</span>
+      <input type="text" name="client" placeholder="e.g. TED">
+    </label>
+    <label>Niche <span style="color:var(--faint)">(optional)</span>
+      <input type="text" name="niche" placeholder="e.g. talks">
+    </label>
+    <p class="row">
+      <button type="submit" class="primary">Download &amp; create job</button>
+      <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then start it with <code>clipper run &lt;job&gt;</code>.</span>
+    </p>
+  </form>
+</section>
+
 {% if not jobs %}
-  <p class="empty">No jobs yet — run <code>clipper run &lt;file&gt;</code> (CLI)
-  to create one. The dashboard then tracks it end&nbsp;to&nbsp;end.</p>
+  <p class="empty">No jobs yet — paste a link above, or ingest a local file with
+  <code>clipper ingest --source-path &lt;file&gt; --client &lt;c&gt; --niche &lt;n&gt;</code>. The
+  dashboard then tracks it end&nbsp;to&nbsp;end.</p>
 {% else %}
 <div class="joblist">
   {% for job in jobs %}

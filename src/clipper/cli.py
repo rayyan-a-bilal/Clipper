@@ -15,6 +15,7 @@ from .config import Config
 from .db import Database, list_posts
 from .db import list_jobs as list_jobs_db
 from .devices import DeviceManager
+from .sources import download_and_ingest
 from .stages.ingest import run_ingest
 from .worker_plan import STAGE_PLAN, is_coarse_done
 
@@ -164,6 +165,28 @@ def ingest(
     except Exception as e:
         typer.echo(f"Error: {e}")
         raise typer.Exit(1) from e
+
+
+@app.command()
+def download(
+    url: str = typer.Option(..., "--url",
+                            help="Video URL (http/https), e.g. a YouTube watch link"),
+    client: str = typer.Option("", "--client", help="Client name"),
+    niche: str = typer.Option("", "--niche", help="Niche/topic"),
+):
+    """M11 — download a video URL (yt-dlp) and create a queued job for it."""
+    try:
+        config = get_config()
+        job_id = download_and_ingest(config, url, client=client, niche=niche)
+        typer.echo(f"Job: {job_id}  ·  state: queued (ingested, ready to run)")
+        typer.echo(f"start it: clipper run {job_id}")
+        raise typer.Exit(0)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+
 
 def db_get_job(config: Config, job_id: str) -> dict | None:
     """One job row (CLI helper)."""

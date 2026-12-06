@@ -205,6 +205,21 @@ class PostingConfig(BaseSettings):
     credentials_file: str | None = "data/credentials/youtube.json"
 
 
+class SourcesConfig(BaseSettings):
+    """M11 — URL sources (docs/spec/m11.md m11-2/m11-3/m11-9).
+
+    Download lane knobs: where downloaded source files land and the max
+    video height requested from the downloader. Backward compatible:
+    new section, existing configs (and env without `CLIPPER_SOURCES_*`)
+    load unchanged.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="CLIPPER_")
+
+    dir: str = "data/sources"  # CWD-relative download destination (m11-2)
+    max_height: int = 1080  # height cap in the yt-dlp format pick (m11-3)
+
+
 class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
@@ -217,6 +232,7 @@ class Config(BaseSettings):
     captions: CaptionsConfig = CaptionsConfig()
     render: RenderConfig = RenderConfig()
     posting: PostingConfig = PostingConfig()  # M10a (m10-4) — new section
+    sources: SourcesConfig = SourcesConfig()  # M11 (m11-9) — new section
 
     @property
     def data_dir(self) -> Path:

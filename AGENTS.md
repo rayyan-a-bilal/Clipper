@@ -36,6 +36,7 @@ M7 - GPU render NVDEC/NVENC + captions + hook (COMPLETE, M7a-h incl. Dialogue: c
 M8 - Worker orchestration, one job at a time (COMPLETE, M8a/b/c — `clipper run` drives the real pipeline)
 M9 - QC dashboard (server-hosted FastAPI/Jinja2/HTMX) (COMPLETE, M9a-g)
 M10 - Posting outbox (COMPLETE M10a-d; M10x platform adapters REMAIN — own cards)
+M11 - URL sources: YouTube → local file → queued job (COMPLETE 2026-12-07 — `yt-dlp` approved dep, `clipper download` + dashboard “New job from URL”; run stays CLI `clipper run`)
 
 Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+rerender, M10x.
 

@@ -22,6 +22,9 @@ from .m9_models import ResolvedCaption as ResolvedCaption  # noqa: F401
 from .m9_models import ResolvedLayout as ResolvedLayout  # noqa: F401
 from .m9_models import StylePreset as StylePreset  # noqa: F401
 
+# M11 — URL-source contract (docs/spec/m11.md m11-8).
+from .m11_models import DownloadedSource as DownloadedSource  # noqa: F401
+
 
 # Basic data structures
 class Word(BaseModel):

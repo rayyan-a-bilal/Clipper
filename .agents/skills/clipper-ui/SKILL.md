@@ -1,14 +1,18 @@
 ---
 name: clipper-ui
-description: Use for any work on the clipper QC dashboard / web surface in /home/rbilal/clipper — FastAPI + Jinja2 + HTMX pages, mutation forms, posting controls, previews, styling in src/clipper/web/. Defines the route→service layering, HTMX response contract, lock rules, the Runway-inspired design system (tokens/typography/components), the complete template/test/JS contract map, and test patterns.
+description: Use for any work on the clipper QC dashboard / web surface in /home/rbilal/clipper — FastAPI + Jinja2 + HTMX pages, mutation forms, posting controls, previews, styling in src/clipper/web/. Defines the route→service layering, HTMX response contract, lock rules, the Runway-inspired design system (tokens/typography/components — canonical source now in /home/rbilal/skills/awesome-design-md, installed as the `awesome-design` PI skill), the complete template/test/JS contract map, and test patterns. Backed by the installed `ui-ux-pro-max` search skill for UX/stack guidance.
 ---
 
 # Clipper UI skill (web surface — M9f/M9g/M10d + M9h redesign)
 
 Project rules: load `.agents/skills/clipper-project/SKILL.md` first (paths, venv, acceptance). UI work is CPU-only: FastAPI `TestClient`, fixture asset trees, MockLLM/fake adapters — NO GPU, NO live Ollama, no browser required.
 
-## Design system — Runway-inspired (adopted 2026-12-05, source: `/home/rbilal/awesome-design-md/design-md/runwayml/DESIGN.md`)
+## Backed skills (updated 2026-12-06 — consult before inventing)
+- **Brand look — source of truth:** `awesome-design` PI skill → `/home/rbilal/skills/awesome-design-md/design-md/runwayml/DESIGN.md` (Runway is ADOPTED for this app). Read it before any visual judgment call; the token map below is that file already mapped onto `app.css`.
+- **Interaction/accessibility/stack guidance:** `ui-ux-pro-max` PI skill — `python ~/.agents/skills/ui-ux-pro-max/scripts/search.py "<one intent, 2–5 terms>" --domain ux|...|--stack html-jinja` (detect the real stack: FastAPI + Jinja2 + HTMX + plain JS). Also its siblings: `ui-styling`, `design-system`, `design`.
+- **Precedence:** this skill's adopted Runway map > Runway DESIGN.md (brand file) > ui-ux-pro-max catalog > generic defaults. Brand wins on LOOK; pro-max wins on INTERACTION/ACCESSIBILITY. `senior-ui-ux` (Part 0) routes to these the same way.
 
+## Design system — Runway-inspired (adopted 2026-12-05, source: `/home/rbilal/skills/awesome-design-md/design-md/runwayml/DESIGN.md` — moved from the old `/home/rbilal/awesome-design-md` path 2026-12-06; installed as the `awesome-design` skill)
 Film-production-grade dark interface: **the UI stays invisible, the content (clips) is the design.**
 
 ### Tokens (`app.css :root` — extend, don't invent)

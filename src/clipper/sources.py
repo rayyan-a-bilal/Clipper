@@ -1,0 +1,100 @@
+"""M11 — URL source lane (docs/spec/m11.md).
+
+`download_and_ingest` is the one-step mutation: validate URL → download
+(download adapter) → create the queued job by reusing the M1
+`stages.ingest.run_ingest` EXACTLY (m11-4 — probe/proxy/audio artifacts,
+content-hash dedupe, no re-implementation). The whole transaction runs
+under the EXISTING `worker.lock` (m11-5 — one mutation lane, the M9g
+precedent); contended → clean `WorkerError` (route answers 409). Nothing
+is spawned here.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from urllib.parse import urlparse
+
+from clipper import worker
+from clipper.adapters import download as download_adapters
+from clipper.adapters import media as media_adapters
+from clipper.config import Config
+from clipper.db import Database
+from clipper.stages.ingest import run_ingest
+
+__all__ = [
+    "SourceValidationError",
+    "validate_source_url",
+    "sources_dir",
+    "download_and_ingest",
+]
+
+
+class SourceValidationError(download_adapters.SourceError):
+    """The URL is not usable by the downloader (route answers 422)."""
+
+
+def validate_source_url(url: str | None) -> str:
+    """Return the stripped URL, or raise `SourceValidationError` (m11-10).
+
+    v1: only http(s) with a host — no `file://`, no bare words.
+    """
+    candidate = (url or "").strip()
+    if not candidate:
+        raise SourceValidationError(
+            "url is empty — paste a full video link (https://…)"
+        )
+    parsed = urlparse(candidate)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise SourceValidationError(
+            f"not a valid video URL: {candidate!r} — expected an http(s) "
+            "link like https://www.youtube.com/watch?v=…"
+        )
+    return candidate
+
+
+def sources_dir(cfg: Config) -> Path:
+    """Absolute download destination (m11-2; CWD-relative like `paths.data_dir`)."""
+    p = Path(cfg.sources.dir).expanduser()
+    return p if p.is_absolute() else p.resolve()
+
+
+def download_and_ingest(
+    cfg: Config,
+    url: str,
+    client: str = "",
+    niche: str = "",
+    downloader: download_adapters.Downloader | None = None,
+    media: media_adapters.MediaAdapter | None = None,
+) -> str:
+    """Download `url`, create the queued M1-ingested job, return the job id.
+
+    Order is deliberate: validation BEFORE the lock/I-O (m11-10), download
+    BEFORE job creation (a failed download leaves zero rows in `jobs`),
+    and job creation is the M1 stage function itself (m11-4).
+    """
+    source_url = validate_source_url(url)
+    with worker.worker_lock(cfg):
+        dest = sources_dir(cfg)
+        dest.mkdir(parents=True, exist_ok=True)
+        dl = (
+        downloader
+        if downloader is not None
+        else download_adapters.get_downloader(cfg)
+    )
+        media_adapter = media if media is not None else media_adapters.get_adapter()
+        result = dl.download(source_url, dest)  # SourceDownloadError on failure
+
+        db = Database(cfg)
+        conn = db.get_connection()
+        try:
+            job_id, _is_new, _retry = run_ingest(
+                source=result.path,
+                client=client,
+                niche=niche,
+                cfg=cfg,
+                conn=conn,
+                media=media_adapter,
+            )
+        finally:
+            conn.close()
+    return job_id

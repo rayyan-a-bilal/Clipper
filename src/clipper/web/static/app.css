@@ -824,3 +824,11 @@ details[open] > summary { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* -------------------------------------------------------- M11 new-job panel (jobs page) */
+.card.newjob { padding: 20px 24px; margin-top: 16px; }
+.card.newjob .sechead { align-items: flex-start; }
+.card.newjob label { margin: 12px 0; }
+/* URL is the long value — full-width in this panel (Runway: content first,
+   forms second; the link is the content of this form) */
+.card.newjob label input[type="text"][name="url"] { flex: 1 1 100%; min-width: 0; }

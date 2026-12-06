@@ -50,6 +50,10 @@ dependencies = [
     # Starlette form parsing (M9g mutation forms) — required by FastAPI
     # `request.form()`; without it every M9g POST 500s on the first form.
     "python-multipart>=0.0.9",
+    # M11 (m11-1 USER-APPROVED 2026-12-07) — URL→file download lane
+    # (`adapters/download.py::YtDlpDownloader`, lazy import; `clipper download`
+    # + dashboard panel). Single-video downloads only (playlists refused).
+    "yt-dlp",
 ]
 
 [project.optional-dependencies]

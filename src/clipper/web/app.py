@@ -40,6 +40,7 @@ from clipper.db import Database
 from clipper.models import FontInventory, StylePreset
 
 from . import mutations, posts, routes
+from . import sources as sourcesweb
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
 
@@ -123,4 +124,7 @@ def create_app(
     # enqueue/retry/cancel POSTs delegating to post_worker, dry-run
     # default; the separate post.lock lane — never worker.lock).
     posts.register(app)
+    # M11: new-job-from-URL lane (POST /jobs/new → sources service under
+    # worker.lock; downloads + M1 ingest, then the job is `queued`).
+    sourcesweb.register(app)
     return app
