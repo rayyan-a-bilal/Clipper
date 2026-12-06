@@ -20,6 +20,12 @@
     <a class="brand" href="/">clipper<span class="brandsub">QC</span></a>
     <a class="navlink" href="/jobs">jobs</a>
     <a class="navlink" href="/posts">outbox</a>
+    {# 2026-12-07: pipeline activity (populated by static/pipewrap.js —
+       poll /api/status, status icons: ongoing / pending / failed / passed) #}
+    <details id="pipewrap">
+      <summary><span class="dot" id="pipewrap-dot"></span><span id="pipewrap-label">pipeline…</span></summary>
+      <div class="pipe-panel" id="pipewrap-panel"><p class="hint">loading…</p></div>
+    </details>
     <span class="lockzone">
       {% set locks = locks | default({}, true) %}
       <span class="lock" title="worker.lock — held while a pipeline stage or a mutation runs">
@@ -40,7 +46,15 @@
       </span>
       {% endif %}
     </span>
+    {# 2026-12-07: quit the dashboard server (graceful SIGINT). #}
+    <a class="navlink" href="#" id="quitbtn" style="color:var(--err); margin-left:10px"
+       title="Shut down this dashboard server (clipper web) — in-flight runs stop too; RE-RUN resumes where they left off."
+       onclick="if(confirm('Exit the clipper dashboard server?\nAny in-flight pipeline run will be stopped (you can RE-RUN it afterwards).')){fetch('/api/shutdown',{method:'POST'}).then(()=>window.close());}else{return false;}">
+      exit ↗
+    </a>
   </header>
+
+  <script src="/static/pipewrap.js" defer></script>
 
   {# M9g-J2: error fragments retarget here (the page stays) #}
   <div id="flash"></div>

@@ -345,7 +345,18 @@
     setupKeys();
   }
 
-  if (document.readyState === "loading")
+  // 2026-12-07 (user: "nothing happens when I press PREVIEW DIFF"): whenever a
+// response lands in the diff panel or the flash, scroll it into view — a
+// result the user can't see is the same as no result.
+document.addEventListener("htmx:afterSwap", (ev) => {
+  const el = ev.detail && ev.detail.elt;
+  if (el && el.matches && el.matches("#batch-diff, #flash")) {
+    const t = el.querySelector && el.querySelector("h3") || el;
+    if (t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
+
+if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

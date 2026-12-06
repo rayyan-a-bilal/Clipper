@@ -1,19 +1,26 @@
-"""M12 — dashboard run lane (docs/spec/m12.md m12-4…m12-6).
-
-Two POST routes that ENQUEUE the pipeline run on the app's `RunQueue`
-(`app.state.run_queue`, created by `create_app`; the run itself executes
-off-thread via `worker.run_job` — see `clipper.runsvc`):
+"""M12 — dashboard run lane (docs/spec/m12.md m12-4…m12-6)
++ 2026-12-07 dashboard controls (user audit):
 
     POST /jobs/{job_id}/run     → enqueue(retry=False)
     POST /jobs/{job_id}/rerun   → enqueue(retry=True)  (CLI --retry semantics)
+    POST /jobs/{job_id}/stop    → RunQueue.request_stop() (honest no-op if idle)
+    POST /jobs/{job_id}/gate-override → `gate_override.json` in the JOB DIR
+    POST /jobs/{job_id}/reselect      → save gate + reset selection stages + run
+    GET  /api/status              → pipeline activity feed (nav dropdown)
+    POST /api/shutdown            → graceful server quit (SIGINT after flush)
 
-HTMX contract = M9g: accepted → **200 + `HX-Redirect: /jobs/{job_id}`**
-(the job page then shows `running` and auto-refreshes); unknown job →
-**404** + redacted `HX-Retarget: #flash`; while a run is in flight or
-pending → **409** + flash (one job at a time).
+All runs execute off-thread via `worker.run_job` (see `clipper.runsvc`).
+
+HTMX contract = M9g: run → **200 + `HX-Redirect: /jobs/{job_id}`**; reselect
+→ 200 + `HX-Redirect`; stop/shutdown/gate-override → 200 + `HX-Retarget: #flash`;
+unknown job → **404** + redacted flash; busy → **409** + flash (one job at a time).
 """
 
 from __future__ import annotations
+
+import os
+import signal
+import threading
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
@@ -58,6 +65,235 @@ def register(app: FastAPI) -> None:
 
     app.add_exception_handler(runsvc.RunUnknownJob, _unknown)
     app.add_exception_handler(runsvc.RunBusy, _busy)
+
+    # ------------------------------------------------------------------
+    # 2026-12-07 — dashboard controls the user asked for:
+    #   STOP RUN · SHUTDOWN (button + CLI) · PIPELINE STATUS ·
+    #   M5c GATE OVERRIDE (adjust thresholds when the gate keeps failing)
+    # ------------------------------------------------------------------
+
+    @app.post("/jobs/{job_id}/stop", include_in_schema=False)
+    async def stop_job(job_id: str, request: Request):
+        """Ask the in-flight/pending run to stop at the next stage
+        boundary. While a run is NOT in flight this is an honest no-op
+        with a clear message (never a fake success)."""
+        clean = _safe_id(job_id)
+        conn = Database(cfg(request)).get_connection()
+        try:
+            if get_job(conn, clean) is None:
+                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
+        finally:
+            conn.close()
+        stopped = request.app.state.run_queue.request_stop()
+        if stopped:
+            return _flash(
+                "Stop requested — the current stage is finishing, then the "
+                "pipeline stops. RE-RUN resumes where it left off.", 200
+            )
+        return _flash(
+            "No pipeline run is in flight — nothing to stop.", 200
+        )
+
+    @app.post("/api/shutdown", include_in_schema=False)
+    async def shutdown(request: Request):
+        """Graceful server quit (2026-12-07): the dashboard button and
+        `clipper web --stop` both land here. SIGINT after the response
+        is flushed — uvicorn exits cleanly (in-flight pipeline run is a
+        worker-thread job; it is killed with the process, and RE-RUN
+        resumes from the last completed stage — M12 m12-7)."""
+
+        def _sig():
+            try:
+                os.kill(os.getpid(), signal.SIGINT)
+            except OSError:
+                pass
+
+        threading.Timer(0.4, _sig).start()
+        return HTMLResponse(
+            '<p class="flash-ok">Server is shutting down…</p>',
+            headers={"HX-Retarget": "#flash"},
+        )
+
+    @app.get("/api/status", include_in_schema=False)
+    async def status(request: Request):
+        """Pipeline activity feed (polled by the nav dropdown, 2026-12-07):
+        run-queue state + every job with its state — ongoing / pending /
+        failed / passed — plus the failed reason when present."""
+        c = cfg(request)
+        conn = Database(c).get_connection()
+        try:
+            jobs = conn.execute(
+                "SELECT job_id, state, updated_at, created_at FROM jobs"
+                " ORDER BY updated_at DESC LIMIT 40"
+            ).fetchall()
+        finally:
+            conn.close()
+        out_jobs = []
+        for jid, state, updated_at, created_at in jobs:
+            entry = {
+                "job_id": jid,
+                "state": state,
+                "updated_at": updated_at,
+                "created_at": created_at,
+                "error": None,
+            }
+            if state in ("failed", "running"):
+                try:
+                    jobdir = c.resolved_data_dir / "jobs" / jid
+                    rep = jobdir / "report.json"
+                    if rep.is_file():
+                        import json as _json
+
+                        data = _json.loads(rep.read_text(encoding="utf-8"))
+                        if data.get("error"):
+                            entry["error"] = str(data["error"])[:300]
+                except Exception:
+                    pass
+            out_jobs.append(entry)
+        return {
+            "busy": request.app.state.run_queue.is_busy(),
+            "stop_requested": bool(runsvc._stop_evt and runsvc._stop_evt.is_set()),
+            "jobs": out_jobs,
+        }
+
+    @app.post("/jobs/{job_id}/gate-override", include_in_schema=False)
+    async def gate_override(job_id: str, request: Request):
+        """M5c (user: quality gate must be adjustable from the dashboard).
+
+        Writes `gate_override.json` into the JOB DIR (not the global
+        config — a job-level override, visible on the page). The
+        selection stage reads it on (re-)run. Empty fields keep the
+        defaults. RE-SELECT &amp; RUN applies it (selection + clip_plans
+        are reset so the new gate actually re-selects)."""
+        clean = _safe_id(job_id)
+        c = cfg(request)
+        conn = Database(c).get_connection()
+        try:
+            if get_job(conn, clean) is None:
+                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
+        finally:
+            conn.close()
+
+        form = dict(await request.form())
+        try:
+            changed = _parse_and_save_gate(c, clean, form, required=True)
+        except ValueError as e:
+            return _flash(str(e), 400)
+        return _flash(
+            "Gate override saved: " + (", ".join(changed) or "(defaults)")
+            + " — press RE-SELECT &amp; RUN to re-select with these gates.",
+            200,
+        )
+
+    @app.post("/jobs/{job_id}/reselect", include_in_schema=False)
+    async def reselect(job_id: str, request: Request):
+        """Apply the current gate form: save any gate values from the form,
+        reset `selection` + `clip_plans` to pending, then enqueue a run.
+        Layout/render stay cached (per-clip)."""
+        clean = _safe_id(job_id)
+        c = cfg(request)
+        conn = Database(c).get_connection()
+        try:
+            if get_job(conn, clean) is None:
+                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
+        finally:
+            conn.close()
+
+        try:
+            _parse_and_save_gate(c, clean, dict(await request.form()),
+                                 required=False)
+        except ValueError as e:
+            return _flash(str(e), 400)
+        _reset_stages(c, clean, ("selection", "clip_plans"))
+        request.app.state.run_queue.enqueue(clean, retry=True)
+        return _redirect(clean)
+
+
+def cfg(request: Request):
+    """Small accessor (route closures can't see each other's locals)."""
+    return request.app.state.cfg
+
+
+def _dump_json(obj) -> str:
+    import json
+
+    return json.dumps(obj, indent=2) + "\n"
+
+
+def _parse_and_save_gate(c, job_id: str, form: dict, *, required: bool) -> list:
+    """Parse the gate form and persist `gate_override.json` (job dir).
+
+    Returns the changed-field strings (['weighted=5.5', ...]).
+    `required=True`: ValueError when no valid fields (SAVE button);
+    `required=False`: silent no-op when the form is blank (RE-SELECT with
+    the existing override or pure defaults)."""
+    def _f(key: str):
+        raw = (form.get(key) or "").strip()
+        if not raw:
+            return None
+        try:
+            return float(raw)
+        except ValueError as e:
+            raise ValueError(f"{key} must be a number, got {raw!r}") from e
+
+    gate: dict = {}
+    for key in ("weighted", "hook", "self_contained"):
+        v = _f(key)
+        if v is not None:
+            gate[key] = v
+    target = None
+    raw_t = (form.get("target_count") or "").strip()
+    if raw_t:
+        try:
+            target = int(raw_t)
+        except ValueError as e:
+            raise ValueError(
+                f"target_count must be an integer, got {raw_t!r}"
+            ) from e
+    if not gate and target is None:
+        if required:
+            raise ValueError(
+                "Enter at least one threshold (weighted / hook / "
+                "self_contained / target_count)."
+            )
+        return []
+
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    jobdir = c.resolved_data_dir / "jobs" / job_id
+    jobdir.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": 1,
+        "updated_at": datetime.now(UTC).isoformat(),
+        "gate": gate,
+        "target_count": target,
+    }
+    Path(jobdir / "gate_override.json").write_text(
+        _dump_json(payload), encoding="utf-8"
+    )
+    changed = [f"{k}={v}" for k, v in gate.items()]
+    if target is not None:
+        changed.append(f"target_count={target}")
+    return changed
+
+
+def _reset_stages(c, job_id: str, names: tuple[str, ...]) -> None:
+    """Force the named stage rows back to `pending` (so the pipeline
+    re-runs them even if they were `done`) + commits on its own
+    connection (never a request's)."""
+    conn = Database(c).get_connection()
+    try:
+        for name in names:
+            conn.execute(
+                "UPDATE stages SET state = 'pending', error = NULL, "
+                "finished_at = NULL, artifact_path = NULL "
+                "WHERE job_id = ? AND name = ?",
+                (job_id, name),
+            )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 async def _enqueue(request: Request, job_id: str, retry: bool) -> HTMLResponse:

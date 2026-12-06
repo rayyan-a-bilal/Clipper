@@ -114,18 +114,53 @@
 <section id="gate">
   <header class="sechead">
     <div>
-      <div class="klabel">m5c · fixed by cfg.clips.gate · read-only</div>
+      <div class="klabel">m5c · adjustable per job (2026-12-07) · defaults: cfg.clips.gate</div>
       <h2>Quality-gate thresholds</h2>
     </div>
+    {% if gate.overridden %}
+    <span class="badge warn" title="gate_override.json — {{ gate.summary }}">override active · {{ gate.summary }}</span>
+    {% endif %}
   </header>
   <div class="panel" style="padding:6px 0">
-    <dl class="meta" style="grid-template-columns:repeat(3, max-content); gap:18px 34px; justify-content:flex-start">
+    <dl class="meta" style="grid-template-columns:repeat(4, max-content); gap:18px 34px; justify-content:flex-start">
       <div><dt>weighted ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.weighted }}</dd></div>
       <div><dt>hook ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.hook }}</dd></div>
       <div><dt>self-contained ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.self_contained }}</dd></div>
+      <div><dt>target clips</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.target_count }}</dd></div>
     </dl>
-    <p class="hint" style="margin:10px 0 4px">The gate is fixed by <code>cfg.clips.gate</code> (M5 spec) —
-    rendered for audit only: there is no input element for it and no re-scoring control.</p>
+    <p class="hint" style="margin:10px 0 4px">Scoring weights (fixed by code, M5 spec): hook {{ gate.weights.hook }} · payoff {{ gate.weights.payoff }} · self-contained {{ gate.weights.self_contained }} · emotion {{ gate.weights.emotion }} · clarity {{ gate.weights.clarity }}.</p>
+
+    <form class="gate-form" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-top:14px"
+          hx-post="/jobs/{{ job.job_id }}/gate-override" hx-target="#flash" hx-swap="innerHTML">
+      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:11px; opacity:.7">weighted ≥</span>
+        <input class="gate-fields" name="weighted" type="number" step="0.1" min="0" max="10"
+               value="{{ gate.weighted }}" style="width:90px" placeholder="default">
+      </label>
+      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:11px; opacity:.7">hook ≥</span>
+        <input class="gate-fields" name="hook" type="number" step="0.1" min="0" max="10"
+               value="{{ gate.hook }}" style="width:90px" placeholder="default">
+      </label>
+      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:11px; opacity:.7">self-contained ≥</span>
+        <input class="gate-fields" name="self_contained" type="number" step="0.1" min="0" max="10"
+               value="{{ gate.self_contained }}" style="width:90px" placeholder="default">
+      </label>
+      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:11px; opacity:.7">target clips</span>
+        <input class="gate-fields" name="target_count" type="number" step="1" min="0" max="20"
+               value="{{ gate.target_count }}" style="width:90px" placeholder="default">
+      </label>
+      <button type="submit" class="btn">SAVE OVERRIDE</button>
+      <span class="hint">SAVE writes this job's <code>gate_override.json</code> (never the global config).</span>
+    </form>
+    <form class="gate-rerun" style="display:flex; align-items:center; gap:10px; margin-top:10px"
+          hx-post="/jobs/{{ job.job_id }}/reselect" hx-include=".gate-fields"
+          hx-target="#flash" hx-swap="innerHTML">
+      <button type="submit" class="btn primary">RE-SELECT &amp; RUN (with these values)</button>
+      <span class="hint">Saves the values above, then re-runs selection + clip_plans in the pipeline.</span>
+    </form>
   </div>
 </section>
 

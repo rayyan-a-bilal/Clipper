@@ -717,3 +717,29 @@ Branch from `main` tip `4bba3e4` (carries M10a+M10b+M10c ✓). Card scope: the M
 2. **Built on project logic** — delegate to the same service/worker path as the CLI (`worker.run_job`, `post_worker`, `qc_edits`, `rerender`) under the right lock; never re-implement pipeline logic inside a route; keep the M9g/M10d/M12 invariants (one job at a time, worker.lock the single pipeline gate, zero-is-valid).
 3. **UI/UX sound (senior judgment)** — actionable error text that says what to FIX (not just what broke; the `AppliedEnv.describe()` precedent), no raw stack traces in flashes, uniform HTMX contract (200 + `HX-Redirect` on success; 4xx + `HX-Retarget: #flash` on failure; 409 with holder PID on lock contention), honest states (busy/unknown/terminal rendered distinctly), predictable post-action destinations, and Runway design-system tokens only (no ad-hoc colors/sizes).
 
+
+## 2026-12-07 — DASHBOARD AUDIT FIXES: PERFORMANCE (Phase 1) + CONTROLS (Phase 2) (branch `debug-m12-cuda-env-dashboard`)
+
+User audit of the live dashboard (job `8e80a624…` + earlier `269d71c4…`). Two phases, both complete. Suite at tip: **1177 passed** (only failure = persistent pre-existing `test_faces` GPU-oracle env issue), ruff clean.
+
+**Phase 1 (commit `face162`) — speed/correctness:**
+1. ASR `device` default `cpu` → **`auto`** ladder (CUDA float16 → CUDA int8 → CPU int8, loud CPU-fallback warning naming the failing backend; explicit `cpu`/`cuda:N` pinning preserved). The M3 spec said GPU default — the code had drifted to CPU.
+2. `stages/analyze.py` parallel (ThreadPool: shots ∥ silence ∥ energy) — sqlite stays on the calling thread (M1 WAL invariant); per-stage isolation + unchanged error/summary contract; parallel-behavior test updated in `test_analysis_stage.py`.
+3. `layout`/`render` with `clip_id` no longer flip the JOB's state (regression tests: per-clip runs preserve job state on success AND error).
+4. Clip detail `rendered` flag now primary-checks `final.mp4`/`final.v*.mp4` on disk — the "no preview after pipeline finished" bug.
+
+**Phase 2 — dashboard controls (user asks):**
+1. **STOP RUN** on the running job head → `POST /jobs/{id}/stop` → `RunQueue.request_stop()` (event reset at each enqueue) → `worker.run_job(stop_event=…)` raises `worker.RunStopped` (WorkerError) at the next STAGE BOUNDARY only (never mid-ffmpeg) → job `failed` with "stopped by user (STOP button) before stage '…'"; RE-RUN resumes (M12 retry semantics). Gap found+fixed by the new test: stopping before the first stage previously left the job stuck in `running` — now marked failed + reported.
+2. **Quit the server**: nav "exit ↗" (confirm → `POST /api/shutdown`) + CLI **`clipper web --stop [--port N]`** (same endpoint). Endpoint fires SIGINT via `threading.Timer(0.4)` AFTER the response flushes; in-flight runs die with the process — say so in the confirm text.
+3. **Pipeline activity dropdown** in the nav (`<details id="pipewrap">`) polling **`GET /api/status`** (busy + jobs + states + failed reasons; `static/pipewrap.js`, 2.5 s, open/hover-gated, silent degradation).
+4. **Adjustable quality gate** (supersedes the read-only M5c panel): gate section inputs (weighted/hook/self_contained/target_count) + SAVE OVERRIDE (`POST …/gate-override` → **`gate_override.json` in the JOB DIR** — job-scoped, never global config) + RE-SELECT & RUN (`POST …/reselect` — resets `selection`/`clip_plans`, enqueues retry=False). `stages/select.py::_apply_gate_override()` honors it (validated `model_copy`, summary records the applied gate). Scoring weights displayed read-only (changing weights is a scoring-contract change — not exposed). `tests/test_m9g_mutations.py` read-only-gate expectation UPDATED to the new contract (user-requested supersession).
+5. **Press feedback**: `button:active` scale, `button.htmx-requesting` spinner (HTMX-native marker — every button shows "working"), flash slide-in + `.flash-ok`, and `PREVIEW DIFF`/flash auto-scroll (`htmx:afterSwap` in `mutations.js`) — "nothing happens when I press it" fixed. `prefers-reduced-motion` honored.
+6. `routes._gate_view()` feeds the panel (defaults + override merge + weights).
+
+**Tests:** `tests/test_web_controls_2026.py` (8 new, CPU-only) — status shape, stop honesty (idle NO-OP), request_stop busy/idle, `run_job` preset stop (WorkerError + zero stages run + failed state + "stopped by user" report), gate SAVE file + 400-empty + RE-SELECT reset, **selection honors loose override (borderline rejected by default, accepted when loosened)**, shutdown contract (one SIGINT scheduled, Timer monkey-faked). Phase-1: analyze-parallel, per-clip state ×3, ASR ladder.
+
+**LIVE-verified** (server restarted clean): `/api/status` 200 real data; job page 200 with gate form/RE-SELECT/exit; nav pipewrap+exit; new statics served.
+
+**Invariants held:** zero new deps; HTMX contract uniform (200+`HX-Retarget: #flash` stop/shutdown/gate; 200+`HX-Redirect` reselect); worker.lock still the single gate; sqlite one-thread discipline.
+
+**Environment facts (discovered this session):** Ollama (pid 99002) holds 6.7/10.9/12.5 GB on GPU0/1/2 — free-VRAM contention is a runtime resource, not a config bug; ctranslate2 usable device here = the 2080 Super (P100s cc 6.0 unsupported). ASR model id must be `large-v3-turbo` (built-in name; `Systran/faster-whisper-large-v3-turbo` 404s on HF).

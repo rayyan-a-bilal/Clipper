@@ -608,9 +608,17 @@ def web(
         help="Interface to bind (read-only dashboard; keep 127.0.0.1 in v1).",
     ),
     port: int = typer.Option(8000, "--port", help="Port to listen on."),
+    stop: bool = typer.Option(
+        False,
+        "--stop",
+        help="2026-12-07: do not serve — quit an already-running dashboard "
+             "on --port (POST /api/shutdown, graceful SIGINT).",
+    ),
 ):
     """
-    Serve the READ-ONLY QC dashboard (M9f, docs/spec/m9.md m9-7).
+    Serve the QC dashboard (M9f, docs/spec/m9.md m9-7) — or, with `--stop`,
+    quit the running one (2026-12-07, user: a quit command in CLI + a
+    button in the UI). `--stop` is the CLI half of that pair.
 
     No authentication in v1 — bind 127.0.0.1 and reach it through an SSH
     tunnel from your client machine:
@@ -618,9 +626,25 @@ def web(
       ssh -L 8000:127.0.0.1:8000 rbilal@rai-server   # then
       http://localhost:8000
 
-    There is no POST/PUT/DELETE endpoint (mutations stay CLI) and no
-    upload endpoint (m9-7).
+    There is no upload endpoint (m9-7); mutations go through the
+    dashboard's own HTMX lanes (M9g) and remain loopback-only.
     """
+    if stop:
+        import urllib.request
+
+        url = f"http://{host}:{port}/api/shutdown"
+        try:
+            req = urllib.request.Request(url, method="POST")
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                resp.read()
+            typer.echo(f"Shutdown request accepted ({url}) — server is exiting.")
+        except Exception as e:
+            typer.echo(
+                f"Could not reach {url}: {e} — is `clipper web` running "
+                f"on port {port}?"
+            )
+            raise typer.Exit(1) from e
+        raise typer.Exit(0)
     try:
         import uvicorn
 
@@ -628,11 +652,13 @@ def web(
 
         config = get_config()
         app = create_app(config)
-        typer.echo(f"Serving the read-only QC dashboard on http://{host}:{port}")
+        typer.echo(f"Serving the QC dashboard on http://{host}:{port}")
         typer.echo(
-            "No auth (v1) — tunnel: ssh -L 8000:127.0.0.1:8000 rbilal@rai-server"
+            "No auth (v1) — tunnel: ssh -L 8000:127.0.0.1:8000 rbilal@rai-server. "
+            "Quit: the UI's exit link, or `clipper web --stop --port "
+            + str(port)
+            + "`."
         )
-        typer.echo("Ctrl-C to stop.")
         uvicorn.run(app, host=host, port=port, log_level="warning")
     except typer.Exit:
         raise

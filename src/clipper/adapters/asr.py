@@ -143,7 +143,8 @@ class FasterWhisperASR(ASRAdapter):
                     device=device,
                     compute_type=compute_type,
                     device_index=device_index,
-                    # ctranslate2 >= 4.9 rejects intra_threads=0 (faster-whisper's default)
+                    # ctranslate2 >= 4.9 rejects intra_threads=0
+                    # (faster-whisper's default)
                     cpu_threads=os.cpu_count() or 1 if device == "cpu" else 0,
                 )
             except Exception as e:  # noqa: BLE001 — record and try the next attempt

@@ -548,9 +548,14 @@ def test_job_ui_has_batch_and_controls(env, client):
     assert "Preview diff" in html
     assert 'hx-post="/jobs/' + JOB + '/undo"' in html
     assert "Undo last batch-apply (one step)" in html
-    # quality-gate = READ-ONLY: no inputs inside the gate section
+    # 2026-12-07 M5c: quality-gate is now ADJUSTABLE (user request) — the
+    # section has per-threshold inputs + SAVE OVERRIDE / RE-SELECT &amp; RUN.
+    # (Pre-2026-12-07 this asserted READ-ONLY; that contract was superseded.)
     gate = html.split('id="gate"', 1)[1].split("</section>", 1)[0]
-    assert "<input" not in gate and "<select" not in gate
+    assert 'name="weighted"' in gate and 'name="hook"' in gate
+    assert 'name="self_contained"' in gate
+    assert "/gate-override" in gate
+    assert "/reselect" in gate
     # force-select form with its reason field, per NON-selected candidate
     assert f"force-select/{CAND_GATED}" in html
     assert 'name="reason"' in html

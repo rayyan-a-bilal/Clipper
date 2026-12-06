@@ -364,8 +364,60 @@ button {
   transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 button:hover { border-color: #4d525c; background: #191a20; }
-button:active { background: var(--well); }
+button:active { background: var(--well); transform: scale(0.97); }   /* 2026-12-07: visible press feedback */
 button:disabled { opacity: 0.4; cursor: default; }
+/* 2026-12-07: HTMX marks the sending element `htmx-requesting` —
+   every action button shows it is working instead of "nothing happening". */
+button.htmx-requesting { opacity: 0.55; cursor: progress; transform: scale(0.98); }
+button.htmx-requesting::after {
+  content: "";
+  width: 12px; height: 12px; flex: none;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: btnspin 0.7s linear infinite;
+}
+@keyframes btnspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  button.htmx-requesting::after { animation: none; }
+}
+/* 2026-12-07: flash fragment (HTMX retarget #flash) — success variant +
+   slide-in; errors keep the existing flash-err style. */
+#flash .flash-ok { color: var(--ok); }
+#flash > p:last-child { animation: flashin 140ms ease-out; }
+@keyframes flashin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #flash > p:last-child { animation: none; } }
+/* 2026-12-07: pipeline activity dropdown (nav) */
+#pipewrap { position: relative; display: inline-block; vertical-align: middle; margin-left: 6px; }
+#pipewrap summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 13px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 10px;
+  user-select: none; letter-spacing: -0.1px;
+}
+#pipewrap summary::-webkit-details-marker { display: none; }
+#pipewrap[open] summary { border-color: #4d525c; background: #191a20; }
+.pipe-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+  width: min(560px, 88vw); max-height: 70vh; overflow: auto;
+  background: #101116; border: 1px solid var(--line-2); border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.5); padding: 10px 12px;
+  font-size: 13px;
+}
+.pipe-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+.pipe-row:last-child { border-bottom: none; }
+.pipe-row .mono { font-size: 11.5px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+.pipe-st { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; min-width: 74px; }
+.pipe-st.passed, .pipe-st .s-ok { color: var(--ok); }
+.pipe-st.failed { color: var(--err); }
+.pipe-st.ongoing, .pipe-st .s-warn { color: var(--warn); }
+.pipe-st.pending { color: var(--dim); }
+.pipe-err { color: var(--err); font-size: 11.5px; opacity: .85; margin-left: auto; }
+/* 2026-12-07: gate panel inputs (M5c override) */
+form input[type="number"] {
+  background: var(--well); border: 1px solid var(--line-2); border-radius: 9px;
+  color: var(--text); font: 500 13px/1 var(--font); padding: 10px 10px;
+}
+form input[type="number"]:focus { outline: none; border-color: #4d525c; }
 button.primary {
   background: var(--text);
   border-color: var(--text);

@@ -40,6 +40,15 @@
   {% elif job.state == "running" %}
   <p class="runrow">
     <span class="runlive"><span class="dot warn pulse"></span>pipeline running — this section refreshes itself</span>
+    {# 2026-12-07: STOP RUN — halts at the NEXT STAGE BOUNDARY (the
+       in-flight ffmpeg/scenedetect step finishes first); the job is then
+       marked failed with a "stopped by user" reason and RE-RUN resumes
+       where it left off (completed stages stay cached). #}
+    <button type="button" class="btn danger" id="stoprun"
+            hx-post="/jobs/{{ job.job_id }}/stop" hx-target="#flash" hx-swap="innerHTML"
+            onclick="return this.classList.contains('armed') || confirm('Stop the pipeline after the current stage finishes?\nCompleted stages are kept — RE-RUN resumes where it stops.') ? (this.classList.add('armed'), true) : (this.classList.remove('armed'), false);">
+      STOP RUN (finishes current stage) ✕
+    </button>
   </p>
   {% endif %}
 </section>

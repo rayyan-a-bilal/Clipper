@@ -364,6 +364,7 @@ def run_selection_stage(job_id: str, cfg: Config, conn) -> dict:
         summary["skipped"] = True
         return summary
 
+    cfg = _apply_gate_override(job_dir, cfg, summary)
     _set_job_state(conn, job_id, "running")
     try:
         _start_stage(conn, job_id, _STAGE_NAME)
@@ -397,6 +398,54 @@ def run_selection_stage(job_id: str, cfg: Config, conn) -> dict:
         if clean is e:
             raise
         raise clean from e
+
+
+def _apply_gate_override(job_dir: Path, cfg: Config, summary: dict) -> Config:
+    """2026-12-07 (M5c — user: the quality gate must be adjustable from
+    the dashboard): a per-job `gate_override.json` (written by
+    `POST /jobs/{id}/gate-override`) overrides ONLY the M5 gate thresholds
+    and/or `target_count` — for THIS JOB, never the global config.
+    Missing/malformed file → defaults (an override can never break the
+    pipeline); the effective values land in `summary["gate_override"]`
+    so the report shows what actually gated the selection."""
+    p = job_dir / "gate_override.json"
+    if not p.is_file():
+        return cfg
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        summary["gate_override"] = f"IGNORED (unreadable: {e})"
+        return cfg
+    gate_in = data.get("gate") or {}
+    upd_gate = {
+        k: float(gate_in[k])
+        for k in ("weighted", "hook", "self_contained")
+        if isinstance(gate_in.get(k), (int, float)) and not isinstance(
+            gate_in.get(k), bool
+        )
+    }
+    target_in = data.get("target_count")
+    target_ok = isinstance(target_in, int) and not isinstance(
+        target_in, bool
+    ) and 0 <= target_in <= 20
+    if not upd_gate and not target_ok:
+        return cfg
+    try:
+        clips = cfg.clips
+        if upd_gate:
+            clips = clips.model_copy(
+                update={"gate": clips.gate.model_copy(update=upd_gate)}
+            )
+        if target_ok:
+            clips = clips.model_copy(update={"target_count": target_in})
+        note = ", ".join(f"{k}={v}" for k, v in upd_gate.items())
+        if target_ok:
+            note = (note + ", " if note else "") + f"target_count={target_in}"
+        summary["gate_override"] = note
+        return cfg.model_copy(update={"clips": clips})
+    except Exception as e:  # noqa: BLE001 — override must never break the run
+        summary["gate_override"] = f"IGNORED ({e})"
+        return cfg
 
 
 # Backwards-compatible alias for the M5c WIP callers (scripts/select_job.py);

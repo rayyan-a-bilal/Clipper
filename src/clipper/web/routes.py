@@ -30,6 +30,7 @@ Judgement notes (M9f-J):
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from mimetypes import guess_type
@@ -452,6 +453,53 @@ def register(app: FastAPI) -> None:
         ]
         return rows[:200]
 
+    def _gate_view(app: FastAPI, job_id: str) -> dict:
+        """2026-12-07 (M5c): quality-gate view for the job page.
+
+        Defaults from config + the job-level `gate_override.json`
+        (if any) + the read-only scoring weights. The panel's inputs are
+        prefilled with these values; SAVE writes the override file.
+        """
+        from clipper import scoring
+
+        cfg = app.state.cfg
+        view = {
+            "weighted": cfg.clips.gate.weighted,
+            "hook": cfg.clips.gate.hook,
+            "self_contained": cfg.clips.gate.self_contained,
+            "target_count": cfg.clips.target_count,
+            "weights": {
+                "hook": scoring.W_HOOK,
+                "payoff": scoring.W_PAYOFF,
+                "self_contained": scoring.W_SELF_CONTAINED,
+                "emotion": scoring.W_EMOTION,
+                "clarity": scoring.W_CLARITY,
+            },
+            "overridden": False,
+            "summary": "",
+        }
+        p = _job_dir(app, job_id) / "gate_override.json"
+        if p.is_file():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return view
+            g = data.get("gate") or {}
+            t = data.get("target_count")
+            parts: list[str] = []
+            for k in ("weighted", "hook", "self_contained"):
+                v = g.get(k)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    view[k] = v
+                    parts.append(f"{k}={v}")
+            if isinstance(t, int) and not isinstance(t, bool):
+                view["target_count"] = t
+                parts.append(f"target={t}")
+            if parts:
+                view["overridden"] = True
+                view["summary"] = ", ".join(parts)
+        return view
+
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
         job = _job_or_404(app, job_id)
         job_dir = _job_dir(app, job_id)
@@ -465,9 +513,10 @@ def register(app: FastAPI) -> None:
             "clips": rails,
             "registry": registry,
             "locks": lock_state(app),
-            # M9g batch panel + read-only gate (J3: thresholds render
-            # READ-ONLY — there is no input element for them)
-            "gate": app.state.cfg.clips.gate,
+            # M9g batch panel + M5c gate. 2026-12-07: the gate is now
+            # ADJUSTABLE per job — defaults from config + the job-level
+            # override file (if any) + the read-only scoring weights.
+            "gate": _gate_view(app, job_id),
             "styles": [
                 {"id": sid, "label": s.label}
                 for sid, s in app.state.styles.items()

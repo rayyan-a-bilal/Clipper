@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import fcntl
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -39,6 +40,7 @@ from .worker_plan import StageSpec
 
 __all__ = [
     "FakeStageRunner",
+    "RunStopped",
     "StageRunner",
     "WorkerError",
     "lock_path",
@@ -50,6 +52,15 @@ __all__ = [
 
 class WorkerError(Exception):
     """Clean worker error (unknown job, lock contended, stage failure)."""
+
+
+class RunStopped(WorkerError):
+    """2026-12-07: the user requested a STOP (dashboard STOP button).
+
+    Raised at a STAGE BOUNDARY — the in-flight stage (ffmpeg/scenedetect)
+    finishes, no later stage starts. The job is marked `failed` with the
+    "stopped by user" reason, and RE-RUN resumes where it left off
+    (completed stages stay skipped)."""
 
 
 class StageRunner(Protocol):
@@ -196,6 +207,7 @@ def run_job(
     conn: sqlite3.Connection,
     runners: dict[str, StageRunner],
     retry: bool = False,
+    stop_event: threading.Event | None = None,
 ) -> JobReport:
     """Run one job start to finish (M8 decisions 2–8).
 
@@ -231,6 +243,12 @@ def run_job(
                         )
                     )
                     continue
+                if stop_event is not None and stop_event.is_set():
+                    # STAGE BOUNDARY — the only safe place to stop (2026-12-07).
+                    raise RunStopped(
+                        f"stopped by user (STOP button) before stage {spec.name!r} "
+                        f"— completed stages are kept; RE-RUN resumes here"
+                    )
                 entry = StageReport(
                     name=spec.name,
                     required=list(spec.required),
@@ -267,7 +285,25 @@ def run_job(
                         f"job {job_id}: coarse stage {entry.name!r} failed: "
                         f"{exc}"
                     ) from exc
-            raise  # unreachable: the raised WorkerError above exits
+                else:
+                    break
+            # 2026-12-07: STOP requested before ANY stage started (or an
+            # error hit between lock and first stage) — the loop above
+            # found no running entry; still mark the job failed (with the
+            # reason, e.g. "stopped by user") so the UI never strands it
+            # in `running`.
+            db.set_job_state(conn, job_id, "failed")
+            failed_report = JobReport(
+                job_id=job_id,
+                state="failed",
+                clip_count=_clip_count(conn, job_id),
+                stages=stage_reports,
+                started_at=started_at,
+                finished_at=_now_iso(),
+                error=str(exc),
+            )
+            _persist_report(cfg, conn, job_id, failed_report)
+            raise WorkerError(f"job {job_id}: halted before any stage: {exc}") from exc
         clip_count = _clip_count(conn, job_id)
         final_state = "awaiting_qc" if clip_count > 0 else "done"
         db.set_job_state(conn, job_id, final_state)
