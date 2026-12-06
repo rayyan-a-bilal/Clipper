@@ -19,7 +19,7 @@ import sys
 import numpy as np
 import pytest
 
-from clipper import facedec
+from clipper import cuda_env, facedec
 from clipper.adapters.faces import (
     Cv2CpuFaceDetector,
     FaceDetectorError,
@@ -79,6 +79,17 @@ def _cfg_with_model(tmp_path) -> Config:
     cfg = _cfg(tmp_path)
     (tmp_path / "yunet.onnx").write_bytes(b"dummy onnx blob")
     return cfg
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_cuda_lib_base(tmp_path_factory):
+    """Seal `clipper.cuda_env`'s real comfy-cli default out of the test
+    process env (the dev machine HAS user-local CUDA libs; the suite must
+    stay host-hermetic). Tests that need a real base set `CUDA_LIB_BASE`
+    themselves (their monkeypatch overrides this fixture)."""
+    os.environ["CUDA_LIB_BASE"] = str(tmp_path_factory.mktemp("nolib"))
+    yield
+    os.environ.pop("CUDA_LIB_BASE", None)
 
 
 # --- decode_yunet -----------------------------------------------------------
@@ -371,6 +382,30 @@ def test_yunet_detector_builds_session_with_cuda_device_id(tmp_path, monkeypatch
     assert kwargs["providers"] == ["CUDAExecutionProvider", "CPUExecutionProvider"]
     assert kwargs["provider_options"][0] == {"device_id": 0}
     assert det.name() == "yunet-onnx-cuda"
+
+
+def test_yunet_detector_applies_user_local_cuda_env_before_session(
+    tmp_path, monkeypatch
+):
+    """M12 debug fix: the GPU detector must make the user-local cuBLAS/cuDNN
+    libs available to THIS process before the first ORT import — the
+    dashboard's in-process pipeline runs never see a shell that sourced
+    `scripts/cuda_env.sh`."""
+    base = tmp_path / "nvidia"
+    (base / "cu13" / "lib").mkdir(parents=True)
+    (base / "cudnn" / "lib").mkdir(parents=True)
+    (base / "cu13" / "lib" / "libcublasLt.so.13").write_bytes(b"")
+    monkeypatch.setattr(cuda_env, "_load_one", lambda p: object())
+    monkeypatch.setenv("CUDA_LIB_BASE", str(base))
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/preexisting/lib")
+    monkeypatch.setitem(sys.modules, "onnxruntime", _FakeOrtCuda)
+    det = YuNetOnnxDetector(_cfg_with_model(tmp_path))
+    det.close()
+    assert det._applied.ok is True
+    assert "libcublasLt.so.13" in det._applied.loaded
+    assert os.environ["LD_LIBRARY_PATH"] == (
+        f"{base}/cu13/lib:{base}/cudnn/lib:/preexisting/lib"
+    )
 
 
 def test_yunet_detector_missing_model_raises(tmp_path):

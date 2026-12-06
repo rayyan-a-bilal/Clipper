@@ -22,7 +22,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
-from .. import facedec
+from .. import cuda_env, facedec
 from ..config import Config
 from ..models import FaceDetection
 
@@ -115,6 +115,13 @@ class YuNetOnnxDetector:
                 f"manually with `bash scripts/install_models.sh`"
             )
         self._device_id = parse_cuda_device_id(cfg.devices.vision)
+        # M12 debug fix (2026-12-06): make the user-local cuBLAS 13 / cuDNN 9
+        # libs available to THIS process before onnxruntime instantiates its
+        # CUDA EP — glibc ignores LD_LIBRARY_PATH mutated at runtime, so
+        # `clipper.cuda_env` RTLD_GLOBAL-preloads the libs; the dashboard's
+        # in-process pipeline then behaves exactly like a shell that sourced
+        # `scripts/cuda_env.sh`. Idempotent.
+        self._applied = cuda_env.apply_cuda_env()
         try:
             import onnxruntime as ort
         except ImportError as e:
@@ -130,7 +137,8 @@ class YuNetOnnxDetector:
                 f"(available: {available}). M6 face detection must run on "
                 "GPU0 — it will NEVER silently fall back to CPU "
                 "(docs/spec/m6.md). Check the onnxruntime-gpu install and "
-                "the CUDA runtime libraries."
+                "the CUDA runtime libraries (user-local CUDA libs: "
+                f"{self._applied.describe()})"
             )
         try:
             session = ort.InferenceSession(
@@ -146,7 +154,8 @@ class YuNetOnnxDetector:
             raise FaceDetectorError(
                 "InferenceSession did not use CUDAExecutionProvider "
                 f"(session providers: {list(session.get_providers())}); "
-                "refusing to run face detection on CPU"
+                "refusing to run face detection on CPU (user-local CUDA "
+                f"libs: {self._applied.describe()})"
             )
         self._session = session
         self._input_name = session.get_inputs()[0].name

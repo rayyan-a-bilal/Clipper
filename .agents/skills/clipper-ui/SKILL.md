@@ -97,6 +97,13 @@ Data attributes with JSON use Jinja `tojson` + single-quote attributes (escapes 
 - flash/service: `eligible`/`not eligible`, `status is &#39;pending_qc&#39;`, `export final missing`, `two-step confirmation`, `unknown platform`, `APPLY TO 1 CLIP(S)`, `name="_confirm"`, `caption.size`, `size`, `font`, `No resolved-value changes`, `final.mp4`, `htmx` (script tag), `compact`/`Compact` (preset)
 - API GETs `/api/fonts`, `/api/styles` assert JSON body keys — don't rename.
 
+## Button/robustness doctrine (user directive 2026-12-06 — BINDS every control we add)
+
+We are in a debug/iterate stage: the user describes intended dashboard behavior directly (no task cards). Every button/control/interface added MUST be:
+1. **Launch-environment independent** — a control must work no matter how `clipper web` was started (plain shell, nohup, tmux, no env). It may never depend on shell state (sourced scripts, exported vars, CWD); environment-shaped dependencies get resolved IN-PROCESS (pattern: `clipper.cuda_env` — pure resolver + idempotent applier + `.describe()` diagnostics in errors). Precedent bug (2026-12-06): RE-RUN failed at `layout` because the in-process web server never had the user-local cuBLAS/cuDNN dirs — fixed by `clipper.cuda_env.apply_cuda_env()` in `YuNetOnnxDetector`, not by telling the user to source a shell script.
+2. **Built on project logic** — routes delegate to the same service path as the CLI (`runsvc`/`worker.run_job`, `post_worker`, `qc_edits`, `rerender`) under the right lock (`worker.lock` pipeline gate never shared with posting; `post.lock` for outbox); never re-implement pipeline logic inside a route; keep zero-is-valid (a 0-clip job legitimately ends `done`).
+3. **UI/UX sound (senior judgment)** — actionable error text that says what to FIX (embedded diagnostics, e.g. `applied user-local libs: dirs=2 preloaded=33 skipped=0` or `NONE found → CUDA_LIB_BASE …`), never raw stack traces in `#flash`; uniform HTMX contract (200 + `HX-Redirect` success; 422/404 + `HX-Retarget: #flash`; 409 lock with holder PID); honest states (queued/running/awaiting_qc/done/failed rendered distinctly; one primary action per view; danger = two-step/typed-confirm); predictable post-action destinations; Runway tokens only (no ad-hoc colors/sizes).
+
 ## Design/UX rules for this app (senior)
 
 - Content first: every page leads with the ARTIFACT (job list → clips; clip → video; posting → payload frame), not with forms. Forms are the second column.
