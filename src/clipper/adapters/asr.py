@@ -3,11 +3,14 @@ ASR Adapter protocol and implementations for clipper.
 """
 
 import gc
+import logging
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 from ..models import Word
+
+logger = logging.getLogger(__name__)
 
 
 class ASRAdapter(ABC):
@@ -72,7 +75,14 @@ class FixtureASR(ASRAdapter):
 
 
 class FasterWhisperASR(ASRAdapter):
-    """Faster whisper ASR adapter that loads model lazily on first use."""
+    """Faster whisper ASR adapter that loads model lazily on first use.
+
+    Device policy (2026-12-07): `cfg.asr.device` is `"auto"` (default),
+    `"cpu"`, or `"cuda[:N]` (explicit pin). `auto` tries GPU0 first
+    (float16 → int8) and only falls back to CPU when the GPU attempts
+    fail — the load diagnostic lists every attempt so a CPU fallback is
+    visible, never silent. GPU0 (2080 Super) only — never the P100s.
+    """
 
     def __init__(self, cfg):
         """
@@ -84,9 +94,35 @@ class FasterWhisperASR(ASRAdapter):
         self.cfg = cfg
         self._model = None
         self._model_device = None
+        self._model_compute = None
+
+    def _device_attempts(self) -> list[tuple[str, str, int]]:
+        """Ordered `(ct2 device, compute_type, device_index)` attempts.
+
+        `auto` (default): GPU0 float16 → GPU0 int8 → CPU int8.
+        Explicit `cpu` / `cuda[:N]`: exactly one attempt, no fallback.
+        Configured `compute_type` wins for CPU and explicit-cuda plans;
+        `auto` pins float16 for its primary GPU attempt (best quality on
+        the 2080 Super; int8 kept as a VRAM-degrade step).
+        """
+        asr_cfg = self.cfg.asr
+        device = (getattr(asr_cfg, "device", "auto") or "auto").strip().lower()
+        compute = (getattr(asr_cfg, "compute_type", None) or "").strip() or None
+        if device == "auto":
+            return [("cuda", "float16", 0), ("cuda", "int8", 0), ("cpu", "int8", 0)]
+        if device == "cpu":
+            return [("cpu", compute or "int8", 0)]
+        # `cuda` / `cuda:N` — explicit pin, never fall back.
+        index = 0
+        if ":" in device:
+            try:
+                index = int(device.split(":", 1)[1])
+            except ValueError:
+                index = 0
+        return [("cuda", compute or "float16", index)]
 
     def _load_model(self):
-        """Load the whisper model lazily."""
+        """Load the whisper model lazily (first transcription)."""
         if self._model is not None:
             return  # Already loaded
 
@@ -98,41 +134,43 @@ class FasterWhisperASR(ASRAdapter):
                 "faster_whisper not installed: `pip install faster-whisper`"
             ) from e
 
-        # Parse device from config
-        device = self.cfg.asr.device if hasattr(self.cfg.asr, 'device') else "cuda:0"
-
-        # Handle device parsing and configuration
-        if device == "cpu":
-            self._model_device = "cpu"
-            device_index = 0  # ctranslate2 >= 4.9 requires an int device_index
-            # Respect configured compute type (e.g. float32 / int8) on CPU
-            compute_type = (self.cfg.asr.compute_type
-                            if hasattr(self.cfg.asr, 'compute_type') else "float32")
-        else:
-            # For cuda devices like "cuda:0", we'll use gpu
-            # Parse GPU ID from device string (GPU0 only, never the P100s)
+        attempts = self._device_attempts()
+        errors: list[str] = []
+        for device, compute_type, device_index in attempts:
             try:
-                device_index = int(device.split(":")[1]) if ":" in device else 0
-            except (ValueError, IndexError):
-                device_index = 0
-
-            self._model_device = "cuda"
-            # Extract compute type from config or default to float16
-            compute_type = (self.cfg.asr.compute_type
-                            if hasattr(self.cfg.asr, 'compute_type') else "float16")
-
-        # Load model with the specified parameters
-        try:
-            self._model = WhisperModel(
-                model_size_or_path=self.cfg.asr.model or "large-v3-turbo",
-                device=self._model_device,
-                compute_type=compute_type,
-                device_index=device_index,
-                # ctranslate2 >= 4.9 rejects intra_threads=0 (faster-whisper's default)
-                cpu_threads=os.cpu_count() or 1 if self._model_device == "cpu" else 0,
+                self._model = WhisperModel(
+                    model_size_or_path=self.cfg.asr.model or "large-v3-turbo",
+                    device=device,
+                    compute_type=compute_type,
+                    device_index=device_index,
+                    # ctranslate2 >= 4.9 rejects intra_threads=0 (faster-whisper's default)
+                    cpu_threads=os.cpu_count() or 1 if device == "cpu" else 0,
+                )
+            except Exception as e:  # noqa: BLE001 — record and try the next attempt
+                errors.append(f"{device}/{compute_type} (index {device_index}): {e}")
+                continue
+            self._model_device = device
+            self._model_compute = compute_type
+            if device == "cpu" and any(a[0] == "cuda" for a in attempts):
+                # Loud — silent CPU fallback was exactly the 2026-12-07
+                # complaint ("not utilising the GPU"). Common cause on this
+                # host: Ollama/llama-server holding GPU0 VRAM (nvidia-smi).
+                logger.warning(
+                    "ASR falling back to CPU int8 — GPU attempts failed: %s. "
+                    "Check `nvidia-smi` for VRAM held by other processes "
+                    "(e.g. ollama); GPU0 float16/int8 is tried first "
+                    "automatically.",
+                    " | ".join(errors),
+                )
+            logger.info(
+                "ASR model %s loaded on %s/%s (index %s)",
+                self.cfg.asr.model, device, compute_type, device_index,
             )
-        except Exception as e:
-            raise RuntimeError(f"Failed to load Whisper model: {e}") from e
+            return
+        raise RuntimeError(
+            "could not load the Whisper model on any device — attempts: "
+            + " | ".join(errors)
+        )
 
     def transcribe(self, wav_path: Path) -> list[Word]:
         """Transcribe audio file using faster-whisper."""

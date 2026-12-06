@@ -336,6 +336,58 @@ def test_clip_filter_limits_work(tmp_path):
         )
 
 
+def test_per_clip_run_preserves_job_state(tmp_path):
+    """2026-12-07 (user: "clicking other things in the pipeline resets
+    the task"): a PER-CLIP layout (the rerender --relayout path) must
+    never flip the JOB state — a completed awaiting_qc job stays exactly
+    where the user left it, on success AND on failure (stage rows alone
+    track the scoped work)."""
+    cfg = _setup(tmp_path)
+    conn = Database(cfg).get_connection()
+    try:
+        conn.execute(
+            "UPDATE jobs SET state = 'awaiting_qc' WHERE job_id = ?", (JOB_ID,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    # success path
+    _run(
+        cfg,
+        vision=_RecordingVision(),
+        detector=FixtureFaceDetector(detections=_detections_all_frames(_FACE)),
+        frame_reader=_frame_reader(),
+        clip_id=f"{JOB_ID}-clip01",
+    )
+    conn = Database(cfg).get_connection()
+    try:
+        state = conn.execute(
+            "SELECT state FROM jobs WHERE job_id = ?", (JOB_ID,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert state == "awaiting_qc"
+
+    # failure path: scoped run with an unknown clip id
+    with pytest.raises(StageError, match="not found in clip_plans.json"):
+        _run(
+            cfg,
+            vision=_RecordingVision(),
+            detector=FixtureFaceDetector(detections=_detections_all_frames(_FACE)),
+            frame_reader=_frame_reader(),
+            clip_id=f"{JOB_ID}-clip99",
+        )
+    conn = Database(cfg).get_connection()
+    try:
+        state = conn.execute(
+            "SELECT state FROM jobs WHERE job_id = ?", (JOB_ID,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert state == "awaiting_qc"
+
+
 def test_second_run_skips_completed_stage(tmp_path):
     cfg = _setup(tmp_path)
     vision = _RecordingVision()

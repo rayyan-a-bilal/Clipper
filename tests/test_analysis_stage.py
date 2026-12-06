@@ -267,8 +267,11 @@ def test_adapter_exception_marks_stage_and_job_failed(tmp_path):
     stages = _stages(db, JOB_ID)
     assert stages["shots"]["state"] == "failed"
     assert "detector exploded" in stages["shots"]["error"]
-    assert "silence" not in stages
-    assert "energy" not in stages
+    # 2026-12-07: shots/silence/energy run IN PARALLEL — independent
+    # siblings finish and are recorded even when one fails (their work is
+    # skipped on retry); the JOB still fails.
+    assert stages["silence"]["state"] == "done"
+    assert stages["energy"]["state"] == "done"
     assert not (job_dir / "shots.json").exists()
     assert db.get_job(JOB_ID)["state"] == "failed"
 

@@ -373,7 +373,12 @@ def run_render(
             return summary
 
         if scope:
-            _set_job_state(conn, job_id, "running")
+            # Job-state transitions are the WORKER's to own (pipeline runs
+            # only). A per-clip invocation (`clip_id`) must NOT flip the
+            # job's state — the user's completed task must not look
+            # "reset" by a clip-level action (2026-12-07 fix).
+            if clip_id is None:
+                _set_job_state(conn, job_id, "running")
             _start_stage(conn, job_id, _STAGE_NAME)
         else:
             # ZERO clips: VALID success with no render work at all —
@@ -409,7 +414,8 @@ def run_render(
             _upsert_clips(conn, job_id, list(updates.values()))
 
         _finish_stage(conn, job_id, _STAGE_NAME, str(job_dir / "clips"))
-        _set_job_state(conn, job_id, "queued")
+        if clip_id is None:  # per-clip runs never touch job state (see above)
+            _set_job_state(conn, job_id, "queued")
         summary["clips"] = records
         return summary
 
@@ -427,10 +433,13 @@ def run_render(
             _finish_stage(conn, job_id, _STAGE_NAME, error=str(clean))
         except Exception:
             pass
-        try:
-            _set_job_state(conn, job_id, "failed")
-        except Exception:
-            pass
+        if clip_id is None:
+            # Per-clip failure must not drag the JOB to `failed` either —
+            # the clip row/stage row carry it; the job keeps its state.
+            try:
+                _set_job_state(conn, job_id, "failed")
+            except Exception:
+                pass
         if clean is e:
             raise
         raise clean from e

@@ -82,10 +82,21 @@ class LLMConfig(BaseSettings):
         return data
 
 class ASRConfig(BaseSettings):
+    """M2 ASR knobs (2026-12-07: `device=auto` is the default — use GPU0
+    when the GPU is actually usable, fall back to CPU with diagnostics.
+    Explicit `cpu` / `cuda[:N]` still work for pinning.)"""
+
     model_config = SettingsConfigDict(env_prefix="CLIPPER_")
 
     model: str = "large-v3-turbo"
-    device: str = "cpu"  # GPU0 (cuda:0) per spec when free; CPU as safe default
+    # Device policy (2026-12-07, user request: "use the GPU when
+    # transcribing"):
+    #   "auto"  — try GPU0 (cuda:0, float16 → int8) first, then CPU. This
+    #             is the default: a busy/VRAM-starved GPU degrades to CPU
+    #             instead of failing the job (button-robustness doctrine).
+    #   "cpu"   — always CPU.
+    #   "cuda" / "cuda:N" — always that GPU (index N), never fall back.
+    device: str = "auto"
     compute_type: str = "int8"  # "float16" on cuda, "int8" / "float32" on cpu
     word_timestamps: bool = True
     vad_filter: bool = True

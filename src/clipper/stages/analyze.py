@@ -1,7 +1,9 @@
 """
 Analysis stage implementation for the clipper pipeline (M3b).
 
-Runs the three analysis stages for a job, in order:
+Runs the three analysis stages for a job, IN PARALLEL where they are
+independent (shots / silence / energy — each with its own inputs, own
+artifact file and own DB row; DB writes stay on the calling thread):
 
 1. ``shots``   — ``SceneAdapter.detect_shots(proxy.mp4)`` -> ``shots.json``
 2. ``silence`` — ``MediaAdapter.detect_silence(audio.wav)`` -> ``silence.json``
@@ -10,14 +12,17 @@ Runs the three analysis stages for a job, in order:
 A stage is skipped only when the DB stage state is ``done`` AND the
 referenced artifact file exists AND the artifact JSON has
 ``schema_version == 1``. On success the job returns to ``queued``; on
-failure the current stage is marked ``failed`` (with the error text),
-the job is set to ``failed``, and a clean ``StageError`` is raised.
+failure each failing stage is marked ``failed`` (with its own error
+text), the job is set to ``failed``, and a clean ``StageError`` is
+raised.
 
 Contracts and rules: docs/spec/m3.md. CPU-only; heavy libraries (numpy
 allowed at module level; scenedetect/cv2 live behind the scenes adapter).
 """
 
+import concurrent.futures
 import json
+import os
 import wave
 from datetime import datetime
 from pathlib import Path
@@ -200,6 +205,40 @@ def _read_wav_samples(wav_path: Path) -> np.ndarray:
     return samples
 
 
+def _work_shots(scenes, proxy_path: Path, duration: float, dst: Path) -> int:
+    """shots computation (one thread): detect -> artifact -> file."""
+    try:
+        detected = scenes.detect_shots(str(proxy_path), duration)
+    except Exception as e:
+        raise StageError(f"Shot detection failed: {e}") from e
+    shots = [Shot(start=s.start, end=s.end) for s in (detected or [])]
+    if not shots:
+        shots = [Shot(start=0.0, end=duration)]
+    artifact = ShotsArtifact(schema_version=_SCHEMA_VERSION, shots=shots)
+    _write_artifact(dst, artifact)
+    return len(shots)
+
+
+def _work_silence(media, wav_path: Path, duration: float, dst: Path) -> int:
+    """silence computation (one thread): detect -> artifact -> file."""
+    try:
+        regions = list(media.detect_silence(str(wav_path), duration) or [])
+    except Exception as e:
+        raise StageError(f"Silence detection failed: {e}") from e
+    artifact = SilenceArtifact(schema_version=_SCHEMA_VERSION, regions=regions)
+    _write_artifact(dst, artifact)
+    return len(regions)
+
+
+def _work_energy(wav_path: Path, dst: Path) -> int:
+    """energy computation (one thread): read wav -> rms -> artifact -> file."""
+    samples = _read_wav_samples(wav_path)  # clean StageError on bad WAV
+    windows = rms_windows(samples, _EXPECTED_RATE)
+    artifact = EnergyArtifact(schema_version=_SCHEMA_VERSION, windows=windows)
+    _write_artifact(dst, artifact)
+    return len(windows)
+
+
 def run_analysis(
     job_id: str,
     cfg: Config,
@@ -261,83 +300,89 @@ def run_analysis(
         _set_job_state(conn, job_id, "running")
 
         # ------------------------------------------------------------------
-        # Stage 1: shots (proxy.mp4 -> shots.json)
+        # 2026-12-07 (user: "parallelise analyze"): shots (video decode),
+        # silence (ffmpeg) and energy (numpy) are INDEPENDENT — disjoint
+        # inputs, disjoint artifact files, disjoint DB rows — so their
+        # heavy computation runs CONCURRENTLY on worker threads. ALL
+        # sqlite writes stay on THIS thread (the connection is not shared
+        # across threads); only CPU/decoder work moves off it (ffmpeg and
+        # numpy release the GIL where it matters). Per-stage skip logic,
+        # error strings and summary shape are UNCHANGED.
         # ------------------------------------------------------------------
-        current_stage = "shots"
-        shots_path = job_dir / "shots.json"
-        skip, stored = _is_done(conn, job_id, "shots")
-        if skip:
-            summary["skipped"].append("shots")
-            with open(stored, encoding="utf-8") as f:
-                summary["shots"] = len(json.load(f).get("shots", []))
-            summary["artifacts"]["shots"] = stored
-        else:
-            _start_stage(conn, job_id, "shots")
-            try:
-                detected = scenes.detect_shots(str(proxy_path), duration)
-            except Exception as e:
-                raise StageError(f"Shot detection failed: {e}") from e
+        pending: list[str] = []
+        for name in ("shots", "silence", "energy"):
+            skip, stored = _is_done(conn, job_id, name)
+            if skip:
+                summary["skipped"].append(name)
+                with open(stored, encoding="utf-8") as f:
+                    data = json.load(f)
+                if name == "shots":
+                    summary["shots"] = len(data.get("shots", []))
+                elif name == "silence":
+                    summary["silence_regions"] = len(data.get("regions", []))
+                else:
+                    summary["energy_windows"] = len(data.get("windows", []))
+                summary["artifacts"][name] = stored
+            else:
+                pending.append(name)
 
-            shots = [Shot(start=s.start, end=s.end) for s in (detected or [])]
-            if not shots:
-                shots = [Shot(start=0.0, end=duration)]
-            artifact = ShotsArtifact(schema_version=_SCHEMA_VERSION, shots=shots)
-            _write_artifact(shots_path, artifact)
-            _finish_stage(conn, job_id, "shots", str(shots_path))
-            summary["shots"] = len(shots)
-            summary["artifacts"]["shots"] = str(shots_path)
+        workers = {
+            "shots": lambda: _work_shots(
+                scenes, proxy_path, duration, job_dir / "shots.json"
+            ),
+            "silence": lambda: _work_silence(
+                media, wav_path, duration, job_dir / "silence.json"
+            ),
+            "energy": lambda: _work_energy(wav_path, job_dir / "energy.json"),
+        }
+        artifacts = {
+            "shots": str(job_dir / "shots.json"),
+            "silence": str(job_dir / "silence.json"),
+            "energy": str(job_dir / "energy.json"),
+        }
+        counts = {
+            "shots": "shots",
+            "silence": "silence_regions",
+            "energy": "energy_windows",
+        }
+        outcomes: dict[str, object] = {}
+        if pending:
+            for name in pending:  # mark running BEFORE the work starts
+                _start_stage(conn, job_id, name)
+            max_workers = max(1, min(len(pending), os.cpu_count() or 2))
+            with concurrent.futures.ThreadPoolExecutor(
+                max_workers=max_workers, thread_name_prefix="analyze"
+            ) as ex:
+                futs = {ex.submit(workers[name]): name for name in pending}
+                for fut in concurrent.futures.as_completed(futs):
+                    name = futs[fut]
+                    try:
+                        outcomes[name] = fut.result()
+                    except BaseException as e:  # noqa: BLE001 — recorded per stage
+                        outcomes[name] = e
 
-        # ------------------------------------------------------------------
-        # Stage 2: silence (audio.wav -> silence.json)
-        # ------------------------------------------------------------------
-        current_stage = "silence"
-        silence_path = job_dir / "silence.json"
-        skip, stored = _is_done(conn, job_id, "silence")
-        if skip:
-            summary["skipped"].append("silence")
-            with open(stored, encoding="utf-8") as f:
-                summary["silence_regions"] = len(
-                    json.load(f).get("regions", [])
-                )
-            summary["artifacts"]["silence"] = stored
-        else:
-            _start_stage(conn, job_id, "silence")
-            try:
-                regions = media.detect_silence(str(wav_path), duration)
-            except Exception as e:
-                raise StageError(f"Silence detection failed: {e}") from e
+        # Bookkeeping in the CANONICAL order (deterministic report shape;
+        # failures keep their own concrete per-stage messages).
+        for name in ("shots", "silence", "energy"):
+            if name not in pending:
+                continue
+            outcome = outcomes[name]
+            if isinstance(outcome, Exception):
+                _finish_stage(conn, job_id, name, error=str(outcome))
+            else:
+                _finish_stage(conn, job_id, name, artifacts[name])
+                summary[counts[name]] = outcome
+                summary["artifacts"][name] = artifacts[name]
 
-            artifact = SilenceArtifact(
-                schema_version=_SCHEMA_VERSION, regions=list(regions or [])
-            )
-            _write_artifact(silence_path, artifact)
-            _finish_stage(conn, job_id, "silence", str(silence_path))
-            summary["silence_regions"] = len(artifact.regions)
-            summary["artifacts"]["silence"] = str(silence_path)
-
-        # ------------------------------------------------------------------
-        # Stage 3: energy (audio.wav -> energy.json)
-        # ------------------------------------------------------------------
-        current_stage = "energy"
-        energy_path = job_dir / "energy.json"
-        skip, stored = _is_done(conn, job_id, "energy")
-        if skip:
-            summary["skipped"].append("energy")
-            with open(stored, encoding="utf-8") as f:
-                summary["energy_windows"] = len(json.load(f).get("windows", []))
-            summary["artifacts"]["energy"] = stored
-        else:
-            _start_stage(conn, job_id, "energy")
-            samples = _read_wav_samples(wav_path)
-            windows = rms_windows(samples, _EXPECTED_RATE)
-
-            artifact = EnergyArtifact(
-                schema_version=_SCHEMA_VERSION, windows=windows
-            )
-            _write_artifact(energy_path, artifact)
-            _finish_stage(conn, job_id, "energy", str(energy_path))
-            summary["energy_windows"] = len(windows)
-            summary["artifacts"]["energy"] = str(energy_path)
+        failures = {
+            n: o for n, o in outcomes.items() if isinstance(o, Exception)
+        }
+        if failures:
+            # `current_stage` stays None: the rows were already marked
+            # above with their specific messages — the outer handler only
+            # sets the job `failed` and re-raises.
+            detail = "; ".join(f"{n}: {o}" for n, o in sorted(failures.items()))
+            raise StageError(f"Analysis failed: {detail}")
 
         _set_job_state(conn, job_id, "queued")
         return summary

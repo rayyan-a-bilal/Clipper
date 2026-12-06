@@ -325,9 +325,17 @@ def _clip_detail(app: FastAPI, clip_id: str) -> dict:
             detail="clip has a DB row but no ClipPlan in clip_plans.json",
         )
     clip_dir = job_dir / "clips" / clip_id
-    rendered = False
+    # 2026-12-07 fix ("cannot view the clip when the pipeline finishes"):
+    # `rendered` must be true for PIPELINE-rendered clips too. It was
+    # computed ONLY from `render_history.json`, which the M7 render stage
+    # NEVER writes (only `rerender` does) — so every freshly-finished job
+    # showed "Not rendered yet" while the page below listed final.mp4.
+    # Now: final.mp4 on disk OR a usable render.json (or any history
+    # version on disk) all count as rendered.
+    rendered = (clip_dir / "final.mp4").is_file()
     history = _read_model(clip_dir / "render_history.json", RenderHistory)
     layout = _read_model(clip_dir / "layout.json", ClipLayoutArtifact)
+    render_obj = _read_model(clip_dir / "render.json", RenderArtifact)
     provenance = _provenance(app, job, plan)
     try:
         effective = overrides.effective_cut(plan)
@@ -338,11 +346,13 @@ def _clip_detail(app: FastAPI, clip_id: str) -> dict:
     if history:
         for version in history.versions:
             rendered = rendered or Path(version.final_path).is_file()
+    if render_obj and Path(render_obj.final_path).is_file():
+        rendered = True
     detail = {
         "clip": dict(row),
         "job_id": job_id,
         "plan": plan,
-        "render": _read_model(clip_dir / "render.json", RenderArtifact),
+        "render": render_obj,
         "rendered": rendered,
         "layout": layout,
         "history": history,

@@ -400,6 +400,67 @@ def test_clip_filter_limits_work(tmp_path):
         _run(cfg, _RecordingRender(), clip_id=f"{JOB_ID}-clip99")
 
 
+def test_per_clip_run_preserves_job_state(tmp_path):
+    """2026-12-07 (user: "clicking other things in the pipeline resets
+    the task"): a PER-CLIP render (the `rerender --relayout` path) must
+    never flip the JOB state — not on success…"""
+    cfg = _setup(tmp_path)
+    conn = Database(cfg).get_connection()
+    try:
+        conn.execute(
+            "UPDATE jobs SET state = 'awaiting_qc' WHERE job_id = ?", (JOB_ID,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    _run(cfg, clip_id=f"{JOB_ID}-clip01")
+
+    conn = Database(cfg).get_connection()
+    try:
+        state = conn.execute(
+            "SELECT state FROM jobs WHERE job_id = ?", (JOB_ID,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert state == "awaiting_qc"
+
+
+def test_per_clip_run_error_keeps_job_state(tmp_path):
+    """…and not on failure either — a bad clip edit must not mark the
+    whole job `failed` (the user is mid-QC on its siblings). The stage
+    row gets the error instead."""
+    cfg = _setup(tmp_path)
+    # Remove the clip's layout.json so the scoped render fails cleanly.
+    clip_dir = _job_dir(cfg) / "clips" / f"{JOB_ID}-clip01"
+    (clip_dir / "layout.json").unlink()
+    conn = Database(cfg).get_connection()
+    try:
+        conn.execute(
+            "UPDATE jobs SET state = 'awaiting_qc' WHERE job_id = ?", (JOB_ID,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    with pytest.raises(Exception, match="layout.json"):
+        _run(cfg, clip_id=f"{JOB_ID}-clip01")
+
+    conn = Database(cfg).get_connection()
+    try:
+        state = conn.execute(
+            "SELECT state FROM jobs WHERE job_id = ?", (JOB_ID,)
+        ).fetchone()[0]
+        err = conn.execute(
+            "SELECT error FROM stages WHERE job_id = ? AND name = 'render'",
+            (JOB_ID,),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert state == "awaiting_qc"
+    assert err is not None and "layout.json" in (err[0] or "")
+
+
 def test_second_run_skips_completed_stage(tmp_path):
     cfg = _setup(tmp_path)
     render = _RecordingRender()
