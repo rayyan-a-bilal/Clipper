@@ -61,7 +61,12 @@
 
   <div>
     <section id="eligibility">
-      <h2>Eligibility (m10-1: the export is the ONLY trigger) <span class="secafter"></span></h2>
+      <header class="sechead">
+        <div>
+          <div class="klabel">m10-1 · the export final is the only trigger</div>
+          <h2>Eligibility</h2>
+        </div>
+      </header>
       {% if eligible %}
         <p>
           <span class="badge ok">eligible</span>
@@ -83,7 +88,12 @@
     </section>
 
     <section id="post-action" style="margin-bottom:44px">
-      <h2>Post <span class="secafter"></span></h2>
+      <header class="sechead">
+        <div>
+          <div class="klabel">DRY-RUN is the default · zero network · LIVE needs two steps</div>
+          <h2>Post</h2>
+        </div>
+      </header>
       <p class="hint" style="max-width:76ch; margin:0 0 14px">
         <b style="color:var(--text); font-weight:600">DRY-RUN</b> (m10-3): the adapter
         validates, ZERO network — that is the default on the left. <b style="color:var(--warn); font-weight:600">LIVE</b>
@@ -124,7 +134,12 @@
 </div>
 
 <section id="existing">
-  <h2>Existing post (identity: clip + platform, UNIQUE) <span class="secafter"></span></h2>
+  <header class="sechead">
+    <div>
+      <div class="klabel">outbox identity · unique per clip + platform</div>
+      <h2>Existing post</h2>
+    </div>
+  </header>
   {% if posts %}
     <div class="tablewrap">
     <table class="data">

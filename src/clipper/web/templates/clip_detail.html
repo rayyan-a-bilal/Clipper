@@ -10,8 +10,8 @@
 <section class="pagehead">
   <div class="klabel">Clip</div>
   <h1>
-    <span class="mono" style="font-weight:400; font-size:0.82em; letter-spacing:0">{{ clip.clip_id }}</span>
-    <span class="badge state-{{ clip.status }}" style="margin-left:14px; vertical-align:middle">{{ clip.status }}</span>
+    <span class="hdid">{{ clip.clip_id }}</span>
+    <span class="badge state-{{ clip.status }}" style="margin-left:16px; vertical-align:middle">{{ clip.status }}</span>
     {% if plan.forced %}<span class="badge warn" style="margin-left:8px; vertical-align:middle" title="{{ plan.force_reason }}">FORCED</span>{% endif %}
   </h1>
   <p class="page-meta">
@@ -51,9 +51,13 @@
   <div class="clip-layout">
     <aside class="clip-side">
       <section id="video">
-        <h2>Latest render <span class="secafter"></span>
-          <span class="hint" style="margin-left:auto">{{ "v" ~ history.versions[0].n if history and history.versions else "not rendered" }}</span>
-        </h2>
+        <header class="sechead">
+          <div>
+            <div class="klabel">latest render</div>
+            <h2>Video</h2>
+          </div>
+          <span class="hint">{{ "v" ~ history.versions[0].n if history and history.versions else "not yet rendered" }}</span>
+        </header>
         {% if rendered %}
           <video controls preload="metadata" src="{{ video_src }}" poster="{{ thumbnail_src }}"></video>
           <p class="hint" style="margin-top:10px">
@@ -78,7 +82,12 @@
 
     <div>
       <section id="plan" style="margin-bottom:8px">
-        <h2>Plan <span class="secafter"></span></h2>
+        <header class="sechead">
+          <div>
+            <div class="klabel">approved plan · m5</div>
+            <h2>Plan</h2>
+          </div>
+        </header>
         <dl class="meta">
           <dt>metadata</dt>
           <dd>
@@ -146,7 +155,12 @@
 </section>
 
 <section id="provenance">
-  <h2>Style provenance (m9-9) — winning layer per knob <span class="secafter"></span></h2>
+  <header class="sechead">
+    <div>
+      <div class="klabel">style provenance · m9-9 · winning layer per knob</div>
+      <h2>Provenance</h2>
+    </div>
+  </header>
   {% if provenance.resolution_error %}
     <p class="empty border-err" style="border-color:rgba(225,123,112,.5); color:var(--err)">
       Resolution unavailable: <b>{{ provenance.resolution_error }}</b>
@@ -214,7 +228,12 @@
 </section>
 
 <section id="versions">
-  <h2>Render versions (m9-5) <span class="secafter"></span></h2>
+  <header class="sechead">
+    <div>
+      <div class="klabel">render versions · m9-5 · latest version is always final.mp4</div>
+      <h2>Versions</h2>
+    </div>
+  </header>
   {% if history and history.versions %}
   <div class="tablewrap">
   <table class="data">

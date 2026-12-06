@@ -9,8 +9,8 @@
 <section class="pagehead" id="report">
   <div class="klabel">Job</div>
   <h1>
-    <span class="mono" style="font-weight:400; font-size:0.82em; letter-spacing:0">{{ job.job_id }}</span>
-    <span class="badge state-{{ job.state }}" style="margin-left:14px; vertical-align:middle">{{ job.state }}</span>
+    <span class="hdid">{{ job.job_id }}</span>
+    <span class="badge state-{{ job.state }}" style="margin-left:16px; vertical-align:middle">{{ job.state }}</span>
   </h1>
   <p class="page-meta">
     <span class="mono">{{ job.source_path or "no source" }}</span>
@@ -41,11 +41,12 @@
 {% endif %}
 
 <section id="stages">
-  <h2>Pipeline <span class="secafter"></span>
-    <span style="margin-left:auto; font:inherit; color:var(--dim); text-transform:none; letter-spacing:0">
-      coarse (m9-2) + fine grain (m9-3) · left → right = run order
-    </span>
-  </h2>
+  <header class="sechead">
+    <div>
+      <div class="klabel">coarse (m9-2) + fine grain (m9-3) · left → right = run order</div>
+      <h2>Pipeline</h2>
+    </div>
+  </header>
   <div class="stepper">
     {% for stage in stages %}
       <div class="step {% if stage.done %}done{% else %}inflight{% endif %}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }} · {% endfor %}">
@@ -69,9 +70,13 @@
 </section>
 
 <section id="clips" data-clip-order="{{ clips | map(attribute='plan.clip_id') | join(',') }}">
-  <h2>Clips — {{ clips | length }} <span class="secafter"></span>
-    <span style="margin-left:auto; font:500 12px var(--font); text-transform:none; letter-spacing:-0.01em; color:var(--dim)">use the batch checkboxes for multi-clip apply</span>
-  </h2>
+  <header class="sechead">
+    <div>
+      <div class="klabel">selection rail — approve · reject · rerender</div>
+      <h2>Clips <span class="dim">— {{ clips | length }}</span></h2>
+    </div>
+    <span class="hint">select with the batch checkboxes for multi-clip apply</span>
+  </header>
   {% if not clips %}
     <p class="empty">No clips selected yet — a zero-clip job is a valid success
     (the candidate registry below shows why nothing cleared the gate).</p>
@@ -138,7 +143,12 @@
 </section>
 
 <section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}'>
-  <h2>Batch-apply — style + knobs → selected clips <span class="secafter"></span></h2>
+  <header class="sechead">
+    <div>
+      <div class="klabel">m9-g · phase 1 preview → phase 2 confirm · one-step undo</div>
+      <h2>Batch-apply <span class="dim">— style + knobs → selected clips</span></h2>
+    </div>
+  </header>
   <p class="hint" style="max-width:78ch; margin:0 0 16px">
     Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change, no
     snapshot). The explicit confirm (phase&nbsp;2) applies it and keeps ONE undo step
@@ -161,7 +171,12 @@
 </section>
 
 <section id="gate">
-  <h2>Quality-gate thresholds (M5c) — read-only <span class="secafter"></span></h2>
+  <header class="sechead">
+    <div>
+      <div class="klabel">m5c · fixed by cfg.clips.gate · read-only</div>
+      <h2>Quality-gate thresholds</h2>
+    </div>
+  </header>
   <div class="panel" style="padding:6px 0">
     <dl class="meta" style="grid-template-columns:repeat(3, max-content); gap:18px 34px; justify-content:flex-start">
       <div><dt>weighted ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.weighted }}</dd></div>
@@ -174,9 +189,13 @@
 </section>
 
 <section id="candidates">
-  <h2>Candidate registry (m9-4) — why each window was / wasn't picked <span class="secafter"></span>
+  <header class="sechead">
+    <div>
+      <div class="klabel">audit trail · m9-4 · why each window was / wasn't picked</div>
+      <h2>Candidate registry</h2>
+    </div>
     <a style="margin-left:auto" href="/candidates/{{ job.job_id }}">full page →</a>
-  </h2>
+  </header>
   {% if not registry.available %}
     <p class="empty">{{ registry.note }}</p>
   {% else %}
