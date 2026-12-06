@@ -34,12 +34,14 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from clipper import runsvc
 from clipper.adapters import assets as assets_mod
 from clipper.config import Config
 from clipper.db import Database
 from clipper.models import FontInventory, StylePreset
 
 from . import mutations, posts, routes
+from . import runs as runs_lane
 from . import sources as sourcesweb
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
@@ -127,4 +129,8 @@ def create_app(
     # M11: new-job-from-URL lane (POST /jobs/new → sources service under
     # worker.lock; downloads + M1 ingest, then the job is `queued`).
     sourcesweb.register(app)
+    # M12: dashboard run lane (POST /jobs/{id}/run|rerun → RunQueue;
+    # the pipeline executes OFF-thread via worker.run_job — m12-1…m12-6).
+    app.state.run_queue = runsvc.RunQueue(cfg)
+    runs_lane.register(app)
     return app

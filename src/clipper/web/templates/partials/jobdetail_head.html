@@ -1,0 +1,82 @@
+{# M12 job-detail head fragment — the polled region while a run is in
+   flight: job state head + lock banner + pipeline progress (m12-5).
+   job_detail.html includes it; the partial route returns it alone. #}
+<div id="rundetail"{% if job.state == "running" %} hx-get="/partials/jobdetail/{{ job.job_id }}" hx-target="#rundetail" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
+<section class="pagehead" id="report">
+  <div class="klabel">Job</div>
+  <h1>
+    <span class="hdid">{{ job.job_id }}</span>
+    <span class="badge state-{{ job.state }}" style="margin-left:16px; vertical-align:middle">{{ job.state }}</span>
+  </h1>
+  <p class="page-meta">
+    <span class="mono">{{ job.source_path or "no source" }}</span>
+    &nbsp;·&nbsp; {{ job.niche or "general" }} / {{ job.client or "no client" }}
+    &nbsp;·&nbsp; created <span class="mono">{{ job.created_at }}</span>
+    {% if report %}
+      &nbsp;·&nbsp;
+      {% if report.error %}<span class="err">{{ report.error }}</span>
+      {% else %}<span class="ok">no errors</span>{% endif %}
+      {%- set failed = report.stages | selectattr("error") | list -%}
+      {% if failed %}
+        &nbsp;·&nbsp;
+        <span class="err">
+          {% for s in failed %}{{ s.name }}: {{ s.error }}{% if not loop.last %}; &nbsp;{% endif %}{% endfor %}
+        </span>
+      {% endif %}
+    {% else %}
+      &nbsp;·&nbsp; <span class="hint">report.json pending (pipeline still running)</span>
+    {% endif %}
+  </p>
+  {# M12 run control — the dashboard's pipeline entry point (m12-4…m12-6) #}
+  {% if job.state in ("queued", "failed") %}
+  <p class="runrow">
+    <button type="button" class="btn primary"
+            hx-post="/jobs/{{ job.job_id }}/{{ "rerun" if job.state == "failed" else "run" }}"
+            hx-target="#flash" hx-swap="innerHTML">
+      {% if job.state == "failed" %}RE-RUN pipeline (reset failed stages) →{% else %}RUN pipeline →{% endif %}
+    </button>
+    <span class="hint">Runs server-side on the worker thread — one job at a time; this page refreshes itself while it is in flight.</span>
+  </p>
+  {% elif job.state == "running" %}
+  <p class="runrow">
+    <span class="runlive"><span class="dot warn pulse"></span>pipeline running — this section refreshes itself</span>
+  </p>
+  {% endif %}
+</section>
+
+{% if locks.held %}
+  <p class="empty" style="margin-bottom:36px; border-left:3px solid var(--warn); border-color:var(--warn); color:var(--warn)">
+    Worker lock HELD — mutations (approve / reject / edit / rerender) will answer
+    409 until the pipeline stage holding it finishes.
+  </p>
+{% endif %}
+
+<section id="stages">
+  <header class="sechead">
+    <div>
+      <div class="klabel">coarse (m9-2) + fine grain (m9-3) · left → right = run order</div>
+      <h2>Pipeline</h2>
+    </div>
+  </header>
+  <div class="stepper">
+    {% for stage in stages %}
+      <div class="step {% if stage.done %}done{% else %}inflight{% endif %}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }} · {% endfor %}">
+        <div class="stepn">{% if stage.done %}✓{% else %}◌{% endif %}&nbsp;&nbsp;{{ "%02d"|format(loop.index) }}</div>
+        <div class="stepnm">{{ stage.name }}</div>
+        <div class="stepst">
+          <span class="dot {% if stage.done %}ok{% else %}warn pulse{% endif %}"></span>
+          {{ "done" if stage.done else "in-flight" }}
+        </div>
+        <div class="fines">
+          {% for f in stage.fines %}
+            <span class="fchip" title="{{ f.name }} — {{ f.state }}">
+              <span class="dot {% if f.state in ("done", "completed") %}ok{% elif "pending" in f.state.lower() %}{% else %}warn{% endif %}"></span>
+              {{ f.name }}
+            </span>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+</div>

@@ -399,6 +399,21 @@ def register(app: FastAPI) -> None:
 
     @app.get("/", include_in_schema=False)
     async def jobs_page(request: Request):
+        return templates.TemplateResponse(
+            request, "jobs.html",
+            {"jobs": _jobs_rows(app), "locks": lock_state(app)},
+        )
+
+    @app.get("/partials/joblist", include_in_schema=False)
+    async def jobs_list_partial(request: Request):
+        """M12 — the polled fragment while a run is in flight (m12-5).
+        Returns the list region ALONE (never a full page into a region)."""
+        return templates.TemplateResponse(
+            request, "partials/joblist.html",
+            {"jobs": _jobs_rows(app), "locks": lock_state(app)},
+        )
+
+    def _jobs_rows(app: FastAPI) -> list[dict]:
         with _conn(app) as conn:
             rows = []
             for r in conn.execute(
@@ -409,10 +424,7 @@ def register(app: FastAPI) -> None:
                 d["clip_count"] = _clip_count(app, d["job_id"])
                 d["rail"] = _clip_rail(app, d)
                 rows.append(d)
-        return templates.TemplateResponse(
-            request, "jobs.html",
-            {"jobs": rows, "locks": lock_state(app)},
-        )
+            return rows
 
     def _window_sentences(app: FastAPI, job_id: str, plan, cut) -> list[dict]:
         """M9g-J3 — trim helpers: the sentences overlapping the effective
@@ -430,14 +442,13 @@ def register(app: FastAPI) -> None:
         ]
         return rows[:200]
 
-    @app.get("/jobs/{job_id}", include_in_schema=False)
-    async def job_page(request: Request, job_id: str):
+    def _job_detail_context(app: FastAPI, job_id: str) -> dict:
         job = _job_or_404(app, job_id)
         job_dir = _job_dir(app, job_id)
         report = _read_model(job_dir / "report.json", JobReport)
         rails = _clip_rail(app, job)
         registry = candidate_registry(app, job_id)
-        context = {
+        return {
             "job": job,
             "report": report,
             "stages": _stage_rows(app, job_id),
@@ -455,7 +466,20 @@ def register(app: FastAPI) -> None:
             "safe_zone_names": sorted(app.state.safe_zones),
             "relative": lambda p: _relative(p, root),
         }
-        return templates.TemplateResponse(request, "job_detail.html", context)
+
+    @app.get("/partials/jobdetail/{job_id}", include_in_schema=False)
+    async def job_detail_partial(request: Request, job_id: str):
+        """M12 — the polled head fragment (state + pipeline progress, m12-5)."""
+        ctx = _job_detail_context(app, job_id)
+        return templates.TemplateResponse(
+            request, "partials/jobdetail_head.html", ctx,
+        )
+
+    @app.get("/jobs/{job_id}", include_in_schema=False)
+    async def job_page(request: Request, job_id: str):
+        return templates.TemplateResponse(
+            request, "job_detail.html", _job_detail_context(app, job_id),
+        )
 
     @app.get("/clips/{clip_id}", include_in_schema=False)
     async def clip_page(request: Request, clip_id: str):

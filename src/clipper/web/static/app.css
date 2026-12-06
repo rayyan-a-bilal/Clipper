@@ -832,3 +832,13 @@ details[open] > summary { margin-bottom: 8px; }
 /* URL is the long value — full-width in this panel (Runway: content first,
    forms second; the link is the content of this form) */
 .card.newjob label input[type="text"][name="url"] { flex: 1 1 100%; min-width: 0; }
+
+/* ---------------------------------------------------------- M12 dashboard run */
+/* card + action row are ONE grid cell; the action sits UNDER the card,
+   right-aligned (mirrors the row's "→" affordance) — no button inside <a> */
+.jobcell { display: grid; gap: 8px; align-content: start; }
+.jobact { justify-self: end; display: flex; gap: 10px; align-items: center; }
+/* run state = functional motion only (existing dot vocabulary, reduced-motion safe) */
+.runlive { display: inline-flex; gap: 8px; align-items: center; color: var(--warn);
+           font: 500 13px/1.4 var(--sans-sm, var(--sans)); }
+.runrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }

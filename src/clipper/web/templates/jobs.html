@@ -31,7 +31,7 @@
     </label>
     <p class="row">
       <button type="submit" class="primary">Download &amp; create job</button>
-      <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then start it with <code>clipper run &lt;job&gt;</code>.</span>
+      <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then press <b>RUN</b> on it here (or <code>clipper run &lt;job&gt;</code> from the CLI).</span>
     </p>
   </form>
 </section>
@@ -41,37 +41,8 @@
   <code>clipper ingest --source-path &lt;file&gt; --client &lt;c&gt; --niche &lt;n&gt;</code>. The
   dashboard then tracks it end&nbsp;to&nbsp;end.</p>
 {% else %}
-<div class="joblist">
-  {% for job in jobs %}
-    {% set rendered_n = job.rail | selectattr("rendered") | list | length if job.rail else 0 %}
-    <a class="jobcard card" href="/jobs/{{ job.job_id }}">
-      <span class="jobnum">
-        <b>{{ job.clip_count }}</b>
-        <span class="klabel">clip{% if job.clip_count != 1 %}s{% endif %}</span>
-      </span>
-      <span>
-        <span class="jobid">
-          {{ job.job_id }}
-          <span class="badge state-{{ job.state }}">{{ job.state }}</span>
-        </span>
-        <span class="jobsub">
-          {{ job.niche or "general" }} · {{ job.client or "no client" }}
-          {{ " · " ~ rendered_n ~ " of " ~ job.clip_count ~ " rendered" if job.clip_count else "" }}
-        </span>
-      </span>
-      <span class="jobright">
-        <span class="minifield">
-          <span class="klabel">source</span>
-          <span class="val" title="{{ job.source_path or "-" }}">{{ job.source_path or "—" }}</span>
-        </span>
-        <span class="minifield">
-          <span class="klabel">created</span>
-          <span class="val">{{ job.created_at }}</span>
-        </span>
-        <span class="jobchev" aria-hidden="true">→</span>
-      </span>
-    </a>
-  {% endfor %}
-</div>
+{# M12: fragment-only markup (partials/joblist.html) — when any job is
+   running the fragment auto-polls its own partial route (m12-5). #}
+{% include "partials/joblist.html" %}
 {% endif %}
 {% endblock %}
