@@ -18,14 +18,15 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/">clipper<span class="brandsub">QC</span></a>
-    <a class="navlink" href="/jobs">jobs</a>
+    {# audit 2026-12-07: the jobs list lives at "/" — "/jobs" is a parameterized
+       detail route only (/jobs/{job_id}); the old href here 404'd. #}
+    <a class="navlink" href="/">jobs</a>
     <a class="navlink" href="/posts">outbox</a>
     {# 2026-12-07: pipeline activity (populated by static/pipewrap.js —
-       poll /api/status, status icons: ongoing / pending / failed / passed) #}
-    <details id="pipewrap">
-      <summary><span class="dot" id="pipewrap-dot"></span><span id="pipewrap-label">pipeline…</span></summary>
-      <div class="pipe-panel" id="pipewrap-panel"><p class="hint">loading…</p></div>
-    </details>
+       poll /api/status, status icons: ongoing / pending / failed / passed).
+       Audit 2026-12-07: moved to the RIGHT cluster (before lockzone) — the
+       panel is anchored right:0 and was clipping off-screen from the left
+       nav cluster; status widgets now sit with the lock indicators. #}
     <span class="lockzone">
       {% set locks = locks | default({}, true) %}
       <span class="lock" title="worker.lock — held while a pipeline stage or a mutation runs">
@@ -46,6 +47,10 @@
       </span>
       {% endif %}
     </span>
+    <details id="pipewrap">
+      <summary><span class="dot" id="pipewrap-dot"></span><span id="pipewrap-label">pipeline…</span></summary>
+      <div class="pipe-panel" id="pipewrap-panel"><p class="hint">loading…</p></div>
+    </details>
     {# 2026-12-07: quit the dashboard server (graceful SIGINT). #}
     <a class="navlink" href="#" id="quitbtn" style="color:var(--err); margin-left:10px"
        title="Shut down this dashboard server (clipper web) — in-flight runs stop too; RE-RUN resumes where they left off."

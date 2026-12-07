@@ -1,8 +1,10 @@
 # Clipper — open items (rewritten 2026-12-04; the M2-era content below is history, kept for reference)
 
-## Currently open (as of 2026-12-04)
+## Currently open (as of 2026-12-07 — unchanged since 2026-12-04; see `docs/AUDIT-2026-12-07.md`)
 
 Three items only. None blocks `clipper run` (M8 complete) or the dashboard (M9a-g complete) or the posting lane (M10a-d complete).
+
+**GPU0 note (2026-12-07):** the 2080 Super is currently held by the strata local-model server (Qwen4-35B @ 256K, launched 17:04). Items 1–2 below need GPU0 free + agent stopped — wait for strata to be stopped.
 
 ### 1. GPU benchmark proofs owed (supervised session: GPU0 free + coding agent STOPPED)
 ```
