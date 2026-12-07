@@ -1,102 +1,92 @@
 {% extends "base.html" %}
+{% from "partials/_ui.html" import crumbs, badge, sechead, posttable %}
 {% block title %}clipper — posting — {{ clip_id }}{% endblock %}
 {% block content %}
-<nav class="crumbs">
-  <a href="/">jobs</a><span class="sep">/</span>
-  <a href="/jobs/{{ job_id }}#clips">{{ job_id }}</a><span class="sep">/</span>
-  <a href="/clips/{{ clip_id }}">{{ clip_id }}</a><span class="sep">/</span>
-  <b>posting</b>
-</nav>
+{{ crumbs([("jobs", "/"), (job_id, "/jobs/" ~ job_id ~ "#clips"), (clip_id, "/clips/" ~ clip_id), ("posting", none)]) }}
 
 <section class="pagehead">
   <div class="klabel">Publish</div>
-  <h1>
-    <span class="mono" style="font-weight:400; font-size:0.82em; letter-spacing:0">{{ clip_id }}</span>
-    <span class="badge state-{{ plan.status }}" style="margin-left:14px; vertical-align:middle">{{ plan.status }}</span>
-    <span class="badge" style="margin-left:8px; vertical-align:middle">{{ platforms | first if platforms else "youtube_shorts" }}</span>
-  </h1>
+  <div class="pagetitle">
+    <span class="hdid">{{ clip_id }}</span>
+    {{ badge(plan.status, "state-" ~ plan.status) }}
+    {{ badge(platforms | first if platforms else "youtube_shorts") }}
+  </div>
   <p class="page-meta">
     The payload IS the approved plan (m10-1: the M9d export final is the only
     media source — never re-rendered by the posting lane). Default action is
-    <b style="color:var(--text); font-weight:600">DRY-RUN</b> — validated, ZERO network.
-    <span class="hint">No credential values appear anywhere on this page;
+    <b class="strongnum">DRY-RUN</b> — validated, ZERO network.
+    <span class="hint stack">No credential values appear anywhere on this page;
     error text is redacted ({{ redacted_marker }}).</span>
   </p>
 </section>
 
 <div class="postlayout">
   <aside>
-    <div class="postframe noimg" style="background:
-      radial-gradient(120% 70% at 50% 0%, #1b1e25 0%, #0a0b0e 62%), #050608;">
+    {# The frame preview shows the REAL export thumbnail when it exists —
+       content first; the gradient is the designed fallback (onerror). #}
+    <div class="postframe">
+      <img class="bg" src="/media/jobs/{{ job_id }}/clips/{{ clip_id }}/thumbnail.jpg" alt=""
+           loading="lazy"
+           onerror="this.closest('.postframe').classList.add('noimg'); this.remove();">
       <span class="pf-watermark">frame preview</span>
       <span class="pfc">
         <span class="pf-title">{{ payload.title or plan.title or "(untitled)" }}</span>
-        {% if plan.hook_overlay %}<span class="pf-desc" style="font-weight:600; color:#fff">{{ plan.hook_overlay }}</span>{% endif %}
+        {% if plan.hook_overlay %}<span class="pf-desc pf-hook">{{ plan.hook_overlay }}</span>{% endif %}
         {% if payload.description %}<span class="pf-desc">{{ payload.description }}</span>{% endif %}
         {% if payload.hashtags %}<span class="pf-tags">{{ payload.hashtags | join(" ") }}</span>{% endif %}
       </span>
     </div>
-    <p class="hint">Aspect 9:14 — the published export's frame, not the source.</p>
+    <p class="hint mediatop">Aspect 9:14 — the published export's frame, not the source.</p>
 
-    <h3 style="display:block">Payload preview (what the adapter will see)</h3>
+    <h3>Payload preview (what the adapter will see)</h3>
     <dl class="meta">
       <dt>title</dt><dd>{{ payload.title or "(untitled — the adapter will refuse an empty title)" }}</dd>
       {% if plan.hook_overlay %}<dt>hook</dt><dd class="dim">{{ plan.hook_overlay }}</dd>{% endif %}
       <dt>description</dt><dd>{{ payload.description or "(none)" }}</dd>
       <dt>hashtags</dt><dd>
-        {% if payload.hashtags %}{% for h in payload.hashtags %}<span class="badge">{{ h }}</span> {% endfor %}
+        {% if payload.hashtags %}{% for h in payload.hashtags %}{{ badge(h) }} {% endfor %}
         {% else %}<span class="dim">none</span>{% endif %}
-      </dd>
+      </dt>
       <dt>privacy</dt><dd>
-        <span class="badge {% if payload.privacy == "private" %}ok{% else %}warn{% endif %}">{{ payload.privacy }}</span>
-        <span class="hint" style="display:block; margin-top:7px">hard default
+        {{ badge(payload.privacy, "ok" if payload.privacy == "private" else "warn") }}
+        <span class="hint subnote">hard default
         <code>private</code> (m10-10) — a mis-configured invocation can never
         publish publicly</span>
       </dd>
       <dt>media</dt><dd><code>{{ payload_media_path }}</code>
-        <span class="hint" style="display:block; margin-top:7px">the M9d export final —
+        <span class="hint subnote">the M9d export final —
         byte-identical, copy-only; M10 never re-renders</span></dd>
     </dl>
   </aside>
 
   <div>
     <section id="eligibility">
-      <header class="sechead">
-        <div>
-          <div class="klabel">m10-1 · the export final is the only trigger</div>
-          <h2>Eligibility</h2>
-        </div>
-      </header>
+      {{ sechead("m10-1 · the export final is the only trigger", "Eligibility") }}
       {% if eligible %}
         <p>
-          <span class="badge ok">eligible</span>
-          <span class="hint" style="display:block; margin-top:10px">
+          {{ badge("eligible", "ok") }}
+          <span class="hint subnote">
             clip status <code>{{ plan.status }}</code> (needs <code>approved</code>/<code>exported</code>)
             · job state <code>{{ job_state }}</code> (must not be <code>failed</code>)
             · export final present.
           </span>
         </p>
       {% else %}
-        <p class="panel" style="border-left:3px solid rgba(225,123,112,.5)">
-          <span class="badge err">not eligible</span>
+        <p class="panel errpanel">
+          {{ badge("not eligible", "err") }}
           <span class="hint"> — the Post buttons below are disabled.</span>
-          <ul class="reasons" style="margin-bottom:0">
+          <ul class="reasons">
             {% for reason in reasons %}<li><span class="rk">✕</span>{{ reason }}</li>{% endfor %}
           </ul>
         </p>
       {% endif %}
     </section>
 
-    <section id="post-action" style="margin-bottom:44px">
-      <header class="sechead">
-        <div>
-          <div class="klabel">DRY-RUN is the default · zero network · LIVE needs two steps</div>
-          <h2>Post</h2>
-        </div>
-      </header>
-      <p class="hint" style="max-width:76ch; margin:0 0 14px">
-        <b style="color:var(--text); font-weight:600">DRY-RUN</b> (m10-3): the adapter
-        validates, ZERO network — that is the default on the left. <b style="color:var(--warn); font-weight:600">LIVE</b>
+    <section id="post-action">
+      {{ sechead("DRY-RUN is the default · zero network · LIVE needs two steps", "Post") }}
+      <p class="hint postintro">
+        <b class="strongnum">DRY-RUN</b> (m10-3): the adapter
+        validates, ZERO network — that is the default on the left. <b class="warntext">LIVE</b>
         is the explicit two-step: click <code>Post LIVE</code> AND type the clip id
         <span class="mono">{{ clip_id }}</span> into the confirmation field — anything else stays
         dry-run; live without the confirmation is refused (422, no row). At most ONE
@@ -115,9 +105,9 @@
           </label>
           <label>
             live confirmation — type the clip id:
-            <input type="text" name="live_confirm" placeholder="{{ clip_id }}" autocomplete="off" spellcheck="false" style="flex:1">
+            <input type="text" name="live_confirm" placeholder="{{ clip_id }}" autocomplete="off" spellcheck="false">
           </label>
-          <p class="btns" style="display:flex; gap:10px; flex-wrap:wrap; margin:16px 0 0">
+          <p class="btns">
             <button type="submit" class="primary" title="enqueue dry-run (the default) and validate NOW — zero network">
               Post — DRY-RUN (default)
             </button>
@@ -134,54 +124,10 @@
 </div>
 
 <section id="existing">
-  <header class="sechead">
-    <div>
-      <div class="klabel">outbox identity · unique per clip + platform</div>
-      <h2>Existing post</h2>
-    </div>
-  </header>
+  {{ sechead("outbox identity · unique per clip + platform", "Existing post") }}
   {% if posts %}
-    <div class="tablewrap">
-    <table class="data">
-      <thead>
-        <tr><th>platform</th><th>state</th><th>mode</th><th>attempts</th>
-          <th>next attempt</th><th>last error</th><th>published</th><th>actions</th></tr>
-      </thead>
-      <tbody>
-        {% for r in posts %}
-          <tr>
-            <td>{{ r.platform }}</td>
-            <td><span class="badge state-{{ r.state }}">{{ r.state }}</span></td>
-            <td>
-              {% if r.dry_run %}<span class="badge mode-dryrun">DRY-RUN</span>
-              {% else %}<span class="badge mode-live">LIVE</span>{% endif %}
-            </td>
-            <td class="tnum" style="text-align:right">{{ r.attempts }}</td>
-            <td class="dim mono" style="white-space:nowrap; font-size:12px">{{ r.next_attempt_at or "—" }}</td>
-            <td>
-              {% if r.last_error %}<span class="err pre" style="font-size:12.5px">{{ r.last_error }}</span>
-              {% else %}<span class="dim">—</span>{% endif %}
-            </td>
-            <td style="white-space:nowrap">
-              {% if r.published_at %}
-                <span class="dim mono" style="font-size:12px">{{ r.published_at }}</span>
-                {% if r.platform_post_id %}<div class="hint mono" style="word-break:break-all">{{ r.platform_post_id }}</div>{% endif %}
-              {% else %}<span class="dim">—</span>{% endif %}
-            </td>
-            <td class="actions">
-              {% if r.state in ("failed", "blocked") %}
-                <button type="button" class="compact" hx-post="/posts/{{ r.id }}/retry" hx-swap="none">retry</button>
-              {% endif %}
-              {% if r.state in ("pending", "scheduled") %}
-                <button type="button" class="danger compact" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none">cancel</button>
-              {% endif %}
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    <p class="hint" style="max-width:100ch">
+    {{ posttable(posts) }}
+    <p class="hint wide">
       <code>published</code>/<code>dry_run</code>/<code>cancelled</code> slots are
       final for this (clip, platform): re-enqueue of a live state is refused by the
       worker (never double-posted, m10-5). A <code>cancelled</code> post frees the slot

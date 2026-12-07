@@ -52,7 +52,7 @@
       <div class="pipe-panel" id="pipewrap-panel"><p class="hint">loading…</p></div>
     </details>
     {# 2026-12-07: quit the dashboard server (graceful SIGINT). #}
-    <a class="navlink" href="#" id="quitbtn" style="color:var(--err); margin-left:10px"
+    <a class="navlink navexit" href="#" id="quitbtn"
        title="Shut down this dashboard server (clipper web) — in-flight runs stop too; RE-RUN resumes where they left off."
        onclick="if(confirm('Exit the clipper dashboard server?\nAny in-flight pipeline run will be stopped (you can RE-RUN it afterwards).')){fetch('/api/shutdown',{method:'POST'}).then(()=>window.close());}else{return false;}">
       exit ↗

@@ -1,11 +1,8 @@
 {% extends "base.html" %}
+{% from "partials/_ui.html" import crumbs, badge %}
 {% block title %}clipper QC — candidates {{ job.job_id }}{% endblock %}
 {% block content %}
-<nav class="crumbs">
-  <a href="/">jobs</a><span class="sep">/</span>
-  <a href="/jobs/{{ job.job_id }}">{{ job.job_id }}</a><span class="sep">/</span>
-  <b>candidates</b>
-</nav>
+{{ crumbs([("jobs", "/"), (job.job_id, "/jobs/" ~ job.job_id), ("candidates", none)]) }}
 
 <section class="pagehead">
   <div class="klabel">Audit trail</div>
@@ -20,19 +17,18 @@
 {% if not registry.available %}
   <p class="empty">{{ registry.note }}</p>
 {% else %}
-  {% set ranked = registry.rows %}
   <div class="tablewrap">
   <table class="data">
     <thead>
       <tr>
-        <th style="width:36px">#</th><th>Candidate</th><th>Window</th><th>Weights</th>
+        <th class="col-narrow num">#</th><th>Candidate</th><th>Window</th><th>Weights</th>
         <th>Gate / suppression</th><th>Decision</th>
       </tr>
     </thead>
     <tbody>
-    {% for r in ranked %}
+    {% for r in registry.rows %}
       <tr>
-        <td class="faint tnum" style="text-align:right">{{ loop.index }}</td>
+        <td class="faint tnum num">{{ loop.index }}</td>
         <td><span class="mono">{{ r.cand_id }}</span></td>
         <td class="tnum">
           <span class="dim">{{ r.start | round }}s – {{ r.end | round }}s</span>
@@ -41,31 +37,31 @@
         <td>
           <span class="hint">cheap</span> <span class="tnum">{{ r.cheap_score }}</span>
           {% if r.weighted is not none %}
-            <span class="faint">/</span> <span class="klabel">w</span> <b class="tnum" style="color:var(--text); font-weight:600">{{ r.weighted }}</b>
+            <span class="faint">/</span> <span class="klabel">w</span> <b class="tnum strongnum">{{ r.weighted }}</b>
             {% if r.scoring %}
-              <span style="display:block; margin-top:7px">
+              <span class="stack">
                 {% for name, value in r.scoring.items() %}<span class="fchip" title="{{ name }} = {{ value }}">{{ name }} <b>{{ value }}</b></span>{% endfor %}
               </span>
             {% endif %}
-            {% if r.suggested %}<div class="hint" style="margin-top:6px">suggested {{ r.suggested[0] | round }}s – {{ r.suggested[1] | round }}s</div>{% endif %}
+            {% if r.suggested %}<div class="hint subnote">suggested {{ r.suggested[0] | round }}s – {{ r.suggested[1] | round }}s</div>{% endif %}
           {% endif %}
-          {% if r.reject_reason %}<div class="warn" style="margin-top:6px; font-size:12.5px">{{ r.reject_reason }}</div>{% endif %}
+          {% if r.reject_reason %}<div class="warn small subnote">{{ r.reject_reason }}</div>{% endif %}
         </td>
         <td>
           {% if r.gate_reasons %}
-            {% for g in r.gate_reasons %}<span class="badge warn">{{ g }}</span>{% endfor %}
+            {% for g in r.gate_reasons %}{{ badge(g, "warn") }}{% endfor %}
           {% else %}
-            {% if r.eligible is true %}<span class="badge ok">eligible</span>
-            {% elif r.eligible is false %}<span class="badge warn">ineligible</span>
+            {% if r.eligible is true %}{{ badge("eligible", "ok") }}
+            {% elif r.eligible is false %}{{ badge("ineligible", "warn") }}
             {% else %}<span class="dim">n/a</span>{% endif %}
           {% endif %}
-          {% if r.suppressed_by %}<div class="hint" style="margin-top:7px">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
-          {% if r.cut_reject_reason %}<div class="err" style="margin-top:7px; font-size:12.5px">cut rejected: {{ r.cut_reject_reason }}</div>{% endif %}
+          {% if r.suppressed_by %}<div class="hint subnote">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
+          {% if r.cut_reject_reason %}<div class="err small subnote">cut rejected: {{ r.cut_reject_reason }}</div>{% endif %}
         </td>
         <td>
           {% if r.selected %}
-            <span class="badge ok">selected</span>
-            {% if r.refined %}<div class="hint" style="margin-top:7px">refined {{ r.refined[0] | round }}s – {{ r.refined[1] | round }}s</div>{% endif %}
+            {{ badge("selected", "ok") }}
+            {% if r.refined %}<div class="hint subnote">refined {{ r.refined[0] | round }}s – {{ r.refined[1] | round }}s</div>{% endif %}
           {% else %}
             <span class="dim">not selected</span>
           {% endif %}

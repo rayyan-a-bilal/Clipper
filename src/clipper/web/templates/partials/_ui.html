@@ -1,0 +1,176 @@
+{# ============================================================
+   clipper UI — reusable component macros (2026-12-07 redesign)
+
+   Presentation-only library: no routes, no state, no pipeline
+   knowledge. Every component maps 1:1 to a documented class in
+   static/app.css (Runway token map — see .agents/skills/
+   clipper-ui). Templates MUST NOT carry inline style attributes;
+   anything structural gets a class here or in app.css.
+
+   Conventions:
+   - Params that contain markup are passed as CAPTURED blocks
+     ({% set x %}…{% endset %}) — Jinja marks those Markup, so the
+     macro renders them unescaped WITHOUT needing |safe on user data.
+   - Plain-text params are always escaped by Jinja (LLM metadata,
+     paths, error strings round-trip safely).
+   ============================================================ */}
+
+{# Breadcrumb trail. items = [(label, href_or_None), …] — the last
+   entry is normally (label, None) = the current page. #}
+{% macro crumbs(items) %}
+<nav class="crumbs" aria-label="breadcrumb">
+  {%- for label, href in items %}
+  {%- if not loop.first %}<span class="sep" aria-hidden="true">/</span>{% endif %}
+  {%- if href %}<a href="{{ href }}">{{ label }}</a>
+  {%- else %}<b class="mono">{{ label }}</b>{% endif %}
+  {%- endfor %}
+</nav>
+{% endmacro %}
+
+{# Badge — the single status/metadata chip. cls carries state-/mode-/
+   layer- modifiers (badge vocabulary lives in app.css). #}
+{% macro badge(text, cls="", title=none) %}
+<span class="badge{{ ' ' ~ cls if cls else '' }}"{% if title %} title="{{ title }}"{% endif %}>{{ text }}</span>
+{%- endmacro %}
+
+{# Key-over-value micro field (klabel + monospace value). value may be
+   a captured Markup block or plain text. #}
+{% macro kv(label, value, title=none) %}
+<span class="minifield">
+  <span class="klabel">{{ label }}</span>
+  <span class="val"{% if title %} title="{{ title }}"{% endif %}>{{ value }}</span>
+</span>
+{% endmacro %}
+
+{# Section header — uppercase kicker + title, optional right-hand slot
+   (hint text, link, badge). kicker/title/aside: plain text or captured
+   Markup block. #}
+{% macro sechead(kicker, title, aside=none) %}
+<header class="sechead">
+  <div>
+    <div class="klabel">{{ kicker }}</div>
+    <h2>{{ title }}</h2>
+  </div>
+  {%- if aside and aside.strip() %}<div class="sechead-side">{{ aside }}</div>{% endif %}
+</header>
+{% endmacro %}
+
+{# Definition-tile grid — structured metadata (job head, override
+   panels). pairs = [(label, value, extra_dd_class), …]. Values are
+   plain text (escaped); pass pre-formatted strings. #}
+{% macro metastrip(pairs) %}
+<dl class="metastrip">
+  {%- for label, value, cls in pairs %}
+  <div>
+    <dt>{{ label }}</dt>
+    <dd{% if cls %} class="{{ cls }}"{% endif %}>{{ value }}</dd>
+  </div>
+  {%- endfor %}
+</dl>
+{% endmacro %}
+
+{# Dashboard stat tile (jobs page summary strip). #}
+{% macro stat(value, label, tone="") %}
+<li class="stat{% if tone %} {{ tone }}{% endif %}">
+  <span class="stat-v tnum">{{ value }}</span>
+  <span class="klabel">{{ label }}</span>
+</li>
+{% endmacro %}
+
+{# Per-job override panel (M5c gate · M3d ASR · future knobs).
+   One component, N knob sets — the gate and ASR panels were
+   near-identical copy-paste before this.
+   - action: hx-post URL (job-scoped override JSON, never global)
+   - current: [(label, value), …] read-only effective values
+   - note:    explanatory line (plain text)
+   - fields:  [{name, label, cls, type: "number"|"select",
+                step, min, max, value, options: [(value, label, selected)]}]
+   - hint:    captured Markup block (contains <code> — template-owned)
+   - after:   captured Markup block rendered INSIDE the panel
+              (e.g. the gate's RE-SELECT &amp; RUN form) #}
+{% macro ovrpanel(action, current, note, fields, hint, after=none) %}
+<div class="panel ovrpanel">
+  <dl class="metastrip">
+    {%- for label, value in current %}
+    <div><dt>{{ label }}</dt><dd class="tnum bigval">{{ value }}</dd></div>
+    {%- endfor %}
+  </dl>
+  {%- if note %}<p class="hint ovr-note">{{ note }}</p>{% endif %}
+  <form class="ovr-form" hx-post="{{ action }}" hx-target="#flash" hx-swap="innerHTML">
+    {%- for f in fields %}
+    <label class="fld">
+      <span class="fld-label">{{ f.label }}</span>
+      {%- if f.type == "select" %}
+      <select class="{{ f.cls }}" name="{{ f.name }}">
+        {%- for value, label, selected in f.options %}
+        <option value="{{ value }}"{% if selected %} selected{% endif %}>{{ label }}</option>
+        {%- endfor %}
+      </select>
+      {%- else %}
+      <input class="{{ f.cls }}" name="{{ f.name }}" type="number"
+             step="{{ f.step }}" min="{{ f.min }}" max="{{ f.max }}"
+             value="{{ f.value }}" placeholder="default">
+      {%- endif %}
+    </label>
+    {%- endfor %}
+    <button type="submit" class="btn">SAVE OVERRIDE</button>
+    <span class="hint">{{ hint }}</span>
+  </form>
+  {%- if after %}<div class="ovr-after">{{ after }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{# Outbox table — the posts registry, shared by /posts and the clip
+   posting page (were duplicated row-for-row). ids=True adds the
+   post-id + clip-link columns (multi-clip view). #}
+{% macro posttable(records, ids=false) %}
+<div class="postlist tablewrap">
+<table class="data">
+  <thead>
+    <tr>
+      {%- if ids %}<th>post</th><th>clip</th>{% endif %}
+      <th>platform</th><th>state</th><th>mode</th><th class="num">attempts</th>
+      <th>next attempt</th><th>last error</th><th>published</th><th>actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {%- for r in records %}
+    <tr>
+      {%- if ids %}
+      <td><span class="mono">{{ r.id }}</span></td>
+      <td><a class="clipid" href="/clips/{{ r.clip_id }}/posting">{{ r.clip_id }}</a></td>
+      {%- endif %}
+      <td>{{ r.platform }}</td>
+      <td>{{ badge(r.state, "state-" ~ r.state) }}</td>
+      <td>
+        {%- if r.dry_run %}{{ badge("DRY-RUN", "mode-dryrun") }}
+        {%- else %}{{ badge("LIVE", "mode-live") }}{% endif %}
+      </td>
+      <td class="tnum num">{{ r.attempts }}</td>
+      <td class="dim mono nowrap small">{{ r.next_attempt_at or "—" }}</td>
+      <td>
+        {%- if r.last_error %}<span class="err pre small">{{ r.last_error }}</span>
+        {%- else %}<span class="dim">—</span>{% endif %}
+      </td>
+      <td class="nowrap">
+        {%- if r.published_at %}
+          <span class="dim mono small">{{ r.published_at }}</span>
+          {%- if r.platform_post_id %}<div class="hint mono">{{ r.platform_post_id }}</div>{% endif %}
+        {%- else %}<span class="dim">—</span>{% endif %}
+      </td>
+      <td class="actions nowrap">
+        {%- if r.state in ("failed", "blocked") %}
+        <button type="button" class="compact" hx-post="/posts/{{ r.id }}/retry" hx-swap="none"
+          title="explicit retry (m10-5): attempts reset, re-attempted immediately under post.lock">retry</button>
+        {%- endif %}
+        {%- if r.state in ("pending", "scheduled") %}
+        <button type="button" class="danger compact" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none"
+          title="cancel (terminal — re-enqueue to post again)">cancel</button>
+        {%- endif %}
+      </td>
+    </tr>
+    {%- endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}

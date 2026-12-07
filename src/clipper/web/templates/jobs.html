@@ -1,42 +1,65 @@
 {% extends "base.html" %}
+{% from "partials/_ui.html" import stat %}
 {% block title %}clipper QC — jobs{% endblock %}
 {% block content %}
 <section class="pagehead">
   <div class="klabel">Pipeline</div>
   <h1>Jobs</h1>
   <p class="page-meta">
-    Each job is one source video, one pipeline run. Open a job for the pipeline
+    One job = one source video, one pipeline run. Open a job for the pipeline
     report, the clip rail, and the candidate registry.
-    {% if locks.held %}<span class="warn"> — worker lock is held: pipeline
-    stages are running and mutations will wait for it.</span>{% endif %}
+    {% if locks.held %}<span class="warn">Worker lock is held — stages are
+    running and mutations will wait for it.</span>{% endif %}
   </p>
 </section>
 
-<section class="card newjob">
-  <header class="sechead">
-    <div>
-      <div class="klabel">yt-dlp download → ingest → queued &nbsp;·&nbsp; M11</div>
-      <h2>New job from URL</h2>
-    </div>
-  </header>
-  <form hx-post="/jobs/new" hx-target="#flash" hx-swap="innerHTML">
-    <label>Video URL
-      <input type="text" name="url" placeholder="https://www.youtube.com/watch?v=&hellip;" required>
-    </label>
-    <label>Client <span style="color:var(--faint)">(optional)</span>
-      <input type="text" name="client" placeholder="e.g. TED">
-    </label>
-    <label>Niche <span style="color:var(--faint)">(optional)</span>
-      <input type="text" name="niche" placeholder="e.g. talks">
-    </label>
-    <p class="row">
-      <button type="submit" class="primary">Download &amp; create job</button>
-      <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then press <b>RUN</b> on it here (or <code>clipper run &lt;job&gt;</code> from the CLI).</span>
-    </p>
-  </form>
-</section>
+{# Dashboard summary strip — computed from the job rows (no extra query).
+   Content first: the numbers lead, the list follows, the create-form is
+   last (secondary action on a populated dashboard). #}
+{% if jobs %}
+{% set s = namespace(total=0, awaiting=0, failed=0, clips=0, rendered=0) %}
+{% for j in jobs %}
+  {% set s.total = s.total + 1 %}
+  {% if j.state == "awaiting_qc" %}{% set s.awaiting = s.awaiting + 1 %}{% endif %}
+  {% if j.state == "failed" %}{% set s.failed = s.failed + 1 %}{% endif %}
+  {% set s.clips = s.clips + (j.clip_count or 0) %}
+  {% set s.rendered = s.rendered + ((j.rail | selectattr("rendered") | list | length) if j.rail else 0) %}
+{% endfor %}
+<ul class="stats">
+  {{ stat(s.total, "jobs") }}
+  {{ stat(s.awaiting, "awaiting qc") }}
+  {{ stat(s.clips, "clips selected") }}
+  {{ stat(s.rendered, "clips rendered") }}
+  {{ stat(s.failed, "failed", "err" if s.failed else "") }}
+</ul>
+{% endif %}
 
 {% if not jobs %}
+  {# Zero state: the create form IS the primary action, so it leads. #}
+  <section class="card newjob">
+    <header class="sechead">
+      <div>
+        <div class="klabel">yt-dlp download → ingest → queued &nbsp;·&nbsp; M11</div>
+        <h2>New job from URL</h2>
+      </div>
+    </header>
+    <form hx-post="/jobs/new" hx-target="#flash" hx-swap="innerHTML">
+      <label>Video URL
+        <input type="text" name="url" placeholder="https://www.youtube.com/watch?v=&hellip;" required>
+      </label>
+      <label>Client <span class="faint">(optional)</span>
+        <input type="text" name="client" placeholder="e.g. TED">
+      </label>
+      <label>Niche <span class="faint">(optional)</span>
+        <input type="text" name="niche" placeholder="e.g. talks">
+      </label>
+      <p class="row">
+        <button type="submit" class="primary">Download &amp; create job</button>
+        <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then press <b>RUN</b> on it here (or <code>clipper run &lt;job&gt;</code> from the CLI).</span>
+      </p>
+    </form>
+  </section>
+
   <p class="empty">No jobs yet — paste a link above, or ingest a local file with
   <code>clipper ingest --source-path &lt;file&gt; --client &lt;c&gt; --niche &lt;n&gt;</code>. The
   dashboard then tracks it end&nbsp;to&nbsp;end.</p>
@@ -44,5 +67,24 @@
 {# M12: fragment-only markup (partials/joblist.html) — when any job is
    running the fragment auto-polls its own partial route (m12-5). #}
 {% include "partials/joblist.html" %}
+
+<details class="newjob card">
+  <summary>New job from URL <span class="klabel">yt-dlp download → ingest → queued · M11</span></summary>
+  <form hx-post="/jobs/new" hx-target="#flash" hx-swap="innerHTML">
+    <label>Video URL
+      <input type="text" name="url" placeholder="https://www.youtube.com/watch?v=&hellip;" required>
+    </label>
+    <label>Client <span class="faint">(optional)</span>
+      <input type="text" name="client" placeholder="e.g. TED">
+    </label>
+    <label>Niche <span class="faint">(optional)</span>
+      <input type="text" name="niche" placeholder="e.g. talks">
+    </label>
+    <p class="row">
+      <button type="submit" class="primary">Download &amp; create job</button>
+      <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then press <b>RUN</b> on it here (or <code>clipper run &lt;job&gt;</code> from the CLI).</span>
+    </p>
+  </form>
+</details>
 {% endif %}
 {% endblock %}

@@ -1,11 +1,12 @@
 {# M12 job-list fragment — the ONLY thing the dashboard polls while a run
    is in flight (full pages never swap into a region; the fragment IS the
    region). Same markup as the jobs page (DRY: jobs.html includes it). #}
+{% from "partials/_ui.html" import kv, badge %}
 {% set running_now = jobs | selectattr("state", "equalto", "running") | list %}
 <div class="joblist" id="joblist"{% if running_now %} hx-get="/partials/joblist" hx-target="#joblist" hx-swap="outerHTML" hx-trigger="load, every 2500ms" hx-push-url="true"{% endif %}>
   {% for job in jobs %}
+    {% set rendered_n = job.rail | selectattr("rendered") | list | length if job.rail else 0 %}
     <div class="jobcell">
-      {% set rendered_n = job.rail | selectattr("rendered") | list | length if job.rail else 0 %}
       <a class="jobcard card" href="/jobs/{{ job.job_id }}">
         <span class="jobnum">
           <b>{{ job.clip_count }}</b>
@@ -14,7 +15,7 @@
         <span>
           <span class="jobid">
             {{ job.job_id }}
-            <span class="badge state-{{ job.state }}">{{ job.state }}</span>
+            {{ badge(job.state, "state-" ~ job.state) }}
           </span>
           <span class="jobsub">
             {{ job.niche or "general" }} · {{ job.client or "no client" }}
@@ -22,26 +23,20 @@
           </span>
         </span>
         <span class="jobright">
-          <span class="minifield">
-            <span class="klabel">source</span>
-            <span class="val" title="{{ job.source_path or "-" }}">{{ job.source_path or "—" }}</span>
-          </span>
-          <span class="minifield">
-            <span class="klabel">created</span>
-            <span class="val">{{ job.created_at }}</span>
-          </span>
+          {{ kv("source", job.source_path or "—", title=job.source_path or "-") }}
+          {{ kv("created", job.created_at) }}
           <span class="jobchev" aria-hidden="true">→</span>
         </span>
       </a>
       {% if job.state in ("queued", "failed", "running") %}
       <div class="jobact">
         {% if job.state == "queued" %}
-        <button type="button" class="btn compact"
+        <button type="button" class="compact"
                 hx-post="/jobs/{{ job.job_id }}/run" hx-target="#flash" hx-swap="innerHTML">
           RUN →
         </button>
         {% elif job.state == "failed" %}
-        <button type="button" class="btn compact"
+        <button type="button" class="compact"
                 hx-post="/jobs/{{ job.job_id }}/rerun" hx-target="#flash" hx-swap="innerHTML">
           RE-RUN →
         </button>

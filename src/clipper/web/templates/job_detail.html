@@ -1,23 +1,17 @@
 {% extends "base.html" %}
+{% from "partials/_ui.html" import crumbs, badge, kv, sechead, metastrip, ovrpanel %}
 {% block title %}clipper QC — {{ job.job_id }}{% endblock %}
 {% block content %}
-<nav class="crumbs">
-  <a href="/">jobs</a><span class="sep">/</span>
-  <b class="mono">{{ job.job_id }}</b>
-</nav>
+{{ crumbs([("jobs", "/"), (job.job_id, none)]) }}
 
 {# M12: job head + lock banner + pipeline progress live in
    partials/jobdetail_head.html — the auto-polling region (m12-5). #}
 {% include "partials/jobdetail_head.html" %}
 
 <section id="clips" data-clip-order="{{ clips | map(attribute='plan.clip_id') | join(',') }}">
-  <header class="sechead">
-    <div>
-      <div class="klabel">selection rail — approve · reject · rerender</div>
-      <h2>Clips <span class="dim">— {{ clips | length }}</span></h2>
-    </div>
-    <span class="hint">select with the batch checkboxes for multi-clip apply</span>
-  </header>
+  {% set clips_title %}Clips <span class="dim">— {{ clips | length }}</span>{% endset %}
+  {% set clips_aside %}<span class="hint"><b id="batch-count" class="strongnum">0</b> selected — the checkboxes feed Batch-apply below</span>{% endset %}
+  {{ sechead("selection rail — approve · reject · rerender", clips_title, clips_aside) }}
   {% if not clips %}
     <p class="empty">No clips selected yet — a zero-clip job is a valid success
     (the candidate registry below shows why nothing cleared the gate).</p>
@@ -30,16 +24,16 @@
                alt="" loading="lazy"
                onerror="this.closest('.thumb').classList.add('noimg'); this.remove();">
           <span class="chip-over">
-            {% if c.rendered %}<span class="badge ok">rendered · v{{ c.latest_version or "?" }}</span>
-            {% else %}<span class="badge">not rendered</span>{% endif %}
+            {% if c.rendered %}{{ badge("rendered · v" ~ (c.latest_version or "?"), "ok") }}
+            {% else %}{{ badge("not rendered") }}{% endif %}
           </span>
         </a>
         <div class="clipbody">
           <div class="cline">
             <a class="clipid" href="/clips/{{ c.plan.clip_id }}">{{ c.plan.clip_id }}</a>
-            <span>
-              {% if c.forced %}<span class="badge warn" title="{{ c.force_reason }}">FORCED</span>{% endif %}
-              <span class="badge state-{{ c.status }}">{{ c.status }}</span>
+            <span class="cline-badges">
+              {% if c.forced %}{{ badge("FORCED", "warn", title=c.force_reason) }}{% endif %}
+              {{ badge(c.status, "state-" ~ c.status) }}
             </span>
           </div>
           <div class="cliptitle">{{ c.plan.title or "(untitled)" }}</div>
@@ -56,22 +50,18 @@
             <span class="minifield">
               <span class="klabel">effective</span>
               <span class="val">
-                {% if c.effective_cut %}
-                  {{ c.effective_cut[1] - c.effective_cut[0] | round }}s
+                {% if c.effective_cut %}{{ (c.effective_cut[1] - c.effective_cut[0]) | round }}s
                 {% else %}<span class="err">{{ c.effective_error }}</span>{% endif %}
               </span>
             </span>
-            <span class="minifield">
-              <span class="klabel">score</span>
-              <span class="val">{{ c.plan.weighted_score if c.plan.weighted_score is not none else "—" }}</span>
-            </span>
+            {{ kv("score", c.plan.weighted_score if c.plan.weighted_score is not none else "—") }}
           </div>
           <div class="acts">
             <button type="button" class="primary compact" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
             <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
             <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none"
               title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
-            <label class="batchsel" style="margin-left:auto" title="select for batch-apply below">
+            <label class="batchsel" title="select for batch-apply below">
               <input type="checkbox" name="clip_ids" value="{{ c.plan.clip_id }}" class="batch-sel">
               <span>batch</span>
             </label>
@@ -84,13 +74,9 @@
 </section>
 
 <section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}'>
-  <header class="sechead">
-    <div>
-      <div class="klabel">m9-g · phase 1 preview → phase 2 confirm · one-step undo</div>
-      <h2>Batch-apply <span class="dim">— style + knobs → selected clips</span></h2>
-    </div>
-  </header>
-  <p class="hint" style="max-width:78ch; margin:0 0 16px">
+  {% set batch_title %}Batch-apply <span class="dim">— style + knobs → selected clips</span>{% endset %}
+  {{ sechead("m9-g · phase 1 preview → phase 2 confirm · one-step undo", batch_title) }}
+  <p class="hint batch-intro">
     Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change, no
     snapshot). The explicit confirm (phase&nbsp;2) applies it and keeps ONE undo step
     (m9-13). Select clips with the <i>batch</i> checkboxes above.
@@ -111,105 +97,56 @@
   </p>
 </section>
 
+{% set gate_aside %}
+{% if gate.overridden %}
+<span class="badge warn" title="gate_override.json — {{ gate.summary }}">override active · {{ gate.summary }}</span>
+{% endif %}
+{% endset %}
 <section id="gate">
-  <header class="sechead">
-    <div>
-      <div class="klabel">m5c · adjustable per job (2026-12-07) · defaults: cfg.clips.gate</div>
-      <h2>Quality-gate thresholds</h2>
-    </div>
-    {% if gate.overridden %}
-    <span class="badge warn" title="gate_override.json — {{ gate.summary }}">override active · {{ gate.summary }}</span>
-    {% endif %}
-  </header>
-  <div class="panel" style="padding:6px 0">
-    <dl class="meta" style="grid-template-columns:repeat(4, max-content); gap:18px 34px; justify-content:flex-start">
-      <div><dt>weighted ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.weighted }}</dd></div>
-      <div><dt>hook ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.hook }}</dd></div>
-      <div><dt>self-contained ≥</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.self_contained }}</dd></div>
-      <div><dt>target clips</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ gate.target_count }}</dd></div>
-    </dl>
-    <p class="hint" style="margin:10px 0 4px">Scoring weights (fixed by code, M5 spec): hook {{ gate.weights.hook }} · payoff {{ gate.weights.payoff }} · self-contained {{ gate.weights.self_contained }} · emotion {{ gate.weights.emotion }} · clarity {{ gate.weights.clarity }}.</p>
-
-    <form class="gate-form" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-top:14px"
-          hx-post="/jobs/{{ job.job_id }}/gate-override" hx-target="#flash" hx-swap="innerHTML">
-      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
-        <span style="font-size:11px; opacity:.7">weighted ≥</span>
-        <input class="gate-fields" name="weighted" type="number" step="0.1" min="0" max="10"
-               value="{{ gate.weighted }}" style="width:90px" placeholder="default">
-      </label>
-      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
-        <span style="font-size:11px; opacity:.7">hook ≥</span>
-        <input class="gate-fields" name="hook" type="number" step="0.1" min="0" max="10"
-               value="{{ gate.hook }}" style="width:90px" placeholder="default">
-      </label>
-      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
-        <span style="font-size:11px; opacity:.7">self-contained ≥</span>
-        <input class="gate-fields" name="self_contained" type="number" step="0.1" min="0" max="10"
-               value="{{ gate.self_contained }}" style="width:90px" placeholder="default">
-      </label>
-      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
-        <span style="font-size:11px; opacity:.7">target clips</span>
-        <input class="gate-fields" name="target_count" type="number" step="1" min="0" max="20"
-               value="{{ gate.target_count }}" style="width:90px" placeholder="default">
-      </label>
-      <button type="submit" class="btn">SAVE OVERRIDE</button>
-      <span class="hint">SAVE writes this job's <code>gate_override.json</code> (never the global config).</span>
-    </form>
-    <form class="gate-rerun" style="display:flex; align-items:center; gap:10px; margin-top:10px"
-          hx-post="/jobs/{{ job.job_id }}/reselect" hx-include=".gate-fields"
-          hx-target="#flash" hx-swap="innerHTML">
-      <button type="submit" class="btn primary">RE-SELECT &amp; RUN (with these values)</button>
-      <span class="hint">Saves the values above, then re-runs selection + clip_plans in the pipeline.</span>
-    </form>
-  </div>
+  {{ sechead("m5c · adjustable per job (2026-12-07) · defaults: cfg.clips.gate", "Quality-gate thresholds", gate_aside) }}
+  {% set gate_hint %}<span class="hint">SAVE writes this job's <code>gate_override.json</code> (never the global config).</span>{% endset %}
+  {% set gate_after %}
+  <form class="ovr-rerun" hx-post="/jobs/{{ job.job_id }}/reselect" hx-include=".gate-fields"
+        hx-target="#flash" hx-swap="innerHTML">
+    <button type="submit" class="primary">RE-SELECT &amp; RUN (with these values)</button>
+    <span class="hint">Saves the values above, then re-runs selection + clip_plans in the pipeline.</span>
+  </form>
+  {% endset %}
+  {{ ovrpanel("/jobs/" ~ job.job_id ~ "/gate-override",
+      [("weighted ≥", gate.weighted), ("hook ≥", gate.hook),
+       ("self-contained ≥", gate.self_contained), ("target clips", gate.target_count)],
+      "Scoring weights (fixed by code, M5 spec): hook " ~ gate.weights.hook ~ " · payoff " ~ gate.weights.payoff
+        ~ " · self-contained " ~ gate.weights.self_contained ~ " · emotion " ~ gate.weights.emotion
+        ~ " · clarity " ~ gate.weights.clarity ~ ".",
+      [ {"name": "weighted", "label": "weighted ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.weighted},
+        {"name": "hook", "label": "hook ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.hook},
+        {"name": "self_contained", "label": "self-contained ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.self_contained},
+        {"name": "target_count", "label": "target clips", "cls": "gate-fields", "step": "1", "min": "0", "max": "20", "value": gate.target_count} ],
+      gate_hint, gate_after) }}
 </section>
 
+{% set asr_aside %}
+{% if asr.overridden %}
+<span class="badge warn" title="asr_override.json — {{ asr.summary }}">override active · {{ asr.summary }}</span>
+{% endif %}
+{% endset %}
 <section id="asr">
-  <header class="sechead">
-    <div>
-      <div class="klabel">m3d · adjustable per job (2026-12-07) · defaults: cfg.asr</div>
-      <h2>Transcription knobs</h2>
-    </div>
-    {% if asr.overridden %}
-    <span class="badge warn" title="asr_override.json — {{ asr.summary }}">override active · {{ asr.summary }}</span>
-    {% endif %}
-  </header>
-  <div class="panel" style="padding:6px 0">
-    <dl class="meta" style="grid-template-columns:repeat(2, max-content); gap:18px 34px; justify-content:flex-start">
-      <div><dt>beam size</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ asr.beam_size }}</dd></div>
-      <div><dt>vad filter</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ 'on' if asr.vad_filter else 'off' }}</dd></div>
-    </dl>
-    <p class="hint" style="margin:10px 0 4px">beam size 1 (greedy) transcribes ≈1.5–2× faster on large-v3-turbo; 5 is the historical default. VAD skips silence-only stretches. Applies to the <b>next</b> transcription run — an already-transcribed job keeps its words until the transcribe stage re-runs.</p>
-
-    <form class="gate-form" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-top:14px"
-          hx-post="/jobs/{{ job.job_id }}/asr-override" hx-target="#flash" hx-swap="innerHTML">
-      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
-        <span style="font-size:11px; opacity:.7">beam size (1–10)</span>
-        <input class="asr-fields" name="beam_size" type="number" step="1" min="1" max="10"
-               value="{{ asr.beam_size }}" style="width:90px" placeholder="default">
-      </label>
-      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
-        <span style="font-size:11px; opacity:.7">vad filter</span>
-        <select name="vad_filter" style="width:120px">
-          <option value="default" {% if not asr.overridden %}selected{% endif %}>default</option>
-          <option value="on" {% if asr.vad_filter %}selected{% endif %}>on</option>
-          <option value="off" {% if not asr.vad_filter %}selected{% endif %}>off</option>
-        </select>
-      </label>
-      <button type="submit" class="btn">SAVE OVERRIDE</button>
-      <span class="hint">SAVE writes this job's <code>asr_override.json</code> (never the global config).</span>
-    </form>
-  </div>
+  {{ sechead("m3d · adjustable per job (2026-12-07) · defaults: cfg.asr", "Transcription knobs", asr_aside) }}
+  {% set asr_hint %}<span class="hint">SAVE writes this job's <code>asr_override.json</code> (never the global config).</span>{% endset %}
+  {{ ovrpanel("/jobs/" ~ job.job_id ~ "/asr-override",
+      [("beam size", asr.beam_size), ("vad filter", "on" if asr.vad_filter else "off")],
+      "beam size 1 (greedy) transcribes ≈1.5–2× faster on large-v3-turbo; 5 is the historical default. VAD skips silence-only stretches. Applies to the next transcription run — an already-transcribed job keeps its words until the transcribe stage re-runs.",
+      [ {"name": "beam_size", "label": "beam size (1–10)", "cls": "asr-fields", "step": "1", "min": "1", "max": "10", "value": asr.beam_size},
+        {"name": "vad_filter", "label": "vad filter", "cls": "asr-fields", "type": "select",
+         "options": [("default", "default", not asr.overridden),
+                     ("on", "on", asr.vad_filter),
+                     ("off", "off", not asr.vad_filter)] } ],
+      asr_hint) }}
 </section>
 
 <section id="candidates">
-  <header class="sechead">
-    <div>
-      <div class="klabel">audit trail · m9-4 · why each window was / wasn't picked</div>
-      <h2>Candidate registry</h2>
-    </div>
-    <a style="margin-left:auto" href="/candidates/{{ job.job_id }}">full page →</a>
-  </header>
+  {% set cand_aside %}<a href="/candidates/{{ job.job_id }}">full page →</a>{% endset %}
+  {{ sechead("audit trail · m9-4 · why each window was / wasn't picked", "Candidate registry", cand_aside) }}
   {% if not registry.available %}
     <p class="empty">{{ registry.note }}</p>
   {% else %}
@@ -217,36 +154,34 @@
   <table class="data">
     <thead>
       <tr>
-        <th>#</th><th>Candidate</th><th>Window</th><th>Weighted</th>
-        <th>Gate / suppression</th><th>Decision / force-select</th>
+        <th class="col-narrow num">#</th><th>Candidate</th><th>Window</th><th>Weighted</th>
+        <th>Gate / suppression</th><th class="col-wide">Decision / force-select</th>
       </tr>
     </thead>
     <tbody>
     {% for r in registry.rows %}
       <tr>
-        <td class="dim tnum" style="text-align:right">{{ loop.index }}</td>
+        <td class="dim tnum num">{{ loop.index }}</td>
         <td><span class="mono">{{ r.cand_id }}</span></td>
-        <td class="dim tnum" style="white-space:nowrap">{{ r.start | round }}s – {{ r.end | round }}s <span class="faint">({{ r.duration | round }}s)</span></td>
+        <td class="dim tnum nowrap">{{ r.start | round }}s – {{ r.end | round }}s <span class="faint">({{ r.duration | round }}s)</span></td>
         <td class="tnum">{% if r.weighted is not none %}{{ r.weighted }}{% else %}<span class="dim">—</span>{% endif %}</td>
         <td>
           {% if r.gate_reasons %}
-            {% for g in r.gate_reasons %}<span class="badge warn">{{ g }}</span>{% endfor %}
-          {% elif r.eligible %}<span class="badge ok">eligible</span>
+            {% for g in r.gate_reasons %}{{ badge(g, "warn") }}{% endfor %}
+          {% elif r.eligible %}{{ badge("eligible", "ok") }}
           {% else %}<span class="dim">n/a</span>{% endif %}
-          {% if r.suppressed_by %}<div class="hint" style="margin-top:6px">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
-          {% if r.cut_reject_reason %}<div class="err" style="margin-top:6px; font-size:12.5px">cut: {{ r.cut_reject_reason }}</div>{% endif %}
+          {% if r.suppressed_by %}<div class="hint subnote">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
+          {% if r.cut_reject_reason %}<div class="err small subnote">cut: {{ r.cut_reject_reason }}</div>{% endif %}
         </td>
-        <td style="min-width:280px">
-          {% if r.selected %}<span class="badge ok">selected</span>
+        <td>
+          {% if r.selected %}{{ badge("selected", "ok") }}
           {% else %}<span class="dim">not selected</span>{% endif %}
-          <div style="margin-top:8px">
-            <form class="forcesel" style="display:flex; gap:8px; align-items:center"
-                  hx-post="/jobs/{{ job.job_id }}/force-select/{{ r.cand_id }}" hx-swap="none"
-                  hx-encoding="multipart/form-data">
-              <input type="text" name="reason" required placeholder="why, despite the scores? (required)" style="flex:1; min-width:140px">
-              <button type="submit" class="compact" style="flex:none">force-select</button>
-            </form>
-          </div>
+          <form class="forcesel"
+                hx-post="/jobs/{{ job.job_id }}/force-select/{{ r.cand_id }}" hx-swap="none"
+                hx-encoding="multipart/form-data">
+            <input type="text" name="reason" required placeholder="why, despite the scores? (required)">
+            <button type="submit" class="compact">force-select</button>
+          </form>
         </td>
       </tr>
     {% endfor %}

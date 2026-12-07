@@ -391,7 +391,7 @@ button.htmx-requesting::after {
 #pipewrap { position: relative; display: inline-block; vertical-align: middle; margin-left: 6px; }
 #pipewrap summary {
   list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
-  font-size: 13px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 10px;
+  font-size: 13px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r2);
   user-select: none; letter-spacing: -0.1px;
 }
 #pipewrap summary::-webkit-details-marker { display: none; }
@@ -399,7 +399,7 @@ button.htmx-requesting::after {
 .pipe-panel {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
   width: min(560px, 88vw); max-height: 70vh; overflow: auto;
-  background: #101116; border: 1px solid var(--line-2); border-radius: 12px;
+  background: #101116; border: 1px solid var(--line-2); border-radius: var(--r3);
   box-shadow: 0 18px 50px rgba(0,0,0,.5); padding: 10px 12px;
   font-size: 13px;
 }
@@ -419,8 +419,8 @@ a.pipe-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px;
 .pipe-err { color: var(--err); font-size: 11.5px; opacity: .85; margin-left: auto; }
 /* 2026-12-07: gate panel inputs (M5c override) */
 form input[type="number"] {
-  background: var(--well); border: 1px solid var(--line-2); border-radius: 9px;
-  color: var(--text); font: 500 13px/1 var(--font); padding: 10px 10px;
+  background: var(--well); border: 1px solid var(--line-2); border-radius: var(--r);
+  color: var(--text); font: 500 13px/1 var(--font); padding: 11px 12px;
 }
 form input[type="number"]:focus { outline: none; border-color: #4d525c; }
 button.primary {
@@ -792,16 +792,16 @@ details[open] > summary { margin-bottom: 8px; }
   aspect-ratio: 9 / 14;
   max-height: 620px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r3);
   overflow: hidden;
-  background:
-    radial-gradient(120% 70% at 50% 0%, #1b1e25 0%, #0a0b0e 62%),
-    #050608;
+  background: #050608;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   padding: 22px;
 }
+/* the gradient is the DESIGNED FALLBACK — shown only when the real
+   export thumbnail is missing (template adds .noimg on img error) */
 .postframe.noimg { background: radial-gradient(120% 70% at 50% 0%, #1b1e25 0%, #0a0b0e 62%); }
 .postframe img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .postframe img.bg + .postframe-noimg { display: none; }
@@ -837,9 +837,202 @@ details[open] > summary { margin-bottom: 8px; }
 .postbox .btns { margin: 14px 0 0; }
 .postbox .btns button { flex: 1 1 auto; }
 
+/* ============================================================
+   COMPONENT LAYER (2026-12-07 redesign)
+   Every reusable pattern from partials/_ui.html lands here —
+   templates carry ZERO inline style attributes. One scale:
+   spacing 4/8/12/16/24/40, radius 4/6/8 (--r/--r2/--r3).
+   ============================================================ */
+
+/* page head — title row that holds an id + status badges side by side */
+.pagetitle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+/* copy-id button (job/clip heads) — ids get pasted into the CLI often */
+.copybtn {
+  min-height: 28px;
+  padding: 0 10px;
+  background: transparent;
+  border-color: var(--line);
+  color: var(--dim);
+  font: 500 11px/1 var(--font);
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
+}
+.copybtn:hover { color: var(--text); border-color: var(--line-2); background: transparent; }
+
+/* keyboard rail selection (job page j/k — a/x/r act on the marked card) */
+.clipcard[data-current] { border-color: #4d525c; }
+.clipcard[data-current] .clipid { text-decoration: underline; text-underline-offset: 3px; }
+
+/* dashboard summary strip (jobs page) */
+.stats {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 28px 0 0;
+  padding: 0;
+}
+.stat {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stat-v {
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: -1px;
+  line-height: 1;
+  color: var(--text);
+}
+.stat.err { border-color: rgba(225, 123, 112, 0.4); }
+.stat.err .stat-v { color: var(--err); }
+
+/* definition-tile grid — structured metadata (job head, override panels) */
+.metastrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, max-content));
+  gap: 18px 44px;
+  margin: 22px 0 0;
+}
+.metastrip > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.metastrip dt {
+  font-size: 11px;
+  font-weight: 450;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.metastrip dd { margin: 0; font-size: 14px; color: var(--body); overflow-wrap: anywhere; }
+
+/* section header right-hand slot (hint / link / badge) */
+.sechead-side { padding-bottom: 2px; }
+.sechead-side a { color: var(--dim); font-size: 13px; }
+.sechead-side a:hover { color: var(--text); }
+
+/* per-job override panel (gate / ASR / future knobs — one component) */
+.ovrpanel { padding: 20px 22px; }
+.ovrpanel .metastrip { margin-top: 0; }
+.ovr-note { margin: 16px 0 0; max-width: 92ch; }
+.ovr-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 16px; }
+.ovr-after { margin-top: 14px; }
+.ovr-rerun { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* labelled form field, stacked (label above control) */
+.fld { display: flex; flex-direction: column; gap: 6px; margin: 0; align-items: flex-start; }
+.fld-label {
+  font-size: 11px;
+  font-weight: 450;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: var(--faint);
+}
+.fld input[type="number"] { width: 110px; flex: none; }
+.fld select { width: 130px; flex: none; min-width: 0; }
+
+/* force-select inline form (candidate registry) */
+.forcesel { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.forcesel input[type="text"] { flex: 1; min-width: 140px; }
+.forcesel button { flex: none; }
+
+/* empty-state variants (were inline styles in templates) */
+.empty.lockwarn {
+  margin-bottom: 36px;
+  border-left: 3px solid var(--warn);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.empty.unrendered {
+  aspect-ratio: 9 / 14;
+  max-height: 520px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.empty.errempty { border-color: rgba(225, 123, 112, 0.5); color: var(--err); }
+
+/* panels/lists with a state edge */
+.errpanel { border-left: 3px solid rgba(225, 123, 112, 0.5); }
+.reasons { margin-top: 12px; }
+
+/* keyboard-shortcut hint row (clip page) */
+.keyhints {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.keyhints kbd { font: inherit; color: var(--body); }
+.postlink { margin-left: 0; }
+.postlink-note { opacity: 0.65; text-transform: none; letter-spacing: 0; font-size: 11px; }
+
+/* posting form specifics */
+.postintro { max-width: 76ch; margin: 0 0 14px; }
+.postbox .btns { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 0; }
+.postbox label input[type="text"][name="live_confirm"] { flex: 1; }
+.pf-hook { font-weight: 600; color: #fff; }
+
+/* misc structural helpers (replace one-off inline styles) */
+.batch-intro { max-width: 78ch; margin: 0 0 16px; }
+.editnote { margin: 18px 0 6px; max-width: 80ch; }
+.mediatop { margin-top: 10px; }
+.plantitle { color: var(--text); font-weight: 500; }
+.tagrow { display: block; margin-top: 8px; }
+.cline-badges { display: inline-flex; align-items: center; gap: 6px; }
+.acts .batchsel { margin-left: auto; }
+.inheritpath { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.audline { margin: 6px 0; }
+
+/* utility scale — the ONLY permitted magic values live here */
+.num { text-align: right; }
+.nowrap { white-space: nowrap; }
+.small { font-size: 12.5px; }
+.wide { max-width: 100ch; }
+.wide-lines { line-height: 1.6; }
+.stack { display: block; margin-top: 8px; }
+.subnote { display: block; margin-top: 7px; }
+.bigval { font-size: 20px; color: var(--text); }
+.strongnum { color: var(--text); font-weight: 600; }
+.warntext { color: var(--warn); font-weight: 600; }
+.col-narrow { width: 40px; }
+.col-wide { min-width: 280px; }
+
+/* new-job panel — card at the BOTTOM of a populated dashboard
+   (content-first: list leads, create-form is secondary) */
+details.newjob { padding: 0; background: var(--panel); margin-top: 28px; }
+details.newjob > summary {
+  padding: 18px 24px;
+  font-size: 15px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: -0.16px;
+  color: var(--text);
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+details.newjob > summary .klabel { font-weight: 450; }
+details.newjob[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 0; }
+details.newjob form { padding: 6px 24px 20px; }
+
 /* -------------------------------------------------------- flash */
 
-#flash { max-width: 1132px; margin: 0 auto; padding: 0 24px; }
+#flash { max-width: 1440px; margin: 0 auto; padding: 0 40px; }  /* aligned with main */
 #flash:empty { display: none; }
 #flash .flash-err, #flash p {
   font-size: 14px;
@@ -897,5 +1090,153 @@ details[open] > summary { margin-bottom: 8px; }
 .jobact { justify-self: end; display: flex; gap: 10px; align-items: center; }
 /* run state = functional motion only (existing dot vocabulary, reduced-motion safe) */
 .runlive { display: inline-flex; gap: 8px; align-items: center; color: var(--warn);
-           font: 500 13px/1.4 var(--sans-sm, var(--sans)); }
+           font: 500 13px/1.4 var(--font); }
 .runrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+
+/* =====================================================================
+   EDITOR REDESIGN (2026-12-07) — "spec-sheet" controls + trim timeline
+
+   The clip editor stopped being a wall of text boxes:
+   - .knob        typed control row: head (label · resolved hint · ×) + control
+   - .knob-range  slider; .ghost marks the RESOLVED (inherited) value on the
+                  track, so an override visibly drags away from what it wins
+   - .seg         segmented inherit/on/off (buttons + hidden input)
+   - .knob-color  ASS &HBBGGRR& ↔ native colour swatch
+   - .trimtrack   sentence blocks over a padded source window; .trimwin is the
+                  current cut with draggable .trimh handles (pointer + keys)
+   - .edsec       editor section; .dirty dots the heading and promotes its
+                  submit button until a successful HTMX response clears it
+   All controls commit through hidden inputs — the server contract is the
+   same names, "" still means inherit. Runway rules hold: white is the only
+   interaction color, hairlines, 4/6/8 radii, no shadows.
+   ===================================================================== */
+
+.edsec { margin: 0 0 30px; }
+.edsec > h3 { margin-top: 0; }
+.edsec > h3 .dim { font-weight: 400; }
+.edsec.dirty > h3::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--warn); margin-right: 9px; vertical-align: 2px;
+}
+.edsec.dirty button[type="submit"] {
+  background: var(--text); border-color: var(--text); color: #000; font-weight: 600;
+}
+
+/* knob grid + rows */
+.knobgrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 2px 36px; margin: 14px 0 6px;
+}
+.knob { padding: 7px 0; min-width: 0; }
+.knob-head { display: flex; align-items: baseline; gap: 10px; }
+.knob-label { font: 500 13px/1.3 var(--font); color: var(--body); }
+.knob.set .knob-label { color: var(--text); }
+.knob-hint {
+  margin-left: auto; font: 400 11px/1.3 var(--mono); color: var(--faint);
+  text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.knob.set .knob-hint { color: var(--dim); }
+.knob-reset {
+  min-height: 20px; padding: 0 6px; font-size: 13px; line-height: 1;
+  background: transparent; border-color: transparent; color: var(--faint);
+}
+.knob-reset:hover { color: var(--err); border-color: rgba(225, 123, 112, 0.45); background: transparent; }
+.knob-ctl { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+.knob select { width: auto; flex: 1 1 auto; min-width: 0; min-height: 32px; font-size: 13px; }
+form input[type="number"].knob-num {
+  width: 78px; min-height: 30px; padding: 3px 8px; flex: 0 0 auto;
+  font: 500 12.5px var(--mono); text-align: right; font-variant-numeric: tabular-nums;
+}
+.knob-num::placeholder { color: var(--faint); font-weight: 400; }
+.knob-inline .knob-ctl { margin-top: 6px; }
+
+/* slider + ghost marker (resolved value) */
+.rangewrap { position: relative; flex: 1 1 auto; min-width: 90px; display: flex; align-items: center; }
+.ghost {
+  position: absolute; top: 50%; width: 2px; height: 12px; margin-top: -6px;
+  background: var(--warn); opacity: 0.75; border-radius: 1px; pointer-events: none;
+}
+input[type="range"].knob-range, input[type="range"].scrub {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 22px;
+  margin: 0; background: transparent; cursor: pointer;
+}
+input[type="range"].knob-range::-webkit-slider-runnable-track,
+input[type="range"].scrub::-webkit-slider-runnable-track {
+  height: 3px; border-radius: 2px; background: var(--line-2);
+}
+input[type="range"].knob-range::-moz-range-track,
+input[type="range"].scrub::-moz-range-track {
+  height: 3px; border-radius: 2px; background: var(--line-2);
+}
+input[type="range"].knob-range::-webkit-slider-thumb,
+input[type="range"].scrub::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5.5px;
+  border-radius: 50%; background: var(--text); border: 1px solid #000;
+}
+input[type="range"].knob-range::-moz-range-thumb,
+input[type="range"].scrub::-moz-range-thumb {
+  width: 13px; height: 13px; border-radius: 50%; background: var(--text); border: 1px solid #000;
+}
+input[type="range"].knob-range:focus-visible,
+input[type="range"].scrub:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 3px; }
+
+/* segmented control */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
+.seg > button {
+  min-height: 30px; padding: 0 12px; border: 0; border-radius: 0;
+  background: transparent; color: var(--dim);
+  font: 500 12px/1 var(--font); letter-spacing: -0.1px;
+}
+.seg > button + button { border-left: 1px solid var(--line); }
+.seg > button:hover { color: var(--text); background: var(--panel-2); }
+.seg > button[aria-pressed="true"] { background: var(--text); color: #000; }
+.seg > button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: -2px; }
+
+/* colour knob (ASS BGR ↔ swatch) */
+.knob-color { display: inline-flex; align-items: center; gap: 10px; }
+.knob-color input[type="color"] {
+  width: 36px; height: 30px; padding: 2px; flex: 0 0 auto;
+  background: var(--well); border: 1px solid var(--line-2); border-radius: var(--r); cursor: pointer;
+}
+.knob-color input[type="color"]:disabled { opacity: 0.35; cursor: default; }
+.knob-raw { font-size: 11.5px; color: var(--dim); }
+
+/* trim timeline */
+.trimpanel { border: 1px solid var(--line); border-radius: var(--r2); background: var(--well); padding: 14px 16px 16px; margin-top: 12px; }
+.trimread { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; font: 500 13.5px var(--mono); color: var(--text); }
+.trimread .trimlab { color: var(--faint); font-weight: 400; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-right: 4px; }
+.trimlen { color: var(--dim); }
+.trimwarn { color: var(--warn); font: 500 12px var(--font); }
+.trimtrack {
+  position: relative; height: 88px; margin: 14px 0 12px;
+  border: 1px solid var(--line); border-radius: var(--r); background: #060607;
+  overflow: hidden; touch-action: none; user-select: none;
+}
+.sentblock {
+  position: absolute; top: 8px; bottom: 8px; padding: 3px 6px;
+  border: 1px solid var(--line); border-radius: 3px; background: var(--panel);
+  color: var(--dim); font: 400 10.5px/1.6 var(--font);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: opacity 0.12s ease;
+}
+.sentblock.out { opacity: 0.25; }
+.trimwin { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.07);
+           border-left: 1px solid rgba(255, 255, 255, 0.65); border-right: 1px solid rgba(255, 255, 255, 0.65); }
+.trimh { position: absolute; top: 0; bottom: 0; width: 16px; display: flex; align-items: center; justify-content: center; cursor: ew-resize; }
+.trimh::after { content: ""; width: 4px; height: 30px; border-radius: 2px; background: var(--text); }
+.trimh-s { left: -8px; }
+.trimh-e { right: -8px; }
+.trimh:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.trim-form { margin: 4px 0 0; }
+.trim-form label { margin: 6px 18px 6px 0; }
+.scrubrow { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.scrubrow .scrub { flex: 1 1 auto; }
+.scrubtime { font: 400 11.5px var(--mono); color: var(--faint); white-space: nowrap; }
+.sents li { transition: opacity 0.12s ease; }
+.sents li.out { opacity: 0.4; }
+.chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+
+@media (max-width: 720px) {
+  .knobgrid { grid-template-columns: 1fr; }
+  .trimread { gap: 12px; }
+}

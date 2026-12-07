@@ -1,36 +1,40 @@
 {# M12 job-detail head fragment — the polled region while a run is in
    flight: job state head + lock banner + pipeline progress (m12-5).
    job_detail.html includes it; the partial route returns it alone. #}
+{% from "partials/_ui.html" import badge, metastrip %}
 <div id="rundetail"{% if job.state == "running" %} hx-get="/partials/jobdetail/{{ job.job_id }}" hx-target="#rundetail" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
 <section class="pagehead" id="report">
   <div class="klabel">Job</div>
-  <h1>
+  <div class="pagetitle">
     <span class="hdid">{{ job.job_id }}</span>
-    <span class="badge state-{{ job.state }}" style="margin-left:16px; vertical-align:middle">{{ job.state }}</span>
-  </h1>
-  <p class="page-meta">
-    <span class="mono">{{ job.source_path or "no source" }}</span>
-    &nbsp;·&nbsp; {{ job.niche or "general" }} / {{ job.client or "no client" }}
-    &nbsp;·&nbsp; created <span class="mono">{{ job.created_at }}</span>
-    {% if report %}
-      &nbsp;·&nbsp;
-      {% if report.error %}<span class="err">{{ report.error }}</span>
-      {% else %}<span class="ok">no errors</span>{% endif %}
-      {%- set failed = report.stages | selectattr("error") | list -%}
-      {% if failed %}
-        &nbsp;·&nbsp;
-        <span class="err">
-          {% for s in failed %}{{ s.name }}: {{ s.error }}{% if not loop.last %}; &nbsp;{% endif %}{% endfor %}
-        </span>
-      {% endif %}
-    {% else %}
-      &nbsp;·&nbsp; <span class="hint">report.json pending (pipeline still running)</span>
+    {{ badge(job.state, "state-" ~ job.state) }}
+    <button type="button" class="copybtn" data-copy="{{ job.job_id }}"
+            title="copy the job id (for clipper run/rerun/status &lt;job&gt;)">copy id</button>
+  </div>
+
+  {# Structured metadata tiles (redesign: was a prose "·"-separated line) #}
+  {{ metastrip([
+       ("source", job.source_path or "no source", "mono"),
+       ("niche / client", (job.niche or "general") ~ " / " ~ (job.client or "no client"), ""),
+       ("created", job.created_at, "mono")
+     ] + ([("report", "no errors", "ok")] if report and not report.error else
+          ([("report", report.error, "err")] if report and report.error else
+           [("report", "pending — pipeline still running", "dim")])) ) }}
+
+  {# Stage errors — actionable list, never a stack trace #}
+  {% if report %}
+    {% set failed = report.stages | selectattr("error") | list %}
+    {% if failed %}
+    <ul class="errlist">
+      {% for s in failed %}<li>{{ s.name }}: {{ s.error }}</li>{% endfor %}
+    </ul>
     {% endif %}
-  </p>
+  {% endif %}
+
   {# M12 run control — the dashboard's pipeline entry point (m12-4…m12-6) #}
   {% if job.state in ("queued", "failed") %}
   <p class="runrow">
-    <button type="button" class="btn primary"
+    <button type="button" class="primary"
             hx-post="/jobs/{{ job.job_id }}/{{ "rerun" if job.state == "failed" else "run" }}"
             hx-target="#flash" hx-swap="innerHTML">
       {% if job.state == "failed" %}RE-RUN pipeline (reset failed stages) →{% else %}RUN pipeline →{% endif %}
@@ -44,7 +48,7 @@
        in-flight ffmpeg/scenedetect step finishes first); the job is then
        marked failed with a "stopped by user" reason and RE-RUN resumes
        where it left off (completed stages stay cached). #}
-    <button type="button" class="btn danger" id="stoprun"
+    <button type="button" class="danger" id="stoprun"
             hx-post="/jobs/{{ job.job_id }}/stop" hx-target="#flash" hx-swap="innerHTML"
             onclick="return this.classList.contains('armed') || confirm('Stop the pipeline after the current stage finishes?\nCompleted stages are kept — RE-RUN resumes where it stops.') ? (this.classList.add('armed'), true) : (this.classList.remove('armed'), false);">
       STOP RUN (finishes current stage) ✕
@@ -54,19 +58,15 @@
 </section>
 
 {% if locks.held %}
-  <p class="empty" style="margin-bottom:36px; border-left:3px solid var(--warn); border-color:var(--warn); color:var(--warn)">
+  <p class="empty lockwarn">
     Worker lock HELD — mutations (approve / reject / edit / rerender) will answer
     409 until the pipeline stage holding it finishes.
   </p>
 {% endif %}
 
 <section id="stages">
-  <header class="sechead">
-    <div>
-      <div class="klabel">coarse (m9-2) + fine grain (m9-3) · left → right = run order</div>
-      <h2>Pipeline</h2>
-    </div>
-  </header>
+  {% from "partials/_ui.html" import sechead %}
+  {{ sechead("coarse (m9-2) + fine grain (m9-3) · left → right = run order", "Pipeline") }}
   <div class="stepper">
     {% for stage in stages %}
       <div class="step {% if stage.done %}done{% else %}inflight{% endif %}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }} · {% endfor %}">

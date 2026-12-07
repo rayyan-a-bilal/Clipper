@@ -1,33 +1,30 @@
 {% extends "base.html" %}
+{% from "partials/_ui.html" import crumbs, badge, sechead %}
 {% block title %}clipper QC — {{ clip.clip_id }}{% endblock %}
 {% block content %}
-<nav class="crumbs">
-  <a href="/">jobs</a><span class="sep">/</span>
-  <a href="/jobs/{{ job_id }}#clips">{{ job_id }}</a><span class="sep">/</span>
-  <b class="mono">{{ clip.clip_id }}</b>
-</nav>
+{{ crumbs([("jobs", "/"), (job_id, "/jobs/" ~ job_id ~ "#clips"), (clip.clip_id, none)]) }}
 
 <section class="pagehead">
   <div class="klabel">Clip</div>
-  <h1>
+  <div class="pagetitle">
     <span class="hdid">{{ clip.clip_id }}</span>
-    <span class="badge state-{{ clip.status }}" style="margin-left:16px; vertical-align:middle">{{ clip.status }}</span>
-    {% if plan.forced %}<span class="badge warn" style="margin-left:8px; vertical-align:middle" title="{{ plan.force_reason }}">FORCED</span>{% endif %}
-  </h1>
+    {{ badge(clip.status, "state-" ~ clip.status) }}
+    {% if plan.forced %}{{ badge("FORCED", "warn", title=plan.force_reason) }}{% endif %}
+    <button type="button" class="copybtn" data-copy="{{ clip.clip_id }}"
+            title="copy the clip id (for clipper post/rerender &lt;clip&gt;)">copy id</button>
+  </div>
   <p class="page-meta">
-    {% if plan.title %}<b style="color:var(--text); font-weight:500">{{ plan.title }}</b>{% endif %}
+    {% if plan.title %}<b class="plantitle">{{ plan.title }}</b>{% endif %}
     {% if plan.hook_overlay %} — {{ plan.hook_overlay }}{% endif %}
-    <span class="hint" style="display:block; margin-top:10px">
-      <kbd style="font:inherit">j/k</kbd> next / prev clip · <kbd style="font:inherit">a</kbd> approve ·
-      <kbd style="font:inherit">x</kbd> reject · <kbd style="font:inherit">r</kbd> re-render
-      <span style="margin-left:16px">
-        <a class="postlink" href="/clips/{{ clip.clip_id }}/posting"
-           title="Eligibility, payload preview, DRY-RUN/LIVE post (M10d)">
-          posting → <span style="opacity:0.65; text-transform:none; letter-spacing:0; font-size:11px">(outbox · dry-run default)</span>
-        </a>
-      </span>
-    </span>
   </p>
+  <div class="keyhints">
+    <span><kbd>j/k</kbd> next / prev clip · <kbd>a</kbd> approve ·
+      <kbd>x</kbd> reject · <kbd>r</kbd> re-render</span>
+    <a class="postlink" href="/clips/{{ clip.clip_id }}/posting"
+       title="Eligibility, payload preview, DRY-RUN/LIVE post (M10d)">
+      posting → <span class="postlink-note">(outbox · dry-run default)</span>
+    </a>
+  </div>
 </section>
 
 {# M9g editor — #edit must carry all data-* and contain #css-stage + #edit-forms
@@ -51,20 +48,15 @@
   <div class="clip-layout">
     <aside class="clip-side">
       <section id="video">
-        <header class="sechead">
-          <div>
-            <div class="klabel">latest render</div>
-            <h2>Video</h2>
-          </div>
-          <span class="hint">{{ "v" ~ history.versions[0].n if history and history.versions else "not yet rendered" }}</span>
-        </header>
+        {% set video_aside %}<span class="hint">{{ "v" ~ history.versions[0].n if history and history.versions else "not yet rendered" }}</span>{% endset %}
+        {{ sechead("latest render", "Video", video_aside) }}
         {% if rendered %}
           <video controls preload="metadata" src="{{ video_src }}" poster="{{ thumbnail_src }}"></video>
-          <p class="hint" style="margin-top:10px">
+          <p class="hint mediatop">
             <a href="{{ video_src }}">stream final.mp4</a> · poster <a href="{{ thumbnail_src }}">thumbnail</a>
           </p>
         {% else %}
-          <p class="empty" style="aspect-ratio:9/14; max-height:520px; display:flex; align-items:center; justify-content:center; text-align:center">
+          <p class="empty unrendered">
             Not rendered yet — re-render below (edit panel)
             or <code>clipper render</code>.
           </p>
@@ -81,23 +73,18 @@
     </aside>
 
     <div>
-      <section id="plan" style="margin-bottom:8px">
-        <header class="sechead">
-          <div>
-            <div class="klabel">approved plan · m5</div>
-            <h2>Plan</h2>
-          </div>
-        </header>
+      <section id="plan">
+        {{ sechead("approved plan · m5", "Plan") }}
         <dl class="meta">
           <dt>metadata</dt>
           <dd>
             {% if plan.description %}<span class="dim">{{ plan.description }}</span>{% endif %}
-            {% if plan.hashtags %}<span style="display:block; margin-top:8px">{% for h in plan.hashtags %}<span class="badge">{{ h }}</span>{% endfor %}</span>{% endif %}
+            {% if plan.hashtags %}<span class="tagrow">{% for h in plan.hashtags %}{{ badge(h) }} {% endfor %}</span>{% endif %}
           </dd>
-          <dt>weighted</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ plan.weighted_score | round(2) }}</dd>
+          <dt>weighted</dt><dd class="tnum bigval">{{ plan.weighted_score | round(2) }}</dd>
           <dt>style preset</dt>
           <dd>
-            <span class="badge layer-preset">{{ plan.style_id or "config default" }}</span>
+            {{ badge(plan.style_id or "config default", "layer-preset") }}
             {% if provenance.preset %}<span class="dim"> — {{ provenance.preset.label }}</span>
             {% elif plan.style_id %}<span class="err">preset not in styles/ (check assets)</span>{% endif %}
           </dd>
@@ -105,7 +92,7 @@
           <dd class="tnum">
             {{ plan.start | round }}s – {{ plan.end | round }}s ({{ (plan.end - plan.start) | round }}s)
             {% if plan.manual_start is not none and plan.manual_end is not none %}
-              <span class="badge warn" style="margin-left:8px">MANUAL {{ plan.manual_start | round }}s – {{ plan.manual_end | round }}s</span>
+              {{ badge("MANUAL " ~ (plan.manual_start | round) ~ "s – " ~ (plan.manual_end | round) ~ "s", "warn") }}
             {% endif %}
           </dd>
           <dt>effective cut</dt>
@@ -120,8 +107,8 @@
           <dt>layout</dt>
           <dd>
             {% if layout %}
-              <span class="badge">{{ layout.layout }}</span>
-              <span class="hint" style="display:block; margin-top:7px; line-height:1.6">
+              {{ badge(layout.layout) }}
+              <span class="hint subnote wide-lines">
                 detector <span class="mono">{{ layout.detector }}</span>
                 · {{ layout.face_track_count }} face track(s)
                 · source {{ layout.source_width }}×{{ layout.source_height }} @ {{ layout.native_fps }}fps
@@ -135,8 +122,8 @@
           <dd>
             {% if render %}
               <span class="mono hint">{{ render.final_path }} ({{ (render.width or 0) }}×{{ render.height or 0 }})</span>
-              <span class="hint" style="display:block; margin-top:4px">thumbnail <span class="mono">{{ render.thumbnail_path }}</span></span>
-              <span style="display:block; margin-top:8px"><a href="{{ video_src }}">stream →</a></span>
+              <span class="hint subnote">thumbnail <span class="mono">{{ render.thumbnail_path }}</span></span>
+              <span class="stack"><a href="{{ video_src }}">stream →</a></span>
             {% else %}
               <span class="hint">pending (render.json not on disk)</span>
             {% endif %}
@@ -144,7 +131,7 @@
         </dl>
       </section>
 
-      <p class="hint" style="margin:18px 0 6px; max-width:80ch">
+      <p class="hint editnote">
         Trim / caption / style / layout edits persist under the worker lock
         (M9d/M9g services; validate-before-write). Regenerate metadata is
         batch&nbsp;=&nbsp;1 with a deterministic fallback — it never fails the job (m9-6).
@@ -155,14 +142,9 @@
 </section>
 
 <section id="provenance">
-  <header class="sechead">
-    <div>
-      <div class="klabel">style provenance · m9-9 · winning layer per knob</div>
-      <h2>Provenance</h2>
-    </div>
-  </header>
+  {{ sechead("style provenance · m9-9 · winning layer per knob", "Provenance") }}
   {% if provenance.resolution_error %}
-    <p class="empty border-err" style="border-color:rgba(225,123,112,.5); color:var(--err)">
+    <p class="empty errempty">
       Resolution unavailable: <b>{{ provenance.resolution_error }}</b>
     </p>
     <p class="hint">Raw clip overrides (as stored on the plan):
@@ -173,7 +155,7 @@
     {% set cap = provenance.caption %}
     <div class="tablewrap">
     <table class="data">
-      <thead><tr><th>Caption knob</th><th>Resolved value</th><th>Winning layer</th><th style="width:40%">Inheritance path</th></tr></thead>
+      <thead><tr><th>Caption knob</th><th>Resolved value</th><th>Winning layer</th><th class="col-wide">Inheritance path</th></tr></thead>
       <tbody>
       {% set caption_keys = ["enabled", "hook_enabled", "burn_in", "font", "size", "margin_v", "margin_l", "margin_r", "safe_top", "safe_right", "max_words", "max_line_chars", "max_lines", "primary", "highlight", "outline", "shadow", "bold", "karaoke"] %}
       {% for key in caption_keys %}
@@ -181,9 +163,9 @@
           <tr>
             <td><span class="mono">{{ key }}</span></td>
             <td class="tnum">{{ cap[key] }}</td>
-            <td><span class="badge layer-{{ cap.sources.get(key) }}">{{ cap.sources.get(key, "config") }}</span></td>
+            <td>{{ badge(cap.sources.get(key, "config"), "layer-" ~ cap.sources.get(key, "config")) }}</td>
             <td>
-              <span style="display:inline-flex; align-items:center; gap:6px; white-space:nowrap">
+              <span class="inheritpath">
                 <span class="fchip">config</span><span class="faint">→</span>
                 <span class="fchip">preset</span><span class="faint">→</span>
                 <span class="fchip">job</span><span class="faint">→</span>
@@ -198,10 +180,10 @@
     </div>
     <details>
       <summary>raw layers (for auditing)</summary>
-      <p class="hint" style="margin:6px 0">config.caption: <code>{{ app_config_summary }}</code></p>
-      <p class="hint" style="margin:6px 0">preset ({{ plan.style_id or "-" }}): caption=<code>{{ provenance.preset.caption if provenance.preset else None }}</code> layout=<code>{{ provenance.preset.layout if provenance.preset else None }}</code></p>
-      <p class="hint" style="margin:6px 0">job_overrides: <code>{{ provenance.job_overrides.model_dump(mode="json") }}</code></p>
-      <p class="hint" style="margin:6px 0">clip: caption=<code>{{ plan.caption_overrides.model_dump(mode="json") if plan.caption_overrides else None }}</code> layout=<code>{{ plan.layout_overrides.model_dump(mode="json") if plan.layout_overrides else None }}</code></p>
+      <p class="hint audline">config.caption: <code>{{ app_config_summary }}</code></p>
+      <p class="hint audline">preset ({{ plan.style_id or "-" }}): caption=<code>{{ provenance.preset.caption if provenance.preset else None }}</code> layout=<code>{{ provenance.preset.layout if provenance.preset else None }}</code></p>
+      <p class="hint audline">job_overrides: <code>{{ provenance.job_overrides.model_dump(mode="json") }}</code></p>
+      <p class="hint audline">clip: caption=<code>{{ plan.caption_overrides.model_dump(mode="json") if plan.caption_overrides else None }}</code> layout=<code>{{ plan.layout_overrides.model_dump(mode="json") if plan.layout_overrides else None }}</code></p>
     </details>
     {% if provenance.layout %}
     <details open>
@@ -214,7 +196,7 @@
           <tr>
             <td><span class="mono">{{ key }}</span></td>
             <td class="tnum">{{ provenance.layout[key] }}</td>
-            <td><span class="badge layer-{{ layer }}">{{ layer }}</span></td>
+            <td>{{ badge(layer, "layer-" ~ layer) }}</td>
           </tr>
         {% endfor %}
         </tbody>
@@ -228,12 +210,7 @@
 </section>
 
 <section id="versions">
-  <header class="sechead">
-    <div>
-      <div class="klabel">render versions · m9-5 · latest version is always final.mp4</div>
-      <h2>Versions</h2>
-    </div>
-  </header>
+  {{ sechead("render versions · m9-5 · latest version is always final.mp4", "Versions") }}
   {% if history and history.versions %}
   <div class="tablewrap">
   <table class="data">
@@ -242,11 +219,11 @@
     {% for v in history.versions %}
       <tr>
         <td><span class="mono">v{{ v.n }}</span></td>
-        <td class="dim mono" style="white-space:nowrap">{{ v.created_at }}</td>
-        <td>{% if v.dirty %}{% for d in v.dirty %}<span class="badge">{{ d }}</span>{% endfor %}{% else %}<span class="dim">initial</span>{% endif %}</td>
+        <td class="dim mono nowrap">{{ v.created_at }}</td>
+        <td>{% if v.dirty %}{% for d in v.dirty %}{{ badge(d) }} {% endfor %}{% else %}<span class="dim">initial</span>{% endif %}</td>
         <td class="dim tnum">{% if v.render_seconds %}{{ "%.1f"|format(v.render_seconds) }}s{% else %}—{% endif %}</td>
         <td>
-          {% if v.plan_snapshot %}<span class="badge ok">recorded</span> <span class="hint mono">— {{ v.plan_snapshot.clip_id }}</span>
+          {% if v.plan_snapshot %}{{ badge("recorded", "ok") }} <span class="hint mono">— {{ v.plan_snapshot.clip_id }}</span>
           {% else %}<span class="hint">pre-m9-12 (absent)</span>{% endif %}
         </td>
         <td class="hint mono">{{ relative(v.final_path) }}</td>
