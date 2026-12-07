@@ -50,8 +50,16 @@ class YtDlpDownloader(Downloader):
     """
 
     def __init__(self, max_height: int = 1080,
+                 js_runtimes: list[str] | None = None,
+                 remote_components: list[str] | None = None,
                  youtube_dl_cls: type | None = None):
         self.max_height = int(max_height)
+        # 2026-12-07 (yt-dlp EJS fix): yt-dlp-only-deno-by-default leaves
+        # YouTube extraction broken where deno is absent; the config
+        # defaults are `node` + the `ejs:github` challenge solver.
+        # Empty/None → parameter omitted → yt-dlp defaults (visible errors).
+        self.js_runtimes = list(js_runtimes) if js_runtimes else []
+        self.remote_components = list(remote_components) if remote_components else []
         self._youtube_dl_cls = youtube_dl_cls
 
     def _ydl_cls(self) -> type:
@@ -82,6 +90,10 @@ class YtDlpDownloader(Downloader):
             "retries": 3,
             "outtmpl": {"default": str(dest / "%(title).60s [%(id)s].%(ext)s")},
         }
+        if self.js_runtimes:
+            opts["js_runtimes"] = {name: {} for name in self.js_runtimes}
+        if self.remote_components:
+            opts["remote_components"] = set(self.remote_components)
         info: dict = {}
         try:
             with YoutubeDL(opts) as ydl:
@@ -143,5 +155,10 @@ class FixtureDownloader(Downloader):
 
 
 def get_downloader(cfg: Config) -> Downloader:
-    """Factory (default for this lane): yt-dlp with the configured height cap."""
-    return YtDlpDownloader(max_height=cfg.sources.max_height)
+    """Factory (default for this lane): yt-dlp with the configured height cap,
+    JS runtimes and remote components (EJS fix 2026-12-07; `cfg.sources`)."""
+    return YtDlpDownloader(
+        max_height=cfg.sources.max_height,
+        js_runtimes=cfg.sources.js_runtimes,
+        remote_components=cfg.sources.remote_components,
+    )

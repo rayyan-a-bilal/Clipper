@@ -229,6 +229,17 @@ class SourcesConfig(BaseSettings):
 
     dir: str = "data/sources"  # CWD-relative download destination (m11-2)
     max_height: int = 1080  # height cap in the yt-dlp format pick (m11-3)
+    # 2026-12-07 (yt-dlp EJS fix) — yt-dlp's YouTube extractor needs a JS
+    # runtime; only `deno` is enabled by default and this host has node
+    # (v22) but no deno, so the download lane enables node explicitly.
+    # Runtime NAMES (yt-dlp `js_runtimes`); an empty list disables JS
+    # extraction entirely (yt-dlp then warns and formats may be missing).
+    js_runtimes: list[str] = ["node"]
+    # 2026-12-07 (same fix) — newer YouTube videos also need yt-dlp's
+    # challenge-solver script distribution; `ejs:github` is yt-dlp's
+    # recommended source (the solver is fetched once and cached locally;
+    # set to [] to disable remote component fetching).
+    remote_components: list[str] = ["ejs:github"]
 
 
 class Config(BaseSettings):

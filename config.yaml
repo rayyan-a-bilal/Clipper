@@ -125,3 +125,17 @@ posting:
   outbox_dir: "data/outbox"
   timeout_s: 30.0
   credentials_file: "data/credentials/youtube.json"
+
+# M11 — URL sources (docs/spec/m11.md). js_runtimes (2026-12-07 yt-dlp EJS
+# fix): YouTube extraction needs a JS runtime; yt-dlp only enables `deno` by
+# default, which is not installed on this host — node v22 is, so enable it.
+# Set to [] to restore yt-dlp's default (deno-only, warns on YouTube).
+# remote_components: challenge-solver script source for newer YouTube videos
+# (yt-dlp's recommended `ejs:github`; fetched once and cached; [] disables).
+sources:
+  dir: data/sources
+  max_height: 1080
+  js_runtimes:
+    - node
+  remote_components:
+    - ejs:github
