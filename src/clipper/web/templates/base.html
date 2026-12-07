@@ -6,10 +6,14 @@
   <title>{% block title %}clipper QC{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css">
   {# abcNormal substitute (Runway system) — browser-side, falls back to
-     system-ui offline. Never blocks first paint (display=swap). #}
+     system-ui offline. NEVER render-blocking: on the SSH-tunnel/offline
+     deployment an unreachable fonts.googleapis.com must not delay first
+     paint (2026-12-07 audit) — media="print" + onload swap pattern. #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"
+        rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet"></noscript>
   {# m9-7: HTMX is vendored static — NOT a pip dependency #}
   <script src="/static/htmx.min.js" defer></script>
   {# M9g-J3: editors, keyboard shortcuts, tier-1 preview (plain JS) #}

@@ -16,12 +16,12 @@ Project rules: load `.agents/skills/clipper-project/SKILL.md` first (paths, venv
 Film-production-grade dark interface: **the UI stays invisible, the content (clips) is the design.**
 
 ### Tokens (`app.css :root` — extend, don't invent)
-- `--bg #030303` page · `--panel #101114` card · `--panel-2 #16171c` nested · `--well #0c0d10` input/pit wells
-- `--line #27272a` single border color (Runway "Border Dark") · `--line-2 #3a3d45` hover/emphasis border
-- `--text #f4f5f7` · `--body #c9ccd1` (Runway Cool Silver) · `--dim #8a919d` (cool-slate family) · `--faint #5d6470`
+- `--bg #000000` page (Runway Black) · `--panel #1a1a1a` card (Dark Surface) · `--panel-2 #232323` nested · `--well #0b0b0b` input/pit wells (2026-12-07 audit: doc re-synced to the shipped `app.css :root` — these drifted)
+- `--line #27272a` single border color (Runway "Border Dark") · `--line-2 #3a3a3e` hover/emphasis border
+- `--text #ffffff` · `--body #e2e4e8` (cool near-white reading text) · `--dim #a7a7a7` (Muted Gray) · `--faint #7f8694` (Cool Slate — must stay ≥4.5:1 on `--panel`; `#767d88` measured 4.2:1 and was nudged 2026-12-07)
 - `--ok / --warn / --err` — muted state greens/ambers/reds; keep the same 3 roles. State = **text color + 40%-alpha border**, never fills.
 - **One "accent" = white.** The positive/interactive color is `#f4f5f7` (primary button = solid near-white on near-black). No blue, no decorative gradients.
-- `--font: "Inter", system-ui, …` (abcNormal substitute; Google Fonts `<link>` in base.html is OK — browser-side, falls back offline) · `--mono: ui-monospace, …` for IDs/paths/numbers.
+- `--font: "Inter", system-ui, …` (abcNormal substitute). Google Fonts `<link>` in base.html MUST stay **non-render-blocking** (`media="print"` + `onload` swap + `<noscript>` fallback) — this deploys over SSH tunnels where fonts.googleapis.com can be unreachable and must never delay first paint. · `--mono: ui-monospace, …` for IDs/paths/numbers.
 
 ### Type
 - Display/h1: 28–32px, weight 450–500, line-height 1.0–1.05, letter-spacing −0.5px — film-title density.
@@ -85,12 +85,17 @@ stage/adapter (NO new ffmpeg/LLM by a UI feature — reuse the rerender path)
 | Lock/conflict | `409` + `HX-Retarget: #flash` + holder identity |
 | Missing | `404` + `HX-Retarget: #flash` |
 
-Failure fragments are `<p class="flash-err">…</p>` rendered into `<div id="flash">` (the page stays; never a 500; form values preserved).
+Failure fragments are `<p class="flash-err">…</p>` rendered into `<div id="flash">` (the page stays; never a 500; form values preserved). Success flashes use the SAME slot with `class="flash-ok"` (green edges via `#flash .flash-ok`; the error-box selector is `#flash > p`, so `.flash-ok` inside `<p>` inherits the box but overrides the color).
+
+**Confirm/poll rules (2026-12-07 frontend audit — browser-verified, pinned by `tests/test_frontend_audit_2026_12_07.py`):**
+- **Destructive confirms go through htmx-native `hx-confirm`** — NEVER an inline `onclick="return false"` hack: htmx ignores `defaultPrevented` on clicks (playwright + vendored htmx 1.9.12 proved a cancelled `confirm()` still fired the POST).
+- **Never put `hx-push-url` on a polled fragment** (e.g. `#rundetail`/`#joblist` 2.5 s polls) — htmx pushes every poll response onto history; BACK then lands on a raw fragment.
+- The `#rundetail` self-poll swap must preserve focus: `mutations.js` records the active element id on `htmx:beforeSwap` and restores it on `htmx:afterSwap` — keep the `id`s stable.
 
 ## JS DOM contract — `mutations.js` (plain JS, no deps; it BUILDS the edit UI)
 
 Templates MUST keep providing: `#flash`; `#clips[data-clip-order]` with first-descendant `[data-clip]` (j/k nav); `#edit` section carrying `data-clip/job/clip-order/plan/resolved/styles/fonts/safe-zones/sentences/preview-reason/thumbnail`; **`#edit-forms` and `#css-stage > #css-preview` INSIDE `#edit`** (JS injects the Status/trim/caption/style/render/preview forms into `#edit-forms`); `#batch[data-styles][data-safe-zones]` with `#batch-fields`, `#batch-diff`, `#batch-hint`, `#batch-pending`, `#batch-form`, `.batch-sel` checkboxes (`hx-include=".batch-sel"`).
-Class hooks its markup relies on: `.editor`, `.caption-form`, `.layout-form`, `.sents li[data-start][data-end]` + `[data-bind]`, `[data-reset-caption]`, `.hint`, `.row`, `.batch-fields`. Restyle via CSS only — do not edit its structure without re-running its test surface. Keyboard: j/k navigate `data-clip-order`, a/x/r = approve/reject/rerender (inert inside form fields).
+Class hooks its markup relies on: `.editor`, `.caption-form`, `.layout-form`, `.sents li[data-start][data-end]` + `[data-bind]`, `[data-reset-caption]`, `.hint`, `.row`, `.batch-fields`. Restyle via CSS only — do not edit its structure without re-running its test surface. Keyboard: j/k navigate `data-clip-order`, a/x/r = approve/reject/rerender (inert inside form fields AND while a POST is in flight — `postBusy` guard; the inert-tag exclusion is INPUT/TEXTAREA/SELECT/ISINDEX/contentEditable, **not BUTTON** — a click on any button used to kill the shortcuts for the rest of the session). Key matching is case-insensitive (`e.key.toLowerCase()`).
 
 **2026-12-07 QoL pass (mutations.js):** keyboard a/x/r failures render the server fragment into `#flash` (NEVER `alert(rawHtml)` — 409/422 bodies are fragments) and `#flash` auto-clears after 10 s (one shared timer, `window.__clipFlashTimer`). On the JOB page (`#clips`, no `#edit`) j/k moves the `data-current` rail selection + scrolls the card into view (styled via `.clipcard[data-current]`); on the CLIP page j/k keeps next/prev navigation. QoL hooks templates must keep: `[data-copy]` copy-id buttons (job/clip heads — `.copybtn`) and `<b id="batch-count">` in the clips sechead aside (live `.batch-sel:checked` counter fed by a delegated change listener).
 Data attributes with JSON use Jinja `tojson` + single-quote attributes (escapes `'` `"` `<` `>` — adversarial round-trip test required for any NEW JSON attribute).

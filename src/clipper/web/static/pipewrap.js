@@ -24,6 +24,7 @@
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   let timer = null;
+  let failed = false;
 
   function render(s) {
     const jobs = s.jobs || [];
@@ -81,18 +82,28 @@
     try {
       const r = await fetch("/api/status");
       if (!r.ok) throw new Error("http " + r.status);
-      render(await r.json());
+      const s = await r.json();
+      render(s);
+      failed = false;
     } catch (e) {
-      // Never break the page over the widget.
+      // Never break the page over the widget — but be HONEST about it
+      // (2026-12-07 audit: the old catch only reset the dot, leaving a
+      // stale label; the header comment always promised "api unavailable").
       if (dot) dot.className = "dot";
+      if (label && !failed) {
+        failed = true;
+        label.textContent = "api unavailable";
+      }
     }
   }
 
-  // poll only while visible; stop when the tab is hidden (cheap + polite)
+  // poll while the tab is visible (2026-12-07 audit fix: the old
+  // [open]/:hover gate froze the ALWAYS-VISIBLE nav label — a finished
+  // run never updated the topbar until you hovered the widget).
   function start() {
     if (timer) return;
     timer = setInterval(() => {
-      if (!document.hidden && wrap.matches("[open], :hover")) tick();
+      if (!document.hidden) tick();
     }, 2500);
     tick();
   }

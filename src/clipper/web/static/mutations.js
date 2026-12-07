@@ -52,8 +52,13 @@
     ["follow_persistence_min", "follow_persistence_min", "float", 0, 30, 0.5],
   ];
 
+  // 2026-12-07 audit fix: quotes ARE escaped — esc() output lands inside
+  // double-quoted attributes (sentblock title, inp value) and ASR sentence
+  // text routinely contains "/' (media-derived): an unescaped " broke out
+  // of the attribute (malformed HTML at best).
   const esc = (s) =>
-    String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
   const inp = (name, value, extra = "") =>
     `<input type="text" name="${name}" value="${esc(value ?? "")}" ${extra}>`;
@@ -266,8 +271,10 @@
           </div>
         </div>
         <form class="editor trim-form" hx-post="/clips/${esc(clip)}/trim" hx-swap="none">
-          <label>start (s) ${inp("start", base)}</label>
-          <label>end (s) ${inp("end", baseEnd)}</label>
+          {# 2026-12-07 audit: numeric inputs (step/min/max — typed trims
+             get the numeric keyboard + real bounds instead of free text) #}
+          <label>start (s) <input type="number" name="start" step="0.1" min="${tMin.toFixed(1)}" max="${tMax.toFixed(1)}" value="${esc(base)}"></label>
+          <label>end (s) <input type="number" name="end" step="0.1" min="${tMin.toFixed(1)}" max="${tMax.toFixed(1)}" value="${esc(baseEnd)}"></label>
           <button type="submit">save trim</button>
           <span class="hint">then re-render to apply (trim → mezzanine → audio → ASS → compose)</span>
         </form>
@@ -392,6 +399,12 @@
       warn.hidden = !(len < 15 || len > 75);
       hS.setAttribute("aria-valuenow", s);
       hE.setAttribute("aria-valuenow", e);
+      // 2026-12-07 audit: role="slider" needs a full value range or
+      // screen readers announce a bare number.
+      hS.setAttribute("aria-valuemin", tMin.toFixed(1));
+      hS.setAttribute("aria-valuemax", tMax.toFixed(1));
+      hE.setAttribute("aria-valuemin", tMin.toFixed(1));
+      hE.setAttribute("aria-valuemax", tMax.toFixed(1));
       // dim what the cut removes — in the track AND in the sentence list
       target.querySelectorAll(".sentblock, .sents li").forEach((el) => {
         const ls = parseFloat(el.dataset.start), le = parseFloat(el.dataset.end);
@@ -400,6 +413,15 @@
     };
     sInp.addEventListener("input", applyWindow);
     eInp.addEventListener("input", applyWindow);
+    // 2026-12-07 audit: typed values clamp to the padded source window on
+    // blur (drag/keys already clamped; typed numbers did not).
+    for (const f of [sInp, eInp])
+      f.addEventListener("blur", () => {
+        const v = parseFloat(f.value);
+        if (Number.isNaN(v)) return;
+        f.value = Math.min(Math.max(v, tMin), tMax).toFixed(1);
+        applyWindow();
+      });
     applyWindow();
 
     const posToTime = (clientX) => {
@@ -557,13 +579,17 @@
       if (fam && fam.file) {
         if (fontFile !== fam.file) {
           fontFile = fam.file;
-          if (!document.getElementById("clip-font-face")) {
-            const st = document.createElement("style");
+          // 2026-12-07 audit fix: UPDATE the existing <style> — the old
+          // code created #clip-font-face once and never touched it again,
+          // so every later font selection kept rendering the first one.
+          let st = document.getElementById("clip-font-face");
+          if (!st) {
+            st = document.createElement("style");
             st.id = "clip-font-face";
-            st.textContent =
-              `@font-face { font-family: "ClipPreview"; src: url('/fonts/${fam.file}'); }`;
             document.head.appendChild(st);
           }
+          st.textContent =
+            `@font-face { font-family: "ClipPreview"; src: url('/fonts/${fam.file}'); }`;
         }
         box.style.fontFamily = 'ClipPreview, sans-serif';
       } else {
@@ -638,8 +664,12 @@
 
     const inert = (e) =>
       e.metaKey || e.ctrlKey || e.altKey ||
+      // 2026-12-07 audit fix: BUTTON is NOT inert — focus stays on a
+      // button after every approve/reject/rerender click, which killed
+      // all j/k/a/x/r shortcuts right after using them. Buttons have no
+      // native single-letter behavior (Enter/Space still work).
       (e.target &&
-        /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName));
+        /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
 
     // 2026-12-07 audit: failures land in #flash (the project's own error
     // contract) — never alert(rawHtml): the 409/422 bodies ARE fragments.
@@ -653,18 +683,29 @@
       window.__clipFlashTimer = setTimeout(() => { el.innerHTML = ""; }, 10000);
     };
 
-    const post = (path) =>
+    // 2026-12-07 audit fix: one keyboard mutation in flight at a time —
+    // hammering `r` used to fire parallel rerender POSTs (the htmx
+    // buttons get a spinner; this fetch path had no guard).
+    let postBusy = false;
+    const post = (path) => {
+      if (postBusy) return;
+      postBusy = true;
       fetch(path, { method: "POST", headers: { "HX-Request": "true" } })
         .then((r) => (r.ok ? location.reload() : r.text().then((t) => flashHtml(t))))
-        .catch((err) => flashHtml(`<p class="flash-err">request failed: ${esc(err)}</p>`));
+        .catch((err) => flashHtml(`<p class="flash-err">request failed: ${esc(err)}</p>`))
+        .finally(() => { postBusy = false; });
+    };
 
     document.addEventListener("keydown", (e) => {
       if (e.key.length !== 1 || inert(e)) return;
-      if (e.key === "j" || e.key === "k") {
+      // 2026-12-07 audit fix: CapsLock/Shift produced "J"/"A" — compare
+      // case-insensitively.
+      const key = e.key.toLowerCase();
+      if (key === "j" || key === "k") {
         const ids = orderList();
         if (!ids.length) return;
         const i = ids.indexOf(currentClipId());
-        const next = e.key === "j"
+        const next = key === "j"
           ? Math.min(ids.length - 1, i < 0 ? 0 : i + 1)
           : Math.max(0, i < 0 ? ids.length - 1 : i - 1);
         e.preventDefault();
@@ -688,13 +729,30 @@
       }
       const clip = currentClipId();
       if (!clip) return;
-      if (e.key === "a") post(`/clips/${clip}/approve`);
-      else if (e.key === "x") post(`/clips/${clip}/reject`);
-      else if (e.key === "r") post(`/clips/${clip}/rerender`);
+      if (key === "a") post(`/clips/${clip}/approve`);
+      else if (key === "x") post(`/clips/${clip}/reject`);
+      else if (key === "r") post(`/clips/${clip}/rerender`);
     });
   }
 
   // ------------------------------------------------------------ QoL wiring
+  // 2026-12-07 audit fix: the job head POLLS every 2.5 s and swaps
+  // outerHTML over the STOP RUN button — a keyboard user tabbing toward it
+  // lost focus repeatedly mid-run. Remember the focused element (by id)
+  // across a #rundetail swap and restore it after.
+  document.addEventListener("htmx:beforeSwap", (ev) => {
+    const d = ev.detail;
+    if (!d || !d.target || d.target.id !== "rundetail") return;
+    const ae = document.activeElement;
+    if (ae && ae.id && d.target.contains(ae)) d.preserveFocus = ae.id;
+  });
+  document.addEventListener("htmx:afterSwap", (ev) => {
+    const d = ev.detail;
+    if (!d || !d.preserveFocus) return;
+    const el = document.getElementById(d.preserveFocus);
+    if (el && el.focus) el.focus();
+  });
+
   // batch selection counter — the empty-selection case used to surface only
   // as a 422 after clicking Preview diff; now the count is always visible.
   function updateBatchCount() {

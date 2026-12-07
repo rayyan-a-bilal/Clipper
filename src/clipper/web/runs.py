@@ -193,7 +193,9 @@ def register(app: FastAPI) -> None:
             return _flash(str(e), 400)
         return _flash_ok(
             "Gate override saved: " + (", ".join(changed) or "(defaults)")
-            + " — press RE-SELECT &amp; RUN to re-select with these gates."
+            # raw "&" — _flash_ok escapes for HTML; a pre-escaped "&amp;"
+            # here double-escaped and rendered literally (2026-12-07 audit).
+            + " — press RE-SELECT & RUN to re-select with these gates."
         )
 
     @app.post("/jobs/{job_id}/asr-override", include_in_schema=False)

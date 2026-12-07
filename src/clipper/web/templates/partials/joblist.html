@@ -3,7 +3,11 @@
    region). Same markup as the jobs page (DRY: jobs.html includes it). #}
 {% from "partials/_ui.html" import kv, badge %}
 {% set running_now = jobs | selectattr("state", "equalto", "running") | list %}
-<div class="joblist" id="joblist"{% if running_now %} hx-get="/partials/joblist" hx-target="#joblist" hx-swap="outerHTML" hx-trigger="load, every 2500ms" hx-push-url="true"{% endif %}>
+{# 2026-12-07 audit fix: NO hx-push-url here — htmx pushes the REQUEST
+   path on every poll (hx-push-url="true" → the response path), so the old
+   attribute filled browser history with /partials/joblist entries every
+   2.5 s and the back button landed on the raw fragment. #}
+<div class="joblist" id="joblist"{% if running_now %} hx-get="/partials/joblist" hx-target="#joblist" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
   {% for job in jobs %}
     {% set rendered_n = job.rail | selectattr("rendered") | list | length if job.rail else 0 %}
     <div class="jobcell">
