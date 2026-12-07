@@ -17,8 +17,21 @@ class ASRAdapter(ABC):
     """Abstract base class for ASR adapters."""
 
     @abstractmethod
-    def transcribe(self, wav_path: Path) -> list[Word]:
-        """Transcribe audio file to words."""
+    def transcribe(
+        self,
+        wav_path: Path,
+        *,
+        beam_size: int | None = None,
+        vad_filter: bool | None = None,
+    ) -> list[Word]:
+        """Transcribe audio file to words.
+
+        M3d (2026-12-07, docs/spec/m3.md): the optional per-call kwargs
+        override the adapter's config values for THIS call (the transcribe
+        stage passes the job-scoped `asr_override.json` values through).
+        `None` = use the adapter's configured value. Fixture adapters
+        accept and ignore them.
+        """
         pass
 
     @abstractmethod
@@ -39,9 +52,18 @@ class FixtureASR(ASRAdapter):
         """
         self.fixture_path = fixture_path or Path("tests/fixtures/words.json")
         self._loaded_words = None
+        self.last_call_kwargs: dict | None = None  # M3d: test observability
 
-    def transcribe(self, wav_path: Path) -> list[Word]:
-        """Load words from fixture file."""
+    def transcribe(
+        self,
+        wav_path: Path,
+        *,
+        beam_size: int | None = None,
+        vad_filter: bool | None = None,
+    ) -> list[Word]:
+        """Load words from fixture file (M3d kwargs accepted, recorded for
+        tests, and otherwise ignored — a fixture has no decode parameters)."""
+        self.last_call_kwargs = {"beam_size": beam_size, "vad_filter": vad_filter}
         import json
 
         with open(self.fixture_path) as f:
@@ -173,8 +195,19 @@ class FasterWhisperASR(ASRAdapter):
             + " | ".join(errors)
         )
 
-    def transcribe(self, wav_path: Path) -> list[Word]:
-        """Transcribe audio file using faster-whisper."""
+    def transcribe(
+        self,
+        wav_path: Path,
+        *,
+        beam_size: int | None = None,
+        vad_filter: bool | None = None,
+    ) -> list[Word]:
+        """Transcribe audio file using faster-whisper.
+
+        M3d (docs/spec/m3.md): `beam_size` / `vad_filter` resolve as
+        per-call value ?? config value (the old hardcoded 5 / True are now
+        the config defaults — behavior-preserving).
+        """
         if self._model is None:
             self._load_model()
 
@@ -182,9 +215,15 @@ class FasterWhisperASR(ASRAdapter):
         segments, info = self._model.transcribe(
             str(wav_path),
             word_timestamps=True,
-            vad_filter=True,
+            vad_filter=(
+                vad_filter if vad_filter is not None
+                else self.cfg.asr.vad_filter
+            ),
             condition_on_previous_text=False,
-            beam_size=5
+            beam_size=(
+                beam_size if beam_size is not None
+                else self.cfg.asr.beam_size
+            ),
         )
 
         # Convert to Word objects (as per task requirements)

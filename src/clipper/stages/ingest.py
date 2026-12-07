@@ -179,6 +179,10 @@ def run_ingest(
             ) from e
 
     # Run stages in order
+    # 2026-12-07 audit fix: track the stage actually in flight so a failure
+    # marks ONLY that stage (the old handler marked all four with the same
+    # error string — noisy stage table; see docs/AUDIT-2026-12-07.md §5.4).
+    current_stage = "ingest"
     try:
         # Stage 1: Ingest
         ingest_artifact_path = str(job_dir / "ingest.json")
@@ -197,6 +201,7 @@ def run_ingest(
         mark_stage_completed("ingest", ingest_artifact_path)
 
         # Stage 2: Probe
+        current_stage = "probe"
         probe_artifact_path = str(job_dir / "probe.json")
 
         try:
@@ -226,6 +231,7 @@ def run_ingest(
         mark_stage_completed("probe", probe_artifact_path)
 
         # Stage 3: Proxy
+        current_stage = "proxy"
         proxy_artifact_path = str(job_dir / "proxy.json")
         proxy_video_path = str(job_dir / "proxy.mp4")
 
@@ -248,6 +254,7 @@ def run_ingest(
         mark_stage_completed("proxy", proxy_artifact_path)
 
         # Stage 4: Audio extraction
+        current_stage = "audio"
         audio_artifact_path = str(job_dir / "audio.json")
         audio_wav_path = str(job_dir / "audio.wav")
 
@@ -280,11 +287,10 @@ def run_ingest(
         return job_id, not is_retry, is_retry  # is_new_job, should_retry
 
     except Exception as e:
-        # Mark all stages as failed
-        mark_stage_failed("ingest", str(e))
-        mark_stage_failed("probe", str(e))
-        mark_stage_failed("proxy", str(e))
-        mark_stage_failed("audio", str(e))
+        # Mark ONLY the stage that actually failed (2026-12-07 audit fix).
+        # Completed stages keep their rows; retry (`db.reset_failed_stages`)
+        # resets just this one and the completed-skip logic reuses the rest.
+        mark_stage_failed(current_stage, str(e))
 
         cursor = conn.cursor()
         timestamp = datetime.now().isoformat()

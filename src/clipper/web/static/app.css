@@ -405,6 +405,11 @@ button.htmx-requesting::after {
 }
 .pipe-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .pipe-row:last-child { border-bottom: none; }
+/* 2026-12-07 audit: rows are deep links to /jobs/{id} — hover row state
+   per the table convention, keyboard focus ring, no color flood. */
+a.pipe-row { color: inherit; text-decoration: none; }
+a.pipe-row:hover { background: #14151a; }
+a.pipe-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .pipe-row .mono { font-size: 11.5px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
 .pipe-st { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; min-width: 74px; }
 .pipe-st.passed, .pipe-st .s-ok { color: var(--ok); }

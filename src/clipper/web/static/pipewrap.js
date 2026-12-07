@@ -61,8 +61,10 @@
       const m = MAP[j.state] || ["warn", j.state];
       const cls = j.state === "running" ? "ongoing" : m[1];
       const title = j.error ? ` title="${esc(j.error)}"` : "";
+      // 2026-12-07 audit: rows deep-link to the job page (the widget
+      // becomes real navigation, not just a status readout).
       html +=
-        `<div class="pipe-row" ${title}>` +
+        `<a class="pipe-row" href="/jobs/${encodeURIComponent(j.job_id)}" ${title}>` +
         `<span class="mono">${esc(j.job_id.slice(0, 12))}…</span>` +
         `<span class="dot ${m[0]}${j.state === "running" ? " pulse" : ""}"></span>` +
         `<span class="pipe-st ${cls}">${esc(m[1])}</span>` +
@@ -70,7 +72,7 @@
         (j.state === "running" && s.stop_requested
           ? `<span class="pipe-err">stop requested</span>`
           : "") +
-        `</div>`;
+        `</a>`;
     }
     panel.innerHTML = html;
   }

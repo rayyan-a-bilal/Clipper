@@ -55,6 +55,7 @@ from ..models import (
     Layout,
     ProbeResult,
     ShotsArtifact,
+    VisionSegmentInfo,
 )
 from ..tracking import associate, bridge_tracks, summarize
 from . import StageError
@@ -70,7 +71,97 @@ logger = logging.getLogger("clipper.stages.layout")
 _SCHEMA_VERSION = 1
 _STAGE_NAME = "layout"
 _SEGMENT_NAME = "vision.mp4"
+_MANIFEST_NAME = "vision.manifest.json"  # M6h freshness cache (docs/spec/m6.md)
 _LAYOUT_FILE = "layout.json"
+
+
+def _source_stat(path: str) -> dict | None:
+    """(size_bytes, mtime_ns) of the source video — the cache's freshness
+    probe. Stat-based by decision (M6h-1): content-hashing a video per clip
+    would cost more than the re-cut it saves."""
+    try:
+        st = Path(path).stat()
+    except OSError:
+        return None
+    return {"path": str(path), "size_bytes": st.st_size, "mtime_ns": st.st_mtime_ns}
+
+
+def _cached_segment(
+    clip_dir: Path,
+    source_path: str,
+    start: float,
+    end: float,
+    fps: float,
+    width: int,
+    height: int,
+    clip_id: str,
+) -> VisionSegmentInfo | None:
+    """M6h (docs/spec/m6.md): return the cached ``VisionSegmentInfo`` when
+    ``vision.mp4`` + a matching ``vision.manifest.json`` exist, else None
+    (caller re-cuts). ANY mismatch — params, source stat, missing/corrupt
+    manifest, missing file — is a cache MISS: invalidation is deliberately
+    conservative; a wrong hit would detect faces on the wrong frames."""
+    segment_path = clip_dir / _SEGMENT_NAME
+    manifest_path = clip_dir / _MANIFEST_NAME
+    if not segment_path.is_file() or not manifest_path.is_file():
+        return None
+    try:
+        m = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    want = {
+        "schema_version": _SCHEMA_VERSION,
+        "clip_id": clip_id,
+        "source": _source_stat(source_path),
+        "start": start,
+        "end": end,
+        "fps": fps,
+        "width": width,
+        "height": height,
+    }
+    for k, v in want.items():
+        if m.get(k) != v:
+            return None
+    try:
+        return VisionSegmentInfo(
+            clip_id=clip_id,
+            path=str(segment_path),
+            width=int(m["width"]),
+            height=int(m["height"]),
+            fps=float(m["fps"]),
+            frame_count=int(m["frame_count"]),
+            source_start=float(m["start"]),
+            source_end=float(m["end"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _write_manifest(
+    clip_dir: Path, segment: VisionSegmentInfo, source_path: str
+) -> None:
+    """Persist the freshness manifest after a successful re-cut (best effort:
+    a cache-write failure must never fail the stage — the next run just
+    re-cuts)."""
+    payload = {
+        "schema_version": _SCHEMA_VERSION,
+        "clip_id": segment.clip_id,
+        "source": _source_stat(source_path),
+        "start": segment.source_start,
+        "end": segment.source_end,
+        "fps": segment.fps,
+        "width": segment.width,
+        "height": segment.height,
+        "frame_count": segment.frame_count,
+    }
+    try:
+        (clip_dir / _MANIFEST_NAME).write_text(
+            json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+        )
+    except OSError as e:  # pragma: no cover — defensive
+        logger.warning(
+            "vision manifest write failed (%s) — cache disabled for this clip", e
+        )
 
 # A frame reader yields ``(frame_bgr, t)`` for EVERY frame of the segment
 # (``t`` = clip-relative seconds). The default implementation decodes with a
@@ -247,16 +338,26 @@ def _process_clip(
     clip_dir.mkdir(parents=True, exist_ok=True)
 
     fps = select_vision_fps(probe.fps, cfg.faces.vision_fps_cap)
-    segment = vision.make_segment(
-        source_path,
-        str(clip_dir / _SEGMENT_NAME),
-        plan.start,
-        plan.end,
-        fps,
-        int(cfg.faces.vision_width),
-        int(cfg.faces.vision_height),
-        clip_id=plan.clip_id,
+    # M6h freshness cache: skip the NVDEC/NVENC re-cut when the existing
+    # vision.mp4 was produced from the SAME source+window+params (knob-only
+    # re-layouts no longer pay the segment pass; docs/spec/m6.md M6h-1).
+    segment = _cached_segment(
+        clip_dir, source_path, plan.start, plan.end, fps,
+        int(cfg.faces.vision_width), int(cfg.faces.vision_height),
+        plan.clip_id,
     )
+    if segment is None:
+        segment = vision.make_segment(
+            source_path,
+            str(clip_dir / _SEGMENT_NAME),
+            plan.start,
+            plan.end,
+            fps,
+            int(cfg.faces.vision_width),
+            int(cfg.faces.vision_height),
+            clip_id=plan.clip_id,
+        )
+        _write_manifest(clip_dir, segment, source_path)
 
     reader = frame_reader if frame_reader is not None else default_frame_reader
     detections_by_frame: list[list[FaceDetection]] = [

@@ -99,7 +99,13 @@ class ASRConfig(BaseSettings):
     device: str = "auto"
     compute_type: str = "int8"  # "float16" on cuda, "int8" / "float32" on cpu
     word_timestamps: bool = True
+    # M3d (2026-12-07, spec m3.md): both knobs were previously hardcoded in
+    # the adapter (vad_filter=True / beam_size=5) — the config values now
+    # WIRE them (defaults preserve the old behavior exactly).
     vad_filter: bool = True
+    # Greedy (1) is ~1.5-2x faster on large-v3-turbo and quality-neutral for
+    # short-form; 5 preserves the historical default.
+    beam_size: int = 5
     condition_on_previous_text: bool = False
 
 class ClipGateConfig(BaseModel):

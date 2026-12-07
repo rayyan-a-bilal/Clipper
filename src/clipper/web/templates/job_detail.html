@@ -164,6 +164,44 @@
   </div>
 </section>
 
+<section id="asr">
+  <header class="sechead">
+    <div>
+      <div class="klabel">m3d · adjustable per job (2026-12-07) · defaults: cfg.asr</div>
+      <h2>Transcription knobs</h2>
+    </div>
+    {% if asr.overridden %}
+    <span class="badge warn" title="asr_override.json — {{ asr.summary }}">override active · {{ asr.summary }}</span>
+    {% endif %}
+  </header>
+  <div class="panel" style="padding:6px 0">
+    <dl class="meta" style="grid-template-columns:repeat(2, max-content); gap:18px 34px; justify-content:flex-start">
+      <div><dt>beam size</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ asr.beam_size }}</dd></div>
+      <div><dt>vad filter</dt><dd class="tnum" style="font-size:20px; color:var(--text)">{{ 'on' if asr.vad_filter else 'off' }}</dd></div>
+    </dl>
+    <p class="hint" style="margin:10px 0 4px">beam size 1 (greedy) transcribes ≈1.5–2× faster on large-v3-turbo; 5 is the historical default. VAD skips silence-only stretches. Applies to the <b>next</b> transcription run — an already-transcribed job keeps its words until the transcribe stage re-runs.</p>
+
+    <form class="gate-form" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-top:14px"
+          hx-post="/jobs/{{ job.job_id }}/asr-override" hx-target="#flash" hx-swap="innerHTML">
+      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:11px; opacity:.7">beam size (1–10)</span>
+        <input class="asr-fields" name="beam_size" type="number" step="1" min="1" max="10"
+               value="{{ asr.beam_size }}" style="width:90px" placeholder="default">
+      </label>
+      <label class="fld" style="display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:11px; opacity:.7">vad filter</span>
+        <select name="vad_filter" style="width:120px">
+          <option value="default" {% if not asr.overridden %}selected{% endif %}>default</option>
+          <option value="on" {% if asr.vad_filter %}selected{% endif %}>on</option>
+          <option value="off" {% if not asr.vad_filter %}selected{% endif %}>off</option>
+        </select>
+      </label>
+      <button type="submit" class="btn">SAVE OVERRIDE</button>
+      <span class="hint">SAVE writes this job's <code>asr_override.json</code> (never the global config).</span>
+    </form>
+  </div>
+</section>
+
 <section id="candidates">
   <header class="sechead">
     <div>

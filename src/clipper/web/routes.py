@@ -500,6 +500,38 @@ def register(app: FastAPI) -> None:
                 view["summary"] = ", ".join(parts)
         return view
 
+    def _asr_view(app: FastAPI, job_id: str) -> dict:
+        """2026-12-07 audit (M3d): ASR decode-knob view for the job page —
+        defaults from config + the job-level `asr_override.json` (if any).
+        The panel's inputs are prefilled with these values; SAVE writes the
+        override file (transcribe stage honors it on the next run)."""
+        cfg = app.state.cfg
+        view = {
+            "beam_size": cfg.asr.beam_size,
+            "vad_filter": bool(cfg.asr.vad_filter),
+            "overridden": False,
+            "summary": "",
+        }
+        p = _job_dir(app, job_id) / "asr_override.json"
+        if p.is_file():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return view
+            parts: list[str] = []
+            b = data.get("beam_size")
+            if isinstance(b, int) and not isinstance(b, bool) and 1 <= b <= 10:
+                view["beam_size"] = b
+                parts.append(f"beam_size={b}")
+            v = data.get("vad_filter")
+            if isinstance(v, bool):
+                view["vad_filter"] = v
+                parts.append(f"vad_filter={'on' if v else 'off'}")
+            if parts:
+                view["overridden"] = True
+                view["summary"] = ", ".join(parts)
+        return view
+
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
         job = _job_or_404(app, job_id)
         job_dir = _job_dir(app, job_id)
@@ -517,6 +549,8 @@ def register(app: FastAPI) -> None:
             # ADJUSTABLE per job — defaults from config + the job-level
             # override file (if any) + the read-only scoring weights.
             "gate": _gate_view(app, job_id),
+            # M3d (2026-12-07 audit): per-job ASR knobs (asr_override.json).
+            "asr": _asr_view(app, job_id),
             "styles": [
                 {"id": sid, "label": s.label}
                 for sid, s in app.state.styles.items()

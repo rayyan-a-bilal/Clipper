@@ -5,6 +5,7 @@
     POST /jobs/{job_id}/rerun   → enqueue(retry=True)  (CLI --retry semantics)
     POST /jobs/{job_id}/stop    → RunQueue.request_stop() (honest no-op if idle)
     POST /jobs/{job_id}/gate-override → `gate_override.json` in the JOB DIR
+    POST /jobs/{job_id}/asr-override  → `asr_override.json` in the JOB DIR (M3d)
     POST /jobs/{job_id}/reselect      → save gate + reset selection stages + run
     GET  /api/status              → pipeline activity feed (nav dropdown)
     POST /api/shutdown            → graceful server quit (SIGINT after flush)
@@ -36,6 +37,17 @@ def _flash(message: str, status: int) -> HTMLResponse:
     return HTMLResponse(
         f"<p class=\"flash-err\">{text}</p>",
         status_code=status,
+        headers={"HX-Retarget": "#flash"},
+    )
+
+
+def _flash_ok(message: str) -> HTMLResponse:
+    """2026-12-07 audit: SUCCESS flashes render green (`.flash-ok`) — the
+    same #flash slot, so the HTMX retarget contract is unchanged."""
+    text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return HTMLResponse(
+        f"<p class=\"flash-ok\">{text}</p>",
+        status_code=200,
         headers={"HX-Retarget": "#flash"},
     )
 
@@ -179,10 +191,37 @@ def register(app: FastAPI) -> None:
             changed = _parse_and_save_gate(c, clean, form, required=True)
         except ValueError as e:
             return _flash(str(e), 400)
-        return _flash(
+        return _flash_ok(
             "Gate override saved: " + (", ".join(changed) or "(defaults)")
-            + " — press RE-SELECT &amp; RUN to re-select with these gates.",
-            200,
+            + " — press RE-SELECT &amp; RUN to re-select with these gates."
+        )
+
+    @app.post("/jobs/{job_id}/asr-override", include_in_schema=False)
+    async def asr_override(job_id: str, request: Request):
+        """M3d (2026-12-07 audit — docs/spec/m3.md): ASR decode knobs
+        (beam_size / vad_filter) adjustable per job, gate-override precedent.
+
+        Writes `asr_override.json` into the JOB DIR (never the global
+        config). The transcribe stage reads it on the NEXT transcription
+        run — an already-transcribed job keeps its words until the
+        transcribe stage re-runs (the panel says so honestly)."""
+        clean = _safe_id(job_id)
+        c = cfg(request)
+        conn = Database(c).get_connection()
+        try:
+            if get_job(conn, clean) is None:
+                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
+        finally:
+            conn.close()
+
+        form = dict(await request.form())
+        try:
+            changed = _parse_and_save_asr(c, clean, form, required=True)
+        except ValueError as e:
+            return _flash(str(e), 400)
+        return _flash_ok(
+            "ASR override saved: " + (", ".join(changed) or "(defaults)")
+            + " — applies to the next transcription run of this job."
         )
 
     @app.post("/jobs/{job_id}/reselect", include_in_schema=False)
@@ -218,6 +257,58 @@ def _dump_json(obj) -> str:
     import json
 
     return json.dumps(obj, indent=2) + "\n"
+
+
+def _parse_and_save_asr(c, job_id: str, form: dict, *, required: bool) -> list:
+    """Parse the ASR form and persist `asr_override.json` (job dir).
+
+    M3d (docs/spec/m3.md). Returns the changed-field strings.
+    `required=True`: ValueError when no valid fields (SAVE button — an
+    empty form must not silently look like "clear the override");
+    `required=False`: silent no-op on a blank form. Bounds mirror
+    `stages/transcribe._load_asr_override` so web and stage agree."""
+    beam = None
+    raw_b = (form.get("beam_size") or "").strip()
+    if raw_b:
+        try:
+            beam = int(raw_b)
+        except ValueError as e:
+            raise ValueError(f"beam_size must be an integer, got {raw_b!r}") from e
+        if not (1 <= beam <= 10):
+            raise ValueError(f"beam_size must be 1–10, got {beam}")
+    vad = None
+    raw_v = (form.get("vad_filter") or "").strip().lower()
+    if raw_v and raw_v != "default":
+        if raw_v not in ("on", "off", "true", "false", "1", "0"):
+            raise ValueError(f"vad_filter must be on or off, got {raw_v!r}")
+        vad = raw_v in ("on", "true", "1")
+    if beam is None and vad is None:
+        if required:
+            raise ValueError(
+                "Enter at least one value (beam_size / vad_filter)."
+            )
+        return []
+
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    jobdir = c.resolved_data_dir / "jobs" / job_id
+    jobdir.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": 1,
+        "updated_at": datetime.now(UTC).isoformat(),
+        "beam_size": beam,
+        "vad_filter": vad,
+    }
+    Path(jobdir / "asr_override.json").write_text(
+        _dump_json(payload), encoding="utf-8"
+    )
+    changed = []
+    if beam is not None:
+        changed.append(f"beam_size={beam}")
+    if vad is not None:
+        changed.append(f"vad_filter={'on' if vad else 'off'}")
+    return changed
 
 
 def _parse_and_save_gate(c, job_id: str, form: dict, *, required: bool) -> list:
