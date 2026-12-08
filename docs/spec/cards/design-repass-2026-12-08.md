@@ -90,12 +90,36 @@ Tokens: `--accent #45c0cc`, `--accent-hi #6ad3dd` (hover),
    the pinned `RE-SELECT &amp; RUN` STRING is untouched, only the class);
    specific headlines with real counts on Jobs / Pipeline / Outbox /
    Candidate registry; glyph inventory codified in the clipper-ui skill.
-4. **D3 — product-first job page**: items 6, 7, 8 (templates + CSS; thumbnails
-   via the existing `/media` route, onerror fallback pattern).
-5. **D4 — states & motion**: items 19, 20.
+4. **D3 — product-first job page**: items 6, 7, 8.
+   **DONE 2026-12-08**: rendered-clip thumbnail strip on job cards (up to 5
+   + "N more", `onerror` drops the img — posting-frame convention; lazy
+   loading). **Root-cause defect found and fixed on the way**: artifacts
+   froze ABSOLUTE paths from the pre-HDD data root; after the rsync move
+   every `rendered` flag went false (0 of N rendered everywhere).
+   `scripts/repair_stale_data_paths.py` (dry-run default, idempotent,
+   backup untouched) rewrote 159 json + 95 db occurrences; tests in
+   `tests/test_repair_stale_paths_2026_12_08.py`. The `CLIP01 not in html`
+   pin was narrowed (id-in-/media-src allowed, clip-page LINK still
+   forbidden) with the rationale in the test. Item 7 landed with the strip
+   (thumbnails are the card hero row); item 8 verified in D5 — no
+   off-scale gaps found.
+5. **D4 — states & motion**: item 19
+   **DONE 2026-12-08**: thumbnails fade in on load (`.fadein`/`.rd`,
+   reduced-motion instant; the well behind is the loading state — no fake
+   spinner for a 5 KB jpg). Clip-page `<video>` audited: poster shows
+   immediately (preload=metadata) — that IS its loading state, no gap.
+   Item 20 re-verified: no decorative animation added in any lane.
 6. **D5 — render/check/revise + acceptance**: item 17 — playwright pass at
-   3 widths, before/after screenshots, user eyeballs the result. Harness
-   pattern: `/tmp/shot.js` (playwright-core + cached headless shell).
+   3 widths DONE 2026-12-08 (`/tmp/d5-pass.js`): jobs + job pages at
+   1600/1280/820 — 11/11 job-card thumbs loaded and faded at every width,
+   1 primary per job view, no horizontal overflow, 0 console errors.
+   Screenshots: `/tmp/d5-{jobs,job}-{1600,1280,820}.png`.
+   **AWAITING USER ACCEPTANCE** (Part C: a score never replaces human eyes).
+
+Observation for a later session: the test suite recreates an empty
+`~/clipper/data/` skeleton in the repo CWD (fixture default, not
+load_config). Harmless but it masks "config.yaml missing" situations —
+worth pinning fixtures to tmp_path someday.
 
 ## Acceptance (per lane)
 

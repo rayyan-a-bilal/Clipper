@@ -619,6 +619,28 @@ table.data tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 .jobsub { color: var(--dim); font-size: 14px; margin-top: 8px; letter-spacing: -0.16px; }
 
 .jobright { display: flex; align-items: center; gap: 26px; }
+
+/* 2026-12-08 D3 item 6 — the rendered-clip thumbnail strip. A full-width
+   grid row under the meta columns; small 16:9 chips, inner radius (the
+   chips sit inside the padded card). The fade-in is item 19 (D4). */
+.jobthumbs {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.jobthumbs img {
+  width: 128px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--well);
+}
+.jobthumbs .morenum { font: 500 12px var(--mono); color: var(--faint); margin-left: 2px; }
 .minifield { display: flex; flex-direction: column; gap: 6px; }
 .minifield .klabel { font-size: 11px; font-weight: 450; }
 .minifield .val { font-size: 13px; color: var(--dim); font-family: var(--mono); letter-spacing: 0; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
@@ -1320,4 +1342,16 @@ p, .hint, .jobsub, .pipe-cap, .card .cap { text-wrap: pretty; }
 .stat-v, .jobnum, .bigval, .strongnum, .num,
 .trimlen, td .mono, .pipe-row .mono {
   font-variant-numeric: tabular-nums;
+}
+
+/* 2026-12-08 D4 item 19 — loading states. Thumbnails fade in when the
+   bytes land (inline onload adds .rd; the well behind shows through
+   until then — that IS the loading state, no fake spinner for a 5 KB
+   jpg). Reduced motion: instant, per the house rule. The clip page
+   <video> already shows its poster immediately (preload=metadata),
+   which is its loading state — audited 2026-12-08, no gap. */
+.fadein { opacity: 0; transition: opacity 0.18s ease; }
+.fadein.rd { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .fadein { opacity: 1; transition: none; }
 }

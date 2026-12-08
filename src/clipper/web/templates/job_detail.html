@@ -21,7 +21,8 @@
       <article class="clipcard card" data-clip="{{ c.plan.clip_id }}">
         <a class="thumb" href="/clips/{{ c.plan.clip_id }}" aria-label="open clip {{ c.plan.clip_id }}">
           <img src="/media/jobs/{{ job.job_id }}/clips/{{ c.plan.clip_id }}/thumbnail.jpg"
-               alt="" loading="lazy"
+               alt="" loading="lazy" class="thumb-img fadein"
+               onload="this.classList.add('rd')"
                onerror="this.closest('.thumb').classList.add('noimg'); this.remove();">
           <span class="chip-over">
             {% if c.rendered %}{{ badge("rendered · v" ~ (c.latest_version or "?"), "ok") }}

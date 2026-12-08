@@ -460,7 +460,12 @@ def test_jobs_page_lists_state_and_clip_counts(client):
     assert JOB_A in html and JOB_B in html
     assert "awaiting_qc" in html          # job state badge
     assert "0" in html                     # JOB_B zero-clip count cell
-    assert CLIP01 not in html              # clip detail stays on the job page
+    # Clip DETAIL stays on the job page: the list may not link to clips.
+    # (2026-12-08 D3: the thumbnail strip may NAME a clip inside a /media
+    # src — a file path, not a navigation surface — so the pin narrows
+    # from "id absent" to "no clip-page link".)
+    assert f'href="/clips/{CLIP01}"' not in html
+    assert 'href="/clips/' not in html
 
 
 def test_job_page_shows_stages_report_rail_registry(client):

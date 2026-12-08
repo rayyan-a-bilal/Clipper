@@ -10,6 +10,11 @@
 <div class="joblist" id="joblist"{% if running_now %} hx-get="/partials/joblist" hx-target="#joblist" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
   {% for job in jobs %}
     {% set rendered_n = job.rail | selectattr("rendered") | list | length if job.rail else 0 %}
+    {# 2026-12-08 D3 item 6 — SHOW THE ACTUAL PRODUCT: up to 5 rendered
+       clip thumbnails lead the card; the rail data is already in context.
+       onerror drops the img (the card simply shows fewer) — same pattern
+       as the posting frame preview. #}
+    {% set rail_thumbs = (job.rail | selectattr("rendered") | list)[:5] if job.rail else [] %}
     <div class="jobcell">
       <a class="jobcard card" href="/jobs/{{ job.job_id }}">
         <span class="jobnum">
@@ -31,6 +36,19 @@
           {{ kv("created", job.created_at) }}
           <span class="jobchev" aria-hidden="true">→</span>
         </span>
+        {% if rail_thumbs %}
+        <span class="jobthumbs">
+          {% for r in rail_thumbs %}
+          <img src="/media/jobs/{{ job.job_id }}/clips/{{ r.plan.clip_id }}/thumbnail.jpg"
+               alt="" loading="lazy" class="fadein"
+               onload="this.classList.add('rd')"
+               onerror="this.remove();">
+          {% endfor %}
+          {% if rendered_n > rail_thumbs | length %}
+          <span class="morenum">+{{ rendered_n - rail_thumbs | length }} more</span>
+          {% endif %}
+        </span>
+        {% endif %}
       </a>
       {# 2026-12-08 — jobact now ALWAYS renders: the delete-job button
          (user request) applies to every job, whatever its state. #}
