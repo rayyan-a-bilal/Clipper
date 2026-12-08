@@ -131,6 +131,10 @@ def create_app(
     sourcesweb.register(app)
     # M12: dashboard run lane (POST /jobs/{id}/run|rerun → RunQueue;
     # the pipeline executes OFF-thread via worker.run_job — m12-1…m12-6).
+    # 2026-12-08: BEFORE the queue starts, reconcile jobs stranded in
+    # `running` by a previous restart (only when worker.lock is free) so
+    # the dashboard never claims a stage is running when nothing is.
+    runsvc.reconcile_orphaned_runs(cfg)
     app.state.run_queue = runsvc.RunQueue(cfg)
     runs_lane.register(app)
     return app

@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from . import db, worker_plan
+from . import cuda_env, db, worker_plan
 from .config import Config
 from .models import JobReport, StageReport
 from .worker_plan import StageSpec
@@ -47,6 +47,7 @@ __all__ = [
     "run_job",
     "run_next",
     "worker_lock",
+    "worker_lock_held",
 ]
 
 
@@ -132,6 +133,34 @@ def worker_lock(cfg: Config) -> Iterator[object]:
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         finally:
             handle.close()
+
+
+def worker_lock_held(cfg: Config) -> bool:
+    """Non-blocking probe: is ANOTHER process/thread holding worker.lock?
+
+    2026-12-08: the dashboard's read-only "worker: held" indicator used to
+    check `lock file exists AND size > 0` — but the lock file is created
+    EMPTY (`open("a+")`, nothing is ever written) and stays on disk after
+    the first run, so that check could never report "held". flock state is
+    the only truth; this probe tries to take the same lock `worker_lock`
+    uses and releases it immediately.
+    """
+    path = lock_path(cfg)
+    if not path.exists():
+        return False
+    handle = path.open("a+", encoding="utf-8")
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        held = True
+    else:
+        held = False
+    finally:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            handle.close()
+    return held
 
 
 def _runners_for(runners: dict[str, object]) -> dict[str, StageRunner]:
@@ -221,6 +250,16 @@ def run_job(
     write `report.json` + DB report; release the lock (always).
     """
     resolved = _runners_for(runners)
+    # 2026-12-07 (job 33a01746 failed at `transcribe`: "Library
+    # libcublas.so.12 is not found or cannot be loaded"): make BOTH
+    # user-local CUDA stacks available to THIS process before any GPU stage
+    # runs — cuBLAS 13 for onnxruntime (`layout`) and cuBLAS 12 for
+    # ctranslate2 / faster-whisper (`transcribe`). The M12 dashboard runs the
+    # pipeline IN-PROCESS, so sourcing `scripts/cuda_env.sh` in a shell never
+    # reaches it; this is the per-process equivalent, and it is idempotent +
+    # memoised (see `clipper.cuda_env`). Best-effort by design: a genuinely
+    # missing library still fails loudly at the stage that needs it.
+    cuda_env.apply_runtime_cuda_env()
     with worker_lock(cfg):
         if db.get_job(conn, job_id) is None:
             raise WorkerError(

@@ -36,6 +36,7 @@ EXISTING contracts — no M0–M8 stage logic is changed or re-implemented:
 from __future__ import annotations
 
 import logging
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -823,3 +824,66 @@ def undo_qc(
         qc.write_clip_plans(job_dir, artifact)
         qc.remove_qc_undo(job_dir)
     return {"job_id": job_id, "restored": sorted(snapshot.clips)}
+
+
+# ---------------------------------------------------------------------------
+# Clip deletion (2026-12-08 — user: "a way to delete clips after we
+# download them"): remove a clip once its files are no longer needed.
+# ---------------------------------------------------------------------------
+
+
+def delete_clip(
+    clip_id: str,
+    cfg: Config,
+    conn,
+    *,
+    purge_files: bool = True,
+) -> str:
+    """Delete one clip for good. Returns the owning `job_id`.
+
+    Removes the `clips` row and — by default — the clip's artifact
+    directory `<data>/jobs/<job>/clips/<clip_id>/` (renders, version
+    history, thumbnail, mezzanine, captions). The SOURCE video, transcript,
+    candidate registry and every OTHER clip are untouched; a deleted clip
+    simply disappears from the job's clip rail (re-running the pipeline
+    does NOT resurrect it — selection artifacts keep their own record).
+
+    Refuses (`QCEditsConflict`) while the clip has an unfinished outbox
+    post (`pending` / `scheduled` / `posting`) — cancel those first; a
+    published / cancelled / failed / dry-run post does not block.
+
+    Runs under the worker lock like every other mutation (contended lock
+    → clean `WorkerError` → the route answers 409).
+    """
+    with worker.worker_lock(cfg):
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT job_id FROM clips WHERE clip_id = ?", (clip_id,)
+        )
+        row = cursor.fetchone()
+        if row is None:
+            raise QCEditsNotFound(
+                f"unknown clip {clip_id!r}: no row in the clips table"
+            )
+        job_id = str(row[0]) if row[0] is not None else ""
+        cursor.execute(
+            "SELECT COUNT(*) FROM posts WHERE clip_id = ? "
+            "AND state IN ('pending', 'scheduled', 'posting')",
+            (clip_id,),
+        )
+        active = int(cursor.fetchone()[0])
+        if active:
+            raise QCEditsConflict(
+                f"clip {clip_id!r} has {active} unfinished post(s) in the "
+                "outbox — cancel them before deleting the clip"
+            )
+        cursor.execute("DELETE FROM clips WHERE clip_id = ?", (clip_id,))
+        conn.commit()
+        if purge_files and job_id:
+            clip_dir = _job_dir(cfg, job_id) / "clips" / clip_id
+            if clip_dir.is_dir():
+                shutil.rmtree(clip_dir)
+        logger.info(
+            "deleted clip %s (job %s, files purged=%s)", clip_id, job_id, purge_files
+        )
+    return job_id

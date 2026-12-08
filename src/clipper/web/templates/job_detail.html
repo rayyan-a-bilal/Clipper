@@ -61,6 +61,12 @@
             <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
             <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none"
               title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
+            <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/delete" hx-swap="none"
+              title="delete this clip for good — remove it after you have downloaded/exported it"
+              hx-confirm="Delete clip {{ c.plan.clip_id }} for good?
+This removes the clip AND its files (renders, versions, thumbnail).
+Only do this after you have downloaded/exported what you need.
+Unfinished outbox posts must be cancelled first.">delete</button>
             <label class="batchsel" title="select for batch-apply below">
               <input type="checkbox" name="clip_ids" value="{{ c.plan.clip_id }}" class="batch-sel">
               <span>batch</span>

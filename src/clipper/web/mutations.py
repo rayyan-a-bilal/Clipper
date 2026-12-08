@@ -321,6 +321,17 @@ def register(app: FastAPI) -> None:
             )
         return _redirect(f"/clips/{clip_id}", "re-rendered")
 
+    @app.post("/clips/{clip_id}/delete", include_in_schema=False)
+    def delete_clip_route(request: Request, clip_id: str):
+        """2026-12-08 — delete a clip after it has been downloaded/exported
+        (user request). Removes the clips row + the clip's artifact files
+        (renders/versions/thumbnail); unfinished outbox posts → 409.
+        Success redirects to the job page (the clip is gone from the rail)."""
+        cfg, *_ = _state()
+        with ro._conn(app) as conn:
+            job_id = qc_edits.delete_clip(clip_id, cfg, conn)
+        return _redirect(f"/jobs/{job_id}", "clip deleted (files removed)")
+
     @app.post("/clips/{clip_id}/preview", include_in_schema=False)
     async def preview(request: Request, clip_id: str):
         _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422

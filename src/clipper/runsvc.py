@@ -22,6 +22,7 @@ import logging
 import queue as _queue
 import threading
 from collections.abc import Callable
+from datetime import datetime
 
 from clipper import worker
 from clipper.config import Config
@@ -55,7 +56,7 @@ def default_run_fn(cfg: Config) -> Callable[[str, bool], None]:
     from clipper import worker_stages
 
     def run(job_id: str, retry: bool) -> None:
-        stop = _stop_evt  # capture the shared event (may be None = no stop)
+        stop = _stop_evt  # the ONE persistent event (see FIX note above)
         conn = Database(cfg).get_connection()
         try:
             worker.run_job(
@@ -77,20 +78,69 @@ def default_run_fn(cfg: Config) -> Callable[[str, bool], None]:
 # in-flight/pending `default_run_fn` captures it and hands it to
 # `worker.run_job`, which raises `RunStopped` at the next stage boundary.
 # `_loop` clears it when a run finishes so a fresh enqueue starts clean.
-_stop_evt: threading.Event | None = None
+#
+# 2026-12-08 FIX (user: "stop button does not stop it"): this event used
+# to be created LAZILY by `_signal_stop()` — but `default_run_fn`'s run
+# captures `_stop_evt` when the job STARTS, i.e. before any stop was ever
+# requested, so the in-flight `worker.run_job` held `None` and never saw
+# the event the STOP button created. The button was a silent no-op on any
+# in-flight run. The event is now ONE persistent object for the process
+# lifetime: `request_stop()` sets THIS event, runs poll THIS event.
+_stop_evt = threading.Event()
 
 
 def _signal_stop() -> None:
-    global _stop_evt
-    if _stop_evt is None:
-        _stop_evt = threading.Event()
     _stop_evt.set()
 
 
 def _reset_stop() -> None:
-    global _stop_evt
-    if _stop_evt is not None:
-        _stop_evt.clear()
+    _stop_evt.clear()
+
+
+def reconcile_orphaned_runs(cfg: Config) -> list[str]:
+    """2026-12-08 FIX (user: "falsely reported that a stage was running when
+    nothing was actually running").
+
+    A server restart (or a killed process) mid-run leaves the `jobs` row
+    stranded in `running` forever: the job page then claims "pipeline
+    running", the stepper pulses stages that run nothing, and STOP answers
+    an honest no-op because no run is actually in flight.
+
+    Called once at dashboard startup (`create_app`): when the worker lock
+    is FREE — nobody is legitimately running the job (a CLI `clipper run`
+    in another terminal HOLDS the lock) — every stranded `running` job is
+    marked `failed` and its `running` stage rows are marked `failed` with
+    an "interrupted" reason, so the UI offers RE-RUN instead of lying.
+    Returns the job ids that were reconciled.
+    """
+    if worker.worker_lock_held(cfg):
+        return []
+    conn = Database(cfg).get_connection()
+    stranded: list[str] = []
+    try:
+        rows = conn.execute(
+            "SELECT job_id FROM jobs WHERE state = 'running'"
+        ).fetchall()
+        for row in rows:
+            job_id = str(row[0])
+            stranded.append(job_id)
+            conn.execute(
+                "UPDATE stages SET state = 'failed', "
+                "error = 'interrupted — the dashboard restarted mid-run; "
+                "RE-RUN resumes where it left off' "
+                "WHERE job_id = ? AND state = 'running'",
+                (job_id,),
+            )
+            conn.execute(
+                "UPDATE jobs SET state = 'failed', updated_at = ? "
+                "WHERE job_id = ?",
+                (datetime.now().isoformat(), job_id),
+            )
+        if stranded:
+            conn.commit()
+    finally:
+        conn.close()
+    return stranded
 
 
 def _job_exists(cfg: Config, job_id: str) -> bool:

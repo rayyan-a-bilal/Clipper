@@ -103,7 +103,8 @@ def register(app: FastAPI) -> None:
                 "pipeline stops. RE-RUN resumes where it left off.", 200
             )
         return _flash(
-            "No pipeline run is in flight — nothing to stop.", 200
+            "No pipeline run is in flight — nothing to stop. (A CLI "
+            "`clipper run` is stopped with Ctrl-C in its own terminal.)", 200
         )
 
     @app.post("/api/shutdown", include_in_schema=False)

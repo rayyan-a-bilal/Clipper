@@ -73,13 +73,30 @@ Completed stages are kept — RE-RUN resumes where it stops.">
   {% from "partials/_ui.html" import sechead %}
   {{ sechead("coarse (m9-2) + fine grain (m9-3) · left → right = run order", "Pipeline") }}
   <div class="stepper">
+    {# 2026-12-08 FIX (user: "falsely reported that a stage was running when
+       nothing was actually running"): every non-done stage used to render as
+       "in-flight" with a pulsing dot — on a queued/failed job that is a lie.
+       The state now comes from the FINE stage rows: only a stage with a
+       `running` fine (while the job itself is `running`) is in-flight;
+       a `failed` fine shows failed; everything else is pending. #}
     {% for stage in stages %}
-      <div class="step {% if stage.done %}done{% else %}inflight{% endif %}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }}{{ ', ' if not loop.last }}{% endfor %}">
-        <div class="stepn">{% if stage.done %}✓{% else %}◌{% endif %}&nbsp;&nbsp;{{ "%02d"|format(loop.index) }}</div>
+      {% set fines_running = stage.fines | selectattr("state", "equalto", "running") | list %}
+      {% set fines_failed = stage.fines | selectattr("state", "equalto", "failed") | list %}
+      {% if stage.done %}
+        {% set stcls = "done" %}{% set sttxt = "done" %}{% set stdot = "ok" %}{% set stnum = "✓" %}
+      {% elif job.state == "running" and fines_running %}
+        {% set stcls = "inflight" %}{% set sttxt = "in-flight" %}{% set stdot = "warn pulse" %}{% set stnum = "◌" %}
+      {% elif fines_failed %}
+        {% set stcls = "failed" %}{% set sttxt = "failed" %}{% set stdot = "err" %}{% set stnum = "✕" %}
+      {% else %}
+        {% set stcls = "" %}{% set sttxt = "pending" %}{% set stdot = "" %}{% set stnum = "◌" %}
+      {% endif %}
+      <div class="step {{ stcls }}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }}{{ ', ' if not loop.last }}{% endfor %}">
+        <div class="stepn">{{ stnum }}&nbsp;&nbsp;{{ "%02d"|format(loop.index) }}</div>
         <div class="stepnm">{{ stage.name }}</div>
         <div class="stepst">
-          <span class="dot {% if stage.done %}ok{% else %}warn pulse{% endif %}"></span>
-          {{ "done" if stage.done else "in-flight" }}
+          <span class="dot {{ stdot }}"></span>
+          {{ sttxt }}
         </div>
         <div class="fines">
           {% for f in stage.fines %}

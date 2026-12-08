@@ -648,9 +648,15 @@ def web(
     try:
         import uvicorn
 
+        from clipper import cuda_env
         from clipper.web import create_app
 
         config = get_config()
+        # 2026-12-07: apply the user-local CUDA stacks to THIS process before
+        # serving, so an in-process run never depends on a shell having
+        # sourced `scripts/cuda_env.sh` (job 33a01746, `transcribe`).
+        applied = cuda_env.apply_runtime_cuda_env()
+        typer.echo(f"CUDA libs for this process: {applied.describe()}")
         app = create_app(config)
         typer.echo(f"Serving the QC dashboard on http://{host}:{port}")
         typer.echo(

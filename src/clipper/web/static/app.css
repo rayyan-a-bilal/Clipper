@@ -394,12 +394,27 @@ button.htmx-requesting::after {
 @keyframes flashin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #flash > p:last-child { animation: none; } }
 /* 2026-12-07: pipeline activity dropdown (nav) */
-#pipewrap { position: relative; display: inline-block; vertical-align: middle; margin-left: 6px; }
-#pipewrap summary {
-  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
-  font-size: 13px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r2);
-  user-select: none; letter-spacing: -0.1px;
+/* 2026-12-08 FIX: #pipewrap IS a <details> — so the generic card rule
+   (`details { border; padding: 12px 14px; background }`, defined further
+   down) and the generic `details > summary` rules (uppercase 600wt, "+"
+   marker) were ALSO hitting this nav widget: the pill grew 26px of card
+   padding + border (59px tall), the sticky topbar inflated 56px → 100px and
+   squeezed the page head under it. Reset the inherited card chrome here —
+   ID specificity beats the generic element rules. */
+#pipewrap {
+  position: relative; display: flex; align-items: center;
+  margin: 0 0 0 6px; padding: 0; border: 0; background: none;
 }
+#pipewrap > summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 13px; font-weight: 450; text-transform: none; color: var(--body);
+  margin: 0; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r2);
+  user-select: none; letter-spacing: -0.1px;
+  /* one line — the label ("ongoing · 33a01746") never wraps the topbar */
+  white-space: nowrap; max-width: 260px;
+}
+#pipewrap > summary::before { content: none; }
+#pipewrap summary #pipewrap-label { overflow: hidden; text-overflow: ellipsis; }
 #pipewrap summary::-webkit-details-marker { display: none; }
 #pipewrap[open] summary { border-color: #4d525c; background: #191a20; }
 .pipe-panel {
@@ -876,28 +891,34 @@ details[open] > summary { margin-bottom: 8px; }
 .clipcard[data-current] { border-color: #4d525c; }
 .clipcard[data-current] .clipid { text-decoration: underline; text-underline-offset: 3px; }
 
-/* dashboard summary strip (jobs page) */
+/* dashboard summary strip (jobs page) — 2026-12-08: compacted from tall
+   stacked tiles into a slim ONE-LINE bar (value + label inline) so the page
+   head and the job list each keep their breathing room (user: the head was
+   "squished" against this strip). Clear separation above AND below. */
 .stats {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  margin: 28px 0 0;
+  gap: 10px;
+  margin: 20px 0 32px;
   padding: 0;
 }
 .stat {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r2);
-  padding: 16px 18px;
+  padding: 10px 14px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: baseline;
   gap: 10px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .stat-v {
-  font-size: 30px;
-  font-weight: 400;
-  letter-spacing: -1px;
+  font-size: 20px;
+  font-weight: 450;
+  letter-spacing: -0.4px;
   line-height: 1;
   color: var(--text);
 }

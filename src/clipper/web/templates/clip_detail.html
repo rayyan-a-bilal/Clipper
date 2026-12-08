@@ -24,6 +24,14 @@
        title="Eligibility, payload preview, DRY-RUN/LIVE post (M10d)">
       posting → <span class="postlink-note">(outbox · dry-run default)</span>
     </a>
+    {# 2026-12-08 — delete after download (user request): removes the clip
+       row + its artifact files for good. Unfinished outbox posts → 409. #}
+    <button type="button" class="danger compact" hx-post="/clips/{{ clip.clip_id }}/delete" hx-swap="none"
+      title="delete this clip for good — remove it after you have downloaded/exported it"
+      hx-confirm="Delete clip {{ clip.clip_id }} for good?
+This removes the clip AND its files (renders, versions, thumbnail).
+Only do this after you have downloaded/exported what you need.
+Unfinished outbox posts must be cancelled first.">delete clip</button>
   </div>
 </section>
 

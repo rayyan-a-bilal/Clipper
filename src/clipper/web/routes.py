@@ -40,7 +40,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ValidationError
 
-from clipper import overrides
+from clipper import overrides, worker
 from clipper import rerender as rerender_mod
 from clipper.adapters import assets as assets_mod
 from clipper.adapters import qc as qc_mod
@@ -150,10 +150,13 @@ def _stage_rows(app: FastAPI, job_id: str) -> list[dict]:
 
 
 def lock_state(app: FastAPI) -> dict:
-    """Read-only view of the worker lock (J5).  Presence = held by a worker."""
+    """Read-only view of the worker lock (J5).  Held = another worker holds
+    the flock.  2026-12-08 FIX: the old `file exists AND size > 0` check
+    could never report "held" — `worker_lock` creates the file EMPTY and
+    writes nothing; only the flock state is truth (see `worker.worker_lock_held`)."""
     db: Database = app.state.db
-    path = db.config.resolved_data_dir / "run" / "worker.lock"
-    held = path.is_file() and path.stat().st_size > 0
+    path = worker.lock_path(db.config)
+    held = worker.worker_lock_held(db.config)
     return {
         "path": str(path),
         "held": held,
