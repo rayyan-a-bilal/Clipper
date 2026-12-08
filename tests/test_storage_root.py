@@ -11,11 +11,10 @@ Pure core: `storage_root_problem(root, mount_lines)` is I/O-free and takes
 the mount table as text (tests inject a fake `/proc/mounts`).
 """
 
-import os
 
 import pytest
 
-from clipper.config import StorageError, Config, storage_root_problem
+from clipper.config import Config, StorageError, storage_root_problem
 
 MOUNTS = [
     "/dev/sda1 /mnt/rai-storage ext4 rw,relatime 0 0\n",
