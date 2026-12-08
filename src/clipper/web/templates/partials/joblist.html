@@ -18,7 +18,9 @@
        onerror drops the img (the card simply shows fewer) — same pattern
        as the posting frame preview. #}
     {% set rail_thumbs = (job.rail | selectattr("rendered") | list)[:5] if job.rail else [] %}
-    <div class="jobcell">
+    {# m14 change-flash keys: the cell is the flash unit, the badge is the
+       toast trigger (livepoll.js diffs data-k nodes across a swap). #}
+    <div class="jobcell" data-k="job:{{ job.job_id }}">
       <a class="jobcard card" href="/jobs/{{ job.job_id }}">
         <span class="jobnum">
           <b>{{ job.clip_count }}</b>
@@ -27,7 +29,7 @@
         <span>
           <span class="jobid">
             {{ job.job_id }}
-            {{ badge(job.state, "state-" ~ job.state) }}
+            {{ badge(job.state, "state-" ~ job.state, k="state:" ~ job.job_id) }}
           </span>
           <span class="jobsub">
             {{ job.niche or "general" }} · {{ job.client or "no client" }}

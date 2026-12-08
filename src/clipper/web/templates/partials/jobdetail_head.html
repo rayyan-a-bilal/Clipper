@@ -11,7 +11,7 @@
   <div class="klabel">Job</div>
   <div class="pagetitle">
     <span class="hdid">{{ job.job_id }}</span>
-    {{ badge(job.state, "state-" ~ job.state) }}
+    {{ badge(job.state, "state-" ~ job.state, k="state:" ~ job.job_id) }}
     <button type="button" class="copybtn" data-copy="{{ job.job_id }}"
             title="copy the job id (for clipper run/rerun/status &lt;job&gt;)">copy id</button>
   </div>
@@ -39,7 +39,7 @@
 
   {# M12 run control — the dashboard's pipeline entry point (m12-4…m12-6) #}
   {% if job.state in ("queued", "failed") %}
-  <p class="runrow">
+  <p class="runrow" data-k="runctl">
     <button type="button" class="primary"
             hx-post="/jobs/{{ job.job_id }}/{{ "rerun" if job.state == "failed" else "run" }}"
             hx-target="#flash" hx-swap="innerHTML">
@@ -48,7 +48,7 @@
     <span class="hint">Runs server-side on the worker thread — one job at a time; this page refreshes itself while it is in flight.</span>
   </p>
   {% elif job.state == "running" %}
-  <p class="runrow">
+  <p class="runrow" data-k="runctl">
     <span class="runlive"><span class="dot warn pulse"></span>pipeline running — this section refreshes itself</span>
     {# 2026-12-07: STOP RUN — halts at the NEXT STAGE BOUNDARY (the
        in-flight ffmpeg/scenedetect step finishes first); the job is then
@@ -112,7 +112,7 @@ Completed stages are kept — RE-RUN resumes where it stops.">
       {% else %}
         {% set stcls = "" %}{% set sttxt = "pending" %}{% set stdot = "" %}{% set stnum = "◌" %}
       {% endif %}
-      <div class="step {{ stcls }}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }}{{ ', ' if not loop.last }}{% endfor %}">
+      <div class="step {{ stcls }}" data-k="step:{{ stage.name }}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }}{{ ', ' if not loop.last }}{% endfor %}">
         <div class="stepn">{{ stnum }}&nbsp;&nbsp;{{ "%02d"|format(loop.index) }}</div>
         <div class="stepnm">{{ stage.name }}</div>
         <div class="stepst">

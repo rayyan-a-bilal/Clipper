@@ -50,6 +50,152 @@
         : d.xhr && d.xhr.responseText;
     if (typeof body !== "string") return;
     var m = /data-sig="([^"]*)"/.exec(body);
-    if (m && m[1] === current && ev.preventDefault) ev.preventDefault();
+    if (m && m[1] === current && ev.preventDefault) {
+      ev.preventDefault();
+      return;
+    }
+    /* m14 change-flash: the swap PROCEEDS — remember which keyed units
+     * (data-k) actually changed so htmx:afterSwap can pulse exactly
+     * those and raise toasts for live→terminal state transitions.
+     * Diffed here because this handler already has both strings. */
+    if (!d.target.outerHTML) return;
+    try {
+      var diff = diffFragments(d.target.outerHTML, body);
+      if (diff.changed.length || diff.toasts.length) {
+        flashQueue.push({ id: d.target.id || "", diff: diff });
+        if (flashQueue.length > 8) flashQueue.shift();
+      }
+    } catch (e) {
+      /* diffing must never break a swap */
+    }
   });
+
+  /* ---- m14 — state-change motion (docs/spec/m14-ux-motion.md) -------
+   * Keyed change-flash + terminal-transition toasts. The diff walks
+   * [data-k] nodes in both fragments; a unit whose visible text changed
+   * gets a one-shot accent ring (.state-flash) AFTER the swap. Toasts
+   * fire only for live (queued/running) → terminal flips, so a finished
+   * run announces itself even if you were looking at another page. */
+
+  var flashQueue = [];
+  var LIVE = { queued: 1, running: 1 };
+
+  function frag(html) {
+    var t = document.createElement("template");
+    t.innerHTML = html;
+    return t.content;
+  }
+
+  function keyMap(root) {
+    var map = {};
+    var nodes = root.querySelectorAll("[data-k]");
+    for (var i = 0; i < nodes.length; i++) {
+      map[nodes[i].getAttribute("data-k")] = nodes[i].textContent.replace(/\s+/g, " ").trim();
+    }
+    return map;
+  }
+
+  function diffFragments(oldHtml, newHtml) {
+    var a = keyMap(frag(oldHtml));
+    var b = keyMap(frag(newHtml));
+    var changed = [];
+    var toasts = [];
+    for (var k in b) {
+      if (!(k in a)) {
+        changed.push(k); // brand-new unit (e.g. a job just appeared)
+        continue;
+      }
+      if (a[k] !== b[k]) {
+        changed.push(k);
+        if (k.indexOf("state:") === 0 && LIVE[a[k]] && !LIVE[b[k]]) {
+          toasts.push({ id: k.slice(6), from: a[k], to: b[k] });
+        }
+      }
+    }
+    return { changed: changed, toasts: toasts };
+  }
+
+  function flashKeys(keys) {
+    var nodes = document.querySelectorAll("[data-k]");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (keys.indexOf(el.getAttribute("data-k")) === -1) continue;
+      el.classList.remove("state-flash");
+      void el.offsetWidth; // reflow: re-arm the animation for a repeat change
+      el.classList.add("state-flash");
+      el.addEventListener(
+        "animationend",
+        function () {
+          this.classList.remove("state-flash");
+        },
+        { once: true }
+      );
+    }
+  }
+
+  var TOAST_MS = 6000;
+  var TOAST_MAX = 3;
+
+  function toast(msg, tone) {
+    var box = document.getElementById("clipper-toasts");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "clipper-toasts";
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+      document.body.appendChild(box);
+    }
+    while (box.children.length >= TOAST_MAX) box.removeChild(box.firstChild);
+    var t = document.createElement("div");
+    t.className = "toast" + (tone ? " tone-" + tone : "");
+    var span = document.createElement("span");
+    span.textContent = msg; // textContent: never HTML, whatever the state word
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-x";
+    btn.setAttribute("aria-label", "dismiss notification");
+    btn.textContent = "\u00d7";
+    btn.addEventListener("click", function () {
+      t.remove();
+    });
+    t.appendChild(span);
+    t.appendChild(btn);
+    box.appendChild(t);
+    setTimeout(function () {
+      t.remove();
+    }, TOAST_MS);
+  }
+
+  function stateToast(tr) {
+    var short = String(tr.id).slice(0, 8);
+    if (tr.to === "failed") toast("job " + short + " failed — open it for the error", "err");
+    else if (tr.to === "awaiting_qc") toast("job " + short + " finished — clips ready for QC", "ok");
+    else if (tr.to === "done") toast("job " + short + " done", "ok");
+    else toast("job " + short + " \u2192 " + tr.to, "");
+  }
+
+  document.addEventListener("htmx:afterSwap", function (ev) {
+    var d = ev.detail;
+    if (!d || !d.target || !d.target.id) return;
+    var entry = null;
+    for (var i = flashQueue.length - 1; i >= 0; i--) {
+      if (flashQueue[i].id === d.target.id) {
+        entry = flashQueue.splice(i, 1)[0];
+        break;
+      }
+    }
+    if (!entry) return;
+    // the swap replaced outerHTML — look the NEW node up by id (or fall
+    // back to the whole document; data-k keys are page-unique).
+    flashKeys(entry.diff.changed);
+    for (var j = 0; j < entry.diff.toasts.length; j++) stateToast(entry.diff.toasts[j]);
+  });
+
+  // test/verification seam: the REAL shipped logic, exercisable from a
+  // browser (CDP render→check) without waiting for a live state change.
+  window.__clipperMotion = {
+    diffFragments: diffFragments,
+    flashKeys: flashKeys,
+    toast: toast,
+  };
 })();

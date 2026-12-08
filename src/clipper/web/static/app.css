@@ -1497,3 +1497,64 @@ html[data-view="phone"] .clip-layout,
 html[data-view="phone"] .postlayout { grid-template-columns: 1fr; }
 html[data-view="phone"] .clip-side { position: static; }
 html[data-view="phone"] .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* ============================================================
+   m14 — state-change motion (docs/spec/m14-ux-motion.md)
+   Motion that COMMUNICATES state, nothing decorative. The global
+   prefers-reduced-motion kill switch above neutralises all of it.
+   ============================================================ */
+
+/* 1. keyed change-flash: a 2px accent ring pulses on exactly the units
+   whose text changed in a polled swap (livepoll.js adds .state-flash).
+   Ring, NOT background: the animation must not displace the unit's own
+   surface colour mid-swap. */
+.state-flash { animation: stateflash 0.9s ease-out; }
+@keyframes stateflash {
+  0% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 65%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+
+/* 2. terminal-transition toasts (run finished while you looked away) */
+#clipper-toasts {
+  position: fixed; right: 16px; bottom: 16px; z-index: 90;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  max-width: min(380px, calc(100vw - 32px));
+}
+.toast {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface-drop); border: 1px solid var(--line-2);
+  border-left: 3px solid var(--accent); border-radius: var(--r2);
+  padding: 10px 12px; font-size: 13px; color: var(--text);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  animation: toastin 0.18s ease-out;   /* entrance only — the toast is
+                                          visible with zero animation
+                                          (reduced motion) */
+}
+.toast.tone-ok { border-left-color: var(--ok); }
+.toast.tone-err { border-left-color: var(--err); }
+@keyframes toastin { from { opacity: 0; transform: translateY(6px); } }
+.toast > span { overflow: hidden; text-overflow: ellipsis; }
+.toast-x {
+  /* the global `button` rule (42px min-height, borders, padding) must
+     not inflate this — a quiet 24px hit area with a 44px touch target */
+  all: unset;
+  flex: none;
+  width: 24px; height: 24px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--faint); font-size: 16px; line-height: 1; cursor: pointer;
+}
+.toast-x:hover { color: var(--text); }
+.toast-x:focus-visible { outline: 2px solid var(--accent); border-radius: var(--r); }
+html[data-view="phone"] #clipper-toasts {
+  right: 12px; left: 12px; bottom: 12px;
+  align-items: stretch; max-width: none;
+}
+html[data-view="phone"] .toast-x { width: 44px; height: 44px; margin: -10px -10px -10px 0; }
+
+/* 3. dropdown open motion: desktop drops down, phone sheet rises.
+   Close stays instant (native <details>; animating close is JS for
+   zero user value). */
+#pipewrap[open] .pipe-panel { animation: panelin 0.16s ease-out; }
+@keyframes panelin { from { opacity: 0; transform: translateY(-4px); } }
+html[data-view="phone"] #pipewrap[open] .pipe-panel { animation-name: sheetin; }
+@keyframes sheetin { from { opacity: 0; transform: translateY(12px); } }

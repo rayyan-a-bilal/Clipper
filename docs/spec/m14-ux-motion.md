@@ -1,0 +1,78 @@
+# m14 — state-change motion & feedback pass
+
+Status: **DECIDED 2026-12-09** (user: "we don't have any animations showing
+useful state changes … the UI/UX has improved but needs significant
+improvements"). Scope chosen by the user's explicit complaint: motion that
+*communicates state*, not decoration.
+
+## Problem
+
+The dashboard is silent about change:
+
+- Polled fragments swap `outerHTML` wholesale — a badge flipping
+  `queued → running → done` gives the user zero feedback about *what*
+  changed or *when*.
+- A run finishing while the user looks elsewhere produces no notification
+  at all (the `#flash` region only reacts to the user's own actions).
+- The pipeline dropdown pops in/out with no transition; on phone it is a
+  bottom sheet that appears instantly.
+- `pipewrap.js` rewrites its panel's `innerHTML` every 2.5 s even when
+  nothing changed — the same click-eating class of bug the signature gate
+  fixed for htmx regions (dropdown rows are links; a rebuild straddling a
+  tap can swallow it).
+
+## Decisions
+
+1. **Keyed change-flash.** Every meaningful unit inside a signature-gated
+   polled fragment carries a stable `data-k` key (job cell, job state
+   badge, stepper entry, run-control row). `livepoll.js` diffs old vs new
+   fragment in `htmx:beforeSwap` (it already parses both strings for the
+   signature gate) and, once the swap proceeds, pulses a 2 px accent ring
+   (`.state-flash`, 900 ms ease-out) on **exactly** the elements whose
+   visible text changed. Unchanged DOM is never touched — the button-safety
+   invariant from the 2026-12-09 click-eating fix is preserved.
+   Ring (box-shadow), not background: the animation must not displace an
+   element's own surface colour mid-run.
+2. **Terminal-transition toasts.** When a polled swap moves a job state
+   badge from live (`queued`/`running`) to terminal (`done`/`failed`/
+   `awaiting_qc`/…), a toast (`role="status"`, `aria-live="polite"`,
+   auto-dismiss 6 s, max 3 stacked, tap-to-dismiss) names the job (first 8
+   chars of the id) and the outcome. Coloured by outcome (ok / err /
+   accent).
+3. **Dropdown motion.** 160 ms open animation: desktop drops down
+   (`translateY(-4px) → 0`), phone bottom sheet rises (`translateY(12px)
+   → 0`). Close stays instant (native `<details>`; animating close needs
+   JS for zero user value).
+4. **Dropdown change guard.** `pipewrap.js` rebuilds its panel only when
+   the serialized content actually differs from the last render — same
+   principle as the htmx signature gate, applied to the hand-rolled poller.
+5. **Reduced motion.** The existing global
+   `@media (prefers-reduced-motion: reduce)` kill switch (app.css) covers
+   every new animation. Toasts must still *appear* under reduced motion —
+   they are class toggles, not animation-dependent.
+6. **Test seam.** `livepoll.js` exposes `window.__clipperMotion`
+   (`diffFragments`, `flashKeys`, `toast`) so the real shipped logic can be
+   exercised in a real browser (CDP render→check), not just statically
+   pinned.
+
+## Non-goals (rejected)
+
+- Page-transition / view-mode animations (the pre-paint `data-view` switch
+  must stay instantaneous — a fade-in would *look* like the flash-of-wrong-
+  layout the 2026-12-07 fix removed).
+- Skeleton loaders (fragments are small and server responses are ~10 ms).
+- Animated counters, confetti, sounds — decoration, not state.
+- Animating `<details>` close.
+
+## Contract (pinned by tests/test_ui_state_motion.py)
+
+- joblist fragment: `data-k="job:<id>"` per cell, `data-k="state:<id>"`
+  on the state badge.
+- job-detail head fragment: `data-k="step:<stage>"` per stepper entry,
+  `data-k="state:<id>"` on the state badge, `data-k="runctl"` on the
+  run/stop control row (both branches share the key).
+- `livepoll.js`: beforeSwap diff → queue → afterSwap flash + toasts;
+  `__clipperMotion` seam; toast container `#clipper-toasts`.
+- `app.css`: `@keyframes stateflash`, `.state-flash`, `#clipper-toasts`,
+  `.toast`, `panelin`/`sheetin`, global reduced-motion kill switch.
+- `pipewrap.js`: panel rebuild is change-guarded.

@@ -29,8 +29,10 @@
 
 {# Badge — the single status/metadata chip. cls carries state-/mode-/
    layer- modifiers (badge vocabulary lives in app.css). #}
-{% macro badge(text, cls="", title=none) %}
-<span class="badge{{ ' ' ~ cls if cls else '' }}"{% if title %} title="{{ title }}"{% endif %}>{{ text }}</span>
+{% macro badge(text, cls="", title=none, k=none) %}
+{# k = stable diff key for livepoll.js's change-flash (m14): the state
+   badge is THE element whose text signals a state transition. #}
+<span class="badge{{ ' ' ~ cls if cls else '' }}"{% if title %} title="{{ title }}"{% endif %}{% if k %} data-k="{{ k }}"{% endif %}>{{ text }}</span>
 {%- endmacro %}
 
 {# Key-over-value micro field (klabel + monospace value). value may be

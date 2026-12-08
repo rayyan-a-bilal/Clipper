@@ -25,6 +25,11 @@
 
   let timer = null;
   let failed = false;
+  // m14 change guard: the panel is rebuilt every 2.5 s; assigning
+  // innerHTML unconditionally destroys and recreates the row links —
+  // a tap straddling a rebuild can be lost (the same click-eating bug
+  // class the htmx signature gate fixed). Rebuild ONLY on real change.
+  let lastPanelHtml = null;
 
   function render(s) {
     const jobs = s.jobs || [];
@@ -65,7 +70,7 @@
         `free the GPU (or change llm.gpu_index) or the run will fail at scoring.</p>`;
     }
     if (!jobs.length) {
-      panel.innerHTML = html + '<p class="hint">No jobs yet.</p>';
+      setPanel(html + '<p class="hint">No jobs yet.</p>');
       return;
     }
     for (const j of jobs) {
@@ -85,6 +90,12 @@
           : "") +
         `</a>`;
     }
+    setPanel(html);
+  }
+
+  function setPanel(html) {
+    if (html === lastPanelHtml) return;
+    lastPanelHtml = html;
     panel.innerHTML = html;
   }
 
