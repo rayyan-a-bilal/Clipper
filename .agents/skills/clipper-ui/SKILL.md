@@ -119,6 +119,34 @@ We are in a debug/iterate stage: the user describes intended dashboard behavior 
 2. **Built on project logic** — routes delegate to the same service path as the CLI (`runsvc`/`worker.run_job`, `post_worker`, `qc_edits`, `rerender`) under the right lock (`worker.lock` pipeline gate never shared with posting; `post.lock` for outbox); never re-implement pipeline logic inside a route; keep zero-is-valid (a 0-clip job legitimately ends `done`).
 3. **UI/UX sound (senior judgment)** — actionable error text that says what to FIX (embedded diagnostics, e.g. `applied user-local libs: dirs=2 preloaded=33 skipped=0` or `NONE found → CUDA_LIB_BASE …`), never raw stack traces in `#flash`; uniform HTMX contract (200 + `HX-Redirect` success; 422/404 + `HX-Retarget: #flash`; 409 lock with holder PID); honest states (queued/running/awaiting_qc/done/failed rendered distinctly; one primary action per view; danger = two-step/typed-confirm); predictable post-action destinations; Runway tokens only (no ad-hoc colors/sizes).
 
+## Design repass checklist (2026-12-08 — user directive; BINDS every future UI pass)
+
+The user's standing 20-point repass list now lives in `senior-ui-ux` **Part G**
+(mandatory audit gate — verdict per item before reporting UI done). Its
+evidence-based audit of THIS dashboard, lane split (D0–D5), and acceptance
+commands: **`docs/spec/cards/design-repass-2026-12-08.md`** (status PROPOSED —
+not built). Key facts from that audit so future sessions don't re-derive them:
+
+- **D0 PENDING (user decision):** accent color. The adopted Runway line
+  "one accent = white, no blue" is OVERSIDABLE by the user, but the override
+  needs a dated decision entry HERE (recording the old value) before any CSS.
+  Recommended: cool blue `--accent ≈ #5b8cff`, primary-CTA/link/focus only;
+  rose `#EC4899`-family rejected (collides with `--err`).
+- Already COMPLIANT (do not "fix"): mono discipline (ids/paths only), zero
+  decorative shadows/gradients (the one shadow = pipe-panel dropdown; the
+  gradients are designed fallbacks), dotpulse honors reduced-motion, button
+  spinners standard (`button.htmx-requesting`).
+- Known ACT items with evidence: ~12 hardcoded hexes outside `:root`
+  (`#4d525c`×5 et al.); `.pipe-row .mono { opacity:.75 }` ≈4.0:1 (AA fail);
+  zero `text-wrap` rules; `.stat-v`/`.jobnum` NOT tabular (computed probe);
+  job cards have no thumbnails (rail data already in context; `/media` thumbs
+  exist); ≥3 `.primary` on job detail (one-primary rule broken); spec-code
+  noise in headings (`m9-g ·`, `m5c ·` …); one `<i>batch</i>`; filler badges
+  (`recorded`, metastrip `no errors`).
+- Headline rewrites (D2) must not break the **test-pinned strings** list below.
+- Render-loop harness precedent: `/tmp/shot.js` (playwright-core + cached
+  headless shell `~/.cache/ms-playwright/chromium_headless_shell-*`).
+
 ## Design/UX rules for this app (senior)
 
 - Content first: every page leads with the ARTIFACT (job list → clips; clip → video; posting → payload frame), not with forms. Forms are the second column.
