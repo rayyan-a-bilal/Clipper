@@ -1,5 +1,14 @@
+# 2026-12-08 DECISION — storage moved to the rai-storage HDD (2TB, /dev/sda1,
+# mounted at /mnt/rai-storage). OLD values (all SSD/CWD-relative): data_dir
+# "./data", sources.dir "data/sources", outbox_dir "data/outbox",
+# credentials_file "data/credentials/youtube.json", model_path
+# "data/models/yunet.onnx". NEW: every path-valued key below is absolute
+# under ONE storage root — /mnt/rai-storage/clips (single contract surface:
+# jobs, downloads, db, exports, outbox, models all live together). Code
+# stays location-agnostic (knobs, not constants); Config.load_config now
+# health-gates the root (StorageError if /mnt/<x> is unmounted or unwritten).
 paths:
-  data_dir: ./data
+  data_dir: /mnt/rai-storage/clips
 
 devices:
   ffmpeg: null
@@ -32,9 +41,10 @@ llm:
   max_batch_tokens: 6000
   context_before_s: 10.0
   context_after_s: 10.0
-  # legacy (pre-M5a), still honored if present:
-  endpoint: null
-  api_key: null
+  # legacy (pre-M5a), still honored if present (2026-12-08: explicit
+  # `endpoint: null` / `api_key: null` removed — now that load_config
+  # actually reads this file, an explicit null fails validation on the
+  # non-optional `endpoint` str field; omitting the keys = same meaning):
   timeout: 300
 
 asr:
@@ -72,7 +82,7 @@ faces:
   # M6b — YuNet ONNX face detector (docs/spec/m6.md): runs on GPU0 via
   # onnxruntime CUDAExecutionProvider (never silently on CPU). Download the
   # model manually with `bash scripts/install_models.sh` (never in tests).
-  model_path: data/models/yunet.onnx
+  model_path: /mnt/rai-storage/clips/models/yunet.onnx
   score_threshold: 0.6
   nms_threshold: 0.3
   top_k: 5000
@@ -122,9 +132,9 @@ render:
 # config.py preserve the same values.
 posting:
   adapter: "staging"
-  outbox_dir: "data/outbox"
+  outbox_dir: "/mnt/rai-storage/clips/outbox"
   timeout_s: 30.0
-  credentials_file: "data/credentials/youtube.json"
+  credentials_file: "/mnt/rai-storage/clips/credentials/youtube.json"
 
 # M11 — URL sources (docs/spec/m11.md). js_runtimes (2026-12-07 yt-dlp EJS
 # fix): YouTube extraction needs a JS runtime; yt-dlp only enables `deno` by
@@ -133,7 +143,7 @@ posting:
 # remote_components: challenge-solver script source for newer YouTube videos
 # (yt-dlp's recommended `ejs:github`; fetched once and cached; [] disables).
 sources:
-  dir: data/sources
+  dir: /mnt/rai-storage/clips/sources
   max_height: 1080
   js_runtimes:
     - node

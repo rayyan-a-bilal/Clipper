@@ -9,6 +9,9 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# 2026-12-08: clipper's storage root moved to the rai-storage HDD
+# (config.yaml: faces.model_path = /mnt/rai-storage/clips/models/yunet.onnx).
+# Run as: MODELS_DIR=/mnt/rai-storage/clips/models bash scripts/install_models.sh
 MODELS_DIR="${MODELS_DIR:-${REPO_ROOT}/data/models}"
 mkdir -p "${MODELS_DIR}"
 

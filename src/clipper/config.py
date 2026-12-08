@@ -5,8 +5,52 @@ Configuration management for clipper.
 import os
 from pathlib import Path
 
+import yaml
 from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class StorageError(RuntimeError):
+    """The configured storage root is unusable (unmounted drive, not
+    writable). Typed failure with a concrete message — never a silent
+    swallow (2026-12-08 HDD migration gate)."""
+
+
+def _mount_points(mount_lines) -> set[str]:
+    """Pure: `/proc/mounts`-format text → set of mountpoint paths."""
+    points = set()
+    for line in mount_lines:
+        parts = line.split()
+        if len(parts) >= 2:
+            points.add(parts[1])
+    return points
+
+
+def storage_root_problem(root, mount_lines=None) -> str | None:
+    """Pure mount-health check for the clipper storage root.
+
+    Failure mode this exists for (2026-12-08 HDD migration): the rai-storage
+    HDD is unmounted while `/mnt/rai-storage` remains as an empty directory
+    on the root SSD — writes silently fill the SSD instead of failing. If
+    the root lives under `/mnt/<x>`, require `/mnt/<x>` to be a real
+    mountpoint. Non-`/mnt` roots (./data, /tmp, home) are never gated.
+
+    Returns concrete problem text, or None when the root passes. Writability
+    is probed at the I/O edge (`load_config`), not here.
+    """
+    root = Path(root)
+    parts = root.parts  # ('/', 'mnt', 'rai-storage', 'clips')
+    if len(parts) >= 3 and parts[1] == "mnt":
+        mountpoint = "/" + "/".join(parts[1:3])  # /mnt/rai-storage
+        if mount_lines is None:
+            mount_lines = Path("/proc/mounts").read_text().splitlines()
+        if mountpoint not in _mount_points(mount_lines):
+            return (
+                f"storage root {root} is under {mountpoint}, which is NOT a "
+                f"mounted filesystem — the rai-storage HDD may be unmounted; "
+                f"refusing to write clips to the root disk"
+            )
+    return None
 
 
 class PathsConfig(BaseSettings):
@@ -278,19 +322,38 @@ class Config(BaseSettings):
 
     @classmethod
     def load_config(cls) -> 'Config':
-        """Load configuration from file and environment."""
-        config = cls()
+        """Load configuration from file and environment.
 
-        # Create writable directories if needed
+        2026-12-08 (HDD migration), two fixes:
+        1. `config.yaml` in the CWD is now ACTUALLY READ (it was decorative
+           before — no code loaded it, so YAML edits changed nothing).
+           Precedence: code defaults < config.yaml < the `CLIPPER_DATA_DIR`
+           env override (pre-existing `data_dir` property behavior).
+        2. The storage root is health-gated — an unmounted `/mnt/*` drive or
+           an unwritable root answers a typed `StorageError` here (the one
+           gate CLI / worker / web / download all pass through), replacing
+           the old silent `except Exception: pass`.
+        """
+        overrides: dict = {}
+        yaml_path = Path("config.yaml")
+        if yaml_path.is_file():
+            loaded = yaml.safe_load(yaml_path.read_text()) or {}
+            if isinstance(loaded, dict):
+                overrides = loaded
+        config = cls(**overrides)
+        root = config.resolved_data_dir
+
+        problem = storage_root_problem(root)
+        if problem:
+            raise StorageError(problem)
+
         try:
-            config.resolved_data_dir.mkdir(parents=True, exist_ok=True)
-            (config.resolved_data_dir / "jobs").mkdir(exist_ok=True)
-            (config.resolved_data_dir / "clips").mkdir(exist_ok=True)
-            (config.resolved_data_dir / "stages").mkdir(exist_ok=True)
-            (config.resolved_data_dir / "run").mkdir(exist_ok=True)
-            (config.resolved_data_dir / "logs").mkdir(exist_ok=True)
-        except Exception:
-            # Ignore errors for now - configuration can still work
-            pass
+            root.mkdir(parents=True, exist_ok=True)
+            for sub in ("jobs", "clips", "stages", "run", "logs"):
+                (root / sub).mkdir(exist_ok=True)
+        except OSError as e:
+            raise StorageError(
+                f"storage root {root} is not usable: {e}"
+            ) from e
 
         return config
