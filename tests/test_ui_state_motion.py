@@ -168,3 +168,31 @@ def test_toast_target_is_reachable_and_styled_not_animation_only():
     m = re.search(r"\.toast\s*\{([^}]*)\}", css)
     assert m
     assert "opacity: 0" not in m.group(1)
+
+
+# ---- m14-3: mutation confirmations mirror into toasts -------------------
+# Mutations (approve/reject/run/…) answer into #flash at the TOP of the
+# page — off-screen on long clip pages and on phone. The toast must
+# mirror whatever lands there, tone-matched, without removing #flash
+# (it stays the persistent record and still auto-clears after 10 s).
+
+def test_flash_mirrors_into_toasts():
+    js = (STATIC / "livepoll.js").read_text()
+    assert '#flash' in js, "no #flash mirror in livepoll.js"
+    # tone detection uses the server's own classes
+    assert "flash-ok" in js and "flash-err" in js
+    # it must read the LAST <p> (mutation responses replace innerHTML)
+    assert "lastElementChild" in js or "querySelectorAll" in js
+
+
+# ---- m14-4: thumbnail skeleton while bytes are in flight ---------------
+
+
+def test_thumb_skeleton_shimmers_while_loading():
+    css = (STATIC / "app.css").read_text()
+    # the well-coloured .thumb gets a shimmer while its <img> is still
+    # fading in (fadein without .rd), and never once .noimg landed
+    assert ":has(img.fadein:not(.rd))" in css
+    assert "@keyframes thumbshimmer" in css
+    m = re.search(r"\.thumb:has\(img\.fadein:not\(\.rd\)\)[^{]*\{", css)
+    assert m and ":not(.noimg)" in m.group(0)

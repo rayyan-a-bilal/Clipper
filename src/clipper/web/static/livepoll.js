@@ -191,6 +191,29 @@
     for (var j = 0; j < entry.diff.toasts.length; j++) stateToast(entry.diff.toasts[j]);
   });
 
+  /* m14-3 — mutation confirmations mirror into toasts. Mutations
+   * (approve / reject / run / …) answer into #flash at the TOP of the
+   * page — off-screen on long clip pages and on phone. Mirror whatever
+   * lands there into the (always-visible) toast stack, tone-matched
+   * with the server's own classes. #flash itself stays the persistent
+   * record and still auto-clears after 10 s (mutations.js). */
+  document.addEventListener("htmx:afterSwap", function (ev) {
+    var d = ev.detail;
+    var el = d && (d.elt || d.target);
+    if (!el || el.id !== "flash" || !el.innerHTML.trim()) return;
+    var ps = el.querySelectorAll("p");
+    var p = ps.length ? ps[ps.length - 1] : null;
+    if (!p) return;
+    var text = p.textContent.trim();
+    if (!text) return;
+    var tone = p.classList.contains("flash-ok")
+      ? "ok"
+      : p.classList.contains("flash-err")
+        ? "err"
+        : "";
+    toast(text, tone);
+  });
+
   // test/verification seam: the REAL shipped logic, exercisable from a
   // browser (CDP render→check) without waiting for a live state change.
   window.__clipperMotion = {

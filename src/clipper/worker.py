@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from . import cuda_env, db, worker_plan
+from . import cuda_env, db, progress, worker_plan
 from .config import Config
 from .models import JobReport, StageReport
 from .worker_plan import StageSpec
@@ -268,6 +268,10 @@ def run_job(
         if retry:
             db.reset_failed_stages(conn, job_id)
         db.set_job_state(conn, job_id, "running")
+        # m14-2: a NEW run invalidates any progress.json a previous run
+        # left behind (the UI matches stage names, but a re-run of the
+        # SAME stage would briefly show stale counts).
+        progress.clear_progress(cfg.resolved_data_dir / "jobs" / job_id)
         started_at = _now_iso()
         stage_reports: list[StageReport] = []
         try:

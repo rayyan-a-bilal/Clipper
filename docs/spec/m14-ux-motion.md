@@ -97,3 +97,22 @@ in-progress QC session on an idle job.
 - `app.css`: `@keyframes stateflash`, `.state-flash`, `#clipper-toasts`,
   `.toast`, `panelin`/`sheetin`, global reduced-motion kill switch.
 - `pipewrap.js`: panel rebuild is change-guarded.
+## Addendum 2 — intra-stage progress (m14-2)
+
+"Scoring is in-flight" said nothing about whether it was at minute 1 or
+minute 19 of a 20-minute stage. Contract:
+
+- A long stage publishes `<job_dir>/progress.json`:
+  `{"stage": <coarse name>, "done": int, "total": int, "label": str,
+  "updated_at": iso}`. Writers are BEST-EFFORT — progress must never
+  fail a stage (atomic tmp+replace, OSError swallowed).
+- Hooks (only where a real loop exists): `score` writes per LLM batch,
+  `render` writes per clip. `transcribe` is one whisper call — no hook,
+  the line simply does not show.
+- The head partial renders the line ONLY when the file's `stage` matches
+  the coarse stage that actually has an in-flight fine AND the job is
+  `running` — a stale file from a previous stage/run can never leak.
+  `worker.run_job` deletes the file when a run starts.
+- `progress` (minus `updated_at`) is part of `_head_sig`, so progress
+  ticks actually trigger the (signature-gated) swap.
+- New module `clipper/progress.py` — pure stdlib, never raises on read.

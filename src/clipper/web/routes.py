@@ -41,6 +41,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ValidationError
 
 from clipper import overrides, worker
+from clipper import progress as progress_mod
 from clipper import rerender as rerender_mod
 from clipper.adapters import assets as assets_mod
 from clipper.adapters import qc as qc_mod
@@ -560,9 +561,11 @@ def register(app: FastAPI) -> None:
                 view["summary"] = ", ".join(parts)
         return view
 
-    def _head_sig(job: dict, stages: list[dict], report) -> str:
+    def _head_sig(job: dict, stages: list[dict], report, prog=None) -> str:
         """Content signature of the polled job-detail head (state + stage
-        progress + report error). Unchanged → livepoll.js cancels the swap."""
+        progress + report error + m14-2 intra-stage progress). Unchanged
+        → livepoll.js cancels the swap. `updated_at` is EXCLUDED: it
+        changes on every write and would defeat the signature gate."""
         import hashlib
         import json
 
@@ -577,6 +580,11 @@ def register(app: FastAPI) -> None:
                 for s in stages
             ],
             "report_error": bool(report and getattr(report, "error", None)),
+            "progress": (
+                {k: v for k, v in prog.items() if k != "updated_at"}
+                if prog
+                else None
+            ),
         }
         return hashlib.sha1(
             json.dumps(payload, sort_keys=True, default=str).encode()
@@ -610,13 +618,19 @@ def register(app: FastAPI) -> None:
         report = _read_model(job_dir / "report.json", JobReport)
         rails = _clip_rail(app, job)
         registry = candidate_registry(app, job_id)
+        # m14-2: intra-stage progress (score/render publish it; the head
+        # renders it only while that stage is actually in flight).
+        prog = progress_mod.read_progress(job_dir)
         return {
             "job": job,
             "report": report,
             "stages": _stage_rows(app, job_id),
             # 2026-12-09: signature-gated polling (see _jobs_sig) — the
             # head fragment's RUN/STOP buttons must survive idle polls.
-            "head_sig": _head_sig(job, _stage_rows(app, job_id), report),
+            "head_sig": _head_sig(
+                job, _stage_rows(app, job_id), report, prog
+            ),
+            "progress": prog,
             "clips": rails,
             # m14 addendum: the clip grid is a signature-gated polled
             # region of its own (the head poller disarms when terminal).

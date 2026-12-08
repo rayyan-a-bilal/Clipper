@@ -40,6 +40,7 @@ from ..models import (
     ScoringResponse,
     SentencesArtifact,
 )
+from ..progress import write_progress
 from ..prompts import SCORING_SYSTEM
 from ..scoring import build_context, pack_batches, validate_scores
 from . import StageError
@@ -221,9 +222,12 @@ def run_scoring(job_id: str, cfg: Config, conn, client: LLMClient) -> dict:
         summary["batches"] = len(batches)
 
         scored_by_id: dict[str, ScoredClip] = {}
-        for batch in batches:
+        for i, batch in enumerate(batches, 1):
             for s in _score_batch(client, batch, cfg.llm.max_retries):
                 scored_by_id[s.cand_id] = s
+            # m14-2: "llm batch 3/12" under the stepper — best-effort,
+            # never fails the stage (clipper.progress).
+            write_progress(job_dir, _STAGE_NAME, i, len(batches), "llm batch")
 
         # ALL candidates, in original (artifact) candidate order.
         ordered = [scored_by_id[cand.cand_id] for cand in candidates]

@@ -56,6 +56,7 @@ from ..models import (
     RenderArtifact,
     WordsArtifact,
 )
+from ..progress import write_progress
 from . import StageError
 from .analyze import (
     _finish_stage,
@@ -387,13 +388,18 @@ def run_render(
 
         updates: dict[str, ClipPlan] = {}
         records: list[dict] = []
-        for plan in scope:
+        for i, plan in enumerate(scope, 1):
             updated_plan, record = _process_clip(
                 plan, job_dir, cfg, words_artifact.words, probe,
                 source_path, render,
             )
             updates[plan.clip_id] = updated_plan
             records.append(record)
+            # m14-2: "clip02 2/5" under the stepper — best-effort.
+            write_progress(
+                job_dir, _STAGE_NAME, i, len(scope),
+                plan.clip_id.rsplit("-", 1)[-1],
+            )
         logger.info(
             "render: %d clip(s) processed: %s",
             len(records),

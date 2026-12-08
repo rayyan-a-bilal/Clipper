@@ -93,6 +93,18 @@ Completed stages are kept — RE-RUN resumes where it stops.">
   {# 2026-12-08 D2 item 9: the headline now carries the run's actual state. #}
   {% set stages_done = stages | selectattr("done") | list | length %}
   {{ sechead(stages_done ~ "/" ~ (stages | length) ~ " stages done · coarse pass, then fine grain · left → right = run order", "Pipeline") }}
+  {# m14-2: intra-stage progress (score: "llm batch 3/12", render:
+     "clip02 2/5") — shown ONLY while the published stage is the one
+     actually in flight, so a stale file can never leak. #}
+  {% set ns = namespace(live=none) %}
+  {% for s in stages %}
+    {% if job.state == "running" and not s.done and s.fines | selectattr("state", "equalto", "running") | list %}
+      {% set ns.live = s.name %}
+    {% endif %}
+  {% endfor %}
+  {% if progress and progress.stage == ns.live %}
+  <p class="hint" id="stage-progress">{{ progress.stage }} — {{ progress.label }} {{ progress.done }}/{{ progress.total }}</p>
+  {% endif %}
   <div class="stepper">
     {# 2026-12-08 FIX (user: "falsely reported that a stage was running when
        nothing was actually running"): every non-done stage used to render as
