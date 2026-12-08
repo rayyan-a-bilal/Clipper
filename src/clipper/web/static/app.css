@@ -1416,8 +1416,8 @@ html[data-view="phone"] #flash { padding: 0 14px; }
 html[data-view="phone"] .topbar {
   flex-wrap: wrap;
   row-gap: 2px;
-  column-gap: 18px;
-  padding: 8px 14px;
+  column-gap: 14px;
+  padding: 8px 12px;
   min-height: 52px;
 }
 html[data-view="phone"] .viewtoggle { margin-left: auto; }
@@ -1425,9 +1425,27 @@ html[data-view="phone"] .topbar .lockzone {
   margin-left: 0;
   width: 100%;
   justify-content: flex-start;
-  gap: 18px;
+  gap: 8px 18px;
   order: 9;                  /* locks drop to their own row, below the nav */
 }
+/* 2026-12-09 FIX (user: the status panel "clips into the left side out of
+   the screen"): the dropdown was position:absolute anchored to the PILL —
+   when the topbar wraps, the pill lands near the left edge (measured
+   left=20px @360w) and the 88vw panel hung off-screen left (left=-183px).
+   Phone mode therefore turns .pipe-panel into a FIXED BOTTOM SHEET — the
+   standard mobile pattern, viewport-anchored so no pill-position math can
+   clip it. Tap the pill again (native <details>) to dismiss. */
+html[data-view="phone"] .pipe-panel {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  width: auto;
+  top: auto;
+  bottom: 10px;
+  max-height: 62vh;
+  z-index: 60;
+}
+html[data-view="phone"] #pipewrap > summary { max-width: 46vw; }
 html[data-view="phone"] .navlink { padding: 10px 2px; }   /* touch hit area */
 html[data-view="phone"] .pagehead { margin: 18px 0 6px; }
 html[data-view="phone"] .pagehead .page-meta { font-size: 14px; margin-top: 12px; }

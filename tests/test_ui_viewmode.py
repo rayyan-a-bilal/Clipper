@@ -106,6 +106,19 @@ def test_phone_mode_css_is_keyed_on_dataview_not_media(tmp_path):
     assert 'html[data-view="phone"] .viewtoggle .ic-desk' in css
 
 
+def test_phone_pipeline_panel_is_a_viewport_anchored_bottom_sheet(tmp_path):
+    """2026-12-09 user bug: the status panel clipped off-screen LEFT on
+    phones (measured left=-183px @360w) because it was position:absolute
+    anchored to the pill, which wraps near the left edge on narrow screens.
+    Phone mode must anchor it to the VIEWPORT (fixed bottom sheet)."""
+    css = (WEB / "static" / "app.css").read_text(encoding="utf-8")
+    block = css.split('html[data-view="phone"] .pipe-panel {', 1)[1].split("}", 1)[0]
+    assert "position: fixed;" in block
+    assert "left: 10px;" in block and "right: 10px;" in block
+    assert "bottom: 10px;" in block
+    assert "width: auto;" in block   # not the 88vw that overflowed
+
+
 # --------------------------------------------------------------------------
 # 6: the queue fragment contract is untouched
 # --------------------------------------------------------------------------
