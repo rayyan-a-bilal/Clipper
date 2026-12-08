@@ -1,9 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-view="desktop">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}clipper QC{% endblock %}</title>
+  {# View mode (desktop/phone layout) — resolved BEFORE first paint so the
+     wrong layout never flashes. data-view on <html> is the EFFECTIVE mode;
+     the user preference (clipper.view: phone|desktop|absent=auto) persists
+     in localStorage. The topbar icon toggles it (static/viewmode.js). #}
+  <script>
+    (function () {
+      try {
+        var p = localStorage.getItem("clipper.view");
+        var m = (p === "phone" || p === "desktop") ? p
+          : (matchMedia("(max-width: 760px), (pointer: coarse)").matches ? "phone" : "desktop");
+        document.documentElement.setAttribute("data-view", m);
+      } catch (e) { /* no JS/storage: the data-view="desktop" default holds */ }
+    })();
+  </script>
   <link rel="stylesheet" href="/static/app.css">
   {# abcNormal substitute (Runway system) — browser-side, falls back to
      system-ui offline. NEVER render-blocking: on the SSH-tunnel/offline
@@ -18,6 +32,7 @@
   <script src="/static/htmx.min.js" defer></script>
   {# M9g-J3: editors, keyboard shortcuts, tier-1 preview (plain JS) #}
   <script src="/static/mutations.js" defer></script>
+  <script src="/static/viewmode.js" defer></script>
   {%- if web_auth %}
   {# M13b: CSRF double-submit + 401→/login redirect (inert when auth is off) #}
   <script src="/static/auth.js" defer></script>
@@ -68,6 +83,25 @@
        onclick="if(confirm('Exit the clipper dashboard server?\nAny in-flight pipeline run will be stopped (you can RE-RUN it afterwards).')){fetch('/api/shutdown',{method:'POST'}).then(()=>window.close());}else{return false;}">
       exit ↗
     </a>
+    {# View-mode switch (2026-12-09, user request): force the desktop or
+       phone layout regardless of the actual screen — the icon shows the
+       mode you would switch TO. Preference persists in localStorage. #}
+    <button type="button" class="viewtoggle" id="viewtoggle"
+            aria-label="Switch between desktop and phone layout"
+            title="Switch layout mode">
+      {# monitor glyph — shown in phone mode ("switch to desktop") #}
+      <svg class="ic-desk" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2.5" y="4" width="19" height="13" rx="1.5"/>
+        <path d="M9 21h6M12 17v4"/>
+      </svg>
+      {# phone glyph — shown in desktop mode ("switch to phone") #}
+      <svg class="ic-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="7" y="2.5" width="10" height="19" rx="2.5"/>
+        <path d="M11 18.5h2"/>
+      </svg>
+    </button>
   </header>
 
   <script src="/static/pipewrap.js" defer></script>

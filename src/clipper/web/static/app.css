@@ -1371,3 +1371,111 @@ p, .hint, .jobsub, .pipe-cap, .card .cap { text-wrap: pretty; }
 .login-card button { margin-top: 1.25rem; width: 100%; padding: .55rem;
   border-radius: 8px; border: 1px solid var(--accent, #4a9); cursor: pointer;
   background: var(--accent, #4a9); color: #06251c; font-weight: 600; }
+
+/* =====================================================================
+   VIEW MODES (2026-12-09, user request) — desktop / phone layout with a
+   topbar toggle icon. <html data-view="desktop|phone"> is the EFFECTIVE
+   mode (set pre-paint by the inline script in base.html, toggled by
+   static/viewmode.js, persisted in localStorage "clipper.view").
+   Phone mode is keyed on data-view — NOT media queries — so a desktop
+   browser can preview the phone layout and a phone can force desktop.
+   Design rules for phone mode (senior-ui-ux pass):
+   - queue first: job cards single-column, calm padding, clip count reads
+     at a glance (30px, not 40px), thumbs 108px
+   - touch: RUN/RE-RUN/delete >= 44px tall; RUN stretches full width (the
+     primary action while a queue is waiting); nav links get real hit area
+   - chrome: lock indicators drop to their own topbar row; the toggle sits
+     top-right with margin-left:auto
+   - inputs 16px so iOS Safari never zooms on focus
+   - clip/post layouts collapse to one column (mirrors the <=980px rules
+     for when phone mode is forced on a wide screen)
+   ===================================================================== */
+
+/* ---- the toggle button (both modes) ---- */
+.viewtoggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  margin-left: 14px;         /* sits apart from exit ↗ */
+  border-radius: var(--r);
+  color: var(--dim);
+  flex: none;
+}
+.viewtoggle:hover { color: var(--text); }
+.viewtoggle svg { width: 17px; height: 17px; display: none; }
+/* the icon shows the mode you would switch TO */
+html[data-view="desktop"] .viewtoggle .ic-phone { display: block; }
+html[data-view="phone"] .viewtoggle .ic-desk { display: block; }
+
+/* ---- phone mode: shell ---- */
+html[data-view="phone"] main { max-width: 640px; padding: 20px 14px 96px; }
+html[data-view="phone"] #flash { padding: 0 14px; }
+html[data-view="phone"] .topbar {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  column-gap: 18px;
+  padding: 8px 14px;
+  min-height: 52px;
+}
+html[data-view="phone"] .viewtoggle { margin-left: auto; }
+html[data-view="phone"] .topbar .lockzone {
+  margin-left: 0;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 18px;
+  order: 9;                  /* locks drop to their own row, below the nav */
+}
+html[data-view="phone"] .navlink { padding: 10px 2px; }   /* touch hit area */
+html[data-view="phone"] .pagehead { margin: 18px 0 6px; }
+html[data-view="phone"] .pagehead .page-meta { font-size: 14px; margin-top: 12px; }
+
+/* ---- phone mode: forms & touch ---- */
+html[data-view="phone"] input[type="text"],
+html[data-view="phone"] input[type="password"],
+html[data-view="phone"] input[type="url"],
+html[data-view="phone"] input[type="search"],
+html[data-view="phone"] textarea,
+html[data-view="phone"] select { font-size: 16px; }       /* iOS focus-zoom */
+html[data-view="phone"] button.primary { min-height: 44px; }
+html[data-view="phone"] .card.newjob { padding: 16px 14px; }
+html[data-view="phone"] .card.newjob form { padding: 6px 14px 16px; }
+
+/* ---- phone mode: stats strip (2-up tiles) ---- */
+html[data-view="phone"] .stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 22px;
+}
+html[data-view="phone"] .stat { padding: 8px 12px; }
+html[data-view="phone"] .stat-v { font-size: 18px; }
+
+/* ---- phone mode: the queue (jobs page) — the primary phone surface ---- */
+html[data-view="phone"] .joblist { gap: 18px; }
+html[data-view="phone"] .jobcell { gap: 10px; }
+html[data-view="phone"] .jobcard {
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 16px 16px;
+}
+html[data-view="phone"] .jobnum { min-width: 0; }
+html[data-view="phone"] .jobnum b { font-size: 30px; letter-spacing: -1px; }
+html[data-view="phone"] .jobid { font-size: 14px; }
+html[data-view="phone"] .jobsub { font-size: 13px; margin-top: 6px; }
+html[data-view="phone"] .jobright { justify-content: flex-start; flex-wrap: wrap; gap: 8px 20px; }
+html[data-view="phone"] .jobchev { display: none; }
+html[data-view="phone"] .jobthumbs img { width: 108px; }
+html[data-view="phone"] .jobact { justify-self: stretch; flex-wrap: wrap; gap: 8px; }
+html[data-view="phone"] .jobact button { min-height: 44px; padding: 10px 20px; }
+/* RUN / RE-RUN is THE action for a waiting queue — full-width primary */
+html[data-view="phone"] .jobact > button:not(.danger) { flex: 1 1 auto; }
+html[data-view="phone"] .jobact > button.danger { min-width: 88px; }
+html[data-view="phone"] .runlive { font-size: 13px; }
+
+/* ---- phone mode: clip editor / posting layouts collapse ---- */
+html[data-view="phone"] .clip-layout,
+html[data-view="phone"] .postlayout { grid-template-columns: 1fr; }
+html[data-view="phone"] .clip-side { position: static; }
+html[data-view="phone"] .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
