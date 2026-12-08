@@ -80,7 +80,9 @@
 
   async function tick() {
     try {
-      const r = await fetch("/api/status");
+      // 2026-12-09 freshness: never serve the status feed from HTTP cache
+      // (no-store also keeps intermediate proxies honest).
+      const r = await fetch("/api/status", { cache: "no-store" });
       if (!r.ok) throw new Error("http " + r.status);
       const s = await r.json();
       render(s);

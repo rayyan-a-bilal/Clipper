@@ -1,8 +1,12 @@
 {# M12 job-detail head fragment — the polled region while a run is in
    flight: job state head + lock banner + pipeline progress (m12-5).
-   job_detail.html includes it; the partial route returns it alone. #}
+   job_detail.html includes it; the partial route returns it alone.
+   2026-12-09 freshness fix: poll while queued OR running. The old
+   `state == "running"` gate left the page with NO poller right after RUN
+   (the job renders as `queued`), so the worker flipping to `running` was
+   invisible until a manual reload — "updates take a minute". #}
 {% from "partials/_ui.html" import badge, metastrip %}
-<div id="rundetail"{% if job.state == "running" %} hx-get="/partials/jobdetail/{{ job.job_id }}" hx-target="#rundetail" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
+<div id="rundetail"{% if job.state in ("running", "queued") %} hx-get="/partials/jobdetail/{{ job.job_id }}" hx-target="#rundetail" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
 <section class="pagehead" id="report">
   <div class="klabel">Job</div>
   <div class="pagetitle">

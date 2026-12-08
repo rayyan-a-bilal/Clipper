@@ -184,7 +184,12 @@ def test_job_detail_head_has_run_control(web):
         q.stop()
 
 
-def test_list_auto_refreshes_only_while_running(web):
+def test_list_auto_refreshes_while_running_or_queued(web):
+    """2026-12-09 freshness fix: the list polled ONLY while a job was
+    literally `running` at render time — a page rendered during `queued`
+    never armed its poller, so the run starting was invisible until a
+    manual reload ("updates take a minute"). Queued now counts as
+    in-flight; terminal states stay quiet."""
     _make_job(web["cfg"], state="running")
     q, _ = web["swap"]()
     try:
@@ -200,9 +205,21 @@ def test_list_auto_refreshes_only_while_running(web):
         conn.close()
     q2, _ = web["swap"]()
     try:
-        assert "every 2500ms" not in web["client"].get("/").text
+        assert "every 2500ms" in web["client"].get("/").text
     finally:
         q2.stop()
+
+    conn = Database(web["cfg"]).get_connection()
+    try:
+        set_job_state(conn, JOB, "done")
+        conn.commit()
+    finally:
+        conn.close()
+    q3, _ = web["swap"]()
+    try:
+        assert "every 2500ms" not in web["client"].get("/").text
+    finally:
+        q3.stop()
 
 
 def test_no_route_shadowing_of_existing_lanes(web):

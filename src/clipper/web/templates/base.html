@@ -33,6 +33,8 @@
   {# M9g-J3: editors, keyboard shortcuts, tier-1 preview (plain JS) #}
   <script src="/static/mutations.js" defer></script>
   <script src="/static/viewmode.js" defer></script>
+  {# 2026-12-09: wake live pollers when the tab becomes visible again #}
+  <script src="/static/livepoll.js" defer></script>
   {%- if web_auth %}
   {# M13b: CSRF double-submit + 401→/login redirect (inert when auth is off) #}
   <script src="/static/auth.js" defer></script>
