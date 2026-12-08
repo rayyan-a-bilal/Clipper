@@ -582,6 +582,28 @@ def register(app: FastAPI) -> None:
             json.dumps(payload, sort_keys=True, default=str).encode()
         ).hexdigest()[:16]
 
+    def _clips_sig(rails: list[dict]) -> str:
+        """Content signature of the polled clip grid (m14 addendum): the
+        card set + per-card state that the grid VISUALLY encodes. Same
+        contract as _head_sig — unchanged → livepoll.js cancels the swap
+        and the QC buttons/checkboxes inside survive idle polls."""
+        import hashlib
+        import json
+
+        payload = [
+            (
+                r["plan"].clip_id,
+                r["status"],
+                r["rendered"],
+                r["latest_version"],
+                r["forced"],
+            )
+            for r in rails
+        ]
+        return hashlib.sha1(
+            json.dumps(payload, sort_keys=True, default=str).encode()
+        ).hexdigest()[:16]
+
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
         job = _job_or_404(app, job_id)
         job_dir = _job_dir(app, job_id)
@@ -596,6 +618,9 @@ def register(app: FastAPI) -> None:
             # head fragment's RUN/STOP buttons must survive idle polls.
             "head_sig": _head_sig(job, _stage_rows(app, job_id), report),
             "clips": rails,
+            # m14 addendum: the clip grid is a signature-gated polled
+            # region of its own (the head poller disarms when terminal).
+            "clips_sig": _clips_sig(rails),
             "registry": registry,
             "locks": lock_state(app),
             # M9g batch panel + M5c gate. 2026-12-07: the gate is now
@@ -619,6 +644,17 @@ def register(app: FastAPI) -> None:
         ctx = _job_detail_context(app, job_id)
         return templates.TemplateResponse(
             request, "partials/jobdetail_head.html", ctx,
+        )
+
+    @app.get("/partials/jobdetail_clips/{job_id}", include_in_schema=False)
+    async def job_detail_clips_partial(request: Request, job_id: str):
+        """m14 addendum — the polled clip-grid fragment. Light context on
+        purpose: the grid only needs the job + the clip rail."""
+        job = _job_or_404(app, job_id)
+        rails = _clip_rail(app, job)
+        return templates.TemplateResponse(
+            request, "partials/jobdetail_clips.html",
+            {"job": job, "clips": rails, "clips_sig": _clips_sig(rails)},
         )
 
     @app.get("/jobs/{job_id}", include_in_schema=False)

@@ -1,0 +1,84 @@
+{# m14 addendum (docs/spec/m14-ux-motion.md): the clip grid is its OWN
+   signature-gated polled region. The head poller (#rundetail) DISARMS on
+   the terminal swap — without this, clips selected/rendered during a run
+   never appeared without a manual reload. Same in-flight gate as the
+   head: poll while queued/running; the FINAL poll renders the final grid
+   and drops its own poller, so the last swap carries the last clips.
+   job_detail.html includes this; /partials/jobdetail_clips/<job> returns
+   it alone. Each card carries data-k so livepoll.js change-flash pulses
+   exactly the cards that changed. #}
+{% from "partials/_ui.html" import sechead, badge, kv %}
+<section id="clips" data-clip-order="{{ clips | map(attribute='plan.clip_id') | join(',') }}"
+         data-sig="{{ clips_sig }}"{% if job.state in ("running", "queued") %}
+         hx-get="/partials/jobdetail_clips/{{ job.job_id }}" hx-target="#clips" hx-swap="outerHTML"
+         hx-trigger="load, every 2500ms"{% endif %}>
+  {% set clips_title %}Clips <span class="dim">— {{ clips | length }}</span>{% endset %}
+  {% set clips_aside %}<span class="hint"><b id="batch-count" class="strongnum">0</b> selected — the checkboxes feed Batch-apply below</span>{% endset %}
+  {{ sechead("selection rail — approve · reject · rerender", clips_title, clips_aside) }}
+  {% if not clips %}
+    <p class="empty">No clips selected yet — a zero-clip job is a valid success
+    (the candidate registry below shows why nothing cleared the gate).</p>
+  {% else %}
+  <div class="clipgrid">
+    {% for c in clips %}
+      <article class="clipcard card" data-clip="{{ c.plan.clip_id }}" data-k="clip:{{ c.plan.clip_id }}">
+        <a class="thumb" href="/clips/{{ c.plan.clip_id }}" aria-label="open clip {{ c.plan.clip_id }}">
+          <img src="/media/jobs/{{ job.job_id }}/clips/{{ c.plan.clip_id }}/thumbnail.jpg"
+               alt="" loading="lazy" class="thumb-img fadein"
+               onload="this.classList.add('rd')"
+               onerror="this.closest('.thumb').classList.add('noimg'); this.remove();">
+          <span class="chip-over">
+            {% if c.rendered %}{{ badge("rendered · v" ~ (c.latest_version or "?"), "ok") }}
+            {% else %}{{ badge("not rendered") }}{% endif %}
+          </span>
+        </a>
+        <div class="clipbody">
+          <div class="cline">
+            <a class="clipid" href="/clips/{{ c.plan.clip_id }}">{{ c.plan.clip_id }}</a>
+            <span class="cline-badges">
+              {% if c.forced %}{{ badge("FORCED", "warn", title=c.force_reason) }}{% endif %}
+              {{ badge(c.status, "state-" ~ c.status) }}
+            </span>
+          </div>
+          <div class="cliptitle">{{ c.plan.title or "(untitled)" }}</div>
+          <div class="clipmeta">
+            <span class="minifield">
+              <span class="klabel">cut</span>
+              <span class="val">
+                {{ c.plan.start | round }}s – {{ c.plan.end | round }}s
+                {% if c.plan.manual_start is not none and c.plan.manual_end is not none %}
+                  <span class="warn">· manual {{ c.plan.manual_start | round }}–{{ c.plan.manual_end | round }}s</span>
+                {% endif %}
+              </span>
+            </span>
+            <span class="minifield">
+              <span class="klabel">effective</span>
+              <span class="val">
+                {% if c.effective_cut %}{{ (c.effective_cut[1] - c.effective_cut[0]) | round }}s
+                {% else %}<span class="err">{{ c.effective_error }}</span>{% endif %}
+              </span>
+            </span>
+            {{ kv("score", c.plan.weighted_score if c.plan.weighted_score is not none else "—") }}
+          </div>
+          <div class="acts">
+            <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
+            <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
+            <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none"
+              title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
+            <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/delete" hx-swap="none"
+              title="delete this clip for good — remove it after you have downloaded/exported it"
+              hx-confirm="Delete clip {{ c.plan.clip_id }} for good?
+This removes the clip AND its files (renders, versions, thumbnail).
+Only do this after you have downloaded/exported what you need.
+Unfinished outbox posts must be cancelled first.">delete</button>
+            <label class="batchsel" title="select for batch-apply below">
+              <input type="checkbox" name="clip_ids" value="{{ c.plan.clip_id }}" class="batch-sel">
+              <span>batch</span>
+            </label>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>

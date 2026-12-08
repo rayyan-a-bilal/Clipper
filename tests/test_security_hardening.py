@@ -102,6 +102,7 @@ def test_gate_rejects_ids_violating_the_charset_contract(tmp_path):
         "/jobs/pct%25encoding": "percent-encoding not in charset",
         "/clips/" + "c" * 49: "oversize clip id",
         "/partials/jobdetail/" + "f" * 49: "oversize jobdetail id",
+        "/partials/jobdetail_clips/" + "f" * 49: "oversize clips-partial id",
         "/candidates/" + "h" * 49: "oversize candidates hash",
     }
     for url, why in bad.items():

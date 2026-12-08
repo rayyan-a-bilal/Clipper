@@ -47,7 +47,13 @@ ID_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$")
 #: Segment-wise on purpose: checking only the first id would wave through
 #: ``/jobs/<good>/force-select/<bad>`` — EVERY segment after the family
 #: word is validated.
-_GATED_PREFIXES = ("/jobs/", "/clips/", "/partials/jobdetail/", "/candidates/")
+_GATED_PREFIXES = (
+    "/jobs/",
+    "/clips/",
+    "/partials/jobdetail/",
+    "/partials/jobdetail_clips/",
+    "/candidates/",
+)
 
 #: H3. See module docstring for the trade-offs.
 CSP = (

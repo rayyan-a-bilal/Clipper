@@ -64,6 +64,27 @@ The dashboard is silent about change:
 - Animated counters, confetti, sounds — decoration, not state.
 - Animating `<details>` close.
 
+## Addendum — clip-grid freshness (found during m14 verification)
+
+The job-detail page polls ONLY its head fragment (`#rundetail`); the clip
+section (`#clips`) renders at page load. A run that selects/renders clips
+while you watch leaves the grid stale — and the head poller DISARMS on the
+final swap (terminal state), so the new clips never arrive without a manual
+reload. Same "updates take a minute" disease as the head, different organ.
+
+Decision: the clip section becomes its OWN signature-gated polled region
+(`partials/jobdetail_clips.html`, route `/partials/jobdetail_clips/<job>`)
+with the SAME in-flight gate as the head (`queued`/`running` only). The
+final poll (state now terminal) renders the final grid and drops its own
+poller — the last swap carries the last clips. Each clip card carries
+`data-k="clip:<clip_id>"` so the m14 change-flash pulses exactly the cards
+that changed (new clip, status flip, version bump).
+
+Mutations inside the grid (approve/reject/rerender/delete/batch checkboxes)
+sit in a region that only swaps while the job is in flight — and mutations
+answer 409 while the worker lock is held, so a swap can never clobber an
+in-progress QC session on an idle job.
+
 ## Contract (pinned by tests/test_ui_state_motion.py)
 
 - joblist fragment: `data-k="job:<id>"` per cell, `data-k="state:<id>"`

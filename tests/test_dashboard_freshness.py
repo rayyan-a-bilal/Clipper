@@ -145,3 +145,81 @@ def test_livepoll_is_served():
     r = client.get("/static/livepoll.js")
     assert r.status_code == 200
     assert "javascript" in r.headers["content-type"]
+
+
+# ---------------------------------------------------------------------------
+# 4. clip grid: its OWN signature-gated region (m14 addendum) — the head
+#    poller disarms on the terminal swap, so without this the final clips
+#    never arrive without a manual reload.
+# ---------------------------------------------------------------------------
+
+def _seed_clip(cfg: Config, job_id: str, clip_id: str) -> None:
+    """Write a minimal clip_plans.json + clips row (the rail's sources)."""
+    from clipper.models import ClipPlan, ClipPlansArtifact, Layout
+
+    job_dir = Path(cfg.paths.data_dir) / "jobs" / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    plan = ClipPlan(
+        clip_id=clip_id, job_id=job_id,
+        start=10.0, end=40.0, layout=Layout.center_crop, crop_path=[],
+        weighted_score=0.8, title="seeded clip", hook_overlay="hook",
+        description="d", hashtags=[], style_id="compact",
+        caption_overrides=None, layout_overrides=None,
+        forced=False, force_reason=None, status="pending_qc",
+    )
+    artifact = ClipPlansArtifact(schema_version=1, plans=[plan])
+    (job_dir / "clip_plans.json").write_text(
+        artifact.model_dump_json(indent=2), encoding="utf-8"
+    )
+    db = Database(cfg)
+    conn = db.get_connection()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO clips (clip_id, job_id, status) VALUES (?, ?, ?)",
+            (clip_id, job_id, "pending_qc"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+CLIP = JOB + "-clip01"
+
+
+@pytest.mark.parametrize("state", ["running", "queued"])
+def test_clip_grid_polls_while_in_flight(state):
+    client = _client_for({JOB: state})
+    html = client.get(f"/jobs/{JOB}").text
+    assert f'hx-get="/partials/jobdetail_clips/{JOB}"' in html, (
+        f"state={state}: clip section does not poll"
+    )
+    assert 'hx-target="#clips"' in html
+    partial = client.get(f"/partials/jobdetail_clips/{JOB}").text
+    assert 'data-sig="' in partial
+    assert POLLER in partial
+
+
+@pytest.mark.parametrize("state", ["done", "failed", "awaiting_qc"])
+def test_clip_grid_is_quiet_when_terminal(state):
+    client = _client_for({JOB: state})
+    html = client.get(f"/jobs/{JOB}").text
+    assert POLLER not in html.split('id="clips"')[1].split("<section")[0], (
+        f"state={state}: clip poller armed while terminal"
+    )
+    # the region still exists (sig-gated swaps still work from other regions)
+    assert 'id="clips"' in html
+
+
+def test_clip_cards_carry_flash_keys(tmp_path):
+    tmp = Path(tempfile.mkdtemp())
+    data = tmp / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    cfg = Config(paths=PathsConfig(data_dir=str(data)), web=WebConfig(auth=False))
+    client = TestClient(create_app(cfg))
+    _mkjob(cfg, JOB, "running")
+    _seed_clip(cfg, JOB, CLIP)
+    html = client.get(f"/jobs/{JOB}").text
+    assert f'data-k="clip:{CLIP}"' in html, "clip card has no change-flash key"
+    partial = client.get(f"/partials/jobdetail_clips/{JOB}").text
+    assert f'data-k="clip:{CLIP}"' in partial
+    assert "seeded clip" in partial
