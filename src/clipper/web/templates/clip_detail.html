@@ -107,7 +107,6 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
           <dd class="tnum">
             {% if effective_cut %}
               {{ effective_cut[0] | round }}s – {{ effective_cut[1] | round }}s ({{ (effective_cut[1] - effective_cut[0]) | round }}s)
-              <span class="hint">(m9-5 rules)</span>
             {% else %}
               <span class="err">{{ effective_error }}</span>
             {% endif %}
@@ -142,7 +141,7 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
       <p class="hint editnote">
         Trim / caption / style / layout edits persist under the worker lock
         (M9d/M9g services; validate-before-write). Regenerate metadata is
-        batch&nbsp;=&nbsp;1 with a deterministic fallback — it never fails the job (m9-6).
+        batch&nbsp;=&nbsp;1 with a deterministic fallback — it never fails the job.
       </p>
       <div id="edit-forms"></div>
     </div>
@@ -150,7 +149,7 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
 </section>
 
 <section id="provenance">
-  {{ sechead("style provenance · m9-9 · winning layer per knob", "Provenance") }}
+  {{ sechead("style provenance · winning layer per knob", "Provenance") }}
   {% if provenance.resolution_error %}
     <p class="empty errempty">
       Resolution unavailable: <b>{{ provenance.resolution_error }}</b>
@@ -218,11 +217,11 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
 </section>
 
 <section id="versions">
-  {{ sechead("render versions · m9-5 · latest version is always final.mp4", "Versions") }}
+  {{ sechead("render versions · the latest version is always final.mp4", "Versions") }}
   {% if history and history.versions %}
   <div class="tablewrap">
   <table class="data">
-    <thead><tr><th>v</th><th>created</th><th>dirty</th><th>render time</th><th>plan snapshot (m9-12)</th><th>final</th></tr></thead>
+    <thead><tr><th>v</th><th>created</th><th>dirty</th><th>render time</th><th>plan snapshot</th><th>final</th></tr></thead>
     <tbody>
     {% for v in history.versions %}
       <tr>
@@ -231,8 +230,8 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
         <td>{% if v.dirty %}{% for d in v.dirty %}{{ badge(d) }} {% endfor %}{% else %}<span class="dim">initial</span>{% endif %}</td>
         <td class="dim tnum">{% if v.render_seconds %}{{ "%.1f"|format(v.render_seconds) }}s{% else %}—{% endif %}</td>
         <td>
-          {% if v.plan_snapshot %}{{ badge("recorded", "ok") }} <span class="hint mono">— {{ v.plan_snapshot.clip_id }}</span>
-          {% else %}<span class="hint">pre-m9-12 (absent)</span>{% endif %}
+          {% if v.plan_snapshot %}<span class="hint mono">snapshot · {{ v.plan_snapshot.clip_id }}</span>
+          {% else %}<span class="hint">not recorded (absent)</span>{% endif %}
         </td>
         <td class="hint mono">{{ relative(v.final_path) }}</td>
       </tr>

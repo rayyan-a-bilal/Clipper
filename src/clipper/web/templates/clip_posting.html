@@ -12,8 +12,8 @@
     {{ badge(platforms | first if platforms else "youtube_shorts") }}
   </div>
   <p class="page-meta">
-    The payload IS the approved plan (m10-1: the M9d export final is the only
-    media source — never re-rendered by the posting lane). Default action is
+    The payload IS the approved plan — the export final is the only
+    media source, never re-rendered by the posting lane. Default action is
     <b class="strongnum">DRY-RUN</b> — validated, ZERO network.
     <span class="hint stack">No credential values appear anywhere on this page;
     error text is redacted ({{ redacted_marker }}).</span>
@@ -50,7 +50,7 @@
       <dt>privacy</dt><dd>
         {{ badge(payload.privacy, "ok" if payload.privacy == "private" else "warn") }}
         <span class="hint subnote">hard default
-        <code>private</code> (m10-10) — a mis-configured invocation can never
+        <code>private</code> — a mis-configured invocation can never
         publish publicly</span>
       </dd>
       <dt>media</dt><dd><code>{{ payload_media_path }}</code>
@@ -61,7 +61,7 @@
 
   <div>
     <section id="eligibility">
-      {{ sechead("m10-1 · the export final is the only trigger", "Eligibility") }}
+      {{ sechead("the export final is the only trigger", "Eligibility") }}
       {% if eligible %}
         <p>
           {{ badge("eligible", "ok") }}
@@ -85,7 +85,7 @@
     <section id="post-action">
       {{ sechead("DRY-RUN is the default · zero network · LIVE needs two steps", "Post") }}
       <p class="hint postintro">
-        <b class="strongnum">DRY-RUN</b> (m10-3): the adapter
+        <b class="strongnum">DRY-RUN</b>: the adapter
         validates, ZERO network — that is the default on the left. <b class="warntext">LIVE</b>
         is the explicit two-step: click <code>Post LIVE</code> AND type the clip id
         <span class="mono">{{ clip_id }}</span> into the confirmation field — anything else stays
@@ -130,7 +130,7 @@
     <p class="hint wide">
       <code>published</code>/<code>dry_run</code>/<code>cancelled</code> slots are
       final for this (clip, platform): re-enqueue of a live state is refused by the
-      worker (never double-posted, m10-5). A <code>cancelled</code> post frees the slot
+      worker (never double-posted). A <code>cancelled</code> post frees the slot
       for a fresh enqueue above.
     </p>
   {% else %}

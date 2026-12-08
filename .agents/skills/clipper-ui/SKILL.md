@@ -150,7 +150,23 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   token colors (AA); `text-wrap: balance/pretty` + `overflow-wrap:anywhere`
   on ids; `tabular-nums` on numeric readouts. Only the two documented
   gradient-fallback blocks keep inline hex stops (artwork, not vocabulary).
-  D2–D5 pending.
+- **D2 DONE 2026-12-08:** filler badges gone (`recorded` ok-badge →
+  plain `snapshot · <clip_id>` hint; metastrip `report: no errors` tile
+  deleted — nothing to report renders no tile); ALL spec/milestone codes
+  stripped from user-facing copy (`m9-*`, `m10-*`, `m5c`, `M5b/M11` — they
+  live in the card/docs, not the UI); `<i>batch</i>` unitalicized; ONE
+  primary per view on the job page (per-clip `approve` + `RE-SELECT & RUN`
+  demoted; `Preview diff` keeps the single primary); headlines now carry
+  real counts (`Jobs — N clips · M awaiting review`, `Pipeline — D/T
+  stages done`, `Outbox — N posts · K pending`, `Candidate registry — N ·
+  M selected`).
+- **Glyph inventory (item 12, codified 2026-12-08)** — the ONLY glyphs the
+  UI may use, each with one meaning: `·` separator (kickers, metastrip, vocab
+  lists) · `→` forward action / navigation (`RUN pipeline →`, `full page →`,
+  `RUN →`) · `✕` destructive (`delete job ✕`, failed stage) · `✓` done stage
+  · `◌` pending stage / in-flight dot · `↗` external link ONLY. No emoji,
+  no new arrows, no `»`/`›`/`•` anywhere.
+- D3–D5 pending.
 - Already COMPLIANT (do not "fix"): mono discipline (ids/paths only), zero
   decorative shadows/gradients (the one shadow = pipe-panel dropdown; the
   gradients are designed fallbacks), dotpulse honors reduced-motion, button

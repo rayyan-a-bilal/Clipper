@@ -79,10 +79,17 @@ Tokens: `--accent #45c0cc`, `--accent-hi #6ad3dd` (hover),
    balance/pretty` + `overflow-wrap: anywhere` on ids; `tabular-nums` on
    `.stat-v/.jobnum/.tnum/.bigval/.strongnum/.num/.trimlen/td .mono`.
    Suite 1247 passed + skipped 1, ruff clean, live probe green.
-3. **D2 — copy & hierarchy**: items 1, 2, 3, 9, 10, 12. CHECK the
-   test-pinned-strings list (clipper-ui skill) before rewording any heading —
-   `No jobs yet`, stage names, `>free<` etc. are pinned; new specific headlines
-   must keep pinned substrings intact.
+3. **D2 — copy & hierarchy**: items 1, 2, 3, 9, 10, 12.
+   **DONE 2026-12-08** (templates only + 1 test updated): filler badges
+   removed (`recorded` → plain `snapshot · <clip_id>` hint; metastrip
+   `no errors` tile deleted — the test pin at `test_m9f_web.py` updated to
+   the new marker); ALL spec/milestone codes stripped from user copy
+   (`m9-*`, `m10-*`, `m5c`, `M5b`, `M11`); `<i>batch</i>` unitalicized;
+   one-primary-per-view on the job page (`approve` per card +
+   `RE-SELECT & RUN` demoted, `Preview diff` keeps the single primary —
+   the pinned `RE-SELECT &amp; RUN` STRING is untouched, only the class);
+   specific headlines with real counts on Jobs / Pipeline / Outbox /
+   Candidate registry; glyph inventory codified in the clipper-ui skill.
 4. **D3 — product-first job page**: items 6, 7, 8 (templates + CSS; thumbnails
    via the existing `/media` route, onerror fallback pattern).
 5. **D4 — states & motion**: items 19, 20.

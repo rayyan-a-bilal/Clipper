@@ -2,20 +2,10 @@
 {% from "partials/_ui.html" import stat %}
 {% block title %}clipper QC — jobs{% endblock %}
 {% block content %}
-<section class="pagehead">
-  <div class="klabel">Pipeline</div>
-  <h1>Jobs</h1>
-  <p class="page-meta">
-    One job = one source video, one pipeline run. Open a job for the pipeline
-    report, the clip rail, and the candidate registry.
-    {% if locks.held %}<span class="warn">Worker lock is held — stages are
-    running and mutations will wait for it.</span>{% endif %}
-  </p>
-</section>
-
 {# Dashboard summary strip — computed from the job rows (no extra query).
    Content first: the numbers lead, the list follows, the create-form is
-   last (secondary action on a populated dashboard). #}
+   last (secondary action on a populated dashboard). 2026-12-08 D2: the
+   counts moved ABOVE the headline so it can state them (item 9). #}
 {% if jobs %}
 {% set s = namespace(total=0, awaiting=0, failed=0, clips=0, rendered=0) %}
 {% for j in jobs %}
@@ -25,6 +15,19 @@
   {% set s.clips = s.clips + (j.clip_count or 0) %}
   {% set s.rendered = s.rendered + ((j.rail | selectattr("rendered") | list | length) if j.rail else 0) %}
 {% endfor %}
+{% endif %}
+<section class="pagehead">
+  <div class="klabel">Pipeline</div>
+  <h1>Jobs{% if jobs %} <span class="dim">— {{ s.clips }} clips · {{ s.awaiting }} awaiting review</span>{% endif %}</h1>
+  <p class="page-meta">
+    One job = one source video, one pipeline run. Open a job for the pipeline
+    report, the clip rail, and the candidate registry.
+    {% if locks.held %}<span class="warn">Worker lock is held — stages are
+    running and mutations will wait for it.</span>{% endif %}
+  </p>
+</section>
+
+{% if jobs %}
 <ul class="stats">
   {{ stat(s.total, "jobs") }}
   {{ stat(s.awaiting, "awaiting qc") }}
@@ -39,7 +42,7 @@
   <section class="card newjob">
     <header class="sechead">
       <div>
-        <div class="klabel">yt-dlp download → ingest → queued &nbsp;·&nbsp; M11</div>
+        <div class="klabel">yt-dlp download → ingest → queued</div>
         <h2>New job from URL</h2>
       </div>
     </header>
@@ -69,7 +72,7 @@
 {% include "partials/joblist.html" %}
 
 <details class="newjob card">
-  <summary>New job from URL <span class="klabel">yt-dlp download → ingest → queued · M11</span></summary>
+  <summary>New job from URL <span class="klabel">yt-dlp download → ingest → queued</span></summary>
   <form hx-post="/jobs/new" hx-target="#flash" hx-swap="innerHTML">
     <label>Video URL
       <input type="text" name="url" placeholder="https://www.youtube.com/watch?v=&hellip;" required>

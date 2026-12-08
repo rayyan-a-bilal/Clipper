@@ -6,10 +6,12 @@
 
 <section class="pagehead">
   <div class="klabel">Audit trail</div>
-  <h1>Candidate registry</h1>
+  {% set reg_n = registry.rows | length %}
+  {% set reg_sel = registry.rows | selectattr("selected") | list | length %}
+  <h1>Candidate registry{% if registry.available and reg_n %} <span class="dim">— {{ reg_n }} candidates · {{ reg_sel }} selected</span>{% endif %}</h1>
   <p class="page-meta">
-    Scores (M5b) + gate decisions (M5c selection) + suppression — the record behind
-    "which window was / wasn't picked" (m9-4). Forced selections land on the
+    Scores + gate decisions + suppression — the record behind
+    "which window was / wasn't picked". Forced selections land on the
     <a href="/jobs/{{ job.job_id }}#clips">clip rail</a> of the job page.
   </p>
 </section>

@@ -17,9 +17,11 @@
        ("source", job.source_path or "no source", "mono"),
        ("niche / client", (job.niche or "general") ~ " / " ~ (job.client or "no client"), ""),
        ("created", job.created_at, "mono")
-     ] + ([("report", "no errors", "ok")] if report and not report.error else
-          ([("report", report.error, "err")] if report and report.error else
+     ] + ([("report", report.error, "err")] if report and report.error else
+          ([] if report else
            [("report", "pending — pipeline still running", "dim")])) ) }}
+  {# 2026-12-08 D2: the "no errors" ok-tile was filler — it duplicated the
+     errlist rendered directly below (nothing to report = no tile). #}
 
   {# Stage errors — actionable list, never a stack trace #}
   {% if report %}
@@ -84,7 +86,9 @@ Completed stages are kept — RE-RUN resumes where it stops.">
 
 <section id="stages">
   {% from "partials/_ui.html" import sechead %}
-  {{ sechead("coarse (m9-2) + fine grain (m9-3) · left → right = run order", "Pipeline") }}
+  {# 2026-12-08 D2 item 9: the headline now carries the run's actual state. #}
+  {% set stages_done = stages | selectattr("done") | list | length %}
+  {{ sechead(stages_done ~ "/" ~ (stages | length) ~ " stages done · coarse pass, then fine grain · left → right = run order", "Pipeline") }}
   <div class="stepper">
     {# 2026-12-08 FIX (user: "falsely reported that a stage was running when
        nothing was actually running"): every non-done stage used to render as

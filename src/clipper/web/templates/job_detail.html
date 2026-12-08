@@ -57,7 +57,7 @@
             {{ kv("score", c.plan.weighted_score if c.plan.weighted_score is not none else "—") }}
           </div>
           <div class="acts">
-            <button type="button" class="primary compact" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
+            <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
             <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
             <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none"
               title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
@@ -81,11 +81,11 @@ Unfinished outbox posts must be cancelled first.">delete</button>
 
 <section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}'>
   {% set batch_title %}Batch-apply <span class="dim">— style + knobs → selected clips</span>{% endset %}
-  {{ sechead("m9-g · phase 1 preview → phase 2 confirm · one-step undo", batch_title) }}
+  {{ sechead("phase 1 preview → phase 2 confirm · one-step undo", batch_title) }}
   <p class="hint batch-intro">
     Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change, no
     snapshot). The explicit confirm (phase&nbsp;2) applies it and keeps ONE undo step
-    (m9-13). Select clips with the <i>batch</i> checkboxes above.
+    undo step. Select clips with the batch checkboxes above.
   </p>
   <form id="batch-form"
         {% if clips %}hx-post="/jobs/{{ job.job_id }}/batch-apply" hx-target="#batch-diff" hx-swap="innerHTML" hx-include=".batch-sel"{% endif %}>
@@ -109,12 +109,12 @@ Unfinished outbox posts must be cancelled first.">delete</button>
 {% endif %}
 {% endset %}
 <section id="gate">
-  {{ sechead("m5c · adjustable per job (2026-12-07) · defaults: cfg.clips.gate", "Quality-gate thresholds", gate_aside) }}
+  {{ sechead("adjustable per job · defaults come from the global config", "Quality-gate thresholds", gate_aside) }}
   {% set gate_hint %}<span class="hint">SAVE writes this job's <code>gate_override.json</code> (never the global config).</span>{% endset %}
   {% set gate_after %}
   <form class="ovr-rerun" hx-post="/jobs/{{ job.job_id }}/reselect" hx-include=".gate-fields"
         hx-target="#flash" hx-swap="innerHTML">
-    <button type="submit" class="primary">RE-SELECT &amp; RUN (with these values)</button>
+    <button type="submit">RE-SELECT &amp; RUN (with these values)</button>
     <span class="hint">Saves the values above, then re-runs selection + clip_plans in the pipeline.</span>
   </form>
   {% endset %}
@@ -152,7 +152,7 @@ Unfinished outbox posts must be cancelled first.">delete</button>
 
 <section id="candidates">
   {% set cand_aside %}<a href="/candidates/{{ job.job_id }}">full page →</a>{% endset %}
-  {{ sechead("audit trail · m9-4 · why each window was / wasn't picked", "Candidate registry", cand_aside) }}
+  {{ sechead("audit trail · why each window was / wasn't picked", "Candidate registry", cand_aside) }}
   {% if not registry.available %}
     <p class="empty">{{ registry.note }}</p>
   {% else %}

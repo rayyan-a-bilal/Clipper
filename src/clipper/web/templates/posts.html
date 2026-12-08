@@ -6,9 +6,10 @@
 
 <section class="pagehead">
   <div class="klabel">Publishing</div>
-  <h1>Outbox</h1>
+  {% set pending = records | selectattr("state", "in", ["pending", "scheduled", "posting"]) | list | length %}
+  <h1>Outbox{% if records %} <span class="dim">— {{ records | length }} posts · {{ pending }} pending</span>{% endif %}</h1>
   <p class="page-meta">
-    The <span class="mono">posts</span> table is the posting authority (m10-10) —
+    The <span class="mono">posts</span> table is the posting authority —
     <span class="mono">ClipPlan.status</span> is never extended by publishing.
     Default action is <b class="strongnum">DRY-RUN</b>
     (validated locally, ZERO network); LIVE requires a second typed confirmation.
@@ -26,7 +27,7 @@
   {{ posttable(records, ids=true) }}
   <p class="hint wide">
     state vocabulary: {% for s in states %}<span class="mono">{{ s }}</span>{% if not loop.last %}&nbsp;·&nbsp;{% endif %}{% endfor %}
-    (m10-10 + m10-11). Errors are redacted ({{ redacted_marker }}). Retry and cancel
+. Errors are redacted ({{ redacted_marker }}). Retry and cancel
     delegate to the M10c posting worker under the separate <span class="mono">post.lock</span>
     lane — contention answers 409 with the holder, never a hang.
   </p>

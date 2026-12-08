@@ -521,7 +521,8 @@ def test_clip_detail_provenance_winners(client):
     # M9e version history incl. m9-12 plan snapshot marker
     assert "v2" in html and "v1" in html
     assert "caption" in html   # dirty tag on v2
-    assert "recorded" in html  # plan_snapshot recorded
+    assert "snapshot ·" in html  # plan_snapshot marker (D2 2026-12-08: the
+    # "recorded" ok-badge was filler; the plain hint carries the same fact)
     # layout artifact summary
     assert "yunet-cpu" in html
     assert "1 face track(s)" in html
