@@ -663,12 +663,21 @@ def web(
         typer.echo(f"CUDA libs for this process: {applied.describe()}")
         app = create_app(config)
         typer.echo(f"Serving the QC dashboard on http://{host}:{port}")
-        typer.echo(
-            "No auth (v1) — tunnel: ssh -L 8000:127.0.0.1:8000 rbilal@rai-server. "
-            "Quit: the UI's exit link, or `clipper web --stop --port "
-            + str(port)
-            + "`."
-        )
+        if config.web.auth:
+            typer.echo(
+                "Auth ON (M13) — accounts: `clipper user add|list|remove`; "
+                "audit log: <data_dir>/run/audit.log. "
+                "Quit: the UI's exit link, or `clipper web --stop --port "
+                + str(port)
+                + "`."
+            )
+        else:
+            typer.echo(
+                "No auth — tunnel: ssh -L 8000:127.0.0.1:8000 rbilal@rai-server. "
+                "Quit: the UI's exit link, or `clipper web --stop --port "
+                + str(port)
+                + "`."
+            )
         uvicorn.run(app, host=host, port=port, log_level="warning")
     except typer.Exit:
         raise

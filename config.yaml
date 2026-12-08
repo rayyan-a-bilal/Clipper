@@ -149,7 +149,9 @@ posting:
 # accounts with `clipper user add <name>`, and front the app with the
 # Caddyfile in deploy/ (TLS + security headers).
 web:
-  auth: false
+  # 2026-12-08: ON — hosted via Tailscale (https://rai-server.tailf641b5.ts.net).
+  # Accounts: `clipper user add <name>`; revoke: `clipper user remove <name>`.
+  auth: true
   session_ttl_days: 14
   # Hosts allowed to Origin-check pass (empty = same-origin Host header).
   # Add the public domain here once known, e.g. ["clips.example.com"].
