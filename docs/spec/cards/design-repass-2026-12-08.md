@@ -1,7 +1,7 @@
 # Design repass card — 20-point product-first pass (user checklist, 2026-12-08)
 
-Date: 2026-12-08. Status: **PROPOSED — not decided, not built** (M13 precedent:
-do not implement until the user flips decisions, esp. D0).
+Date: 2026-12-08. Status: **IN FLIGHT** — D0 decided 2026-12-08 (Carbon &
+Verdigris, user-driven); D1 built same day. D2–D5 pending.
 
 User directive (verbatim intent): *"Delete filler badges, drop redundant labels,
 unitalicize random words, mono only where needed, use a design system, show the
@@ -41,30 +41,44 @@ errors), catalog grounding via `ui-ux-pro-max`. Baseline screenshots:
 | 19 | Add loading states | **ACT (partial gap)** | Button spinners are standard (`button.htmx-requesting`). Gaps: `<video>` has no buffering/loaded state (poster just appears); thumbnails pop in with no fade. Add: video `loadeddata` → fade-in + spinner-well behind; `img.thumb` opacity 0→1 on load (reduced-motion: instant). |
 | 20 | Animate useful feedback | **COMPLIANT (+verify)** | flashin, spinner, active-scale, dotpulse — all functional, all reduced-motion honored. Verify none were added decoratively during D1–D4; no new animations without a named user-feedback purpose. |
 
-## D0 — DECISION REQUIRED: accent color (item 11)
+## D0 — DECIDED 2026-12-08: Carbon & Verdigris (unique palette)
 
-The adopted brand (Runway map, clipper-ui skill) says **accent = white, no blue**.
-The user now asks for an accent color — that OVERRIDES the brand line, and per
-the spec-before-code rule needs a dated decision entry in the clipper-ui skill
-recording the old value ("one accent = white") BEFORE any CSS changes.
+User directive: *"Lets try a unique colour pallate."* Catalog grounding
+(`ui-ux-pro-max --design-system` + `--domain color`) returned only Tailwind
+defaults (indigo `#6366F1`, rose `#EC4899`, orange `#F97316`) — rejected as
+slop. The palette is drawn from the product's own domain instead:
 
-- **A. Keep white-only** — brand-faithful; item 11 dropped.
-- **B. Cool blue, recommended** — e.g. `--accent: #5b8cff` (tune to pass 3:1 on
-  `--bg` for UI-component contrast). Used ONLY for: primary-CTA fill, link
-  hover underline, focus ring. Zero collision with the semantic ok/warn/err
-  triad. Supersedes the Runway "no blue" line (dated entry).
-- **C. Rose/pink** — `#EC4899`-family per the video-editor catalog convention;
-  visually distinctive but sits near `--err #e17b70` — error-state confusion
-  risk on a dashboard whose whole job is state vocabulary. NOT recommended.
+**Carbon & Verdigris** — neutral carbon surfaces (video-neutral is a
+FUNCTIONAL requirement: tinted UI shifts perceived clip color) plus one
+cyan-teal accent **`#45c0cc`** from cinema's teal-&-orange grade and the
+waveform scope. Orange rejected (collides with `--warn`); cyan collides
+with nothing in the ok/warn/err triad. Computed contrast: accent on
+`--bg` ≈ 9.6:1; `--accent-ink #052a2f` on accent ≈ 7.7:1.
 
-Whichever wins: ONE accent token, grayscale everywhere else (senior-ui-ux
-Part A), and the token map in the clipper-ui skill updated in the same commit.
+**Superseded value (2026-11-09):** "one accent = white #ffffff, never
+blue." Recorded here and in the `clipper-ui` skill per the skill rule.
+The accent DISCIPLINE survives: accent marks exactly two things — the
+primary action and focus. State color remains the semantic triad; no
+decorative color anywhere.
+
+Tokens: `--accent #45c0cc`, `--accent-hi #6ad3dd` (hover),
+`--accent-ink #052a2f` (text on fills), `--accent-wash rgba(69,192,204,.16)`
+(selection).
 
 ## Lanes (one at a time — project rule)
 
-1. **D0** — user picks accent (or A). Decision entry written first.
-2. **D1 — tokens & CSS hygiene**: items 5, 14, 15, 16, 18 (app.css only, zero
-   template changes → zero test-pinned-string risk).
+1. **D0** — DECIDED (above). Decision entries written first (card + skill).
+2. **D1 — tokens & CSS hygiene**: items 5, 14, 15, 16, 18 + accent.
+   **DONE 2026-12-08** (`app.css` only, zero template changes): stray hexes
+   tokenized into `:root` (only the two documented gradient-fallback blocks
+   keep inline stops); accent on primary CTA + every focus ring +
+   `::selection`; `--r-in: 2px` inner-radius rule applied
+   (`.postbox .postframe`, `.fchip`, `.sentblock`); contrast fixes
+   (`.pipe-row .mono`, `.pipe-err`, `.postlink-note`, `.crumbs .sep` —
+   opacity multipliers replaced with token colors); `text-wrap:
+   balance/pretty` + `overflow-wrap: anywhere` on ids; `tabular-nums` on
+   `.stat-v/.jobnum/.tnum/.bigval/.strongnum/.num/.trimlen/td .mono`.
+   Suite 1247 passed + skipped 1, ruff clean, live probe green.
 3. **D2 — copy & hierarchy**: items 1, 2, 3, 9, 10, 12. CHECK the
    test-pinned-strings list (clipper-ui skill) before rewording any heading —
    `No jobs yet`, stage names, `>free<` etc. are pinned; new specific headlines

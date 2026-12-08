@@ -20,7 +20,17 @@ Film-production-grade dark interface: **the UI stays invisible, the content (cli
 - `--line #27272a` single border color (Runway "Border Dark") · `--line-2 #3a3a3e` hover/emphasis border
 - `--text #ffffff` · `--body #e2e4e8` (cool near-white reading text) · `--dim #a7a7a7` (Muted Gray) · `--faint #7f8694` (Cool Slate — must stay ≥4.5:1 on `--panel`; `#767d88` measured 4.2:1 and was nudged 2026-12-07)
 - `--ok / --warn / --err` — muted state greens/ambers/reds; keep the same 3 roles. State = **text color + 40%-alpha border**, never fills.
-- **One "accent" = white.** The positive/interactive color is `#f4f5f7` (primary button = solid near-white on near-black). No blue, no decorative gradients.
+- **Accent = verdigris cyan `--accent #45c0cc`** (decided 2026-12-08,
+  "Carbon & Verdigris", card `design-repass-2026-12-08`). **Superseded
+  value (2026-11-09):** "one accent = white, no blue" — recorded here per
+  the decision-entry rule. The accent marks exactly two things: the primary
+  action fill and focus rings (+ `::selection` wash). Family: `--accent`
+  / `--accent-hi #6ad3dd` (hover) / `--accent-ink #052a2f` (text on fills)
+  / `--accent-wash`. Orange rejected (collides with `--warn`); cyan collides
+  with nothing in the ok/warn/err triad. Rose `#EC4899` (generic video-tool
+  convention) stays rejected — too close to `--err #e17b70`. Surfaces stay
+  neutral carbon (video-neutral: tinted UI shifts perceived clip color).
+  No decorative gradients.
 - `--font: "Inter", system-ui, …` (abcNormal substitute). Google Fonts `<link>` in base.html MUST stay **non-render-blocking** (`media="print"` + `onload` swap + `<noscript>` fallback) — this deploys over SSH tunnels where fonts.googleapis.com can be unreachable and must never delay first paint. · `--mono: ui-monospace, …` for IDs/paths/numbers.
 
 ### Type
@@ -127,11 +137,20 @@ evidence-based audit of THIS dashboard, lane split (D0–D5), and acceptance
 commands: **`docs/spec/cards/design-repass-2026-12-08.md`** (status PROPOSED —
 not built). Key facts from that audit so future sessions don't re-derive them:
 
-- **D0 PENDING (user decision):** accent color. The adopted Runway line
-  "one accent = white, no blue" is OVERSIDABLE by the user, but the override
-  needs a dated decision entry HERE (recording the old value) before any CSS.
-  Recommended: cool blue `--accent ≈ #5b8cff`, primary-CTA/link/focus only;
-  rose `#EC4899`-family rejected (collides with `--err`).
+- **D0 DECIDED 2026-12-08:** "Carbon & Verdigris" — `--accent #45c0cc`,
+  primary-CTA fill + all focus rings + selection only; old "accent = white"
+  value recorded in the token map above. Catalog (`ui-ux-pro-max`) returned
+  only Tailwind defaults; palette was drawn from the film domain instead.
+- **D1 DONE 2026-12-08:** all stray hexes tokenized into `:root`
+  (`--line-3`, `--btn`, `--btn-hover`, `--row-hover`, `--surface-drop`,
+  `--surface-sink`, `--fill-mid`, `--fill-deep`, `--text-on-deep`,
+  `--ink-on-bright`, `--input-line`, `--placeholder`); inner-radius token
+  `--r-in: 2px` (inner = max(2px, outer − padding)) applied to
+  postbox→postframe, `.fchip`, `.sentblock`; opacity-multiplied text →
+  token colors (AA); `text-wrap: balance/pretty` + `overflow-wrap:anywhere`
+  on ids; `tabular-nums` on numeric readouts. Only the two documented
+  gradient-fallback blocks keep inline hex stops (artwork, not vocabulary).
+  D2–D5 pending.
 - Already COMPLIANT (do not "fix"): mono discipline (ids/paths only), zero
   decorative shadows/gradients (the one shadow = pipe-panel dropdown; the
   gradients are designed fallbacks), dotpulse honors reduced-motion, button

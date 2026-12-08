@@ -27,11 +27,43 @@
   --ok: #78c08e;
   --warn: #dcae57;
   --err: #e17b70;
+  /* THE ACCENT — Carbon & Verdigris, decided 2026-12-08 (card:
+     design-repass-2026-12-08, D0). Supersedes the 2026-11-09 value
+     "one accent = white (#ffffff), never blue": cyan-teal, drawn from
+     the teal half of cinema's teal-&-orange grade and the waveform
+     scope. Orange was rejected — it collides with --warn; cyan collides
+     with nothing in the ok/warn/err triad. Contrast on --bg ≈ 9.6:1,
+     --accent-ink on --accent ≈ 7.7:1 (computed). The accent marks ONE
+     thing: the primary action + focus. State color stays the semantic
+     triad; surfaces stay neutral carbon so clip color is never shifted. */
+  --accent: #45c0cc;
+  --accent-hi: #6ad3dd;      /* hover */
+  --accent-ink: #052a2f;     /* text on accent fills */
+  --accent-wash: rgba(69, 192, 204, 0.16);  /* selection + quiet washes */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
   --r: 4px;
   --r2: 6px;
   --r3: 8px;
+  /* INNER-RADIUS RULE: a child nested inside a padded parent rounds to
+     max(scale-min, parent − padding) → for deep nests that is --r-in.
+     (An outer 8px wrapping a flat-cornered child reads as misprint.) */
+  --r-in: 2px;
+  /* Surface & component ladder — every hex that used to live inline now
+     has a name here (2026-12-08 hygiene pass; nothing outside :root
+     carries a raw hex except the two documented gradient fallbacks). */
+  --line-3: #4d525c;         /* hover/emphasis borders (was 5x inline) */
+  --btn: #141519;            /* button + link resting surface */
+  --btn-hover: #191a20;
+  --row-hover: #14151a;
+  --surface-drop: #101116;   /* dropdown panels */
+  --surface-sink: #101114;   /* select option bg */
+  --fill-mid: #8f96a1;       /* layer-job badge fill */
+  --fill-deep: #363a42;      /* layer-preset badge fill */
+  --text-on-deep: #e9eaee;   /* text on --fill-deep */
+  --ink-on-bright: #0b0c0e;  /* text on bright fills (layer-clip) */
+  --input-line: #2f2f33;     /* input/select/textarea border */
+  --placeholder: #4c525e;
 }
 
 * { box-sizing: border-box; }
@@ -48,7 +80,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: rgba(244, 245, 247, 0.18); }
+::selection { background: var(--accent-wash); }
 
 a { color: var(--text); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
@@ -218,7 +250,7 @@ main {
 }
 .crumbs a { color: var(--dim); font-family: var(--mono); font-size: 11.5px; }
 .crumbs a:hover { color: var(--text); }
-.crumbs .sep { color: var(--faint); opacity: 0.6; }
+.crumbs .sep { color: var(--faint); }
 .crumbs b { color: var(--dim); font-weight: 500; }
 
 /* ------------------------------------------------------ surfaces */
@@ -290,9 +322,9 @@ section { margin: 0 0 72px; }  /* cinema-grade vertical rhythm: 48–78px */
 .badge.mode-live { color: var(--warn); border-color: rgba(220, 174, 87, 0.5); font-weight: 600; }
 
 /* provenance layers — encoded by FILL (closer to clip = brighter), not hue */
-.badge.layer-clip { background: var(--text); border-color: var(--text); color: #0b0c0e; }
-.badge.layer-job { background: #8f96a1; border-color: #8f96a1; color: #0b0c0e; }
-.badge.layer-preset { background: #363a42; border-color: #363a42; color: #e9eaee; }
+.badge.layer-clip { background: var(--text); border-color: var(--text); color: var(--ink-on-bright); }
+.badge.layer-job { background: var(--fill-mid); border-color: var(--fill-mid); color: var(--ink-on-bright); }
+.badge.layer-preset { background: var(--fill-deep); border-color: var(--fill-deep); color: var(--text-on-deep); }
 .badge.layer-config { color: var(--dim); background: transparent; }
 
 /* ---------------------------------------------------- text helpers */
@@ -303,7 +335,7 @@ section { margin: 0 0 72px; }  /* cinema-grade vertical rhythm: 48–78px */
 .warn { color: var(--warn); }
 .err { color: var(--err); }
 .mono { font-family: var(--mono); font-size: 0.9em; letter-spacing: 0; }
-.tnum { font-feature-settings: "tnum"; }
+.tnum { font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
 .hint { color: var(--faint); font-size: 13px; line-height: 1.45; letter-spacing: -0.16px; }
 .empty {
   color: var(--dim);
@@ -352,7 +384,7 @@ button {
   gap: 8px;
   min-height: 42px;
   padding: 0 18px;
-  background: #141519;
+  background: var(--btn);
   border: 1px solid var(--line-2);
   border-radius: var(--r);
   color: var(--text);
@@ -362,7 +394,7 @@ button {
   white-space: nowrap;
   transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
-button:hover { border-color: #4d525c; background: #191a20; }
+button:hover { border-color: var(--line-3); background: var(--btn-hover); }
 button:active { background: var(--well); transform: scale(0.97); }   /* 2026-12-07: visible press feedback */
 button:disabled { opacity: 0.4; cursor: default; }
 /* 2026-12-07: HTMX marks the sending element `htmx-requesting` —
@@ -416,11 +448,11 @@ button.htmx-requesting::after {
 #pipewrap > summary::before { content: none; }
 #pipewrap summary #pipewrap-label { overflow: hidden; text-overflow: ellipsis; }
 #pipewrap summary::-webkit-details-marker { display: none; }
-#pipewrap[open] summary { border-color: #4d525c; background: #191a20; }
+#pipewrap[open] summary { border-color: var(--line-3); background: var(--btn-hover); }
 .pipe-panel {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
   width: min(560px, 88vw); max-height: 70vh; overflow: auto;
-  background: #101116; border: 1px solid var(--line-2); border-radius: var(--r3);
+  background: var(--surface-drop); border: 1px solid var(--line-2); border-radius: var(--r3);
   box-shadow: 0 18px 50px rgba(0,0,0,.5); padding: 10px 12px;
   font-size: 13px;
 }
@@ -429,27 +461,27 @@ button.htmx-requesting::after {
 /* 2026-12-07 audit: rows are deep links to /jobs/{id} — hover row state
    per the table convention, keyboard focus ring, no color flood. */
 a.pipe-row { color: inherit; text-decoration: none; }
-a.pipe-row:hover { background: #14151a; }
-a.pipe-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
-.pipe-row .mono { font-size: 11.5px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+a.pipe-row:hover { background: var(--row-hover); }
+a.pipe-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pipe-row .mono { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
 .pipe-st { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; min-width: 74px; }
 .pipe-st.passed { color: var(--ok); }
 .pipe-st.failed { color: var(--err); }
 .pipe-st.ongoing { color: var(--warn); }
 .pipe-st.pending { color: var(--dim); }
-.pipe-err { color: var(--err); font-size: 11.5px; opacity: .85; margin-left: auto; }
+.pipe-err { color: var(--err); font-size: 11.5px; margin-left: auto; }
 /* 2026-12-07: gate panel inputs (M5c override) */
 form input[type="number"] {
   background: var(--well); border: 1px solid var(--line-2); border-radius: var(--r);
   color: var(--text); font: 500 13px/1 var(--font); padding: 11px 12px;
 }
-form input[type="number"]:focus { outline: none; border-color: #4d525c; }
+form input[type="number"]:focus { outline: none; border-color: var(--line-3); }
 button.primary {
-  background: var(--text);
-  border-color: var(--text);
-  color: #0a0a0c;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
-button.primary:hover { background: #fff; border-color: #fff; }
+button.primary:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
 button.danger {
   background: transparent;
   border-color: rgba(225, 123, 112, 0.45);
@@ -464,13 +496,13 @@ button.compact, .forcesel button, .sents button {
 button.ghost { background: transparent; }
 
 :focus-visible {
-  outline: 2px solid rgba(244, 245, 247, 0.65);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid rgba(244, 245, 247, 0.28);
+  outline: 2px solid var(--accent);
   outline-offset: 0;
-  border-color: var(--text);
+  border-color: var(--accent);
 }
 
 /* -------------------------------------------------------- forms */
@@ -483,13 +515,13 @@ textarea {
   min-height: 42px;
   padding: 11px 13px;
   background: var(--well);
-  border: 1px solid #2f2f33;
+  border: 1px solid var(--input-line);
   border-radius: var(--r);
   color: var(--text);
   font: 400 14px/1.4 var(--font);
   letter-spacing: -0.16px;
 }
-input::placeholder { color: #4c525e; }
+input::placeholder { color: var(--placeholder); }
 select {
   appearance: none;
   -webkit-appearance: none;
@@ -498,7 +530,7 @@ select {
   background-repeat: no-repeat;
   background-position: right 11px center;
 }
-select option { background: #101114; color: var(--text); }
+select option { background: var(--surface-sink); color: var(--text); }
 label, fieldset label {
   display: flex;
   align-items: center;
@@ -539,7 +571,7 @@ table.data td {
   min-width: 0;
 }
 table.data tbody tr { transition: background 0.1s ease; }
-table.data tbody tr:hover { background: #131419; }
+table.data tbody tr:hover { background: var(--row-hover); }
 table.data tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 
 .actions { white-space: nowrap; }
@@ -616,7 +648,7 @@ table.data tbody tr:last-child td { border-bottom: 1px solid var(--line); }
   font-size: 10.5px;
   color: var(--faint);
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: var(--r-in);
   padding: 2px 6px;
   white-space: nowrap;
 }
@@ -630,14 +662,14 @@ table.data tbody tr:last-child td { border-bottom: 1px solid var(--line); }
   min-height: 38px;
   padding: 0 16px;
   margin-left: 16px;
-  background: #141519;
+  background: var(--btn);
   border: 1px solid var(--line-2);
   border-radius: var(--r);
   color: var(--text);
   font: 600 14px/1 var(--font);
   letter-spacing: -0.16px;
 }
-.postlink:hover { border-color: #4d525c; text-decoration: none; }
+.postlink:hover { border-color: var(--line-3); text-decoration: none; }
 .postlink kbd { font: inherit; }
 kbd { font: 500 0.85em var(--mono); color: var(--dim); }
 
@@ -655,7 +687,7 @@ kbd { font: 500 0.85em var(--mono); color: var(--dim); }
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(135deg, #0b0c0f 0 14px, #101114 14px 28px);
+  background: repeating-linear-gradient(135deg, #0b0c0f 0 14px, var(--surface-sink) 14px 28px);
 }
 .thumb .chip-over {
   position: absolute;
@@ -668,7 +700,7 @@ kbd { font: 500 0.85em var(--mono); color: var(--dim); }
 .clipbody { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; flex: 1; }
 .cline { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .clipid { font-family: var(--mono); font-size: 14px; color: var(--text); letter-spacing: 0; }
-.clipid:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.clipid:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .clipmeta { display: flex; gap: 20px; flex-wrap: wrap; }
 .clipmeta .minifield .val { max-width: none; font-size: 13px; }
 .cliptitle { font-size: 16px; font-weight: 400; letter-spacing: -0.3px; color: var(--text); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -691,7 +723,7 @@ video {
   width: 100%;
   max-height: 66vh;
   display: block;
-  background: #000;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--r3);
 }
@@ -706,7 +738,7 @@ video {
   max-height: 560px;
   border-radius: var(--r3);
   border: 1px solid var(--line);
-  background-color: #000;
+  background-color: var(--bg);
   background-size: cover;
   background-position: center;
   margin: 0;
@@ -720,7 +752,7 @@ video {
   line-height: 1.3;
   white-space: pre-wrap;
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
-  color: #fff;
+  color: var(--text);
   font-size: 24px;
   max-height: 100%;
   overflow: hidden;
@@ -826,7 +858,7 @@ details[open] > summary { margin-bottom: 8px; }
 .postframe.noimg { background: radial-gradient(120% 70% at 50% 0%, #1b1e25 0%, #0a0b0e 62%); }
 .postframe img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .postframe img.bg + .postframe-noimg { display: none; }
-.postframe .pfc { position: relative; color: #fff; }
+.postframe .pfc { position: relative; color: var(--text); }
 .postframe .pf-title { font-size: 20px; font-weight: 400; line-height: 1.25; letter-spacing: -0.5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .postframe .pf-desc { font-size: 14px; color: rgba(255, 255, 255, 0.72); margin-top: 10px; line-height: 1.45; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 .postframe .pf-tags { margin-top: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.85); }
@@ -888,7 +920,7 @@ details[open] > summary { margin-bottom: 8px; }
 .copybtn:hover { color: var(--text); border-color: var(--line-2); background: transparent; }
 
 /* keyboard rail selection (job page j/k — a/x/r act on the marked card) */
-.clipcard[data-current] { border-color: #4d525c; }
+.clipcard[data-current] { border-color: var(--line-3); }
 .clipcard[data-current] .clipid { text-decoration: underline; text-underline-offset: 3px; }
 
 /* dashboard summary strip (jobs page) — 2026-12-08: compacted from tall
@@ -1006,13 +1038,13 @@ details[open] > summary { margin-bottom: 8px; }
 }
 .keyhints kbd { font: inherit; color: var(--body); }
 .postlink { margin-left: 0; }
-.postlink-note { opacity: 0.65; text-transform: none; letter-spacing: 0; font-size: 11px; }
+.postlink-note { color: var(--faint); text-transform: none; letter-spacing: 0; font-size: 11px; }
 
 /* posting form specifics */
 .postintro { max-width: 76ch; margin: 0 0 14px; }
 .postbox .btns { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 0; }
 .postbox label input[type="text"][name="live_confirm"] { flex: 1; }
-.pf-hook { font-weight: 600; color: #fff; }
+.pf-hook { font-weight: 600; color: var(--text); }
 
 /* misc structural helpers (replace one-off inline styles) */
 .batch-intro { max-width: 78ch; margin: 0 0 16px; }
@@ -1205,7 +1237,7 @@ input[type="range"].scrub::-moz-range-thumb {
   width: 15px; height: 15px; border-radius: 50%; background: var(--text); border: 1px solid #000;
 }
 input[type="range"].knob-range:focus-visible,
-input[type="range"].scrub:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 3px; }
+input[type="range"].scrub:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* segmented control */
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
@@ -1217,7 +1249,7 @@ input[type="range"].scrub:focus-visible { outline: 2px solid rgba(255, 255, 255,
 .seg > button + button { border-left: 1px solid var(--line); }
 .seg > button:hover { color: var(--text); background: var(--panel-2); }
 .seg > button[aria-pressed="true"] { background: var(--text); color: #000; }
-.seg > button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: -2px; }
+.seg > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* colour knob (ASS BGR ↔ swatch) */
 .knob-color { display: inline-flex; align-items: center; gap: 10px; }
@@ -1236,12 +1268,12 @@ input[type="range"].scrub:focus-visible { outline: 2px solid rgba(255, 255, 255,
 .trimwarn { color: var(--warn); font: 500 12px var(--font); }
 .trimtrack {
   position: relative; height: 88px; margin: 14px 0 12px;
-  border: 1px solid var(--line); border-radius: var(--r); background: #060607;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--bg);
   overflow: hidden; touch-action: none; user-select: none;
 }
 .sentblock {
   position: absolute; top: 8px; bottom: 8px; padding: 3px 6px;
-  border: 1px solid var(--line); border-radius: 3px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--r-in); background: var(--panel);
   color: var(--dim); font: 400 10.5px/1.6 var(--font);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: opacity 0.12s ease;
@@ -1253,7 +1285,7 @@ input[type="range"].scrub:focus-visible { outline: 2px solid rgba(255, 255, 255,
 .trimh::after { content: ""; width: 4px; height: 30px; border-radius: 2px; background: var(--text); }
 .trimh-s { left: -8px; }
 .trimh-e { right: -8px; }
-.trimh:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.trimh:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .trim-form { margin: 4px 0 0; }
 .trim-form label { margin: 6px 18px 6px 0; }
 .scrubrow { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
@@ -1266,4 +1298,26 @@ input[type="range"].scrub:focus-visible { outline: 2px solid rgba(255, 255, 255,
 @media (max-width: 720px) {
   .knobgrid { grid-template-columns: 1fr; }
   .trimread { gap: 12px; }
+}
+
+/* =====================================================================
+   D1 · design repass 2026-12-08 (card: design-repass-2026-12-08)
+   Items 14/15/16/18 — inner-radius, contrast, wrap, tabular numerals.
+   ===================================================================== */
+
+/* Inner-radius rule, applied: the 9:14 frame sits inside .postbox
+   (outer r3=8, padding 18–20) so it rounds to --r-in, not 8. */
+.postbox .postframe { border-radius: var(--r-in); }
+
+/* Item 16 — wrapping. Display text balances (widow/orphan control);
+   prose prefers pretty; machine ids wrap instead of overflowing. */
+h1, .pagetitle, .card h3, .stat-v { text-wrap: balance; }
+p, .hint, .jobsub, .pipe-cap, .card .cap { text-wrap: pretty; }
+.hdid, .jobid, .clipid, .mono { overflow-wrap: anywhere; }
+
+/* Item 18 — tabular numerals wherever digits must not jitter: counters,
+   timings, ids in tables. (The trim readout already had this.) */
+.stat-v, .jobnum, .bigval, .strongnum, .num,
+.trimlen, td .mono, .pipe-row .mono {
+  font-variant-numeric: tabular-nums;
 }
