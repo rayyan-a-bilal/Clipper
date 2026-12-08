@@ -97,6 +97,9 @@ select = [
 "scripts/*.py" = ["T201"]
 # prompts.py holds verbatim LLM prompt text (mirrored in docs/spec/scoring_prompt.md)
 "src/clipper/prompts.py" = ["E501"]
+# deploy/ holds standalone ops scripts (run by cron/humans, not imported):
+# console print is the point, and they target plain stdlib idioms.
+"deploy/*.py" = ["T201", "UP041", "E501"]
 
 [tool.pytest.ini_options]
 markers = [

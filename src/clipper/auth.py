@@ -21,9 +21,23 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timedelta
+
+# H5 (2026-12-09 hardening): the username contract. Lowercase alphanumerics
+# plus . _ - only, 1–32 chars, must start alnum. Enforced in the CORE (not
+# just the CLI) so no code path can put control characters, path-ish names
+# or unicode lookalikes into the users table / audit log.
+USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,31}$")
+
+# Password length bounds (2026-12-09). scrypt cost scales linearly with
+# input length, so an unbounded password is a CPU-amplification DoS vector:
+# creation caps at MAX, and ``authenticate`` refuses oversize input BEFORE
+# hashing. Minimum 8 — a floor without complexity theatre.
+MIN_PASSWORD_LEN = 8
+MAX_PASSWORD_LEN = 1024
 
 __all__ = [
     "CSRF_COOKIE",
@@ -127,8 +141,16 @@ def new_csrf_token() -> str:
 def create_user(conn: sqlite3.Connection, username: str, password: str) -> None:
     """Create one operator account. Duplicate username → ``AuthError``."""
     username = (username or "").strip()
-    if not username:
-        raise AuthError("username must not be empty")
+    if not USERNAME_RE.match(username):
+        raise AuthError(
+            "username must be 1-32 chars — lowercase letters, digits, '.', "
+            "'_' or '-' only, starting with a letter or digit"
+        )
+    password = password or ""
+    if len(password) < MIN_PASSWORD_LEN or len(password) > MAX_PASSWORD_LEN:
+        raise AuthError(
+            f"password must be {MIN_PASSWORD_LEN}-{MAX_PASSWORD_LEN} characters"
+        )
     row = conn.execute(
         "SELECT 1 FROM users WHERE username = ?", (username,)
     ).fetchone()
@@ -157,7 +179,14 @@ def remove_user(conn: sqlite3.Connection, username: str) -> bool:
 
 def authenticate(conn: sqlite3.Connection, username: str, password: str) -> bool:
     """Check credentials; constant-time even on unknown users (a row miss
-    still runs a dummy verify so timing does not reveal account existence)."""
+    still runs a dummy verify so timing does not reveal account existence).
+
+    Oversize passwords (> MAX_PASSWORD_LEN) are refused BEFORE any hashing
+    and BEFORE the user lookup, so the fast path is identical for known and
+    unknown users (no timing signal) and a giant body can't burn CPU.
+    """
+    if len(password or "") > MAX_PASSWORD_LEN:
+        return False
     row = conn.execute(
         "SELECT password_hash FROM users WHERE username = ?", (username,)
     ).fetchone()

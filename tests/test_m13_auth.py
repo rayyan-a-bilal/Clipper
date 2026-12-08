@@ -118,10 +118,10 @@ class TestUsersAndSessions:
         cfg = _cfg(tmp_path, auth=True)
         conn = _conn(cfg)
         try:
-            auth_mod.create_user(conn, "alice", "pw1")
+            auth_mod.create_user(conn, "alice", "pw123456")
             assert auth_mod.list_users(conn) == ["alice"]
             with pytest.raises(auth_mod.AuthError):
-                auth_mod.create_user(conn, "alice", "pw2")
+                auth_mod.create_user(conn, "alice", "pw123456")
             assert auth_mod.remove_user(conn, "alice") is True
             assert auth_mod.remove_user(conn, "alice") is False
         finally:
@@ -139,7 +139,7 @@ class TestUsersAndSessions:
         cfg = _cfg(tmp_path, auth=True)
         conn = _conn(cfg)
         try:
-            auth_mod.create_user(conn, "bob", "pw")
+            auth_mod.create_user(conn, "bob", "pw123456")
             token = auth_mod.create_session(conn, "bob", ttl_days=1)
             assert auth_mod.resolve_session(conn, token) == "bob"
             # Only the HASH is stored (m13-8).
@@ -158,7 +158,7 @@ class TestUsersAndSessions:
         cfg = _cfg(tmp_path, auth=True)
         conn = _conn(cfg)
         try:
-            auth_mod.create_user(conn, "carol", "pw")
+            auth_mod.create_user(conn, "carol", "pw123456")
             token = auth_mod.create_session(conn, "carol", ttl_days=1)
             # Backdate the expiry directly.
             conn.execute(

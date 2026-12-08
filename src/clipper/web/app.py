@@ -121,6 +121,12 @@ def create_app(
     )
 
     routes.register(app)
+    # Hardening (2026-12-09, second security pass): ALWAYS-on edge defenses
+    # — the URL ID-format gate + CSP. Independent of web.auth so the
+    # loopback/tunnel deployment is hardened too.
+    from . import hardening
+
+    hardening.install(app)
     # M9g: interactive mutation POST routes (delegate to the M9d/M9e/M9g
     # services; M9f GET routes above stay intact).
     mutations.register(app)

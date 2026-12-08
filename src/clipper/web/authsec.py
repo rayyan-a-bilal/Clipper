@@ -56,6 +56,15 @@ _EXEMPT_PREFIXES = ("/login", "/logout", "/static/")
 _SHUTDOWN_MIN_INTERVAL_S = 60.0
 _last_shutdown_at = 0.0  # process-global; one server = one limiter
 
+# H2 (2026-12-09 hardening): login brute-force throttle — 5 failed
+# sign-ins per (client, username) per 5 minutes → 429. Keyed per username
+# so tailscale-serve's single source IP (127.0.0.1) cannot lock one user
+# out for everyone; the 429 also fires on a CORRECT password while the
+# window is hot, so the limit is not a password-validity oracle.
+_LOGIN_MAX_FAILURES = 5
+_LOGIN_WINDOW_S = 300.0
+_login_fails: dict[tuple[str, str], list[float]] = {}
+
 
 def _audit_path(cfg: Config) -> Path:
     return cfg.resolved_data_dir / "run" / "audit.log"
@@ -228,11 +237,25 @@ def register(app: FastAPI, cfg: Config) -> None:
         if not _origin_ok(request, cfg):
             return HTMLResponse("cross-origin login refused", status_code=403)
 
+        # H2: brute-force throttle (per client+username, see _login_fails).
+        client_ip = request.client.host if request.client else "-"
+        key = (client_ip, username)
+        now = time.monotonic()
+        window = [t for t in _login_fails.get(key, []) if now - t < _LOGIN_WINDOW_S]
+        if len(window) >= _LOGIN_MAX_FAILURES:
+            _login_fails[key] = window
+            _audit(cfg, None, "POST", "/login", 429)
+            return _flash(
+                "too many failed sign-in attempts — wait 5 minutes and retry", 429
+            )
+
         conn = db.get_connection()
         try:
             auth.purge_expired_sessions(conn)
             ok = auth.authenticate(conn, username, password)
             if not ok:
+                window.append(now)
+                _login_fails[key] = window
                 from fastapi.templating import Jinja2Templates
 
                 templates: Jinja2Templates = app.state.templates
@@ -242,13 +265,19 @@ def register(app: FastAPI, cfg: Config) -> None:
                     {"next": next_path, "error": "invalid username or password"},
                     status_code=401,
                 )
+            _login_fails.pop(key, None)  # success clears the counter
             token = auth.create_session(conn, username, cfg.web.session_ttl_days)
             csrf = auth.new_csrf_token()
         finally:
             conn.close()
 
         resp = RedirectResponse(_safe_next(next_path), status_code=303)
-        secure = "secure" if request.url.scheme == "https" else ""
+        # H4: tailscale serve terminates TLS and proxies http, so the app
+        # must also honour X-Forwarded-Proto for the Secure cookie flag.
+        secure = (
+            request.url.scheme == "https"
+            or request.headers.get("x-forwarded-proto", "").lower() == "https"
+        )
         resp.set_cookie(
             auth.SESSION_COOKIE,
             token,

@@ -62,3 +62,21 @@ defect; the defect is the access model no longer matching the surface.
 5. llama-server unit rebound to 127.0.0.1 (F7 fix).
 6. Re-run the negatives: no session → 303/401; bad CSRF → 422; shutdown
    double-hit → 429; SSRF `http://127.0.0.1/` → 422; traversal → 404.
+---
+
+## 5. Second hardening pass (2026-12-09)
+
+Triggered by the operator asking for guaranteed no-injection / no-scope-escape
+posture. Findings H1–H5, all shipped test-first (`tests/test_security_hardening.py`,
+14 tests) in `src/clipper/web/hardening.py` + `authsec.py` + `auth.py`.
+
+| # | Finding | Fix | Decision recorded |
+|---|---------|-----|-------------------|
+| H1 | No shape validation on URL id segments | `HardeningMiddleware` gate: **every** segment after the family word in `/jobs/`, `/clips/`, `/partials/jobdetail/`, `/candidates/` must match `^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$`; violations → 404 + `X-Clipper-Gate: denied` | **Charset contract, not generator grammar.** The gate decides *shape* (kills traversal, quotes, control chars, percent-encoding, oversize); the DB decides *existence*. Pinning today's `32-hex`/`-clipNN` grammars at the edge would break on fixtures/legacy rows/future generators for zero security gain. Max 48 chars covers the longest real id (candidate = 44). Gate reads `scope["path"]`, NOT `request.url.path` — the latter re-normalizes (drops control chars) and can bless a path the router dispatches differently (caught during testing). Gate is auth-independent (installed unconditionally in `app.py`). |
+| H2 | No login brute-force throttle | 5 failures / 5 min window per (client IP, username) → 429; counter cleared on success; audited | Window is process-global in-memory; single-process app so acceptable. In-memory state resets on restart — accepted (an attacker gains minutes, not hours). |
+| H3 | No CSP | `Content-Security-Policy` on every response: `connect-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri`/`form-action 'self'` | `'unsafe-inline'` kept for script/style: app legitimately uses inline handlers + Google Fonts; removing it is a refactor, not a hardening win, at current app size. The exfil/clickjack/plugin classes are closed. |
+| H4 | `Secure` cookie flag lost behind tailscale serve | Cookie `secure` when `X-Forwarded-Proto: https` | Trust boundary = tailscale serve on the same host; header is not attacker-settable from outside the tailnet. |
+| H5 | Unvalidated usernames in `create_user` | `USERNAME_RE = ^[a-z0-9][a-z0-9_.-]{0,31}$` enforced in the **core** (not just CLI) | Charset+length kills injection-adjacent and unicode-lookalike names at the source; SQL was already parameterized. |
+| H6 | (operator-raised) Unbounded password length | Passwords **8–1024 chars** enforced in `create_user`; `authenticate` refuses >1024 **before** any hashing or user lookup (no timing signal, no scrypt CPU amplification) | scrypt cost scales linearly with input length; the cap converts a CPU-amplification DoS into a cheap 401. Minimum 8 = floor without complexity theatre. |
+
+Regression evidence: full suite 1305 passed (CPU-only), ruff clean.
