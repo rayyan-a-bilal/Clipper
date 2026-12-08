@@ -18,6 +18,10 @@
   <script src="/static/htmx.min.js" defer></script>
   {# M9g-J3: editors, keyboard shortcuts, tier-1 preview (plain JS) #}
   <script src="/static/mutations.js" defer></script>
+  {%- if web_auth %}
+  {# M13b: CSRF double-submit + 401→/login redirect (inert when auth is off) #}
+  <script src="/static/auth.js" defer></script>
+  {%- endif %}
 </head>
 <body>
   <header class="topbar">
@@ -26,6 +30,9 @@
        detail route only (/jobs/{job_id}); the old href here 404'd. #}
     <a class="navlink" href="/">jobs</a>
     <a class="navlink" href="/posts">outbox</a>
+    {%- if web_auth %}
+    <a class="navlink" href="/logout" title="Sign out">sign out</a>
+    {%- endif %}
     {# 2026-12-07: pipeline activity (populated by static/pipewrap.js —
        poll /api/status, status icons: ongoing / pending / failed / passed).
        Audit 2026-12-07: moved to the RIGHT cluster (before lockzone) — the

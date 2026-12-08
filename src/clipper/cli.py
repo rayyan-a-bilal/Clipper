@@ -620,14 +620,18 @@ def web(
     quit the running one (2026-12-07, user: a quit command in CLI + a
     button in the UI). `--stop` is the CLI half of that pair.
 
-    No authentication in v1 — bind 127.0.0.1 and reach it through an SSH
-    tunnel from your client machine:
+    Access model (M13, docs/spec/m13.md DECIDED 2026-12-08):
 
-      ssh -L 8000:127.0.0.1:8000 rbilal@rai-server   # then
-      http://localhost:8000
+    - default (`web.auth: false`): NO authentication — bind 127.0.0.1 and
+      reach it through an SSH tunnel from your client machine:
 
-    There is no upload endpoint (m9-7); mutations go through the
-    dashboard's own HTMX lanes (M9g) and remain loopback-only.
+        ssh -L 8000:127.0.0.1:8000 rbilal@rai-server   # then
+        http://localhost:8000
+
+    - public deployment (`web.auth: true` or CLIPPER_WEB_AUTH=1): accounts
+      + sessions + CSRF + audit log enforce login on every route; create
+      accounts with `clipper user add <name>`; terminate TLS with the
+      Caddyfile in deploy/ (the app itself must stay loopback-bound).
     """
     if stop:
         import urllib.request
@@ -878,6 +882,105 @@ def post_run(
     except Exception as e:
         typer.echo(f"Error: {e}")
         raise typer.Exit(1) from e
+
+
+# ---------------------------------------------------------------------------
+# M13 — user management (docs/spec/m13.md DECIDED 2026-12-08).
+# CLI-ONLY account management: there is NO signup route (authorized
+# users, by definition). Runs against the same SQLite DB the web app
+# uses (WAL — safe while the dashboard is up).
+# ---------------------------------------------------------------------------
+
+user_app = typer.Typer(help="Manage dashboard accounts (M13, web.auth).")
+app.add_typer(user_app, name="user")
+
+
+@user_app.command("add")
+def user_add(
+    username: str = typer.Argument(..., help="Login name to create."),
+    password: str = typer.Option(
+        None, "--password", "-p",
+        help="Password (avoid — visible in `ps`); prompted securely when omitted.",
+    ),
+):
+    """Create an operator account (all accounts are operators — m13 flat role)."""
+    import getpass
+
+    from clipper import auth as auth_mod
+
+    pw = password or getpass.getpass(f"password for {username}: ")
+    if not pw:
+        typer.echo("Error: empty password refused")
+        raise typer.Exit(1)
+    db = get_db(get_config())
+    conn = db.get_connection()
+    try:
+        auth_mod.create_user(conn, username, pw)
+    except auth_mod.AuthError as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+    finally:
+        conn.close()
+    typer.echo(f"user {username!r} created")
+
+
+@user_app.command("list")
+def user_list():
+    """List accounts."""
+    from clipper import auth as auth_mod
+
+    db = get_db(get_config())
+    conn = db.get_connection()
+    try:
+        users = auth_mod.list_users(conn)
+    finally:
+        conn.close()
+    if not users:
+        typer.echo("no users — create one with `clipper user add <name>`")
+        return
+    for name in users:
+        typer.echo(name)
+
+
+@user_app.command("remove")
+def user_remove(
+    username: str = typer.Argument(..., help="Login name to delete."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation."),
+):
+    """Delete an account AND all of its sessions (revocation)."""
+    from clipper import auth as auth_mod
+
+    db = get_db(get_config())
+    conn = db.get_connection()
+    try:
+        if not yes:
+            answer = typer.confirm(f"delete user {username!r} and all sessions?")
+            if not answer:
+                raise typer.Abort()
+        removed = auth_mod.remove_user(conn, username)
+    finally:
+        conn.close()
+    if removed:
+        typer.echo(f"user {username!r} removed (sessions revoked)")
+    else:
+        typer.echo(f"no user {username!r}")
+        raise typer.Exit(1)
+
+
+@user_app.command("revoke-sessions")
+def user_revoke_sessions(
+    username: str = typer.Argument(..., help="Login whose sessions to kill."),
+):
+    """Revoke all active sessions for a user (account keeps working after re-login)."""
+    from clipper import auth as auth_mod
+
+    db = get_db(get_config())
+    conn = db.get_connection()
+    try:
+        n = auth_mod.revoke_user_sessions(conn, username)
+    finally:
+        conn.close()
+    typer.echo(f"revoked {n} session(s) for {username!r}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,40 @@
+# M13 — public hosting reverse proxy (docs/spec/m13.md m13-1, m13-7).
+#
+# Caddy terminates TLS (automatic Let's Encrypt) and forwards to the
+# clipper dashboard, which STAYS bound to 127.0.0.1:8000.
+#
+# Setup (host, needs sudo once for 80/443 + the caddy install):
+#   1. DNS: point your domain (e.g. clips.example.com) A/AAAA at this box.
+#   2. Install caddy (distro package or the single static binary).
+#   3. Replace clips.example.com below with the real domain.
+#   4. sudo cp Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+#   5. Run the app as a service: sudo cp clipper-web.service /etc/systemd/system/
+#      && sudo systemctl enable --now clipper-web
+#      (the unit expects EnvironmentFile=/etc/clipper.env with CLIPPER_WEB_AUTH=1)
+#
+# No X-Clipper-Auth shared secret: M13-3 was amended 2026-12-08 — the app
+# does real session auth itself, so direct loopback access is NOT a bypass.
+
+clips.example.com {
+	encode zstd gzip
+
+	# m13-7 — security headers (the app sets the same minimal three when
+	# web.auth is on; CSP lives HERE because base.html has inline handlers
+	# that an app-side CSP would need unsafe-inline to allow).
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; media-src 'self'; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+		-Server
+	}
+
+	# Generous limits: source downloads + clip renders are large uploads?
+	# (the dashboard itself posts only small forms — these are headroom)
+	request_body {
+		max_size 10MB
+	}
+
+	reverse_proxy 127.0.0.1:8000
+}

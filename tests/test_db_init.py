@@ -14,7 +14,7 @@ import pytest
 from clipper.config import Config, PathsConfig
 from clipper.db import Database
 
-EXPECT_VERSION = 4  # M10a: migration v4 (M10-0 record m10-10) added posts M10 columns
+EXPECT_VERSION = 5  # M13: v5 (docs/spec/m13.md) added users+sessions; v4 = M10a
 FRESH_INIT_BUDGET_S = 5.0  # bug measured 10.0s before the fix
 
 

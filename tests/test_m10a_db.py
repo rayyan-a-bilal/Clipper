@@ -100,7 +100,8 @@ def test_fresh_init_converges_to_v4_with_m10_columns(env):
     db = Database(env["cfg"])
     conn = db.get_connection()
     try:
-        assert db.get_schema_version() == 4
+        # v5 (M13 users/sessions) is ADDITIVE — v4's contract is the columns.
+        assert db.get_schema_version() >= 4
         posts = _cols(conn, "posts")
         assert BASE_POSTS_COLS | M10_POSTS_COLS <= posts
         # NN-1: no `scheduled_at` column anywhere in posts
@@ -117,10 +118,10 @@ def test_fresh_init_converges_to_v4_with_m10_columns(env):
 
 def test_fresh_init_is_idempotent_reconverges_to_v4(env):
     first = Database(env["cfg"])
-    assert first.get_schema_version() == 4
-    # second init on the same file must be a no-op that stays at v4
+    assert first.get_schema_version() >= 4
+    # second init on the same file must be a no-op (version unchanged)
     second = Database(env["cfg"])
-    assert second.get_schema_version() == 4
+    assert second.get_schema_version() == first.get_schema_version()
     conn = second.get_connection()
     try:
         assert "scheduled_at" not in _cols(conn, "posts")
@@ -192,7 +193,7 @@ def _seed_legacy_db(data_dir, version):
 def test_legacy_db_migrates_to_v4_old_rows_intact(env, start_version):
     _seed_legacy_db(env["data_dir"], start_version)
     db = Database(env["cfg"])
-    assert db.get_schema_version() == 4
+    assert db.get_schema_version() >= 4  # v5 (M13) is additive
     conn = db.get_connection()
     try:
         posts = _cols(conn, "posts")

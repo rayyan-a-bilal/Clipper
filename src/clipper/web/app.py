@@ -10,12 +10,14 @@ Surface (M9f, read-only):
   support for ``<video>`` seeking) — NEVER serves files outside the data dir;
 - ``/static`` — the vendored ``htmx.min.js`` + ``app.css``.
 
-v1 access rules (documented per the M9f card):
-- Bound to ``127.0.0.1`` by default (the ``clipper web`` CLI default).
-- NO authentication in v1 — the dashboard is reached ONLY through an SSH
-  tunnel:
+Access rules (M13 update, 2026-12-08 — docs/spec/m13.md DECIDED):
+- The app binds ``127.0.0.1`` (the ``clipper web`` CLI default); PUBLIC
+  deployments put it behind a TLS reverse proxy (deploy/Caddyfile).
+- ``web.auth=false`` (default): NO authentication — SSH-tunnel only:
       ssh -L 8000:127.0.0.1:8000 rbilal@rai-server  ->  http://localhost:8000
-- NO upload endpoint (m9-7): ingest stays CLI / watch folder.
+- ``web.auth=true``: accounts + sessions + CSRF + audit log enforce login
+  on every route (web/authsec.py); users are managed via ``clipper user``.
+- NO signup route: authorized users only (m13-3 amended).
 
 Mutation policy: mutation actions are HTMX **POST** routes that DELEGATE
 to the existing services — never re-implemented (M9g ``mutations.py``:
@@ -137,4 +139,13 @@ def create_app(
     runsvc.reconcile_orphaned_runs(cfg)
     app.state.run_queue = runsvc.RunQueue(cfg)
     runs_lane.register(app)
+    # M13 (DECIDED 2026-12-08, docs/spec/m13.md): accounts + CSRF + audit
+    # log, installed ONLY when web.auth is true — with the knob false the
+    # loopback/tunnel behaviour is byte-identical to the M12 surface.
+    app.state.web_auth = bool(cfg.web.auth)
+    app.state.templates.env.globals["web_auth"] = bool(cfg.web.auth)
+    if cfg.web.auth:
+        from . import authsec
+
+        authsec.install(app, cfg)
     return app

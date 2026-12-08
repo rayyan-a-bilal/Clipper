@@ -292,6 +292,26 @@ class SourcesConfig(BaseSettings):
     remote_components: list[str] = ["ejs:github"]
 
 
+class WebConfig(BaseSettings):
+    """M13 — public-exposure security knobs (docs/spec/m13.md DECIDED 2026-12-08).
+
+    `auth` is the master switch: FALSE (default) keeps today's loopback /
+    SSH-tunnel behaviour byte-identical (test-pinned — the whole existing
+    suite and the tunnel path never regress). TRUE turns on accounts +
+    sessions + CSRF + audit log + shutdown rate limit (m13-3 amended,
+    m13-4, m13-5). Env alternative: `CLIPPER_WEB_AUTH=1`.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="CLIPPER_WEB_")
+
+    auth: bool = False
+    # Session lifetime in days (fixed TTL; no sliding — boring).
+    session_ttl_days: int = 14
+    # Hosts the dashboard may be reached under (Origin/Host check, m13-4).
+    # Empty = derive from the request's Host header (same-origin only).
+    allowed_hosts: list[str] = []
+
+
 class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
@@ -305,6 +325,7 @@ class Config(BaseSettings):
     render: RenderConfig = RenderConfig()
     posting: PostingConfig = PostingConfig()  # M10a (m10-4) — new section
     sources: SourcesConfig = SourcesConfig()  # M11 (m11-9) — new section
+    web: WebConfig = WebConfig()  # M13 (m13-3 amended) — new section
 
     @property
     def data_dir(self) -> Path:
@@ -340,6 +361,17 @@ class Config(BaseSettings):
             loaded = yaml.safe_load(yaml_path.read_text()) or {}
             if isinstance(loaded, dict):
                 overrides = loaded
+        # M13: CLIPPER_WEB_AUTH is an explicit ENV override that beats
+        # config.yaml (live-verify 2026-12-08 caught `web.auth: false` in
+        # the yaml silencing the env knob — same precedence idea as
+        # CLIPPER_DATA_DIR above).
+        web_env = os.environ.get("CLIPPER_WEB_AUTH")
+        if web_env is not None:
+            web_section = dict(overrides.get("web") or {})
+            web_section["auth"] = web_env.strip().lower() in (
+                "1", "true", "yes", "on",
+            )
+            overrides["web"] = web_section
         config = cls(**overrides)
         root = config.resolved_data_dir
 

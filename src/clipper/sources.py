@@ -22,7 +22,9 @@ from clipper.db import Database
 from clipper.stages.ingest import run_ingest
 
 __all__ = [
+    "SourceTargetError",
     "SourceValidationError",
+    "assert_public_target",
     "validate_source_url",
     "sources_dir",
     "download_and_ingest",
@@ -52,6 +54,62 @@ def validate_source_url(url: str | None) -> str:
     return candidate
 
 
+class SourceTargetError(SourceValidationError):
+    """The URL resolves to a non-public address (m13-10 SSRF guard)."""
+
+
+def _ip_is_public(ip: str) -> bool:
+    """False for loopback/private/link-local/reserved targets (m13-10)."""
+    import ipaddress
+
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False  # unparseable → let the downloader fail concretely
+    return not (
+        addr.is_private
+        or addr.is_loopback
+        or addr.is_link_local
+        or addr.is_reserved
+        or addr.is_multicast
+        or addr.is_unspecified
+    )
+
+
+def assert_public_target(url: str, resolver=None) -> None:
+    """M13-10 — SSRF guard: refuse URLs whose host resolves to a
+    non-public address (loopback/private/link-local) BEFORE yt-dlp runs.
+
+    The public dashboard makes ``POST /jobs/new`` a server-side request
+    oracle; without this, ``http://127.0.0.1:…`` or cloud metadata IPs
+    are fetchable. FAIL-OPEN on DNS failure: an unresolvable host is
+    unusable by the downloader anyway, and tests stay network-independent
+    (m13-10, docs/spec/m13.md). `resolver` is injectable (addrinfo-compatible).
+    """
+    import socket
+
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    if not host:
+        return  # validate_source_url already refused hostless URLs
+    try:
+        port = parsed.port
+    except ValueError:
+        port = None  # malformed port — the downloader will fail concretely
+    resolve = resolver or socket.getaddrinfo
+    try:
+        infos = resolve(host, port)
+    except (OSError, socket.gaierror):
+        return  # fail-open (see docstring)
+    for info in infos or []:
+        ip = str(info[4][0])
+        if not _ip_is_public(ip):
+            raise SourceTargetError(
+                f"refusing to download from {url!r}: host {host!r} resolves "
+                f"to non-public address {ip} (m13-10 SSRF guard)"
+            )
+
+
 def sources_dir(cfg: Config) -> Path:
     """Absolute download destination (m11-2; CWD-relative like `paths.data_dir`)."""
     p = Path(cfg.sources.dir).expanduser()
@@ -73,6 +131,7 @@ def download_and_ingest(
     and job creation is the M1 stage function itself (m11-4).
     """
     source_url = validate_source_url(url)
+    assert_public_target(source_url)  # m13-10 — SSRF guard, before any I/O
     with worker.worker_lock(cfg):
         dest = sources_dir(cfg)
         dest.mkdir(parents=True, exist_ok=True)

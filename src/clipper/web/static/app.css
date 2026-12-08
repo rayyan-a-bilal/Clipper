@@ -1355,3 +1355,19 @@ p, .hint, .jobsub, .pipe-cap, .card .cap { text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) {
   .fadein { opacity: 1; transition: none; }
 }
+
+/* --- M13: login page (docs/spec/m13.md) --- */
+.login-body { display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; margin: 0; }
+.login-card { width: min(360px, 90vw); padding: 2rem; border-radius: 12px;
+  border: 1px solid var(--border, #2a2f36); background: var(--panel, #14171c); }
+.login-card .brand { margin: 0 0 .25rem; }
+.login-sub { margin: 0 0 1.25rem; opacity: .65; font-size: .9rem; }
+.login-card label { display: block; margin: .75rem 0 .25rem; font-size: .85rem;
+  text-transform: lowercase; opacity: .8; }
+.login-card input { width: 100%; box-sizing: border-box; padding: .5rem .65rem;
+  border-radius: 8px; border: 1px solid var(--border, #2a2f36);
+  background: var(--bg, #0e1116); color: inherit; }
+.login-card button { margin-top: 1.25rem; width: 100%; padding: .55rem;
+  border-radius: 8px; border: 1px solid var(--accent, #4a9); cursor: pointer;
+  background: var(--accent, #4a9); color: #06251c; font-weight: 600; }

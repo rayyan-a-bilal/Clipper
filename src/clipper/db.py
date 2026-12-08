@@ -181,6 +181,34 @@ class Database:
             # Record on THIS connection (M0 db-init fix pattern).
             self._record_schema_version(cursor, 4)
 
+        # Migration v5: M13 auth — accounts + sessions (docs/spec/m13.md
+        # DECIDED 2026-12-08, m13-3 amended). Additive ONLY; migrations
+        # v1–v4 are never edited. Session tokens are stored HASHED
+        # (SHA-256, m13-8) — a DB leak yields no usable sessions.
+        if version < 5:
+            try:
+                cursor.execute(
+                    "CREATE TABLE IF NOT EXISTS users ("
+                    "username TEXT PRIMARY KEY, "
+                    "password_hash TEXT NOT NULL, "
+                    "created_at TEXT)"
+                )
+                cursor.execute(
+                    "CREATE TABLE IF NOT EXISTS sessions ("
+                    "token_hash TEXT PRIMARY KEY, "
+                    "username TEXT NOT NULL, "
+                    "created_at TEXT, "
+                    "expires_at TEXT)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_sessions_username "
+                    "ON sessions(username)"
+                )
+            except Exception:
+                pass
+            # Record on THIS connection (M0 db-init fix pattern).
+            self._record_schema_version(cursor, 5)
+
     def _record_schema_version(self, cursor, version: int) -> None:
         """Record a migration on the caller's open cursor/connection.
 

@@ -7,7 +7,10 @@ Type=simple
 User=clipper
 WorkingDirectory=/opt/clipper
 EnvironmentFile=/etc/clipper.env
-ExecStart=/opt/clipper/.venv/bin/llama-server --model /models/llama.cpp --host 0.0.0.0 --port 8081
+# 2026-12-08 SECURITY AUDIT F7: was 0.0.0.0 — an unauthenticated GPU
+# inference endpoint on every interface. The dashboard/clipper talk to it
+# over loopback, so bind loopback only.
+ExecStart=/opt/clipper/.venv/bin/llama-server --model /models/llama.cpp --host 127.0.0.1 --port 8081
 Restart=always
 
 [Install]
