@@ -6,7 +6,7 @@
    (the job renders as `queued`), so the worker flipping to `running` was
    invisible until a manual reload — "updates take a minute". #}
 {% from "partials/_ui.html" import badge, metastrip %}
-<div id="rundetail"{% if job.state in ("running", "queued") %} hx-get="/partials/jobdetail/{{ job.job_id }}" hx-target="#rundetail" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
+<div id="rundetail" data-sig="{{ head_sig }}"{% if job.state in ("running", "queued") %} hx-get="/partials/jobdetail/{{ job.job_id }}" hx-target="#rundetail" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
 <section class="pagehead" id="report">
   <div class="klabel">Job</div>
   <div class="pagetitle">

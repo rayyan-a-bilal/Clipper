@@ -26,4 +26,30 @@
   window.addEventListener("pageshow", function () {
     if (!document.hidden) wake();
   });
+
+  /* 2026-12-09 — signature-gated swaps (user: "recheck all the buttons").
+   * The 2.5 s pollers swap outerHTML over regions that CONTAIN BUTTONS
+   * (RUN/STOP/delete). An unconditional swap every 2.5 s destroys and
+   * recreates those buttons — a click straddling a swap is silently lost
+   * (the audit log showed zero /run requests while RUN was being clicked
+   * on a queued job). Every polled fragment carries data-sig; when the
+   * incoming fragment's signature equals the current one, NOTHING
+   * changed — cancel the swap and leave the live DOM (and its buttons)
+   * untouched. When the signature differs the state really changed and
+   * the swap proceeds as before. */
+  document.addEventListener("htmx:beforeSwap", function (ev) {
+    var d = ev.detail;
+    if (!d || !d.target || !d.target.getAttribute) return;
+    var current = d.target.getAttribute("data-sig");
+    if (current === null) return;
+    // htmx 1.9 exposes the response body as detail.serverResponse (string
+    // for HTML swaps); older/edge paths keep it on the xhr.
+    var body =
+      typeof d.serverResponse === "string"
+        ? d.serverResponse
+        : d.xhr && d.xhr.responseText;
+    if (typeof body !== "string") return;
+    var m = /data-sig="([^"]*)"/.exec(body);
+    if (m && m[1] === current && ev.preventDefault) ev.preventDefault();
+  });
 })();

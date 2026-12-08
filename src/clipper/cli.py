@@ -678,6 +678,18 @@ def web(
                 + str(port)
                 + "`."
             )
+        # 2026-12-09: make runq/pipeline logs VISIBLE (uvicorn's own log
+        # stays at warning). A stalled run was undebuggable because
+        # `runsvc`'s "starting/finished job" + failure logs went to an
+        # unconfigured root logger and vanished; the dashboard log now
+        # carries them (stdout/stderr → data-web.log under the user's
+        # setsid/nohup wrapper).
+        import logging
+
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        )
         uvicorn.run(app, host=host, port=port, log_level="warning")
     except typer.Exit:
         raise

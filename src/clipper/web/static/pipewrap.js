@@ -53,11 +53,21 @@
       label.textContent = "idle";
     }
 
+    // 2026-12-09: GPU readiness line — the #1 silent stall cause is another
+    // app (e.g. a desktop model server) holding the VRAM the managed LLM
+    // runtime needs. Answer "can a run actually start?" BEFORE pressing RUN.
+    let html = "";
+    const g = s.gpu;
+    if (g && g.available && !g.ok) {
+      html +=
+        `<p class="pipe-err">GPU${g.gpu_index} free ${(g.free_mib / 1024).toFixed(1)} GiB ` +
+        `&lt; ${(g.required_mib / 1024).toFixed(0)} GiB needed for scoring — ` +
+        `free the GPU (or change llm.gpu_index) or the run will fail at scoring.</p>`;
+    }
     if (!jobs.length) {
-      panel.innerHTML = '<p class="hint">No jobs yet.</p>';
+      panel.innerHTML = html + '<p class="hint">No jobs yet.</p>';
       return;
     }
-    let html = "";
     for (const j of jobs) {
       const m = MAP[j.state] || ["warn", j.state];
       const cls = j.state === "running" ? "ongoing" : m[1];

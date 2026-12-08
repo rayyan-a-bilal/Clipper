@@ -413,19 +413,44 @@ def register(app: FastAPI) -> None:
 
     @app.get("/", include_in_schema=False)
     async def jobs_page(request: Request):
+        rows = _jobs_rows(app)
         return templates.TemplateResponse(
             request, "jobs.html",
-            {"jobs": _jobs_rows(app), "locks": lock_state(app)},
+            {"jobs": rows, "locks": lock_state(app),
+             "list_sig": _jobs_sig(rows)},
         )
 
     @app.get("/partials/joblist", include_in_schema=False)
     async def jobs_list_partial(request: Request):
         """M12 — the polled fragment while a run is in flight (m12-5).
         Returns the list region ALONE (never a full page into a region)."""
+        rows = _jobs_rows(app)
         return templates.TemplateResponse(
             request, "partials/joblist.html",
-            {"jobs": _jobs_rows(app), "locks": lock_state(app)},
+            {"jobs": rows, "locks": lock_state(app),
+             "list_sig": _jobs_sig(rows)},
         )
+
+    def _jobs_sig(rows: list[dict]) -> str:
+        """2026-12-09: content signature of the polled job list. The 2.5 s
+        poller swaps outerHTML — which DESTROYS every button in the list
+        (RUN included) and swallows clicks that straddle a swap (audit log:
+        zero /run requests while the user was clicking RUN). livepoll.js
+        cancels the swap when the signature is unchanged, so the DOM is
+        only touched when something actually changed."""
+        import hashlib
+        import json
+
+        payload = [
+            (
+                r["job_id"], r["state"], r["clip_count"],
+                [bool(x.get("rendered")) for x in (r.get("rail") or [])],
+            )
+            for r in rows
+        ]
+        return hashlib.sha1(
+            json.dumps(payload, sort_keys=True, default=str).encode()
+        ).hexdigest()[:16]
 
     def _jobs_rows(app: FastAPI) -> list[dict]:
         with _conn(app) as conn:
@@ -535,6 +560,28 @@ def register(app: FastAPI) -> None:
                 view["summary"] = ", ".join(parts)
         return view
 
+    def _head_sig(job: dict, stages: list[dict], report) -> str:
+        """Content signature of the polled job-detail head (state + stage
+        progress + report error). Unchanged → livepoll.js cancels the swap."""
+        import hashlib
+        import json
+
+        payload = {
+            "state": job.get("state"),
+            "stages": [
+                (
+                    s.get("name"),
+                    s.get("done"),
+                    [(f.get("name"), f.get("state")) for f in s.get("fines", [])],
+                )
+                for s in stages
+            ],
+            "report_error": bool(report and getattr(report, "error", None)),
+        }
+        return hashlib.sha1(
+            json.dumps(payload, sort_keys=True, default=str).encode()
+        ).hexdigest()[:16]
+
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
         job = _job_or_404(app, job_id)
         job_dir = _job_dir(app, job_id)
@@ -545,6 +592,9 @@ def register(app: FastAPI) -> None:
             "job": job,
             "report": report,
             "stages": _stage_rows(app, job_id),
+            # 2026-12-09: signature-gated polling (see _jobs_sig) — the
+            # head fragment's RUN/STOP buttons must survive idle polls.
+            "head_sig": _head_sig(job, _stage_rows(app, job_id), report),
             "clips": rails,
             "registry": registry,
             "locks": lock_state(app),
