@@ -60,6 +60,19 @@ Completed stages are kept — RE-RUN resumes where it stops.">
     </button>
   </p>
   {% endif %}
+
+  {# 2026-12-08 — delete job for good (user request; delete_clip precedent
+     one level up): every clip/stage/candidate/post/report row + the
+     artifact tree, export set and downloaded source. Unfinished outbox
+     posts must be cancelled first (route answers 409). #}
+  <p class="runrow">
+    <button type="button" class="danger compact" hx-post="/jobs/{{ job.job_id }}/delete" hx-swap="none"
+      title="delete this job for good — clips, stage rows, exports and the downloaded source are removed"
+      hx-confirm="Delete this job for good? Every clip, stage row, the export set and the downloaded source file are removed. Unfinished outbox posts must be cancelled first.">
+      delete job ✕
+    </button>
+    <span class="hint">Removes every clip, stage/report rows, the export set, and the downloaded source file.</span>
+  </p>
 </section>
 
 {% if locks.held %}

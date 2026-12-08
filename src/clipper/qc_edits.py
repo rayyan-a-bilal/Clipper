@@ -887,3 +887,105 @@ def delete_clip(
             "deleted clip %s (job %s, files purged=%s)", clip_id, job_id, purge_files
         )
     return job_id
+
+
+# ---------------------------------------------------------------------------
+# Job deletion (2026-12-08 — user: "a way to delete jobs as well cleanly"):
+# the delete_clip precedent one level up — every row of the job, its
+# artifact tree, its export set, and its downloaded source.
+# ---------------------------------------------------------------------------
+
+
+def delete_job(
+    job_id: str,
+    cfg: Config,
+    conn,
+    *,
+    purge_files: bool = True,
+) -> None:
+    """Delete one job for good.
+
+    Removes EVERY row belonging to the job — `jobs`, `clips`, `stages`,
+    `candidates`, `job_reports`, and the job's clips' `posts` — and by
+    default the artifact tree `<data>/jobs/<job_id>/`, the export set
+    `<data>/exports/<job_id>/`, and the DOWNLOADED SOURCE file. The source
+    is purged only when it lives under the configured sources dir
+    (containment guard — a `source_path` pointing anywhere else is never
+    touched); that is safe because `jobs.content_hash` is UNIQUE
+    (migration v2): one source file belongs to at most one job.
+
+    Refuses (`QCEditsConflict`) while ANY of the job's clips has an
+    unfinished outbox post (`pending` / `scheduled` / `posting`) — cancel
+    those first; published / cancelled / failed / dry-run posts do not
+    block (they are deleted with the job).
+
+    Runs under the worker lock like every other mutation (contended lock
+    → clean `WorkerError` → the route answers 409). A job whose pipeline
+    is actually running holds that same lock, so it cannot be deleted
+    mid-run either.
+    """
+    from clipper.sources import (
+        sources_dir,  # local: avoids an import cycle at module load
+    )
+
+    with worker.worker_lock(cfg):
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT source_path FROM jobs WHERE job_id = ?", (job_id,)
+        )
+        row = cursor.fetchone()
+        if row is None:
+            raise QCEditsNotFound(
+                f"unknown job {job_id!r}: no row in the jobs table"
+            )
+        source_path = str(row[0]) if row[0] is not None else ""
+
+        cursor.execute(
+            "SELECT clip_id FROM clips WHERE job_id = ?", (job_id,)
+        )
+        clip_ids = [str(r[0]) for r in cursor.fetchall() if r[0] is not None]
+        if clip_ids:
+            placeholders = ",".join("?" * len(clip_ids))
+            cursor.execute(
+                "SELECT COUNT(*) FROM posts "
+                f"WHERE clip_id IN ({placeholders}) "
+                "AND state IN ('pending', 'scheduled', 'posting')",
+                clip_ids,
+            )
+            active = int(cursor.fetchone()[0])
+            if active:
+                raise QCEditsConflict(
+                    f"job {job_id!r} has {active} unfinished post(s) in the "
+                    "outbox — cancel them before deleting the job"
+                )
+            cursor.execute(
+                f"DELETE FROM posts WHERE clip_id IN ({placeholders})",
+                clip_ids,
+            )
+        cursor.execute("DELETE FROM clips WHERE job_id = ?", (job_id,))
+        cursor.execute("DELETE FROM candidates WHERE job_id = ?", (job_id,))
+        cursor.execute("DELETE FROM stages WHERE job_id = ?", (job_id,))
+        cursor.execute("DELETE FROM job_reports WHERE job_id = ?", (job_id,))
+        cursor.execute("DELETE FROM jobs WHERE job_id = ?", (job_id,))
+        conn.commit()
+
+        if purge_files:
+            job_dir = _job_dir(cfg, job_id)
+            if job_dir.is_dir():
+                shutil.rmtree(job_dir)
+            exports_dir = cfg.resolved_data_dir / "exports" / job_id
+            if exports_dir.is_dir():
+                shutil.rmtree(exports_dir)
+            if source_path:
+                src = Path(source_path)
+                sroot = sources_dir(cfg)
+                try:
+                    inside = src.resolve().is_relative_to(sroot)
+                except OSError:
+                    inside = False
+                if inside:
+                    src.unlink(missing_ok=True)
+        logger.info(
+            "deleted job %s (%d clip row(s), files purged=%s)",
+            job_id, len(clip_ids), purge_files,
+        )

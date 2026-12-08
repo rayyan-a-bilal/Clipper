@@ -32,7 +32,8 @@
           <span class="jobchev" aria-hidden="true">→</span>
         </span>
       </a>
-      {% if job.state in ("queued", "failed", "running") %}
+      {# 2026-12-08 — jobact now ALWAYS renders: the delete-job button
+         (user request) applies to every job, whatever its state. #}
       <div class="jobact">
         {% if job.state == "queued" %}
         <button type="button" class="compact"
@@ -44,13 +45,15 @@
                 hx-post="/jobs/{{ job.job_id }}/rerun" hx-target="#flash" hx-swap="innerHTML">
           RE-RUN →
         </button>
-        {% else %}
+        {% elif job.state == "running" %}
         <span class="runlive" title="M12 — the pipeline runs server-side, one job at a time">
           <span class="dot warn pulse"></span>pipeline running — this page refreshes itself
         </span>
         {% endif %}
+        <button type="button" class="danger compact" hx-post="/jobs/{{ job.job_id }}/delete" hx-swap="none"
+          title="delete this job for good — clips, stage rows, exports and the downloaded source are removed"
+          hx-confirm="Delete this job for good? Every clip, stage row, the export set and the downloaded source file are removed. Unfinished outbox posts must be cancelled first.">delete</button>
       </div>
-      {% endif %}
     </div>
   {% endfor %}
 </div>
