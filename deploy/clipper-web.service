@@ -8,7 +8,7 @@ WorkingDirectory=/home/rbilal/clipper
 # CLIPPER_WEB_AUTH=1 lives in /etc/clipper.env (secret-adjacent config
 # stays out of the repo; m13-8 pattern).
 EnvironmentFile=/etc/clipper.env
-ExecStart=/home/rbilal/clipper/.venv/bin/python -m clipper web --host 127.0.0.1 --port 8000
+ExecStart=/home/rbilal/clipper/.venv/bin/clipper web --host 127.0.0.1 --port 8000 --foreground
 Restart=always
 # The app must NEVER be exposed directly: it stays loopback-bound and
 # Caddy is the only public path (m13-1).

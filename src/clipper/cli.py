@@ -3,6 +3,7 @@ CLI interface for clipper.
 """
 
 import json
+import os
 from pathlib import Path
 
 import typer
@@ -611,54 +612,152 @@ def web(
     stop: bool = typer.Option(
         False,
         "--stop",
-        help="2026-12-07: do not serve — quit an already-running dashboard "
-             "on --port (POST /api/shutdown, graceful SIGINT).",
+        help="Stop a running dashboard on --port (process-level: SIGINT, "
+             "then SIGTERM — works with auth ON; the old HTTP shutdown "
+             "route required a session and always 401'd).",
+    ),
+    status: bool = typer.Option(
+        False,
+        "--status",
+        help="Report whether a dashboard is running on --port (exit 0 "
+             "running / 1 stopped).",
+    ),
+    daemon: bool = typer.Option(
+        False,
+        "--daemon",
+        help="Start detached (survives the shell/ssh session); logs to "
+             "<data_dir>/run/web.log. Idempotent: a no-op when already "
+             "running (combine with --restart to force).",
+    ),
+    restart: bool = typer.Option(
+        False,
+        "--restart",
+        help="Stop any running dashboard on --port first, then start "
+             "(foreground, or detached with --daemon).",
+    ),
+    foreground: bool = typer.Option(
+        False,
+        "--foreground",
+        help="Internal: serve in this process (used by --daemon's child "
+             "and by deploy/clipper-web.service).",
     ),
 ):
     """
-    Serve the QC dashboard (M9f, docs/spec/m9.md m9-7) — or, with `--stop`,
-    quit the running one (2026-12-07, user: a quit command in CLI + a
-    button in the UI). `--stop` is the CLI half of that pair.
+    Serve the QC dashboard (M9f, docs/spec/m9.md m9-7) with reliable
+    process control (web-ctl, docs/spec/web-daemon.md):
+
+        clipper web                 # serve here (takes over a stale instance)
+        clipper web --daemon        # start detached (idempotent)
+        clipper web --restart --daemon   # force-restart, detached
+        clipper web --stop          # stop (SIGINT -> SIGTERM; auth-proof)
+        clipper web --status        # running? exit 0/1
+
+    Starting a server on an occupied port STOPS the stale clipper
+    instance first and waits for the port; a port held by anything else
+    is a clean error — a stranger's process is never killed.
 
     Access model (M13, docs/spec/m13.md DECIDED 2026-12-08):
 
-    - default (`web.auth: false`): NO authentication — bind 127.0.0.1 and
-      reach it through an SSH tunnel from your client machine:
-
-        ssh -L 8000:127.0.0.1:8000 rbilal@rai-server   # then
-        http://localhost:8000
-
-    - public deployment (`web.auth: true` or CLIPPER_WEB_AUTH=1): accounts
-      + sessions + CSRF + audit log enforce login on every route; create
-      accounts with `clipper user add <name>`; terminate TLS with the
-      Caddyfile in deploy/ (the app itself must stay loopback-bound).
+    - `web.auth: false` (default): NO authentication — bind 127.0.0.1
+      and reach it through an SSH tunnel: ssh -L 8000:127.0.0.1:8000 ...
+    - `web.auth: true` (config.yaml): accounts + sessions + CSRF +
+      audit log; `clipper user add <name>`; tailscale serve / Caddy
+      terminate TLS in front of the loopback bind.
     """
-    if stop:
-        import urllib.request
+    from clipper import webctl
 
-        url = f"http://{host}:{port}/api/shutdown"
-        try:
-            req = urllib.request.Request(url, method="POST")
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                resp.read()
-            typer.echo(f"Shutdown request accepted ({url}) — server is exiting.")
-        except Exception as e:
+    config = get_config()
+
+    if stop:
+        stopped = webctl.stop_dashboard(config, port)
+        if stopped:
+            typer.echo(f"Stopped dashboard pid(s) {', '.join(map(str, stopped))}.")
+        elif webctl.port_open(port):
             typer.echo(
-                f"Could not reach {url}: {e} — is `clipper web` running "
-                f"on port {port}?"
+                f"Port {port} is occupied but NOT by a clipper dashboard — "
+                "refusing to kill a stranger's process. Free the port or "
+                "use --port."
             )
+            raise typer.Exit(1)
+        else:
+            typer.echo("No dashboard running on port " + str(port) + ".")
+        raise typer.Exit(0)
+
+    if status:
+        pids = webctl.find_dashboard_pids(port)
+        if pids:
+            typer.echo(f"Running — pid {pids[0]} on port {port}.")
+            raise typer.Exit(0)
+        typer.echo(f"Stopped (nothing serving port {port}).")
+        raise typer.Exit(1)
+
+    if daemon:
+        try:
+            running = webctl.find_dashboard_pids(port)
+            if running and not restart:
+                # idempotent start: the @reboot line and a manual `clipup`
+                # must not bounce a healthy instance (web-ctl decision 6).
+                typer.echo(
+                    f"Already running (pid {running[0]} on port {port}) — "
+                    "no-op; use --restart to force."
+                )
+                raise typer.Exit(0)
+            if restart or running:
+                stopped = webctl.stop_dashboard(config, port)
+                if stopped:
+                    typer.echo(
+                        "Stopped stale instance pid(s) "
+                        + ", ".join(map(str, stopped))
+                        + "."
+                    )
+                webctl.wait_port_closed(port, timeout=15.0)
+            elif webctl.port_open(port):
+                typer.echo(
+                    f"Port {port} is occupied by a non-clipper process — "
+                    "refusing to start (use --port, or free it)."
+                )
+                raise typer.Exit(1)
+            log = webctl.spawn_daemon(config, host, port)
+            typer.echo(
+                f"Dashboard running (detached) on http://{host}:{port} — "
+                f"log: {log}\nStop: clipper web --stop --port {port}"
+            )
+        except RuntimeError as e:
+            typer.echo(f"Error: {e}")
             raise typer.Exit(1) from e
         raise typer.Exit(0)
+
+    # ---- serving path (foreground; bare `web` and --restart land here) ----
     try:
+        if webctl.port_open(port):
+            stale = webctl.find_dashboard_pids(port)
+            if stale:
+                # web-ctl decision 5: taking over an occupied port STOPS
+                # the stale clipper instance first (the "restart even if
+                # the port is occupied" case); wait for the release.
+                webctl.stop_dashboard(config, port)
+                if not webctl.wait_port_closed(port, timeout=15.0):
+                    typer.echo(
+                        f"Port {port} still occupied after stopping pid(s) "
+                        + ", ".join(map(str, stale))
+                        + " — give it a moment and retry."
+                    )
+                    raise typer.Exit(1)
+                typer.echo("Took over port " + str(port) + " from the stale instance.")
+            else:
+                typer.echo(
+                    f"Port {port} is occupied by a non-clipper process — "
+                    "refusing to bind (use --port, or free it)."
+                )
+                raise typer.Exit(1)
+
         import uvicorn
 
         from clipper import cuda_env
         from clipper.web import create_app
 
-        config = get_config()
-        # 2026-12-07: apply the user-local CUDA stacks to THIS process before
-        # serving, so an in-process run never depends on a shell having
-        # sourced `scripts/cuda_env.sh` (job 33a01746, `transcribe`).
+        # 2026-12-07: apply the user-local CUDA stacks to THIS process
+        # before serving (job 33a01746, `transcribe`).
         applied = cuda_env.apply_runtime_cuda_env()
         typer.echo(f"CUDA libs for this process: {applied.describe()}")
         app = create_app(config)
@@ -682,15 +781,18 @@ def web(
         # stays at warning). A stalled run was undebuggable because
         # `runsvc`'s "starting/finished job" + failure logs went to an
         # unconfigured root logger and vanished; the dashboard log now
-        # carries them (stdout/stderr → data-web.log under the user's
-        # setsid/nohup wrapper).
+        # carries them.
         import logging
 
         logging.basicConfig(
             level=logging.INFO,
             format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         )
-        uvicorn.run(app, host=host, port=port, log_level="warning")
+        webctl.write_pidfile(config, os.getpid(), port)
+        try:
+            uvicorn.run(app, host=host, port=port, log_level="warning")
+        finally:
+            webctl.clear_pidfile(config)
     except typer.Exit:
         raise
     except Exception as e:
