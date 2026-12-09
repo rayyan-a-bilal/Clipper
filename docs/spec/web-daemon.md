@@ -65,3 +65,30 @@ restart option, and an alias that starts the dashboard automatically").
 - `port_open` true for a live listener, false for a closed port.
 - `terminate(pid)` — SIGINT-then-SIGTERM actually stops a spawned process.
 - CLI exposes `--stop --status --daemon --restart --foreground`.
+---
+
+## Addendum 2026-12-09 — overnight incident, three follow-up fixes
+
+1. **CWD-relative config was an alias bug.** `Config.load_config` read
+   `config.yaml` from the CWD only; `clipup` run outside the repo would
+   have served with code defaults (wrong data_dir → orphaned pidfile,
+   wrong DB). Now: CWD yaml > repo-root yaml (package `parents[2]`) > env.
+   Pinned by two tests in `tests/test_config.py`.
+2. **Watchdog cron.** `@reboot` covers boot, not death. A `*/5` cron
+   runs `clipper web --daemon` (silent no-op while healthy; restarts and
+   logs to `~/.clipper-watchdog.log` otherwise). Worst-case outage from
+   an unexplained kill: 5 minutes.
+3. **Diagnosis of the 2026-12-09 drops**: no OOM, no traceback, clean
+   SIGINT-class deaths bracketed by manual terminal `clipper web`
+   experiments — the documented bare-command trap (terminal death takes
+   the server with it). The clip03 rerender the user feared was lost had
+   in fact COMPLETED (final.mp4 + v1 promoted, 00:26). Tailscale was
+   healthy server-side throughout; the auth page was a client-side
+   tailnet state. Full reconstruction + triage: `docs/OPS-RUNBOOK.md`.
+4. **Takeover reversal (same night).** The serve-path port takeover
+   (decision 5) was REMOVED after a test-suite run used it to kill the
+   LIVE dashboard — proof that a bare `clipper web` has the blast radius
+   of "kill whatever is healthy and bind this terminal's life to itself."
+   Bare `web` on an occupied port now refuses and points at `--restart`.
+   Forced restart stays explicit (`--restart` / `cliprestart`). Pinned by
+   `test_bare_web_refuses_occupied_port_without_killing`.

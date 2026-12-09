@@ -1,0 +1,167 @@
+# Clipper Ops Runbook
+
+Last updated: 2026-12-09 (written after the overnight incident — dashboard
+drops, a scare with Tailscale "authentication", and a lost rerender that
+turns out to have completed).
+
+Everything the dashboard needs to be reachable from a phone lives on this
+machine. This runbook explains each layer, how to manage it, and how to
+triage when something is unreachable.
+
+---
+
+## 1. The stack (what serves the phone)
+
+```
+phone (Tailscale app, tailnet)
+  │  HTTPS 443, tailnet-only
+  ▼
+tailscale serve        ← managed by tailscaled itself; survives reboots;
+  │                      nothing to maintain. Config: `tailscale serve status`
+  ▼  127.0.0.1:8000
+clipper web (uvicorn)  ← THE dashboard process. This is the only fragile
+  │                      layer; everything else is self-managing.
+  ▼
+in-process runq worker (runs jobs when you press RUN / rerender)
+```
+
+Auth (`web.auth: true` in `config.yaml`) happens **inside** the dashboard
+(clipper accounts, `clipper user add/list/remove`). Tailscale authenticates
+the **device**, clipper authenticates the **user**. They are independent.
+
+## 2. Controlling the dashboard
+
+| Command | What it does |
+|---|---|
+| `clipup` | start detached; **no-op if already running** |
+| `cliprestart` | stop whatever is on :8000, start fresh, detached |
+| `clipdown` | stop (SIGINT → 10 s grace → SIGTERM; works with auth ON) |
+| `clipstat` | running? exit 0 = running, 1 = stopped |
+| `cliplogs` | `tail -f` the dashboard log |
+
+Long form: `clipper web --daemon | --stop | --status | --restart [--daemon]`.
+Logs: `/mnt/rai-storage/clips/run/web.log` (daemon output), pidfile at
+`/mnt/rai-storage/clips/run/web.pid`.
+
+### The one rule
+
+**Use `cliprestart` to restart — not bare `clipper web`.** Bare
+`clipper web` means "serve in THIS process": if the port is taken it now
+**refuses and tells you so** (it will never kill a running instance), and
+if it does start, it dies with your terminal (Ctrl-C, ssh drop, laptop
+lid). Forced restarts are explicit: `cliprestart` / `clipper web --restart --daemon`.
+(The overnight drops trace to manual terminal experiments with the old
+take-over behavior, which has since been removed — see §6.)
+
+## 3. Autostart & self-healing (no sudo needed)
+
+Two crontab lines keep the dashboard alive:
+
+1. `@reboot .../clipper web --daemon` — starts it immediately at boot
+   (log: `~/.clipper-boot.log`; a 15-line log tail is appended if the
+   child dies at boot, e.g. storage not yet mounted).
+2. `*/5 * * * *` watchdog — runs `clipper web --daemon` every 5 minutes.
+   Normally a silent no-op ("Already running"); if the dashboard is DOWN
+   it restarts it and appends a line to `~/.clipper-watchdog.log`.
+   **Worst-case outage from an unexplained death: 5 minutes.** Check that
+   log after any incident.
+
+Optional (needs sudo, gives `Restart=always` supervision): install
+`deploy/clipper-web.service` per the comments in that file.
+
+## 4. Triage: "the API / site is unavailable"
+
+Work down the layers; the first failure tells you the culprit.
+
+1. **On the phone**: is the Tailscale app connected (toggle ON, node
+   `rai-server` visible)? If the browser showed a **Tailscale-branded
+   login page**, the phone wasn't on the tailnet at that moment — that
+   page is Tailscale's, not clipper's. Reopen the Tailscale app and retry.
+   (Server-side health is checkable with `tailscale status` — see §5.)
+2. **On the server**: `clipstat`.
+   - Stopped → `clipup`. Then check `~/.clipper-watchdog.log` — did the
+     watchdog already restart it? What did it log?
+   - Running → `curl -s -o /dev/null -w '%{http_code}\n'
+     http://127.0.0.1:8000/login` (expect 200).
+3. **Local 200 but phone fails** → Tailscale layer:
+   - `tailscale serve status` → should show `https://rai-server...  proxy
+     http://127.0.0.1:8000`.
+   - `tailscale status` → server BackendState `Running`; phone should be
+     listed. If the phone shows "offline", it's a phone-side issue
+     (app logged out / battery optimization killed the VPN).
+   - If video is buffered/stuttering: `tailscale ping
+     iphone-14-pro-max` should say `via <public-ip>` not `via DERP(...)`.
+     If DERP: the UPnP lease lapsed — the `*/30` upnp-map cron fixes it
+     within 30 min; or reboot the router.
+4. **Login page but clipper rejects the password**: it's a clipper account
+   issue, not Tailscale. `clipper user list`; reset with
+   `clipper user add <name> -p '<new>'` (re-add is safe; password policy:
+   8–1024 chars).
+
+## 5. Server-side one-liners
+
+```bash
+tailscale status                 # nodes; phone should be "active; direct"
+tailscale serve status           # the 443 -> :8000 forward
+tailscale status --json | grep -i expiry   # node key expiry (ours: 2027-05)
+journalctl -u tailscaled --since "-1 hour" --no-pager | tail
+tail -50 /mnt/rai-storage/clips/run/web.log
+cat ~/.clipper-watchdog.log ~/.clipper-boot.log
+```
+
+Interpreting tailscaled logs:
+- `http: proxy error: dial tcp 127.0.0.1:8000: connect: connection
+  refused` → the dashboard process was down (watchdog will fix ≤5 min).
+- `http: proxy error: context canceled` → a client hung up mid-request
+  (page navigation, polling). **Normal noise; ignore.**
+- `portmapper: ...` / `magicsock: disco:` → UPnP/peer discovery noise.
+  Ignore.
+
+## 6. Incident 2026-12-09 (overnight) — what actually happened
+
+Reconstructed from `web.log`, `audit.log`, tailscaled journal, and file
+mtimes:
+
+- **00:07–00:16** — dashboard started/restarted several times during
+  manual experiments (`web.log` has 4 boot banners). At **00:16:43**
+  tailscaled logged `connection refused` → first real outage window.
+- **00:18–00:26** — job `ee921e39…` ran; force-selects at 00:22–00:24
+  (the 00:22:48 **409 is correct behavior** — force-select is refused
+  while a job is running); rerender of `clip03` POSTed 00:26:05.
+- **clip03's rerender COMPLETED** — `final.mp4`, `final.v1.mp4`,
+  `render.json`, thumbnail all written 00:26. Nothing was lost; the
+  forced clip is ready to view.
+- **~00:26–00:31** — the serving process died. No kernel OOM (journal
+  kernel log clean), no Python traceback in any log → an external
+  SIGINT/SIGTERM, consistent with a foreground `clipper web` in a
+  terminal ending (§2 rule).
+- **00:31** — a fresh daemon (`clipup`) came up; it is serving now.
+- **Tailscale "authentication"** — server-side was healthy the whole
+  time (BackendState `Running`, node key expiry 2027-05, phone
+  `active; direct`, serve forward intact). A Tailscale-branded auth page
+  in the browser means the *client* wasn't authenticated to the tailnet
+  at that moment. Clipper's own login was verified working end-to-end
+  (login 303 → / 200 → /api/status 200) the same night.
+
+Actions taken after the incident:
+- **Silent port takeover removed.** Bare `clipper web` on an occupied port
+  now refuses with a pointer to `--restart`; it can never kill a healthy
+  instance (a stray test run proved the takeover could kill the LIVE
+  server — the same blast radius a fat-fingered terminal command has).
+  Pinned by `tests/test_web_ctl.py::test_bare_web_refuses_occupied_port_without_killing`.
+- Config loading no longer depends on the working directory (repo-root
+  `config.yaml` fallback) — `clipup` from ANY directory previously would
+  have served with wrong defaults. Pinned by `tests/test_config.py`.
+- Pidfile now honors the `CLIPPER_DATA_DIR` override (it read the raw
+  config field, bypassing the env). Two CLI tests were also leaking to
+  the live data_dir and are now hermetic.
+- 5-minute watchdog cron added (§3) — unexplained deaths now self-heal.
+- This runbook.
+
+## 7. Job/rerender recovery
+
+If a rerender is interrupted (process died mid-stage), just press
+**rerender** again — completed stages are cached and the render is
+idempotent. Check truth on disk:
+`/mnt/rai-storage/clips/jobs/<job>/clips/<clip>/` — a finished clip has
+`final.mp4` + `final.v<N>.mp4` + `render.json` + `thumbnail.jpg`.

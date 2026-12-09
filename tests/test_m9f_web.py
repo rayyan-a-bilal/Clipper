@@ -720,6 +720,15 @@ def test_cli_web_serves_app_on_default_interface(tmp_path, monkeypatch):
 
     monkeypatch.setattr(uvicorn, "run", fake_run)
     monkeypatch.chdir(tmp_path)
+    # 2026-12-09: repo-root config.yaml fallback (web-ctl) means a tmp CWD
+    # no longer implies code defaults — isolate data_dir AND the auth flag
+    # so this test can't read (or clobber the pidfile of) the live config.
+    monkeypatch.setenv("CLIPPER_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("CLIPPER_WEB_AUTH", "0")
+    # hermetic: the port-occupancy check must not see the real machine
+    from clipper import webctl
+
+    monkeypatch.setattr(webctl, "port_open", lambda port: False)
 
     result = CliRunner().invoke(cli.app, ["web"])
     assert result.exit_code == 0, result.output
@@ -745,6 +754,13 @@ def test_cli_web_honours_host_and_port(tmp_path, monkeypatch):
         ),
     )
     monkeypatch.chdir(tmp_path)
+    # same isolation as the test above — never touch the live data_dir
+    # (2026-12-09: this clobbered the LIVE /mnt pidfile via the fallback)
+    monkeypatch.setenv("CLIPPER_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("CLIPPER_WEB_AUTH", "0")
+    from clipper import webctl
+
+    monkeypatch.setattr(webctl, "port_open", lambda port: False)
     result = CliRunner().invoke(
         cli.app, ["web", "--host", "0.0.0.0", "--port", "9123"]
     )

@@ -4,6 +4,7 @@ Tests for configuration module.
 
 import os
 import tempfile
+from pathlib import Path
 
 from clipper.config import Config
 
@@ -129,9 +130,51 @@ def test_env_override_beats_yaml(tmp_path, monkeypatch):
         del os.environ["CLIPPER_DATA_DIR"]
 
 
-def test_no_yaml_keeps_defaults(tmp_path, monkeypatch):
-    """No config.yaml in CWD → pure defaults, no crash."""
+def test_no_cwd_yaml_uses_repo_root_config(tmp_path, monkeypatch):
+    """No config.yaml in CWD → repo-root config.yaml (2026-12-09 web-ctl
+    incident: aliases run from any directory must not silently get code
+    defaults). Pure-defaults behavior only applies when NO yaml exists
+    anywhere, which unit tests in a temp tree can't simulate against a
+    real checkout — the repo-root fallback is pinned by
+    test_load_config_falls_back_to_repo_root_yaml below."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CLIPPER_DATA_DIR", raising=False)
     config = Config.load_config()
-    assert config.resolved_data_dir == (tmp_path / "data").resolve()
+    repo_root = Path(__file__).resolve().parents[1]
+    if (repo_root / "config.yaml").is_file():
+        assert config.resolved_data_dir == Path("/mnt/rai-storage/clips")
+    else:
+        assert config.resolved_data_dir == (tmp_path / "data").resolve()
+
+
+def test_load_config_falls_back_to_repo_root_yaml(tmp_path, monkeypatch):
+    """web-ctl incident 2026-12-09: config.yaml was resolved CWD-relative
+    ONLY, so `clipup` run from any directory other than the repo served
+    with code defaults (wrong data_dir, wrong pidfile). Precedence is now:
+    CWD config.yaml > repo-root config.yaml (package's parents[2]) > env."""
+    repo_root = Path(__file__).resolve().parents[1]
+    real_yaml = repo_root / "config.yaml"
+    if not real_yaml.is_file():  # test env without the live yaml
+        import pytest
+
+        pytest.skip("repo-root config.yaml not present")
+    monkeypatch.chdir(tmp_path)  # no config.yaml in CWD
+    monkeypatch.delenv("CLIPPER_DATA_DIR", raising=False)
+    cfg = Config.load_config()
+    # the repo yaml declares the migrated storage root
+    assert str(cfg.resolved_data_dir) == "/mnt/rai-storage/clips"
+
+
+def test_cwd_config_wins_over_repo_root(tmp_path, monkeypatch):
+    repo_root = Path(__file__).resolve().parents[1]
+    if not (repo_root / "config.yaml").is_file():
+        import pytest
+
+        pytest.skip("repo-root config.yaml not present")
+    (tmp_path / "config.yaml").write_text(
+        "paths:\n  data_dir: " + str(tmp_path / "cwdroot") + "\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CLIPPER_DATA_DIR", raising=False)
+    cfg = Config.load_config()
+    assert cfg.resolved_data_dir == (tmp_path / "cwdroot").resolve()

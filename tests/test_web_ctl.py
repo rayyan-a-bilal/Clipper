@@ -57,6 +57,8 @@ def test_control_verbs_and_other_ports_do_not_match():
 class _Cfg:
     def __init__(self, tmp: Path):
         self.paths = type("P", (), {"data_dir": str(tmp)})()
+        # webctl reads the RESOLVED field (env-override aware, 2026-12-09)
+        self.resolved_data_dir = tmp
 
 
 def test_pidfile_roundtrip(tmp_path):
@@ -200,3 +202,26 @@ def test_daemon_restart_forces_even_when_running(monkeypatch):
         cli.web(stop=False, status=False, daemon=True, restart=True,
                 foreground=False, host="127.0.0.1", port=8000)
     assert stopped == [8000] and spawned == [8000]
+
+
+def test_bare_web_refuses_occupied_port_without_killing(monkeypatch):
+    """2026-12-09 incident reversal: silent takeover was REMOVED after it
+    killed the live dashboard from a stray test run (and, in the field,
+    couples the server's life to whatever terminal typed `clipper web`).
+    Bare web must REFUSE and point at --restart; it must never stop a
+    running instance."""
+    import typer
+
+    from clipper import cli
+    from clipper import webctl as w
+
+    killed = []
+    monkeypatch.setattr(w, "port_open", lambda port: True)
+    monkeypatch.setattr(w, "find_dashboard_pids", lambda port: [4242])
+    monkeypatch.setattr(
+        w, "stop_dashboard", lambda cfg, port: killed.append(port) or []
+    )
+    with pytest.raises(typer.Exit):
+        cli.web(stop=False, status=False, daemon=False, restart=False,
+                foreground=False, host="127.0.0.1", port=8000)
+    assert killed == []  # refused, did NOT kill

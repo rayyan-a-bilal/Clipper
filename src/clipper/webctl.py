@@ -35,7 +35,11 @@ _CONTROL_VERBS = ("--daemon", "--stop", "--status", "--restart")
 
 
 def pidfile_path(cfg: Any) -> Path:
-    return Path(cfg.paths.data_dir) / "run" / "web.pid"
+    # resolved_data_dir — NOT cfg.paths.data_dir: the CLIPPER_DATA_DIR env
+    # override lives in the property (config.py), and a pidfile written to
+    # the raw field would orphan every other reader under the override
+    # (caught 2026-12-09: a test clobbered the LIVE pidfile this way).
+    return Path(cfg.resolved_data_dir) / "run" / "web.pid"
 
 
 def write_pidfile(cfg: Any, pid: int, port: int) -> None:

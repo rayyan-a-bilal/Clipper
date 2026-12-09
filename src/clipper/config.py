@@ -356,7 +356,17 @@ class Config(BaseSettings):
            the old silent `except Exception: pass`.
         """
         overrides: dict = {}
+        # 2026-12-09 (web-ctl incident): CWD-relative ONLY meant `clipup`
+        # from any other directory served with code defaults — wrong
+        # data_dir, wrong pidfile, orphaned dashboards. Precedence is now
+        # CWD config.yaml > repo-root config.yaml (package's parents[2])
+        # > env. The daemon child inherits the caller's CWD, so this is
+        # what makes the shell aliases location-independent.
         yaml_path = Path("config.yaml")
+        if not yaml_path.is_file():
+            repo_yaml = Path(__file__).resolve().parents[2] / "config.yaml"
+            if repo_yaml.is_file():
+                yaml_path = repo_yaml
         if yaml_path.is_file():
             loaded = yaml.safe_load(yaml_path.read_text()) or {}
             if isinstance(loaded, dict):

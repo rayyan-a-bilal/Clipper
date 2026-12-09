@@ -730,26 +730,25 @@ def web(
     # ---- serving path (foreground; bare `web` and --restart land here) ----
     try:
         if webctl.port_open(port):
+            # 2026-12-09 INCIDENT REVERSAL of web-ctl decision 5: silent
+            # takeover of an occupied port was REMOVED. Bare `clipper web`
+            # serving in THIS process must never kill a healthy instance —
+            # that couples the server's life to the terminal (Ctrl-C / ssh
+            # drop takes the dashboard down; a stray test run did exactly
+            # that to the live server). Forced restarts are explicit:
+            # `clipper web --restart` / `cliprestart`.
             stale = webctl.find_dashboard_pids(port)
-            if stale:
-                # web-ctl decision 5: taking over an occupied port STOPS
-                # the stale clipper instance first (the "restart even if
-                # the port is occupied" case); wait for the release.
-                webctl.stop_dashboard(config, port)
-                if not webctl.wait_port_closed(port, timeout=15.0):
-                    typer.echo(
-                        f"Port {port} still occupied after stopping pid(s) "
-                        + ", ".join(map(str, stale))
-                        + " — give it a moment and retry."
-                    )
-                    raise typer.Exit(1)
-                typer.echo("Took over port " + str(port) + " from the stale instance.")
-            else:
-                typer.echo(
-                    f"Port {port} is occupied by a non-clipper process — "
-                    "refusing to bind (use --port, or free it)."
-                )
-                raise typer.Exit(1)
+            who = (
+                f"a clipper dashboard (pid {stale[0]})" if stale
+                else "a non-clipper process"
+            )
+            typer.echo(
+                f"Port {port} is held by {who}. This command serves in "
+                "this terminal and will NOT kill it — use "
+                "`clipper web --restart` (or cliprestart) to force a "
+                "restart, or --port for a second instance."
+            )
+            raise typer.Exit(1)
 
         import uvicorn
 
