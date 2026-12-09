@@ -666,7 +666,23 @@ def web(
     """
     from clipper import webctl
 
-    config = get_config()
+    # Audit A3 (2026-12-09): --status is a pure /proc scan — it must work
+    # with NO config and an unmounted storage root (exactly when the
+    # operator reaches for it). Config loads lazily after, and a
+    # StorageError there is a clean message, never a traceback.
+    if status:
+        pids = webctl.find_dashboard_pids(port)
+        if pids:
+            typer.echo(f"Running — pid {pids[0]} on port {port}.")
+            raise typer.Exit(0)
+        typer.echo(f"Stopped (nothing serving port {port}).")
+        raise typer.Exit(1)
+
+    try:
+        config = get_config()
+    except Exception as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
 
     if stop:
         stopped = webctl.stop_dashboard(config, port)
@@ -682,14 +698,6 @@ def web(
         else:
             typer.echo("No dashboard running on port " + str(port) + ".")
         raise typer.Exit(0)
-
-    if status:
-        pids = webctl.find_dashboard_pids(port)
-        if pids:
-            typer.echo(f"Running — pid {pids[0]} on port {port}.")
-            raise typer.Exit(0)
-        typer.echo(f"Stopped (nothing serving port {port}).")
-        raise typer.Exit(1)
 
     if daemon:
         try:
@@ -791,7 +799,9 @@ def web(
         try:
             uvicorn.run(app, host=host, port=port, log_level="warning")
         finally:
-            webctl.clear_pidfile(config)
+            # A2: clear ONLY our own pidfile — a lost bind race must not
+            # delete the healthy instance's pidfile we clobbered.
+            webctl.clear_pidfile_if(config, os.getpid())
     except typer.Exit:
         raise
     except Exception as e:

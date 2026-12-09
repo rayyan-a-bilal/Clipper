@@ -66,6 +66,15 @@ def clear_pidfile(cfg: Any) -> None:
         pass
 
 
+def clear_pidfile_if(cfg: Any, pid: int) -> None:
+    """Clear ONLY when the pidfile names `pid` (audit A2, 2026-12-09): a
+    server that loses a bind race must not delete the healthy instance's
+    pidfile it just clobbered."""
+    entry = read_pidfile(cfg)
+    if entry and entry[0] == pid:
+        clear_pidfile(cfg)
+
+
 # ---- argv matching (pure) ----------------------------------------------------
 
 
@@ -226,7 +235,22 @@ def wait_port_open(port: int, timeout: float = 15.0) -> bool:
 
 
 def daemon_log_path(cfg: Any) -> Path:
-    return Path(cfg.paths.data_dir) / "run" / "web.log"
+    # resolved field — the env override lives there (audit A1, 2026-12-09;
+    # same bug class as the pidfile one). Logs sit next to the pidfile.
+    return Path(cfg.resolved_data_dir) / "run" / "web.log"
+
+
+_LOG_MAX_BYTES = 8 * 1024 * 1024
+
+
+def _rotate_log_if_big(log: Path) -> None:
+    """Audit A4: web.log appended forever. Single-generation rotation at
+    8 MiB — enough history to diagnose, bounded disk."""
+    try:
+        if log.exists() and log.stat().st_size > _LOG_MAX_BYTES:
+            log.replace(log.with_suffix(".log.1"))
+    except OSError:
+        pass
 
 
 def spawn_daemon(cfg: Any, host: str, port: int, log: Path | None = None) -> Path:
@@ -236,6 +260,7 @@ def spawn_daemon(cfg: Any, host: str, port: int, log: Path | None = None) -> Pat
     log tail is the caller's to surface)."""
     log = Path(log) if log else daemon_log_path(cfg)
     log.parent.mkdir(parents=True, exist_ok=True)
+    _rotate_log_if_big(log)
     cmd = [
         sys.executable,
         "-m",

@@ -55,10 +55,18 @@ def test_control_verbs_and_other_ports_do_not_match():
 
 
 class _Cfg:
+    """Mirrors the real Config contract webctl relies on: raw paths.data_dir
+    plus the env-aware resolved_data_dir property."""
+
     def __init__(self, tmp: Path):
+        self._tmp = tmp
         self.paths = type("P", (), {"data_dir": str(tmp)})()
-        # webctl reads the RESOLVED field (env-override aware, 2026-12-09)
-        self.resolved_data_dir = tmp
+
+    @property
+    def resolved_data_dir(self) -> Path:
+        import os
+
+        return Path(os.environ.get("CLIPPER_DATA_DIR", str(self._tmp)))
 
 
 def test_pidfile_roundtrip(tmp_path):
@@ -225,3 +233,64 @@ def test_bare_web_refuses_occupied_port_without_killing(monkeypatch):
         cli.web(stop=False, status=False, daemon=False, restart=False,
                 foreground=False, host="127.0.0.1", port=8000)
     assert killed == []  # refused, did NOT kill
+
+
+# ---- audit 2026-12-09 (pass 2) --------------------------------------------
+
+
+def test_daemon_log_path_honors_env_override(tmp_path, monkeypatch):
+    """FINDING A1: daemon_log_path read the RAW cfg.paths.data_dir,
+    bypassing the CLIPPER_DATA_DIR override — same bug class as the
+    pidfile one. Logs must land next to the pidfile, wherever that is."""
+    monkeypatch.setenv("CLIPPER_DATA_DIR", str(tmp_path / "override"))
+    cfg = _Cfg(tmp_path)  # raw field says tmp_path; env says override
+    assert webctl.daemon_log_path(cfg) == tmp_path / "override" / "run" / "web.log"
+    assert webctl.pidfile_path(cfg) == tmp_path / "override" / "run" / "web.pid"
+
+
+def test_clear_pidfile_if_only_ours(tmp_path):
+    """FINDING A2: a server that fails to bind must NOT delete a pidfile
+    belonging to the healthy instance it raced with. The cli finally-block
+    uses clear_pidfile_if(cfg, os.getpid()): clear only our own."""
+    cfg = _Cfg(tmp_path)
+    webctl.write_pidfile(cfg, 4242, 8000)  # someone else's pidfile
+    webctl.clear_pidfile_if(cfg, 9999)     # we are 9999
+    assert webctl.read_pidfile(cfg) == (4242, 8000)  # untouched
+    webctl.clear_pidfile_if(cfg, 4242)     # we ARE the owner
+    assert webctl.read_pidfile(cfg) is None
+
+
+def test_spawn_daemon_rotates_oversize_log(tmp_path):
+    """FINDING A4: web.log grew unbounded (append forever). >8 MiB is
+    rotated to web.log.1 (single generation) before the child opens it."""
+    log = tmp_path / "run" / "web.log"
+    log.parent.mkdir(parents=True)
+    log.write_bytes(b"x" * (9 * 1024 * 1024))
+    # call the rotation seam directly (spawn itself needs a real child)
+    webctl._rotate_log_if_big(log)
+    assert not log.exists()
+    assert (tmp_path / "run" / "web.log.1").stat().st_size == 9 * 1024 * 1024
+    # and a small log is never rotated
+    log.write_bytes(b"tiny")
+    webctl._rotate_log_if_big(log)
+    assert log.read_bytes() == b"tiny"
+
+
+def test_status_works_without_config(monkeypatch):
+    """FINDING A3: `--status` needs NO config (pure /proc scan), and the
+    other branches must answer a StorageError cleanly — a missing/unmounted
+    storage root is exactly when the operator reaches for clipstat/clipdown,
+    so they must never get a traceback or a hard dependency on the mount."""
+    from typer.testing import CliRunner
+
+    from clipper import cli
+    from clipper.config import StorageError
+
+    def boom():
+        raise StorageError("storage root unavailable")
+
+    monkeypatch.setattr(cli, "get_config", boom)
+    result = CliRunner().invoke(cli.app, ["web", "--status"])
+    # exit 0 (running) or 1 (stopped) — but NEVER an unhandled exception
+    assert result.exit_code in (0, 1)
+    assert result.exception is None or isinstance(result.exception, SystemExit)
