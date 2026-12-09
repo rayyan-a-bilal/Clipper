@@ -181,3 +181,34 @@ If a rerender is interrupted (process died mid-stage), just press
 idempotent. Check truth on disk:
 `/mnt/rai-storage/clips/jobs/<job>/clips/<clip>/` — a finished clip has
 `final.mp4` + `final.v<N>.mp4` + `render.json` + `thumbnail.jpg`.
+## 8. PCIe AER log flood (GPU2 root port) — fixed 2026-12-09
+
+**Symptom**: `/var/log/kern.log` + `syslog` grew to 16G each (36G total,
+4.2M lines / 3.5 days). Source: `pcieport 00:1b.4` — the root port
+feeding GPU2 (Tesla P100, x4 link, used by strata) firing
+`Correctable … RxErr` continuously. Correctable = hardware-caught and
+replayed: no data risk, no measurable perf cost, zero uncorrectable/Xid
+events ever recorded. The damage was disk only.
+
+**Fix applied** (no strata/GPU disruption — nothing was stopped):
+1. Reclaimed: removed `syslog.1`/`kern.log.1`, vacuumed journal,
+   truncated active logs → 186G→147G used on the SSD.
+2. Masked correctable AER reporting at the source:
+   `sudo setpci -s 00:1b.4 0x114.L=0x000031c1` (AER Correctable Error
+   Mask @ cap 0x100 + 0x14; bit 0 = Receiver Error). Uncorrectable
+   reporting untouched on ALL ports. Verified: 0 AER lines in the
+   following 2 minutes (was every few seconds).
+3. Persistence: `/usr/local/sbin/mask-pcie-aer-correctable.sh` +
+   `mask-pcie-aer.service` (systemd oneshot, enabled).
+
+**Undo / restore**: `sudo setpci -s 00:1b.4 0x114.L=0x00002000`
+(original mask) and `sudo systemctl disable --now mask-pcie-aer`.
+
+**Real fix (still worth doing)**: power down, reseat GPU2, clean the
+contacts, reseat/replace its riser — the x4 training and constant RxErr
+suggest a marginal seat/cable. After reseating, re-check
+`grep -c AER /var/log/kern.log` over a day; if it stays 0 with the
+service disabled, leave the mask off.
+
+**If bus numbers change** (hardware swap): `lspci -t` to re-find the
+root port and update the script.
