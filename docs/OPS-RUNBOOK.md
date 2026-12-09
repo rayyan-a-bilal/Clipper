@@ -98,6 +98,22 @@ Work down the layers; the first failure tells you the culprit.
    `clipper user add <name> -p '<new>'` (re-add is safe; password policy:
    8–1024 chars).
 
+## 4b. "Why do I keep authenticating through the browser?"
+
+Two different logins exist; tell them apart by the page you see:
+
+| Page | Who asks | Frequency cause | Fix |
+|---|---|---|---|
+| **login.tailscale.com** (Google/GitHub buttons) | Tailscale | The phone's Tailscale VPN was off/suspended when the page loaded — iOS suspends background VPNs, so the first visit re-triggers sign-in | Keep the VPN always on: iOS **Settings → General → VPN & Device Management → Status Tailscale → (i) → Connect on Demand** (or keep the Tailscale app open/connected). Also: don't force-quit the app. |
+| **clipper's own dark login page** | clipper | Session cookie expired (14-day TTL) or the browser cleared site data (private tabs, "clear cookies on close") | Normal — log in once per 14 days. Avoid private tabs; add the site to the home screen for app-like behavior. |
+
+Measured 2026-12-09: the server has NEVER been asked to authenticate
+(`RegisterReq: nodeKeyExpired=false, machineAuthorized=true, authURL=false`
+in the tailscaled journal), and all node keys run to 2027 — so nothing on
+this machine forces browser auth. Frequent prompts are client-side
+tailnet state only, and they do NOT affect the dashboard, its sessions,
+or running jobs — they only gate reaching the tunnel.
+
 ## 5. Server-side one-liners
 
 ```bash
