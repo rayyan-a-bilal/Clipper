@@ -42,6 +42,7 @@ injected, mirroring the M6e layout stage):
 
 import json
 import logging
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -49,6 +50,7 @@ from pathlib import Path
 from ..adapters.render import CPU_RENDER_WARNING
 from ..captions import words_to_ass
 from ..config import Config
+from ..gpumon import auto_render_workers
 from ..models import (
     ClipLayoutArtifact,
     ClipPlan,
@@ -57,6 +59,7 @@ from ..models import (
     RenderArtifact,
     WordsArtifact,
 )
+from ..models.gpu import GpuSnapshot
 from ..progress import write_progress
 from . import StageError
 from .analyze import (
@@ -67,6 +70,48 @@ from .analyze import (
 )
 
 logger = logging.getLogger("clipper.stages.render")
+
+
+def _probe_gpu_snapshot() -> GpuSnapshot | None:
+    """P6: one nvidia-smi poll for the auto worker count; None on ANY
+    driver failure (the caller falls back to the safe default)."""
+    try:
+        from ..adapters.gpu import NvidiaSmiGpuAdapter
+        return NvidiaSmiGpuAdapter().snapshot()
+    except Exception:  # noqa: BLE001 — telemetry is best-effort by contract
+        return None
+
+
+def _gpu0_free_mib(snap: GpuSnapshot | None) -> float | None:
+    """Free VRAM on GPU0 (the render device — scripts/cuda_env.sh pins
+    CUDA_VISIBLE_DEVICES=0). None when telemetry is missing."""
+    if snap is None or snap.error or not snap.gpus:
+        return None
+    gpu0 = next((g for g in snap.gpus if g.index == 0), snap.gpus[0])
+    if gpu0.mem_total_mib is None or gpu0.mem_used_mib is None:
+        return None
+    return gpu0.mem_total_mib - gpu0.mem_used_mib
+
+
+def resolve_render_workers(cfg: Config, gpu_snapshot=None) -> int:
+    """P6 (post-deploy 2026-12-10): the render worker count.
+
+    ``render_workers >= 1`` is EXPLICIT and returned untouched. ``0`` means
+    AUTO: probe GPU0 free VRAM and let the pure ``auto_render_workers``
+    decide (min(VRAM/450MiB, cores/2, 4); unknown telemetry → 2, the value
+    P3 measured and shipped).
+    """
+    raw = int(getattr(cfg.render, "render_workers", 1))
+    if raw >= 1:  # explicit knob — returned untouched
+        return raw
+    if gpu_snapshot is None:
+        gpu_snapshot = _probe_gpu_snapshot()
+    resolved = auto_render_workers(_gpu0_free_mib(gpu_snapshot),
+                                   os.cpu_count() or 1)
+    logger.info("render: auto workers=%d (gpu0 free %.0f MiB, %d cores)",
+                resolved, _gpu0_free_mib(gpu_snapshot) or -1.0,
+                os.cpu_count() or 1)
+    return resolved
 
 _SCHEMA_VERSION = 1
 _STAGE_NAME = "render"
@@ -434,7 +479,7 @@ def run_render(
         # writes only its own clip dir; the render adapter shells out to
         # ffmpeg per call), so render them concurrently when more than
         # one worker is configured. Records/progress stay in SCOPE order.
-        workers = max(1, int(getattr(cfg.render, "render_workers", 1)))
+        workers = resolve_render_workers(cfg)
         if workers == 1 or len(scope) <= 1:
             for i, plan in enumerate(scope, 1):
                 updated_plan, record = _process_clip(

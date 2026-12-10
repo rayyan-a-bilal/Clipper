@@ -121,3 +121,34 @@ def validate_power_watts(watts: float, lo: float | None, hi: float | None) -> in
     if hi is not None and w > int(hi):
         raise ValueError(f"power limit {w} W is above the GPU maximum ({int(hi)} W)")
     return w
+
+
+# ---- P6 (post-deploy 2026-12-10): auto render-worker count ------------------
+# PURE — no I/O. The stage probes free VRAM through adapters/gpu.py and asks
+# this function how many ffmpeg workers the box can actually strain.
+
+# Measured 2026-12-10 (user, on this box): each NVENC ffmpeg render holds
+# ~200-400 MiB of VRAM. 450 is the planning number with headroom.
+RENDER_VRAM_MIB_PER_WORKER = 450.0
+
+
+def auto_render_workers(
+    free_vram_mib: float | None,
+    cpu_count: int,
+    *,
+    max_workers: int = 4,
+    default: int = 2,
+) -> int:
+    """How many concurrent render workers the box can strain.
+
+    ``min(VRAM headroom / 450 MiB, cores / 2, max_workers)`` — the cores/2
+    term comes from the P3 measurement (two ffmpegs already saturated
+    ~300% CPU on this 6-core box). ``free_vram_mib is None`` (driver
+    error / [N/A] telemetry) keeps the safe ``default`` — the value P3
+    shipped and measured.
+    """
+    if free_vram_mib is None:
+        return default
+    vram_workers = int(free_vram_mib // RENDER_VRAM_MIB_PER_WORKER)
+    cpu_workers = max(1, cpu_count // 2)
+    return max(1, min(vram_workers, cpu_workers, max_workers))

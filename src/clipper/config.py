@@ -242,6 +242,9 @@ class RenderConfig(BaseSettings):
     # many worker threads (each clip writes its own dir; ffmpeg is a
     # subprocess per call). NVENC sessions share the encoder — 2 is the
     # measured sweet spot on the 2080S; 1 = strictly serial.
+    # P6 (post-deploy 2026-12-10): 0 = AUTO — probe GPU0 free VRAM at
+    # stage start and scale min(VRAM/450MiB, cores/2, 4); unknown
+    # telemetry falls back to 2 (the P3 measured value).
     render_workers: int = 2
 
 class PostingConfig(BaseSettings):
