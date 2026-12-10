@@ -5,8 +5,8 @@
    Context: status (int), message (plain text — escaped by Jinja). #}
 {% from "partials/_ui.html" import crumbs %}
 {% block title %}clipper QC — {{ status }}{% endblock %}
+{% block crumbbar %}{{ crumbs([("jobs", "/"), (status ~ "", none)]) }}{% endblock %}
 {% block content %}
-{{ crumbs([("jobs", "/"), (status ~ "", none)]) }}
 
 <section class="pagehead errpage">
   <div class="klabel">{% if status >= 500 %}Something broke{% else %}Not found{% endif %}</div>

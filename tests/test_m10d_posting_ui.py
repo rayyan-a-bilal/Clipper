@@ -209,7 +209,9 @@ def test_get_posts_empty_render(env):
     assert "No posts yet" in r.text
     assert 'href="/posts"' in r.text  # topbar nav
     # the post lock is reported read-only (and free right now)
-    assert "post:" in r.text
+    # Studio V1: the lock report lives in the sidebar status card —
+    # pin the row contract (title + free state), not the old "post:" text.
+    assert "post.lock" in r.text
     assert ">free<" in r.text
 
 
@@ -246,7 +248,7 @@ def test_get_clip_posting_eligible_preview(env):
     assert 'name="live_confirm"' in r.text
     assert '<fieldset class="postbox" disabled' not in r.text
     # nav + read-only post lock report (free)
-    assert "post:" in r.text
+    assert "post.lock" in r.text
 
 
 def test_get_clip_posting_ineligible_reasons(env):
@@ -518,7 +520,7 @@ def test_lock_held_409_holder_on_retry(env):
 def test_lock_held_reported_on_pages(env):
     _seed_clip(env, C_OK)
     posts_html = _with_lock_held(env["cfg"], lambda: env["client"].get("/posts").text)
-    assert "post:" in posts_html
+    assert "post.lock" in posts_html
     assert "held" in posts_html
     assert str(os.getpid()) in posts_html
 

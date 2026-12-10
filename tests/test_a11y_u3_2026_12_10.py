@@ -39,7 +39,10 @@ def test_detail_pages_have_exactly_one_h1(client):
 
 def test_topbar_nav_is_a_labelled_landmark_with_skip_link(client):
     html = client.get("/").text
-    assert '<nav class="navgroup" aria-label="primary">' in html
+    # Studio overhaul V1 (2026-12-10): the landmark moved from the topbar
+    # into the sidebar — same role, same class contract (`navgroup`),
+    # now with the sidebar modifier. Pin the CONTRACT, not the position.
+    assert 'class="navgroup sbnav" aria-label="primary"' in html
     assert 'class="skip" href="#main"' in html
     assert '<main id="main">' in html
 
@@ -55,7 +58,8 @@ def test_job_tabs_wire_controls_to_panels(client):
 
 def test_chrome_identity_favicon_theme_color_title(client):
     html = client.get("/").text
-    assert '<meta name="theme-color" content="#000000">' in html
+    # Studio V1: canvas moved #000 → #09090B (layered dark surfaces)
+    assert '<meta name="theme-color" content="#09090b">' in html
     assert 'rel="icon"' in html and "image/svg+xml" in html
     assert "<title>clipper QC — jobs</title>" in html
 

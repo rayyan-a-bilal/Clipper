@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "partials/_ui.html" import crumbs %}
 {% block title %}clipper QC — {{ job.job_id }}{% endblock %}
+{% block crumbbar %}{{ crumbs([("jobs", "/"), (job.job_id, none)]) }}{% endblock %}
 {% block content %}
-{{ crumbs([("jobs", "/"), (job.job_id, none)]) }}
 
 {# Redesign R2 (docs/spec/cards/redesign-2026-12-09.md): the job page
    asks ONE question per screen. The head partial (state + run control +

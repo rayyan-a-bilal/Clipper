@@ -6,8 +6,8 @@
   <title>{% block title %}clipper QC{% endblock %}</title>
   {# Audit 2026-12-10 U3 (F13): chrome identity — brand favicon (verdigris
      tile + the 9:16 clip frame) and the browser-chrome colour matching
-     the Runway Black page. #}
-  <meta name="theme-color" content="#000000">
+     the page canvas. Studio overhaul V1: canvas moved #000 → #09090B. #}
+  <meta name="theme-color" content="#09090b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2345c0cc'/%3E%3Crect%20x='12'%20y='7'%20width='8'%20height='18'%20rx='1.5'%20fill='%23000'/%3E%3C/svg%3E">
   {# View mode (desktop/phone layout) — resolved BEFORE first paint so the
      wrong layout never flashes. data-view on <html> is the EFFECTIVE mode;
@@ -28,15 +28,16 @@
     })();
   </script>
   <link rel="stylesheet" href="/static/app.css">
-  {# abcNormal substitute (Runway system) — browser-side, falls back to
-     system-ui offline. NEVER render-blocking: on the SSH-tunnel/offline
-     deployment an unreachable fonts.googleapis.com must not delay first
-     paint (2026-12-07 audit) — media="print" + onload swap pattern. #}
+  {# Type (Runway system + studio overhaul V1): Inter for UI, JetBrains
+     Mono strictly for tabular numbers / timestamps / ids. NEVER render-
+     blocking: on the SSH-tunnel/offline deployment an unreachable
+     fonts.googleapis.com must not delay first paint (2026-12-07 audit) —
+     media="print" + onload swap pattern. #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500;600&display=swap"
         rel="stylesheet" media="print" onload="this.media='all'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet"></noscript>
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
   {# m9-7: HTMX is vendored static — NOT a pip dependency #}
   <script src="/static/htmx.min.js" defer></script>
   {# M9g-J3: editors, keyboard shortcuts, tier-1 preview (plain JS) #}
@@ -55,99 +56,150 @@
   {%- endif %}
 </head>
 <body>
-  {# Audit 2026-12-10 U3 (F12): skip-to-content for keyboard users — the
-     topbar carries 5+ controls before the page content starts. #}
+  {# Studio overhaul V1 (docs/spec/cards/studio-overhaul-2026-12-10.md §1):
+     persistent LEFT SIDEBAR shell — brand, primary nav with live badge
+     counts, recent-jobs quick-jump, bottom-pinned system-status card.
+     The old top-only navbar is replaced by a compact breadcrumb header
+     (pages contribute via the crumbbar block). Collapse ladder:
+     ≥1100px full 240px · ≤1100px icon rail · phone layout = top strip.
+     `shell()` is a lazy Jinja global (routes.py) — one tiny query set
+     per FULL-PAGE render; polled partials never include this file. #}
   <a class="skip" href="#main">skip to content</a>
-  <header class="topbar">
-    <a class="brand" href="/">clipper<span class="brandsub">QC</span></a>
-    {# Audit 2026-12-10 U3 (F12): the primary links live in a labelled
-       landmark. The navgroup re-creates the topbar's 36px rhythm so the
-       layout is pixel-identical to the flat flex row it replaces. #}
-    <nav class="navgroup" aria-label="primary">
-      {# audit 2026-12-07: the jobs list lives at "/" — "/jobs" is a parameterized
-         detail route only (/jobs/{job_id}); the old href here 404'd. #}
-      <a class="navlink" href="/">jobs</a>
-      <a class="navlink" href="/posts">outbox</a>
-      {%- if web_auth %}
-      <a class="navlink" href="/logout" title="Sign out">sign out</a>
-      {%- endif %}
-    </nav>
-    {# 2026-12-07: pipeline activity (populated by static/pipewrap.js —
-       poll /api/status, status icons: ongoing / pending / failed / passed).
-       Audit 2026-12-07: moved to the RIGHT cluster (before lockzone) — the
-       panel is anchored right:0 and was clipping off-screen from the left
-       nav cluster; status widgets now sit with the lock indicators. #}
-    <span class="lockzone">
-      {% set locks = locks | default({}, true) %}
-      <span class="lock" title="worker.lock — held while a pipeline stage or a mutation runs">
-        <span class="dot {% if locks.held %}warn pulse{% else %}ok{% endif %}"></span>
-        worker:
-        {% if locks.held %}<b class="warn">held</b>
-        {% else %}<b class="ok">free</b>{% endif %}
-      </span>
-      {# M10d: the posting lane is a SEPARATE lock (post.lock) — reported
-         read-only where it is in context (/posts, clip posting). #}
-      {% set postlocks = postlocks | default({}, true) %}
-      {% if postlocks %}
-      <span class="lock" title="post.lock — the M10d posting lane (separate from worker.lock)">
-        <span class="dot {% if postlocks.held %}warn pulse{% else %}ok{% endif %}"></span>
-        post:
-        {% if postlocks.held %}<b class="warn">held{% if postlocks.pid %} · pid {{ postlocks.pid }}{% endif %}</b>
-        {% else %}<b>free</b>{% endif %}
-      </span>
+  {% set sh = shell() %}
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sb-brand">
+        <a class="brand" href="/" title="clipper QC — jobs">clipper<span class="brandsub">QC</span></a>
+      </div>
+      {# Audit 2026-12-10 U3 (F12): primary links live in a labelled
+         landmark — it moved from the topbar to the sidebar, same role. #}
+      <nav class="navgroup sbnav" aria-label="primary">
+        {# audit 2026-12-07: the jobs list lives at "/" — "/jobs" is a
+           parameterized detail route only (/jobs/{job_id}). #}
+        <a class="navlink sbitem" href="/">
+          <svg class="sbic" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>
+          </svg>
+          <span class="sblab">jobs</span>
+          {% if sh.attention %}<span class="sbbadge" title="{{ sh.attention }} jobs need attention">{{ sh.attention }}</span>{% endif %}
+        </a>
+        <a class="navlink sbitem" href="/posts">
+          <svg class="sbic" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 2 11 13M22 2 15 22l-4-9-9-4 20-7z"/>
+          </svg>
+          <span class="sblab">outbox</span>
+          {% if sh.ready %}<span class="sbbadge ok" title="{{ sh.ready }} posts ready to publish">{{ sh.ready }}</span>{% endif %}
+        </a>
+        {%- if web_auth %}
+        <a class="navlink sbitem" href="/logout" title="Sign out">
+          <svg class="sbic" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+          </svg>
+          <span class="sblab">sign out</span>
+        </a>
+        {%- endif %}
+      </nav>
+      {# Quick-jump: the five newest jobs, CLEAN titles (studio card §1). #}
+      {% if sh.recent %}
+      <div class="sbrec">
+        <div class="klabel">recent</div>
+        {% for j in sh.recent %}
+        <a class="sbjob" href="/jobs/{{ j.job_id }}" title="{{ j.job_id }}">
+          <span class="dot {% if j.state in ("awaiting_qc",) %}warn{% elif j.state in ("failed",) %}err{% elif j.state in ("queued", "running") %}warn pulse{% elif j.state == "done" %}ok{% endif %}"></span>
+          <span class="sbjobtitle">{{ j.title }}</span>
+        </a>
+        {% endfor %}
+      </div>
       {% endif %}
-    </span>
-    <details id="pipewrap">
-      <summary><span class="dot" id="pipewrap-dot"></span><span id="pipewrap-label">pipeline…</span></summary>
-      <div class="pipe-panel" id="pipewrap-panel"><p class="hint">loading…</p></div>
-    </details>
-    {# Audit 2026-12-10 U6 (F6): exit was an inline-JS <a> (confirm →
-       fetch → window.close) — the banned inline-handler pattern, and
-       window.close() is a no-op on user-opened tabs (dead-end feedback).
-       Now a plain htmx button: hx-confirm (native confirm), hx-post to
-       the SAME route; the route's flash fragment ("Server is shutting
-       down…") lands in #flash and pipewrap's next poll reports the
-       server gone. Last inline handler in the app → CSP progress. #}
-    <button type="button" class="navlink navexit" id="quitbtn"
-       title="Shut down this dashboard server (clipper web) — in-flight runs stop too; RE-RUN resumes where they left off."
-       hx-post="/api/shutdown" hx-target="#flash" hx-swap="innerHTML"
-       hx-confirm="Exit the clipper dashboard server?
+      {# Bottom-pinned system status (studio card §1): worker lock, post
+         lane (where known), queue state, exit. The old topbar lockzone
+         lives here verbatim — same dots, same titles. #}
+      <div class="sbstatus">
+        <div class="klabel">system</div>
+        <div class="sbstatrow" title="worker.lock — held while a pipeline stage or a mutation runs">
+          <span class="dot {% if sh.locks.held %}warn pulse{% else %}ok{% endif %}"></span>
+          <span class="sbtxt">worker</span> <b class="{% if sh.locks.held %}warn{% else %}ok{% endif %}">{% if sh.locks.held %}held{% else %}free{% endif %}</b>
+        </div>
+        {# M10d: the posting lane is a SEPARATE lock (post.lock) — reported
+           read-only where it is in context (/posts, clip posting). #}
+        {% set postlocks = postlocks | default({}, true) %}
+        {% if postlocks %}
+        <div class="sbstatrow" title="post.lock — the M10d posting lane (separate from worker.lock)">
+          <span class="dot {% if postlocks.held %}warn pulse{% else %}ok{% endif %}"></span>
+          <span class="sbtxt">post</span> <b>{% if postlocks.held %}held{% if postlocks.pid %} · pid {{ postlocks.pid }}{% endif %}{% else %}free{% endif %}</b>
+        </div>
+        {% endif %}
+        <div class="sbstatrow" title="pipeline queue — one job at a time on the worker thread">
+          <span class="dot {% if sh.queue == "running" %}warn pulse{% else %}ok{% endif %}"></span>
+          <span class="sbtxt">queue</span> <b>{% if sh.queue == "running" %}busy{% else %}idle{% endif %}</b>
+        </div>
+        {# Audit 2026-12-10 U6 (F6): exit is a plain htmx button (native
+           hx-confirm → POST /api/shutdown → flash) — the LAST inline-JS
+           pattern in the app; it moved from the topbar to the status card. #}
+        <button type="button" class="navexit" id="quitbtn"
+           title="Shut down this dashboard server (clipper web) — in-flight runs stop too; RE-RUN resumes where they left off."
+           hx-post="/api/shutdown" hx-target="#flash" hx-swap="innerHTML"
+           hx-confirm="Exit the clipper dashboard server?
 Any in-flight pipeline run will be stopped (you can RE-RUN it afterwards).">
-      exit ↗
-    </button>
-    {# View-mode switch (2026-12-09, user request): force the desktop or
-       phone layout regardless of the actual screen — the icon shows the
-       mode you would switch TO. Preference persists in localStorage. #}
-    <button type="button" class="viewtoggle" id="viewtoggle"
-            aria-label="Switch between desktop and phone layout"
-            title="Switch layout mode">
-      {# monitor glyph — shown in phone mode ("switch to desktop") #}
-      <svg class="ic-desk" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="2.5" y="4" width="19" height="13" rx="1.5"/>
-        <path d="M9 21h6M12 17v4"/>
-      </svg>
-      {# phone glyph — shown in desktop mode ("switch to phone") #}
-      <svg class="ic-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="7" y="2.5" width="10" height="19" rx="2.5"/>
-        <path d="M11 18.5h2"/>
-      </svg>
-    </button>
-  </header>
+          exit ↗
+        </button>
+      </div>
+    </aside>
+
+    <div class="shellcol">
+      {# Studio V1: the compact top header — pages contribute their
+         breadcrumb trail here (crumbbar block); the right cluster keeps
+         the pipeline activity panel + the view-mode toggle. #}
+      <header class="tophead">
+        <div class="tophead-crumb">{% block crumbbar %}{% endblock %}</div>
+        <span class="tophead-side">
+          {# 2026-12-07: pipeline activity (populated by static/pipewrap.js —
+             poll /api/status, status icons: ongoing / pending / failed /
+             passed). Anchored right:0 under the header. #}
+          <details id="pipewrap">
+            <summary><span class="dot" id="pipewrap-dot"></span><span id="pipewrap-label">pipeline…</span></summary>
+            <div class="pipe-panel" id="pipewrap-panel"><p class="hint">loading…</p></div>
+          </details>
+          {# View-mode switch (2026-12-09, user request): force the desktop or
+             phone layout regardless of the actual screen — the icon shows
+             the mode you would switch TO. Preference persists in localStorage. #}
+          <button type="button" class="viewtoggle" id="viewtoggle"
+                  aria-label="Switch between desktop and phone layout"
+                  title="Switch layout mode">
+            {# monitor glyph — shown in phone mode ("switch to desktop") #}
+            <svg class="ic-desk" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="4" width="19" height="13" rx="1.5"/>
+              <path d="M9 21h6M12 17v4"/>
+            </svg>
+            {# phone glyph — shown in desktop mode ("switch to phone") #}
+            <svg class="ic-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="7" y="2.5" width="10" height="19" rx="2.5"/>
+              <path d="M11 18.5h2"/>
+            </svg>
+          </button>
+        </span>
+      </header>
+
+      {# M9g-J2: error fragments retarget here (the page stays) #}
+      <div id="flash"></div>
+
+      {# Q6 (quickclip card): the Activity tray — polled background-task
+         status (downloads / re-renders) on EVERY page. Renders empty when
+         the queue is idle; the partial carries its own poll trigger. #}
+      {% include "partials/tasktray.html" %}
+
+      <main id="main">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
 
   <script src="/static/pipewrap.js" defer></script>
-
-  {# M9g-J2: error fragments retarget here (the page stays) #}
-  <div id="flash"></div>
-
-  {# Q6 (quickclip card): the Activity tray — polled background-task
-     status (downloads / re-renders) on EVERY page. Renders empty when
-     the queue is idle; the partial carries its own poll trigger. #}
-  {% include "partials/tasktray.html" %}
-
-  <main id="main">
-    {% block content %}{% endblock %}
-  </main>
 </body>
 </html>

@@ -31,8 +31,10 @@ Judgement notes (M9f-J):
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from mimetypes import guess_type
 from pathlib import Path
 
@@ -114,6 +116,84 @@ def _job_or_404(app: FastAPI, job_id: str) -> dict:
 
 def _job_dir(app: FastAPI, job_id: str) -> Path:
     return app.state.root / "jobs" / job_id
+
+
+# ---------------------------------------------------------------------------
+# Studio overhaul V1 (docs/spec/cards/studio-overhaul-2026-12-10.md): the
+# app-shell context — sidebar nav counts, the recent-jobs quick-jump and
+# the system-status card. Computed LAZILY per full-page render through the
+# `shell` Jinja global (partials never include base.html, so polls never
+# pay for it).
+# ---------------------------------------------------------------------------
+
+_YT_TAIL = re.compile(r"\s*\[[A-Za-z0-9_-]{6,}\]")
+
+
+def pretty_title(source_path: str | None) -> str:
+    """Clean video title from the source path (studio card §2): the download
+    names are already human (`GTA 6： 10 Things … [1yBSK22csvI].mp4`) — strip
+    the extension and the trailing yt-dlp [id] tag. Empty/missing → "".
+    """
+    if not source_path:
+        return ""
+    name = source_path.replace("\\\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    stem = name.rsplit(".", 1)[0] if "." in name.rsplit("/", 1)[-1] else name
+    return _YT_TAIL.sub("", stem).strip()
+
+
+def _ago(iso: str | None) -> str:
+    """Compact relative time for the job-head metadata row ('14h ago').
+    Unparseable/missing → the raw value (never an exception in a template)."""
+    if not iso:
+        return ""
+    try:
+        when = datetime.fromisoformat(str(iso))
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+    except ValueError:
+        return str(iso)
+    delta = datetime.now(UTC) - when
+    secs = int(delta.total_seconds())
+    if secs < 0:
+        return "just now"
+    for size, name in ((86400 * 30, "mo"), (86400, "d"), (3600, "h"), (60, "m")):
+        if secs >= size:
+            return f"{secs // size}{name} ago"
+    return "just now"
+
+
+def _shell_context(app: FastAPI) -> dict:
+    """Sidebar data: nav badge counts + recent jobs + system status.
+    One connection, tiny queries — full-page renders only (see `shell`)."""
+    with _conn(app) as conn:
+        attention = conn.execute(
+            "SELECT COUNT(*) AS n FROM jobs WHERE state IN"
+            " ('awaiting_qc', 'failed', 'queued', 'running')"
+        ).fetchone()["n"]
+        recent = [
+            dict(r) for r in conn.execute(
+                "SELECT job_id, state, source_path FROM jobs"
+                " ORDER BY created_at DESC LIMIT 5"
+            )
+        ]
+        try:
+            ready = conn.execute(
+                "SELECT COUNT(*) AS n FROM posts WHERE state IN"
+                " ('pending', 'scheduled')"
+            ).fetchone()["n"]
+        except Exception:
+            ready = 0  # pre-outbox DB — the badge simply hides
+    for j in recent:
+        j["title"] = pretty_title(j.get("source_path")) or j["job_id"][:8]
+    locks = lock_state(app)
+    queue = "running" if locks["held"] else "idle"
+    return {
+        "attention": int(attention),
+        "ready": int(ready),
+        "recent": recent,
+        "locks": locks,
+        "queue": queue,
+    }
 
 
 def _stage_rows(app: FastAPI, job_id: str) -> list[dict]:
@@ -563,6 +643,12 @@ def register(app: FastAPI) -> None:
 
     templates = app.state.templates
     root: Path = app.state.root
+
+    # Studio overhaul V1: the sidebar shell (nav counts, recent jobs, system
+    # status) is a LAZY Jinja global — base.html calls `shell()` once per
+    # full-page render; polled partials (which never extend base.html) never
+    # pay for the queries.
+    templates.env.globals["shell"] = lambda: _shell_context(app)
 
     # -- dashboard pages ----------------------------------------------------
 

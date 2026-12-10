@@ -12,12 +12,16 @@
 
 :root {
   color-scheme: dark;
-  --bg: #000000;            /* Runway Black — the page */
-  --panel: #1a1a1a;         /* Dark Surface — cards */
-  --panel-2: #232323;
-  --well: #0b0b0b;          /* Deep Black — input wells / stage backdrops */
-  --line: #27272a;          /* Border Dark — the single dark-mode border */
-  --line-2: #3a3a3e;
+  /* Studio overhaul V1 (2026-12-10, docs/spec/cards/studio-overhaul-2026-12-10.md §1):
+     layered dark surfaces per the card — #09090B canvas, #111114 cards AND
+     sidebar, #1F1F23 hairline borders. The ladder below keeps the old
+     relationships (well < panel < panel-2) one step apart. */
+  --bg: #09090b;            /* canvas — the page */
+  --panel: #111114;         /* cards + sidebar */
+  --panel-2: #17171b;
+  --well: #0d0d10;          /* input wells / stage backdrops */
+  --line: #1f1f23;          /* the 1px hairline — the single dark-mode border */
+  --line-2: #2e2e34;
   --text: #ffffff;          /* Pure White on dark surfaces */
   --body: #e2e4e8;          /* primary reading text, cool near-white */
   --dim: #a7a7a7;           /* Muted Gray — timestamps, de-emphasized */
@@ -41,7 +45,9 @@
   --accent-ink: #052a2f;     /* text on accent fills */
   --accent-wash: rgba(69, 192, 204, 0.16);  /* selection + quiet washes */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  /* Studio V1: JetBrains Mono (loaded in base.html, non-blocking) — used
+     for tabular numbers / timestamps / ids, per the card. */
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --r: 4px;
   --r2: 6px;
   --r3: 8px;
@@ -1902,3 +1908,240 @@ html[data-view="phone"] #pipewrap[open] .pipe-panel { animation-name: sheetin; }
 .task-link { color: var(--accent); font-size: 12px; }
 .task-cancel { margin-left: auto; }
 .task-cancel .ghost { font-size: 12px; padding: 3px 10px; }
+
+/* ============================================================
+   STUDIO OVERHAUL V1 — APP SHELL (docs/spec/cards/studio-overhaul-2026-12-10.md §1)
+
+   Persistent left sidebar (240px) + compact breadcrumb header.
+   Collapse ladder:
+     ≥1100px .... full 240px sidebar (brand / nav / recent / status)
+     ≤1100px .... 64px icon rail (icons + status dots only)
+     phone ..... horizontal top strip (data-view="phone" OR ≤760px)
+   The old .topbar rules above are LEGACY (no element wears them since
+   V1) — kept untouched so the phone-mode block below stays reversible.
+   ============================================================ */
+
+.shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ---- sidebar ---------------------------------------------------------- */
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  z-index: 20;
+  min-width: 0;
+}
+.sb-brand {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.sbnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 10px 6px;
+  flex: none;
+}
+.sbitem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--r2);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.sbitem:hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
+.sbic { width: 17px; height: 17px; flex: none; color: var(--faint); }
+.sbitem:hover .sbic { color: var(--body); }
+.sbbadge {
+  margin-left: auto;
+  font: 600 11px/1 var(--mono);
+  color: var(--accent);
+  background: var(--accent-wash);
+  padding: 3px 7px;
+  border-radius: 999px;
+}
+.sbbadge.ok { color: var(--ok); background: rgba(120, 192, 142, 0.14); }
+
+/* recent-jobs quick-jump (the five newest, clean titles) */
+.sbrec { padding: 8px 10px; overflow-y: auto; min-height: 0; }
+.sbrec .klabel { padding: 4px 10px 6px; }
+.sbjob {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: var(--r2);
+  font-size: 13px;
+  color: var(--dim);
+  min-width: 0;
+}
+.sbjob:hover { color: var(--body); background: var(--row-hover); text-decoration: none; }
+.sbjob .dot { flex: none; }
+.sbjobtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* bottom-pinned system status card */
+.sbstatus {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding: 12px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+.sbstatus .klabel { margin-bottom: 2px; }
+.sbstatrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.sbstatrow b { font-weight: 500; color: var(--dim); }
+.sbstatrow b.ok { color: var(--ok); }
+.sbstatrow b.warn { color: var(--warn); }
+.sbstatus button.navexit {
+  min-height: 0;
+  margin-top: 4px;
+  padding: 7px 10px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  color: var(--dim);
+  font: 500 13px/1.2 var(--font);
+  letter-spacing: -0.1px;
+  text-align: left;
+}
+.sbstatus button.navexit:hover { color: var(--text); border-color: var(--line-3); background: transparent; }
+
+/* ---- compact top header (breadcrumb + right cluster) ------------------ */
+.tophead {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 6px 28px;
+  background: rgba(9, 9, 11, 0.9);
+  border-bottom: 1px solid var(--line);
+}
+.tophead-crumb { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; }
+.tophead-crumb .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tophead-side { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
+/* the shell widens the content column slightly — the sidebar ate 240px */
+.shellcol main { max-width: 1480px; padding: 32px 36px 120px; }
+.shellcol #tasktray { max-width: 1480px; }
+
+/* ---- collapse: ≤1100px → 64px icon rail ------------------------------- */
+@media (max-width: 1100px) {
+  .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .sb-brand { justify-content: center; padding: 0; }
+  .sb-brand .brand { font-size: 0; gap: 0; letter-spacing: 0; }
+  .sb-brand .brand::before {
+    content: "CQ";
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .sblab, .sbrec, .sbstatus .klabel, .sbstatrow .sbtxt { display: none; }
+  .sbnav { padding: 10px 8px 4px; align-items: stretch; }
+  .sbitem { justify-content: center; padding: 10px 0; }
+  .sbbadge {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    margin: 0;
+    padding: 2px 4px;
+    font-size: 10px;   /* U7 scale floor — never below 10px */
+  }
+  .sbstatus { padding: 10px 8px 12px; align-items: center; gap: 10px; }
+  .sbstatrow { gap: 0; }
+  .sbstatus button.navexit { padding: 6px 8px; font-size: 11px; }
+  .shellcol main { padding: 24px 24px 110px; }
+}
+
+/* ---- phone: horizontal top strip (data-view=phone OR narrow viewport) -- */
+/* Two triggers, one shape: the explicit phone mode (data-view, set
+   pre-paint by the head script / viewmode.js) and the no-JS narrow
+   viewport. The declarations are shared by listing both selector sets. */
+html[data-view="phone"] .shell { grid-template-columns: 1fr; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+}
+html[data-view="phone"] .sidebar,
+html[data-view="phone"] .sb-brand { min-height: 0; }
+html[data-view="phone"] .sidebar {
+  position: static;
+  height: auto;
+  flex-direction: row;
+  align-items: stretch;
+  border-right: 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+html[data-view="phone"] .sb-brand {
+  border-bottom: 0;
+  border-right: 1px solid var(--line);
+  padding: 0 14px;
+}
+html[data-view="phone"] .sb-brand .brand { font-size: 13px; }
+html[data-view="phone"] .sbnav {
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+}
+html[data-view="phone"] .sbitem { padding: 8px 10px; }
+html[data-view="phone"] .sbrec { display: none; }
+html[data-view="phone"] .sbstatus {
+  margin: 0 0 0 auto;
+  margin-left: auto;
+  border-top: 0;
+  border-left: 1px solid var(--line);
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+}
+html[data-view="phone"] .sbstatus .klabel { display: none; }
+html[data-view="phone"] .sbstatrow .sbtxt { display: none; }
+html[data-view="phone"] .sbstatus button.navexit { margin-top: 0; padding: 6px 10px; font-size: 12px; }
+html[data-view="phone"] .tophead { padding: 6px 14px; }
+html[data-view="phone"] .shellcol main { padding: 20px 14px 96px; }
+@media (max-width: 760px) {
+  /* no-JS phones: same strip (data-view stays "desktop" without JS) */
+  .sidebar { position: static; height: auto; flex-direction: row; align-items: stretch;
+    border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .sb-brand { border-bottom: 0; border-right: 1px solid var(--line); padding: 0 14px; min-height: 0; }
+  .sbnav { flex-direction: row; align-items: center; gap: 2px; padding: 6px 8px; }
+  .sbitem { padding: 8px 10px; }
+  .sbrec { display: none; }
+  .sbstatus { margin-top: 0; margin-left: auto; border-top: 0; border-left: 1px solid var(--line);
+    flex-direction: row; align-items: center; gap: 12px; padding: 6px 14px; }
+  .sbstatus .klabel { display: none; }
+  .sbstatrow .sbtxt { display: none; }
+  .sbstatus button.navexit { margin-top: 0; padding: 6px 10px; font-size: 12px; }
+  .tophead { padding: 6px 14px; }
+  .shellcol main { padding: 20px 14px 96px; }
+}

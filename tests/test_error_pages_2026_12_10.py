@@ -65,7 +65,9 @@ def test_html_navigation_404_renders_designed_page(app):
     # Designed page: base chrome + the concrete message + a way back.
     assert "unknown job: nope-none" in r.text
     assert 'href="/"' in r.text
-    assert "topbar" in r.text  # base.html shell present
+    # Studio overhaul V1: the shell is the sidebar layout now — pin the
+    # shell marker (was "topbar", which V1 replaced).
+    assert 'class="shell"' in r.text  # base.html shell present
 
 
 def test_default_accept_keeps_the_json_contract(app):
