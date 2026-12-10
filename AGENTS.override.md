@@ -34,6 +34,7 @@
 - No sudo/systemd/model downloads
 - `onnxruntime-gpu` 1.32 needs cuBLAS-13 + cuDNN-9, which are NOT installed system-wide (no sudo). They exist as user-local pip packages in the comfy-cli venv — `scripts/cuda_env.sh` sources `LD_LIBRARY_PATH` (`nvidia/cu13/lib` + `nvidia/cudnn/lib`) and pins `CUDA_VISIBLE_DEVICES=0` (2080S, cc 7.5; P100s cc 6.0 unsupported by ORT 1.32 CUDA EP). Run GPU jobs as: `source scripts/cuda_env.sh && python scripts/<job>.py ...`
 - One milestone at a time only
+- **Branch segregation is ENFORCED locally** (2026-12-10, user-approved): `.git/hooks/pre-push` blocks pushes of non-docs paths to `main`. Whitelist: `AGENTS.md`, `AGENTS.override.md`, `docs/**`. Code work goes on a branch (`<milestone>-<slug>`), pushed as a branch. Deliberate bypass: `git push --no-verify`. The hook is local (not git-tracked) — re-create it if `.git` is ever rebuilt.
 - Blocked after 3 attempts -> write BLOCKED.md and ask
 - Definition of done: acceptance commands pass, ruff clean, tests green
 
