@@ -1,8 +1,10 @@
 # TASK CARD — Clipper QC Premium SaaS Studio Overhaul (App Shell, Job View, Registry & Inspector)
 
-Date: 2026-12-10. Branch: `ui-redesign-2026-12-10`. Status: **IMPLEMENTED 2026-12-10**
-(lanes V1–V4 complete, suite 1567 green, ruff clean, live-verified on the real GTA job —
-not merged to `main`; deploy is a user decision).
+Date: 2026-12-10. Branch: `ui-redesign-2026-12-10`. Status: **DEPLOYED 2026-12-10** — user visual acceptance passed on the :8123
+preview ("this looks better"); branch ff-merged to `main` (`7a7d146..ffe5a9a`,
+pushed), `clipper-web.service` restarted, prod :8000 serving the new build
+(verified: STUDIO OVERHAUL CSS markers + new login title). Lanes V1–V4 complete,
+suite 1567 green, ruff clean.
 Origin: user task card issued 2026-12-10 after the U1–U7 finish-lanes were judged
 "not enough of a redesign". This card SUPERSEDES the finish-lane scope for the
 four surfaces below; the audit (`ui-audit-2026-12-10.md`) remains the record for
