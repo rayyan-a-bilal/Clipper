@@ -1147,6 +1147,29 @@ details[open] > summary { margin-bottom: 8px; }
 }
 .clipacts .postlink { margin-left: 0; }
 
+/* Audit 2026-12-10 U5 (F8) — Settings tab folds: format/gate/ASR collapse
+   into auditgroup-style <details> rows (batch stays open). The global
+   72px section rhythm is for content sections — folded settings rows sit
+   tight like a table. */
+section#format, section#gate, section#asr { margin-bottom: 8px; }
+.setfold { margin-top: 0; }
+.setfold-kick { margin: 10px 0 0; }
+
+/* Audit 2026-12-10 U5 (F14) — job-card delete demotion: rare, two-step
+   (hx-confirm) destructive — it shouldn't shout next to RUN/RE-RUN on
+   every card. Ghost until hover/focus, then the danger vocabulary. */
+.jobact > button.danger {
+  background: transparent;
+  border-color: transparent;
+  color: var(--faint);
+}
+.jobact > button.danger:hover,
+.jobact > button.danger:focus-visible {
+  background: rgba(225, 123, 112, 0.08);
+  border-color: rgba(225, 123, 112, 0.7);
+  color: var(--err);
+}
+
 /* panels/lists with a state edge */
 .errpanel { border-left: 3px solid rgba(225, 123, 112, 0.5); }
 .reasons { margin-top: 12px; }

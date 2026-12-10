@@ -3,9 +3,23 @@
    (until R2) share this markup. Uses: job, gate, asr, styles,
    safe_zone_names, clips. #}
 {% from "partials/_ui.html" import sechead, ovrpanel %}
+{# Audit 2026-12-10 U5 (F8): the Settings tab was a 4,616 px wall of four
+   stacked panels. Batch-apply stays visible (it's the act); format/gate/
+   ASR fold into <details> rows with a one-line current-value summary —
+   same no-JS native <details> pattern as the clip page's audit groups.
+   U5 (F7): 'save format' lost .primary — the tab's single primary is
+   Preview diff (the batch goal); settings writes stay neutral. #}
+{% set fmt_labels = {"tiktok": "TikTok / Shorts — 9:16 portrait",
+                     "landscape": "Landscape — 16:9",
+                     "square": "Square — 1:1"} %}
+{% set fmt_now = fmt_labels.get(job.format | default("tiktok"), job.format) %}
 <section id="format">
-  {% set fmt_title %}Output format <span class="dim">— shape of the rendered clips</span>{% endset %}
-  {{ sechead("change → re-render to apply · per-clip override in the editor", fmt_title) }}
+  <details class="auditgroup setfold">
+  <summary>
+    <span class="agrouptitle">Output format</span>
+    <span class="agroupsub">{{ fmt_now }}</span>
+  </summary>
+  <p class="hint setfold-kick">change → re-render to apply · per-clip override in the editor</p>
   <form class="q3mode" hx-post="/jobs/{{ job.job_id }}/format" hx-swap="none">
     <fieldset class="q3mode">
       <legend>format</legend>
@@ -19,9 +33,10 @@
     </fieldset>
     <label class="chk"><input type="checkbox" name="restamp" value="true">
       also restamp EXISTING clips (marks them for re-render)</label>
-    <p class="row"><button type="submit" class="primary">save format</button>
+    <p class="row"><button type="submit">save format</button>
       <span class="hint">New clips inherit this; existing clips only change when restamped.</span></p>
   </form>
+  </details>
 </section>
 
 <section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}'>
@@ -54,7 +69,13 @@
 {% endif %}
 {% endset %}
 <section id="gate">
-  {{ sechead("adjustable per job · defaults come from the global config", "Quality-gate thresholds", gate_aside) }}
+  <details class="auditgroup setfold">
+  <summary>
+    <span class="agrouptitle">Quality-gate thresholds</span>
+    <span class="agroupsub tnum">weighted ≥ {{ gate.weighted }} · hook ≥ {{ gate.hook }} · self-contained ≥ {{ gate.self_contained }} · target {{ gate.target_count }}</span>
+    {{ gate_aside }}
+  </summary>
+  <p class="hint setfold-kick">adjustable per job · defaults come from the global config</p>
   {% set gate_hint %}<span class="hint">SAVE writes this job's <code>gate_override.json</code> (never the global config).</span>{% endset %}
   {% set gate_after %}
   <form class="ovr-rerun" hx-post="/jobs/{{ job.job_id }}/reselect" hx-include=".gate-fields"
@@ -74,6 +95,7 @@
         {"name": "self_contained", "label": "self-contained ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.self_contained},
         {"name": "target_count", "label": "target clips", "cls": "gate-fields", "step": "1", "min": "0", "max": "20", "value": gate.target_count} ],
       gate_hint, gate_after) }}
+  </details>
 </section>
 
 {% set asr_aside %}
@@ -82,7 +104,13 @@
 {% endif %}
 {% endset %}
 <section id="asr">
-  {{ sechead("adjustable per job — unset values use the global config", "Transcription knobs", asr_aside) }}
+  <details class="auditgroup setfold">
+  <summary>
+    <span class="agrouptitle">Transcription knobs</span>
+    <span class="agroupsub tnum">beam {{ asr.beam_size }} · vad {{ "on" if asr.vad_filter else "off" }}{% if not asr.overridden %} · global defaults{% endif %}</span>
+    {{ asr_aside }}
+  </summary>
+  <p class="hint setfold-kick">adjustable per job — unset values use the global config</p>
   {% set asr_hint %}<span class="hint">SAVE writes this job's <code>asr_override.json</code> (never the global config).</span>{% endset %}
   {{ ovrpanel("/jobs/" ~ job.job_id ~ "/asr-override",
       [("beam size", asr.beam_size), ("vad filter", "on" if asr.vad_filter else "off")],
@@ -93,4 +121,5 @@
                      ("on", "on", asr.vad_filter),
                      ("off", "off", not asr.vad_filter)] } ],
       asr_hint) }}
+  </details>
 </section>
