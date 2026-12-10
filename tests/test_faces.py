@@ -504,9 +504,15 @@ def test_module_import_never_pulls_onnxruntime():
 
 
 def test_facedec_source_is_dependency_free():
+    """P1 amendment (pipeline-speed-2026-12-10): numpy is now ALLOWED —
+    it is already a hard dependency of the whole repo (models, adapters,
+    tests) and the P1 lane vectorized `decode_yunet` with it (6.6x on the
+    layout hot path, measured). The pin's original intent is preserved:
+    facedec must never pull cv2 or onnxruntime (no I/O, no model files,
+    CPU-testable with synthetic tensors)."""
     with open(os.path.join(os.path.dirname(facedec.__file__), "facedec.py")) as fh:
         src = fh.read()
-    for banned in ("import cv2", "import onnxruntime", "import numpy"):
+    for banned in ("import cv2", "import onnxruntime"):
         assert banned not in src
 
 

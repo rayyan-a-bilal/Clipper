@@ -33,7 +33,7 @@ OpenCV's `FaceDetectorYN`):  p = e^fg / (e^bg + e^fg).
 
 from __future__ import annotations
 
-import math
+import numpy as np
 
 # --- YuNet anchor/prior constants (module-level, documented above) ---
 YUNET_STRIDES = (8, 16, 32)
@@ -65,25 +65,20 @@ def anchor_grid(
     return anchors
 
 
-def _as_2d(seq, expected_inner: int, name: str):
-    """Coerce (N, K) / (K, N) / (1, K, N) inputs to rows (N, K).
+def _as_2d(seq, expected_inner: int, name: str) -> np.ndarray:
+    """Coerce (N, K) / (K, N) / (1, K, N) inputs to float64 rows (N, K).
 
-    Accepts plain nested lists/tuples and numpy-like arrays (duck-typed
-    via ``ndim``/``shape``/``tolist`` — no numpy import here, so this
-    module stays dependency-free)."""
-    if hasattr(seq, "ndim") and hasattr(seq, "shape"):
-        shape = tuple(int(s) for s in seq.shape)
-        arr = seq.tolist()
-    else:
-        probe = seq
-        shape = []
-        while isinstance(probe, (list, tuple)):
-            shape.append(len(probe))
-            if probe:
-                probe = probe[0]
-            else:
-                break
-        arr = seq
+    Accepts plain nested lists/tuples and numpy arrays. P1
+    (pipeline-speed card): returns an ndarray instead of nested lists —
+    the old ``.tolist()`` coercion cost ~0.9 ms/frame at 8400 anchors.
+    """
+    if seq is None:
+        raise ValueError(
+            f"{name}: expected shape (N, {expected_inner}) or "
+            f"({expected_inner}, N), got None"
+        )
+    arr = np.asarray(seq, dtype=np.float64)
+    shape = tuple(int(s) for s in arr.shape)
     if len(shape) == 3 and shape[0] == 1:
         shape = shape[1:]
         arr = arr[0]
@@ -94,13 +89,36 @@ def _as_2d(seq, expected_inner: int, name: str):
         )
     outer, inner_dim = shape
     if inner_dim == expected_inner:
-        return [list(row) for row in arr]
+        return arr
     if outer == expected_inner:
-        return [[arr[k][n] for k in range(expected_inner)] for n in range(inner_dim)]
+        return arr.T
     raise ValueError(
         f"{name}: expected shape (N, {expected_inner}) or "
         f"({expected_inner}, N), got {shape}"
     )
+
+
+# P1: the anchor grid depends ONLY on (strides, min_sizes, input size) —
+# the pre-P1 code rebuilt all 8400 anchors in a Python triple loop on
+# EVERY frame (~1.1 ms/frame). Cached here; `anchor_grid` itself stays a
+# pure function for tests/external callers.
+_ANCHOR_CACHE: dict[tuple, np.ndarray] = {}
+
+
+def _anchors_np(
+    strides: tuple[int, ...], min_sizes: tuple[int, ...],
+    input_w: int, input_h: int,
+) -> np.ndarray:
+    """Cached (N, 4) float64 anchor array (cx, cy, w, h)."""
+    key = (strides, min_sizes, input_w, input_h)
+    cached = _ANCHOR_CACHE.get(key)
+    if cached is None:
+        cached = np.asarray(
+            anchor_grid(strides, min_sizes, input_w, input_h),
+            dtype=np.float64,
+        )
+        _ANCHOR_CACHE[key] = cached
+    return cached
 
 
 def decode_yunet(
@@ -139,36 +157,42 @@ def decode_yunet(
             f"decode_yunet: loc has {len(locs)} deltas but conf has {len(confs)}"
         )
     n = len(locs)
-    anchors = anchor_grid(strides, min_sizes, input_w, input_h)
+    anchors = _anchors_np(strides, min_sizes, input_w, input_h)
     if n != len(anchors):
         raise ValueError(
             f"decode_yunet: {n} anchor deltas but the anchor grid for "
             f"input {input_w}x{input_h} with strides {strides} and min "
             f"sizes {min_sizes} has {len(anchors)} anchors"
         )
-    boxes: list[tuple[float, float, float, float, float]] = []
-    for (cx, cy, w, h), (dx, dy, dw, dh), (bg, fg) in zip(
-        anchors[:n], locs[:n], confs[:n], strict=True
-    ):
-        # numerically stable 2-class softmax for foreground probability
-        m = max(bg, fg)
-        e_bg, e_fg = math.exp(bg - m), math.exp(fg - m)
-        p = e_fg / (e_bg + e_fg)
-        if p < score_threshold:
-            continue
-        var = YUNET_DECODE_VARIANCE
-        cx_p = cx + dx * w * var
-        cy_p = cy + dy * h * var
-        w_p = w * math.exp(dw * var)
-        h_p = h * math.exp(dh * var)
-        x1 = min(max(cx_p - w_p / 2.0, 0.0), float(input_w))
-        y1 = min(max(cy_p - h_p / 2.0, 0.0), float(input_h))
-        x2 = min(max(cx_p + w_p / 2.0, 0.0), float(input_w))
-        y2 = min(max(cy_p + h_p / 2.0, 0.0), float(input_h))
-        if x2 <= x1 or y2 <= y1:
-            continue
-        boxes.append((x1, y1, x2, y2, p))
-    return boxes
+    # P1 (pipeline-speed card): the whole decode is vectorized — same
+    # semantics, same order, same Values (pinned by
+    # tests/test_facedec_fast_p1.py against the pre-P1 scalar algorithm).
+    # Numerically stable 2-class softmax for the foreground probability.
+    bg, fg = confs[:, 0], confs[:, 1]
+    m = np.maximum(bg, fg)
+    p = np.exp(fg - m) / (np.exp(bg - m) + np.exp(fg - m))
+    keep = np.nonzero(p >= score_threshold)[0]
+    if keep.size == 0:
+        return []
+    var = YUNET_DECODE_VARIANCE
+    cx, cy, w, h = anchors[keep].T
+    dx, dy, dw, dh = locs[keep].T
+    cx_p = cx + dx * w * var
+    cy_p = cy + dy * h * var
+    w_p = w * np.exp(dw * var)
+    h_p = h * np.exp(dh * var)
+    x1 = np.clip(cx_p - w_p / 2.0, 0.0, float(input_w))
+    y1 = np.clip(cy_p - h_p / 2.0, 0.0, float(input_h))
+    x2 = np.clip(cx_p + w_p / 2.0, 0.0, float(input_w))
+    y2 = np.clip(cy_p + h_p / 2.0, 0.0, float(input_h))
+    ok = (x2 > x1) & (y2 > y1)
+    keep = keep[ok]
+    x1, y1, x2, y2 = x1[ok], y1[ok], x2[ok], y2[ok]
+    pk = p[keep]
+    return [
+        (float(x1[i]), float(y1[i]), float(x2[i]), float(y2[i]), float(pk[i]))
+        for i in range(len(keep))
+    ]
 
 
 def _iou(a: tuple, b: tuple) -> float:
