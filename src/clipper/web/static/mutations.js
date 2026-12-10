@@ -275,6 +275,12 @@
 
     const fontOptions = fonts.map((f) => f.family);
     const styleIds = styles.map((s) => s.id);
+    // 2026-12-10 trim-visibility lane: mirror cuts.effective_cut's gate so
+    // the save button is DISABLED while the cut is out of bounds — the
+    // server 422 ("too short"/"too long") becomes unreachable from the UI.
+    // The legacy floor (original window < 30 s ⇒ 15 s bound) is the exact
+    // server rule; never diverge from cuts.py.
+    const gateMin = (plan.end - plan.start) < 30 ? 15 : 30;
     const html = [];
 
     // -- status
@@ -299,13 +305,13 @@
         style="left:${l.toFixed(2)}%;width:${(r - l).toFixed(2)}%"
         title="${esc(s.text)} (${s.start}s–${s.end}s)">${esc(trunc(s.text, 26))}</span>`;
     }).join("");
-    html.push(`<section class="edsec"><h3>Cut <span class="dim">(drag the handles — 30–180 s gate; sentences outside the cut grey out)</span></h3>
+    html.push(`<section class="edsec"><h3>Cut <span class="dim">(drag the handles — ${gateMin}–180 s gate; sentences outside the cut grey out)</span></h3>
       <div class="trimpanel">
         <div class="trimread">
           <span><span class="trimlab">start</span> <b class="trim-s">—</b></span>
           <span><span class="trimlab">end</span> <b class="trim-e">—</b></span>
           <span class="trimlen">length <b class="trim-len">—</b></span>
-          <span class="trimwarn" hidden>⚠ length outside the 30–180 s gate — the trim service will refuse it</span>
+          <span class="trimwarn" hidden>⚠ length outside the ${gateMin}–180 s gate — widen the cut or the trim service will refuse it</span>
         </div>
         <div class="trimtrack" aria-label="trim timeline — sentence blocks over the source window">
           ${blocks}
@@ -446,11 +452,15 @@
     const readE = target.querySelector(".trim-e");
     const readLen = target.querySelector(".trim-len");
     const warn = target.querySelector(".trimwarn");
+    const saveBtn = trimForm.querySelector('button[type="submit"]');
 
     const applyWindow = () => {
       const s = parseFloat(sInp.value);
       const e = parseFloat(eInp.value);
-      if (Number.isNaN(s) || Number.isNaN(e)) return;
+      if (Number.isNaN(s) || Number.isNaN(e)) {
+        if (saveBtn) saveBtn.disabled = true;
+        return;
+      }
       const cs = Math.min(Math.max(s, tMin), tMax);
       const ce = Math.min(Math.max(e, tMin), tMax);
       win.style.left = pct(cs).toFixed(2) + "%";
@@ -459,7 +469,11 @@
       readE.textContent = e.toFixed(1) + "s";
       const len = e - s;
       readLen.textContent = len.toFixed(1) + "s";
-      warn.hidden = !(len < 30 || len > 180);
+      const outside = len < gateMin || len > 180;
+      warn.hidden = !outside;
+      // 2026-12-10: a refused trim was invisible (422 → off-screen flash);
+      // the button now refuses BEFORE the request instead.
+      if (saveBtn) saveBtn.disabled = outside;
       hS.setAttribute("aria-valuenow", s);
       hE.setAttribute("aria-valuenow", e);
       // 2026-12-07 audit: role="slider" needs a full value range or

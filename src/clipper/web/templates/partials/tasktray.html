@@ -20,7 +20,7 @@
       <li class="task st-{{ t.status }}" data-k="task:{{ t.id }}">
         <span class="task-state" aria-hidden="true"></span>
         <span class="task-label">{{ t.label or t.kind }}</span>
-        <span class="task-status">{{ t.status }}{% if t.progress and t.status == "running" %} · {{ t.progress }}{% endif %}</span>
+        <span class="task-status">{{ t.status }}{% if t.progress %} · {{ t.progress }}{% endif %}</span>
         {% if t.job_id %}<a class="task-link" href="/jobs/{{ t.job_id }}">job</a>{% endif %}
         {% if t.clip_id %}<a class="task-link" href="/clips/{{ t.clip_id }}">clip</a>{% endif %}
         {% if t.status == "queued" %}

@@ -81,9 +81,15 @@ def test_sections_grouped_cut_look_motion():
 # ---------------------------------------------------------------- 3. trim gate
 def test_trim_gate_matches_q1_bounds():
     """Q1 moved the product to 30–180 s; the editor warning must agree
-    (it shipped stale at 15–75 after Q1 landed)."""
-    assert "warn.hidden = !(len < 30 || len > 180);" in JS
-    assert "30–180 s gate" in JS
+    (it shipped stale at 15–75 after Q1 landed).
+
+    2026-12-10 trim-visibility lane: the gate line now reads
+    ``len < gateMin || len > 180`` where ``gateMin`` mirrors
+    cuts.effective_cut's LEGACY floor (original window < 30 s ⇒ 15 s) —
+    the 180 s bound and the never-15–75 intent are unchanged."""
+    assert "const outside = len < gateMin || len > 180;" in JS
+    assert "(plan.end - plan.start) < 30 ? 15 : 30" in JS
+    assert "180 s gate" in JS
     assert "len < 15 || len > 75" not in JS
     assert "15–75" not in JS
 

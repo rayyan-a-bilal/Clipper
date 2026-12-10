@@ -73,6 +73,12 @@ LOCK_WAIT_SECONDS = 5.0
 #: Kinds that dedupe per clip (submitting twice is a 409, not a duplicate).
 _DEDUPED_PER_CLIP = frozenset({"rerender"})
 
+#: Tray progress note for a NO-OP rerender (m9-5: empty dirty set +
+#: final.mp4 present). Without it a no-op is a bare "done" — the
+#: 2026-12-10 trim incident: the operator re-rendered after a refused
+#: trim, saw "done", and concluded the re-render "does nothing".
+NOOP_NOTE = "no changes — nothing to re-render"
+
 
 class TaskAlreadyQueued(Exception):
     """A task of this kind is ALREADY queued for this target (route → 409)."""
@@ -251,7 +257,11 @@ class TaskQueue:
             return
         conn = self.db.get_connection()
         try:
-            runner(task, self.cfg, conn)
+            result = runner(task, self.cfg, conn)
+            if isinstance(result, dict) and result.get("no_op"):
+                # A no-op rerender is work-shaped silence — surface it in
+                # the tray instead of a bare "done" (2026-12-10 lane).
+                self.db.update_task_progress(task_id, NOOP_NOTE)
             self.db.finish_task(task_id, "done")
         except Exception as exc:  # the task fails; the supervisor lives on
             self.db.finish_task(task_id, "failed", error=str(exc) or repr(exc))
