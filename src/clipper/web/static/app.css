@@ -2250,6 +2250,15 @@ html[data-view="phone"] .shellcol main { padding: 20px 14px 96px; }
   justify-self: end;
   padding-top: 4px;
 }
+/* M3 (2026-12-10, user-reported "job title is smushed"): on narrow screens the
+   `auto` track gives the ~322px action cluster its min-content and the title's
+   1fr track collapses (measured 16px wide × 912px tall at 390px). Stack instead. */
+@media (max-width: 760px) {
+  .jobhead { grid-template-columns: minmax(0, 1fr); }
+  .jobhead-acts { flex-wrap: wrap; justify-self: start; }
+}
+html[data-view="phone"] .jobhead { grid-template-columns: minmax(0, 1fr); }
+html[data-view="phone"] .jobhead-acts { flex-wrap: wrap; justify-self: start; }
 a.primary, a.qccta {
   display: inline-flex;
   align-items: center;

@@ -107,3 +107,31 @@ def test_fixes_are_noop_on_desktop():
     css = _css()
     m = re.search(r"\.clip-layout \{([^}]*)\}", css)
     assert "5fr" in m.group(1) and "7fr" in m.group(1)
+
+
+# ---------------------------------------------------------------------------
+# M3 — job head collapse (user-reported 2026-12-10: "job title is smushed")
+# ---------------------------------------------------------------------------
+
+
+def test_jobhead_stacks_on_narrow_screens():
+    """Measured: at 390px the .jobhead `minmax(0,1fr) auto` grid gave the 322px
+    action cluster its min-content and crushed the title H1 to 16px wide × 912px
+    tall (one letter per line). Narrow screens must stack acts under the title."""
+    css = _css()
+    # a collapse rule for .jobhead must exist (media query and/or phone mode)
+    m = re.search(r"\.jobhead \{([^}]*)\}", css)
+    assert m, ".jobhead rule missing"
+    collapses = re.findall(
+        r"\.jobhead \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*\}", css
+    )
+    assert collapses, "no single-column .jobhead collapse rule found"
+    # the action cluster must be allowed to wrap once stacked
+    acts_rules = re.findall(r"\.jobhead-acts \{[^}]*flex-wrap: wrap;[^}]*\}", css)
+    assert acts_rules, ".jobhead-acts never wraps"
+
+
+def test_jobhead_base_is_still_two_columns_on_desktop():
+    css = _css()
+    m = re.search(r"\.jobhead \{([^}]*)\}", css)
+    assert "minmax(0, 1fr) auto" in m.group(1)
