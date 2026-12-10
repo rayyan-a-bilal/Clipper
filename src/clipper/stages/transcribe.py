@@ -131,6 +131,16 @@ def run_transcribe(job_id: str, cfg: Config, asr: ASRAdapter = None) -> bool:
         db.update_stage(job_id, sentences_stage_name, "completed",
                         artifact_path=str(sentences_json_path))
 
+        # P4 (2026-12-10): mirror the adapter's CPU-fallback note into a
+        # tiny sidecar the job head can read cheaply (words.json is MBs —
+        # never poll that). A successful rerun CLEARS a stale note.
+        note_path = job_dir / "asr_note.txt"
+        note = getattr(asr, "last_load_note", None)
+        if note:
+            note_path.write_text(note + "\n")
+        elif note_path.exists():
+            note_path.unlink()
+
         # Job continues to the next pipeline stages
         db.update_job_state(job_id, "queued")
         return True

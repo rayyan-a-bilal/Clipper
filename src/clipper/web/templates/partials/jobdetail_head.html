@@ -29,6 +29,14 @@
       {% if job.ago %}<span class="jobmetaage mono">{{ job.ago }}</span>{% endif %}
       {{ badge(job.state, "state-" ~ job.state, k="state:" ~ job.job_id) }}
     </p>
+    {# P4 (pipeline-speed card): the ASR CPU-fallback note — the silent
+       int8-on-CPU degrade (4-7x slower transcribe) is now visible here.
+       Plain text via Jinja autoescape; absent in the common case. #}
+    {% if asr_note %}
+    <p class="asrnote warn" role="status" title="transcription ran off the GPU path">
+      ⚠ {{ asr_note }}
+    </p>
+    {% endif %}
   </div>
 
   <div class="jobhead-acts">

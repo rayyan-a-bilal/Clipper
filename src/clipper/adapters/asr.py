@@ -116,6 +116,12 @@ class FasterWhisperASR(ASRAdapter):
         self.cfg = cfg
         self._model = None
         self._model_device = None
+        # P4 (2026-12-10): set when `auto` fell off the GPU path onto CPU.
+        # The fallback was loud in the LOG but invisible on the dashboard —
+        # a VRAM-full box silently ran int8 on CPU (4-7x slower than fp16
+        # on GPU; measured 2026-12-10). The transcribe stage mirrors this
+        # into the job head as a visible warn line.
+        self.last_load_note: str | None = None
         self._model_compute = None
 
     def _device_attempts(self) -> list[tuple[str, str, int]]:
@@ -178,6 +184,10 @@ class FasterWhisperASR(ASRAdapter):
                 # Loud — silent CPU fallback was exactly the 2026-12-07
                 # complaint ("not utilising the GPU"). Common cause on this
                 # host: Ollama/llama-server holding GPU0 VRAM (nvidia-smi).
+                self.last_load_note = (
+                    "ASR ran on CPU int8 — GPU attempts failed first: "
+                    + " | ".join(errors)[:300]
+                )
                 logger.warning(
                     "ASR falling back to CPU int8 — GPU attempts failed: %s. "
                     "Check `nvidia-smi` for VRAM held by other processes "

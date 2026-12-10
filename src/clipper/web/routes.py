@@ -142,6 +142,20 @@ def _read_model(path: Path, model: type[BaseModel]):
         return None
 
 
+def _read_asr_note(job_dir: Path) -> str | None:
+    """P4 (2026-12-10): the ASR CPU-fallback sidecar, one line, None when
+    absent. Tiny by contract (written only on fallback), so it is safe on
+    the 2.5 s poll path."""
+    p = job_dir / "asr_note.txt"
+    if not p.is_file():
+        return None
+    try:
+        text = p.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return text[:300] or None
+
+
 @contextmanager
 def _conn(app: FastAPI) -> Iterator[object]:
     """One fresh SQLite connection per request (J3)."""
@@ -882,6 +896,11 @@ def register(app: FastAPI) -> None:
             # D2: source-video download button visibility (BOTH head contexts
             # must carry it or the button flickers away on the 2.5s poll).
             "has_proxy": (job_dir / "proxy.mp4").is_file(),
+            # P4: the ASR CPU-fallback sidecar (bytes are tiny — written by
+            # the transcribe stage only when the GPU path failed). Not in
+            # the sig: it can only change together with a stage transition,
+            # which already changes the sig.
+            "asr_note": _read_asr_note(job_dir),
         }
 
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
@@ -902,6 +921,8 @@ def register(app: FastAPI) -> None:
             "report": report,
             "stages": stages,
             "has_proxy": (job_dir / "proxy.mp4").is_file(),
+            # P4: ASR CPU-fallback note (same contract as the head partial).
+            "asr_note": _read_asr_note(job_dir),
             # 2026-12-09: signature-gated polling (see _jobs_sig) — the
             # head fragment's RUN/STOP buttons must survive idle polls.
             "head_sig": _head_sig(job, stages, report, prog),

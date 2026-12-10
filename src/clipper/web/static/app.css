@@ -378,6 +378,14 @@ section { margin: 0 0 72px; }  /* cinema-grade vertical rhythm: 48–78px */
 .ok { color: var(--ok); }
 .warn { color: var(--warn); }
 .err { color: var(--err); }
+/* P4 (pipeline-speed): the ASR CPU-fallback note under the job head —
+   one warn line, never styled like an error (transcripts still land). */
+.asrnote {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 70ch;
+}
 .mono { font-family: var(--mono); font-size: 0.9em; letter-spacing: 0; }
 .tnum { font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
 .hint { color: var(--faint); font-size: 13px; line-height: 1.45; letter-spacing: -0.16px; }
