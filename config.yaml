@@ -135,6 +135,12 @@ posting:
   outbox_dir: "/mnt/rai-storage/clips/outbox"
   timeout_s: 30.0
   credentials_file: "/mnt/rai-storage/clips/credentials/youtube.json"
+  # M10x (T1/I1): additive per-platform 0600 secret files (the secrets
+  # themselves live ONLY in those files, never here). A missing file is
+  # a concrete CredentialError when that platform is posted to.
+  tiktok_credentials_file: "/mnt/rai-storage/clips/credentials/tiktok.json"
+  instagram_credentials_file: "/mnt/rai-storage/clips/credentials/instagram.json"
+  r2_credentials_file: "/mnt/rai-storage/clips/credentials/r2.json"
 
 # M11 — URL sources (docs/spec/m11.md). js_runtimes (2026-12-07 yt-dlp EJS
 # fix): YouTube extraction needs a JS runtime; yt-dlp only enables `deno` by

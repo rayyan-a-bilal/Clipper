@@ -118,6 +118,155 @@ def _load_from_file(path: str | os.PathLike[str]) -> Credentials:
     )
 
 
+# ---------------------------------------------------------------------------
+# M10x (T1/I1) — additive platform secrets channels
+# (docs/spec/cards/social-posting-2026-12-10.md: "extend credentials.py
+# additively — same 0600-file discipline").
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class PlatformSecrets:
+    """One platform's secret file values. Secrets are attribute-readable
+    via ``require()``/``get()`` but NEVER appear in repr/str (the
+    ``Credentials`` redaction discipline generalized to key maps)."""
+
+    values: dict[str, str]
+    secret_keys: tuple[str, ...]
+    source: str  # "file:<absolute path>" — the path is not secret
+
+    def require(self, key: str) -> str:
+        v = self.values.get(key)
+        if not v:
+            raise CredentialError(
+                f"{self.source} is missing key '{key}' — expected keys: "
+                + ", ".join(self.values.keys())
+            )
+        return str(v)
+
+    def get(self, key: str, default: str | None = None) -> str | None:
+        v = self.values.get(key)
+        return str(v) if v else default
+
+    def __repr__(self) -> str:  # type: ignore[override]
+        shown = {
+            k: (REDACTED if k in self.secret_keys else v)
+            for k, v in self.values.items()
+        }
+        return f"PlatformSecrets({shown!r}, source={self.source!r})"
+
+    __str__ = __repr__
+
+
+def _read_secret_json(path, what: str) -> dict:
+    """Shared 0600-file discipline: missing → concrete error; wrong mode
+    → REFUSED (same rule as the YouTube channel); unreadable JSON →
+    concrete error. Never raises a raw error."""
+    p = Path(str(path)).expanduser()
+    if not p.is_file():
+        raise CredentialError(
+            f"{what} credentials_file does not exist: {p} — run the "
+            f"platform credential bootstrap (or create the file with "
+            f"mode 0600)."
+        )
+    mode = stat.S_IMODE(p.stat().st_mode)
+    if mode != 0o600:
+        raise CredentialError(
+            f"{what} credentials_file {p} has mode {oct(mode)} — refusing "
+            f"to load group/world-readable credentials; run "
+            f"'chmod 600 {p}'."
+        )
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise CredentialError(
+            f"{what} credentials_file {p} is unreadable or not valid JSON: "
+            f"{type(e).__name__}."
+        ) from e
+    if not isinstance(data, dict):
+        raise CredentialError(
+            f"{what} credentials_file {p} must contain a JSON object."
+        )
+    return data
+
+
+# (config attr, required keys, secret keys) per platform.
+_PLATFORM_SPECS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
+    "tiktok": (
+        "tiktok_credentials_file",
+        ("client_key", "client_secret", "refresh_token"),
+        ("client_secret", "refresh_token"),
+    ),
+    "instagram": (
+        "instagram_credentials_file",
+        ("access_token", "ig_user_id"),
+        ("access_token",),
+    ),
+    "r2": (
+        "r2_credentials_file",
+        ("account_id", "access_key_id", "secret_access_key", "bucket"),
+        ("access_key_id", "secret_access_key"),
+    ),
+}
+
+
+def _load_platform(cfg: Config, platform: str) -> PlatformSecrets:
+    attr, required, secret_keys = _PLATFORM_SPECS[platform]
+    path = getattr(cfg.posting, attr, None)
+    if not path:
+        raise CredentialError(
+            f"{platform} credentials missing: set posting.{attr} "
+            "(a 0600 JSON file) in config.yaml."
+        )
+    data = _read_secret_json(path, platform)
+    missing = [k for k in required if not data.get(k)]
+    if missing:
+        raise CredentialError(
+            f"{platform} credentials_file is missing key(s): "
+            + ", ".join(missing)
+            + f". Expected exactly: {', '.join(required)}."
+        )
+    return PlatformSecrets(
+        values={k: str(v) for k, v in data.items()},
+        secret_keys=secret_keys,
+        source=f"file:{Path(str(path)).expanduser().resolve()}",
+    )
+
+
+def load_tiktok(cfg: Config) -> PlatformSecrets:
+    """TikTok Content Posting credential file (M10x T1). Keys:
+    client_key / client_secret / refresh_token (+ optional open_id)."""
+    return _load_platform(cfg, "tiktok")
+
+
+def load_instagram(cfg: Config) -> PlatformSecrets:
+    """Instagram Graph credential file (M10x I1). Keys: access_token /
+    ig_user_id."""
+    return _load_platform(cfg, "instagram")
+
+
+def load_r2(cfg: Config) -> PlatformSecrets:
+    """Cloudflare R2 (S3 API) credential file (M10x I1 media host). Keys:
+    account_id / access_key_id / secret_access_key / bucket."""
+    return _load_platform(cfg, "r2")
+
+
+def write_secrets_file(path, values: dict, *, overwrite: bool = False):
+    """Generic 0600 secrets writer (M10x bootstraps). Parents created;
+    an existing file is REFUSED unless overwrite=True (same refuse-
+    clobber discipline as the YouTube bootstrap)."""
+    p = Path(str(path)).expanduser()
+    if p.exists() and not overwrite:
+        raise CredentialError(
+            f"credentials file already exists: {p} — pass --force to "
+            "replace it (the existing file keeps working as-is)."
+        )
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
+    os.chmod(p, 0o600)
+    return p
+
+
 def load_youtube(cfg: Config) -> Credentials:
     """Load the YouTube OAuth triple (m10-4 credential rule).
 

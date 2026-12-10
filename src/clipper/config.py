@@ -307,6 +307,13 @@ class PostingConfig(BaseSettings):
     # precedence); the default path keeps missing-credential errors
     # concrete (m10-4 rule; a non-0600 file is refused at load time).
     credentials_file: str | None = "data/credentials/youtube.json"
+    # M10x (T1/I1): additive platform secret files — the same 0600-file
+    # discipline, one file per platform (docs/spec/cards/social-
+    # posting-2026-12-10.md). None disables the platform with a concrete
+    # CredentialError at adapter construction — never a silent v1 path.
+    tiktok_credentials_file: str | None = "data/credentials/tiktok.json"
+    instagram_credentials_file: str | None = "data/credentials/instagram.json"
+    r2_credentials_file: str | None = "data/credentials/r2.json"
 
 
 class SourcesConfig(BaseSettings):
