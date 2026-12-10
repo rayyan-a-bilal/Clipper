@@ -16,7 +16,8 @@ Card coverage:
 - ManualPackageAdapter: copies final.mp4 + thumbnail + metadata.json
   byte-identical to data/exports/<job_id>/manual/<clip_id>/; dry_run
   writes nothing; zero network
-- tiktok/instagram raise NotImplementedError (carded, app-review first)
+- tiktok/instagram: LIVE adapters since M10x (T1/I1) — dry-run is
+  zero-network here; the full flows live in test_m10x_t1_i1_adapters.py
 - PostResult shape is NOT extended (NN-4: no dry_run field)
 - clipper.adapters.post stays boundary-hygiene (no db/artifacts/jobs)
 """
@@ -486,11 +487,14 @@ def test_manual_missing_final_blocks(cfg, tmp_path):
 
 
 @pytest.mark.parametrize("platform", ["tiktok", "instagram"])
-def test_not_implemented_platforms(cfg, tmp_path, platform):
+def test_tiktok_instagram_dry_run_zero_network(cfg, tmp_path, platform):
+    """M10x: the stubs are LIVE adapters now — but dry_run stays a
+    ZERO-network validation pass (same contract as every adapter)."""
+
     adapter = get_post_adapter(platform, cfg)
     payload = _yt_payload(_make_media(tmp_path), platform=platform)
-    with pytest.raises(NotImplementedError, match="app review"):
-        adapter.publish(payload, False)
+    r = adapter.publish(payload, True)
+    assert r.ok is True
 
 
 # ---------------------------------------------------------------------------
