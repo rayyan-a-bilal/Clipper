@@ -224,3 +224,28 @@ Non-goals (standing): no auto-publish without the two-step LIVE confirm
 (m10-7 no-silent-success), no auto-scheduler beyond explicit `--at`, no
 new pip deps without asking (R2 lane A aims for ZERO — httpx+SigV4), no
 sudo/systemd changes, no Funnel exposure without a security note.
+### Y2 addendum (session 3g, later): LANDSCAPE → REAL SHORTS
+
+User: "I want shorts posted" — the first two uploads were **1920×1080
+landscape** (job created `format: landscape`), so YouTube filed them as
+regular videos despite the `youtube_shorts` platform. Fix lane, all
+existing machinery: (1) `qc_edits.set_clip_format → tiktok` (9:16
+1080×1920) both clips; (2) `rerender --relayout` — NOTE: plain
+`rerender` was a NO-OP because these clips predate render-history
+snapshots (no m9-12 `before` to diff; `--relayout` is the documented
+force path for pre-history clips); (3) `clipper export` re-run; (4) the
+two `published` rows manually flipped to `cancelled` in the DB (m10-5
+makes `published` terminal BY DESIGN — manual cleanup is the only path
+for a correction re-post; flagged for a future "corrective re-post"
+decision); (5) re-enqueue `--live` + `post-run` → REAL Shorts
+(`shorts/VhVuxN4bNkQ` Scene 1, `shorts/jCjBHRvrbIc` Scene 2, both
+read-back `private`; the `/shorts/` URL slug = YouTube's own
+classification). Old landscape test videos `sV-3LFXfXKk` +
+`hsTI6ItL9U0` — user to delete in Studio.
+
+**Dashboard gap found by the user (→ new card, NOT this one):**
+"Complete QC →" is an ANCHOR (`href="#clips"`, jobdetail_head.html),
+per-clip approve works, but **export is CLI-only** — there is no
+dashboard path from "all clips approved" to posting. Card candidate:
+real "Complete QC" action (all reviewed → export → redirect to posting)
++ title/description fields on the posting form (O2).
