@@ -1134,6 +1134,19 @@ details[open] > summary { margin-bottom: 8px; }
 }
 .backlink:hover { background: var(--btn-hover); border-color: var(--line-2); text-decoration: none; }
 
+/* Audit 2026-12-10 U4 (F2) — persistent clip action bar under the video.
+   The clip page's primary actions were only reachable inside the closed
+   Status accordion; this row keeps them always visible. The posting link
+   re-uses .postlink but must NOT inherit its keyhints-row margin. */
+.clipacts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.clipacts .postlink { margin-left: 0; }
+
 /* panels/lists with a state edge */
 .errpanel { border-left: 3px solid rgba(225, 123, 112, 0.5); }
 .reasons { margin-top: 12px; }

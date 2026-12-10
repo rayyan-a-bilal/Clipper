@@ -72,6 +72,26 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
         {% endif %}
       </section>
 
+      {# Audit 2026-12-10 U4 (F2): the clip page's primary actions used to
+         live ONLY in the JS-built Status accordion (default-CLOSED since
+         R4) — a mouse user saw no approve button. This server-rendered bar
+         keeps approve/reject/rerender/posting always visible under the
+         video. Additive: the Status section and the #edit DOM contract are
+         untouched; these buttons post the SAME routes with hx-swap=none
+         (the uniform flash/refresh contract). One primary per view:
+         approve is the accent primary while the clip awaits QC. #}
+      <div class="clipacts" role="group" aria-label="clip actions">
+        <button type="button" hx-post="/clips/{{ clip.clip_id }}/approve" hx-swap="none"
+                {% if clip.status == "pending_qc" %}class="primary"{% endif %}
+                title="approve this clip (keyboard: a)">approve</button>
+        <button type="button" hx-post="/clips/{{ clip.clip_id }}/reject" hx-swap="none"
+                title="reject this clip (keyboard: x)">reject</button>
+        <button type="button" hx-post="/clips/{{ clip.clip_id }}/rerender" hx-swap="none"
+                title="re-render now with the current plan (keyboard: r) — style/trim options live in the editor below">re-render</button>
+        <a class="postlink clipacts-post" href="/clips/{{ clip.clip_id }}/posting"
+           title="Eligibility, payload preview, dry-run / live posting">posting →</a>
+      </div>
+
       <div class="preview-label">
         <span class="klabel">Tier-1 caption preview</span>
         <span class="hint">CSS approximation — the master is the ASS burn</span>
