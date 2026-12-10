@@ -246,6 +246,11 @@ class RenderConfig(BaseSettings):
     # stage start and scale min(VRAM/450MiB, cores/2, 4); unknown
     # telemetry falls back to 2 (the P3 measured value).
     render_workers: int = 2
+    # P5a (post-deploy 2026-12-10): comma-separated GPU indices the render
+    # pool spreads clips across ("0,1,2"). NVENC/NVDEC proven working on
+    # all three GPUs incl. the P100s; layout/ASR stay GPU0 (ORT/ct2
+    # reject cc 6.0). Default "0" = today's behaviour exactly.
+    gpu_indices: str = "0"
 
 class PostingConfig(BaseSettings):
     """M10a — posting surface (docs/spec/m10.md m10-4; M10-0 record m10-10).

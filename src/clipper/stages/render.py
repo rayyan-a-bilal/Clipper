@@ -494,16 +494,34 @@ def run_render(
                     plan.clip_id.rsplit("-", 1)[-1],
                 )
         else:
+            # P5a (post-deploy 2026-12-10): spread the pool across the
+            # configured GPUs (render.gpu_indices, e.g. "0,1,2"). NVENC
+            # proven on all three; the pin is the adapter's OPTIONAL
+            # thread-local set_gpu — fakes without it keep working, and
+            # "0" (default) reproduces today's behaviour.
+            gpu_indices = [
+                int(part) for part in
+                str(getattr(cfg.render, "gpu_indices", "0")).split(",")
+                if part.strip()
+            ] or [0]
+            can_pin = hasattr(render, "set_gpu")
+
+            def _task(plan: ClipPlan, gpu: int):
+                if can_pin:
+                    render.set_gpu(gpu)
+                return _process_clip(
+                    plan, job_dir, cfg, words_artifact.words, probe,
+                    source_path, render, drop_captions=drop_captions,
+                )
+
             with ThreadPoolExecutor(
                 max_workers=min(workers, len(scope))
             ) as pool:
                 futures = [
                     (plan, pool.submit(
-                        _process_clip,
-                        plan, job_dir, cfg, words_artifact.words, probe,
-                        source_path, render, drop_captions=drop_captions,
+                        _task, plan, gpu_indices[i % len(gpu_indices)],
                     ))
-                    for plan in scope
+                    for i, plan in enumerate(scope)
                 ]
                 # Collect in submission order: the FIRST failure (in scope
                 # order) propagates; `with` still joins the rest.

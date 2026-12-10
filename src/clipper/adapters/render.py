@@ -61,6 +61,7 @@ ture; a build without `sendcmd`/`crop` fails LOUDLY):
 import logging
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -358,7 +359,8 @@ class FFmpegRenderAdapter:
     ``cpu_render=True`` is an explicit, LOUDLY-logged DEBUG path only.
     """
 
-    def __init__(self, timeout: int = 1800, cpu_render: bool = False):
+    def __init__(self, timeout: int = 1800, cpu_render: bool = False,
+                 gpu_index: int | None = None):
         self.timeout = timeout
         self.cpu_render = cpu_render
         self._media = FFmpegMediaAdapter()
@@ -366,6 +368,20 @@ class FFmpegRenderAdapter:
         self._ass_filter: bool | None = None  # lazily detected + cached
         self._sendcmd: bool | None = None  # lazily detected + cached (M7e)
         self._crop_filter: bool | None = None  # lazily detected (M7e)
+        # P5a (post-deploy 2026-12-10): GPU pinning. NVENC/NVDEC are NOT
+        # cc-6.0-bound (proven on the P100s 2026-12-10), so render is the
+        # one stage that can use any GPU. ``gpu_index`` is the instance
+        # default; ``set_gpu`` overrides it THREAD-LOCALLY (the render
+        # stage's worker pool spreads clips across GPUs). The override is
+        # applied to the ffmpeg SUBPROCESS env only — os.environ is never
+        # mutated (that would race across threads and leak into ORT).
+        self.gpu_index = gpu_index
+        self._local = threading.local()
+
+    def set_gpu(self, index: int | None) -> None:
+        """P5a: pin THIS THREAD's ffmpeg subprocesses to a GPU index.
+        Optional protocol extension — callers guard with hasattr."""
+        self._local.gpu_index = index
 
     # -- scale_cuda capability detection ---------------------------------
 
@@ -609,9 +625,15 @@ class FFmpegRenderAdapter:
     # -- ffmpeg execution (clean failures, no fallback) -------------------
 
     def _run_ffmpeg(self, cmd: list[str]) -> None:
+        env = None
+        gpu = getattr(self._local, "gpu_index", self.gpu_index)
+        if gpu is not None:
+            env = dict(os.environ)
+            env["CUDA_VISIBLE_DEVICES"] = str(gpu)
         try:
             process = subprocess.run(
-                cmd, capture_output=True, text=False, timeout=self.timeout
+                cmd, capture_output=True, text=False, timeout=self.timeout,
+                env=env
             )
         except subprocess.TimeoutExpired as e:
             raise MediaError(
