@@ -1,6 +1,6 @@
 # Card — iPhone-friendly downloads + persistent GPU history (2026-12-10)
 
-Status: **DRAFTED — not started** (branch: `downloads-gpuhist-2026-12-10`)
+Status: **LANES COMPLETE — deploy pending user approval** (branch: `downloads-gpuhist-2026-12-10`; D1 `2d89da9`, D2 `87b9710`, G1 `f4f692d`, G2 `f917b7d`; suite 1640 passed / 1 deselected, ruff clean). Live probes vs prod data: real headers `…Impressions...-clip01.mp4` / `…-source.mp4` with Range coexisting; Playwright — after reload **all 13 sparklines draw 4 points on the FIRST poll** (3 accumulated pre-reload: history survived, zero-reset dead), buttons 40px/visible/href-pinned at 1600px and 390px, overlap detector 0 on /gpu.
 Origin: user feedback 2026-12-10 (post ui-polish deploy):
 1. "we dont have a good way to download the videos on iphone … while ensuring no attack surfaces"
 2. "lets be able to download the source as well"
@@ -40,7 +40,7 @@ Origin: user feedback 2026-12-10 (post ui-polish deploy):
 
 ## Lanes (one commit each, RED→GREEN, then live probe before commit)
 
-### D1 — `/media` download support (server, no new route)
+### D1 ✅ `2d89da9` — `/media` download support (server, no new route)
 - `GET /media/<path>?download=1` → same file, plus
   `Content-Disposition: attachment; filename=…`.
 - **Filename is SERVER-DERIVED ONLY — no user-supplied name parameter, ever.**
@@ -63,7 +63,7 @@ Origin: user feedback 2026-12-10 (post ui-polish deploy):
   shapes; control-char scrubbing; traversal 404 unchanged; Range request without
   param unchanged; unauthenticated /media still 303 (auth-on app).
 
-### D2 — clean download buttons (clip + source)
+### D2 ✅ `87b9710` — clean download buttons (clip + source)
 - **Clip detail** (`clip_detail.html`): "download clip" ghost/secondary button in
   the player area (NOT the primary CTA slot — "Complete QC" keeps one-primary),
   rendered ONLY when `final.mp4` exists (the page already computes `rendered`).
@@ -77,7 +77,7 @@ Origin: user feedback 2026-12-10 (post ui-polish deploy):
 - Tests: button presence rules (rendered/unrendered, proxy present/absent),
   href carries `?download=1`, no inline handlers (fence), touch-target sizes.
 
-### G1 — server-side GPU history (core web layer)
+### G1 ✅ `f4f692d` — server-side GPU history (core web layer)
 - `web/gpu.py`: module-level per-uuid `deque(maxlen=30)` appended inside the
   existing `_snapshot_cached` read path (so it appends exactly when the driver
   was actually queried — no duplicate sampling, no background task).
@@ -90,7 +90,7 @@ Origin: user feedback 2026-12-10 (post ui-polish deploy):
   per-uuid isolation; null fan preserved; envelope shape; adapter fixture keeps
   tests off nvidia-smi.
 
-### G2 — gpumon.js consumes server history (client goes stateless)
+### G2 ✅ `f917b7d` — gpumon.js consumes server history (client goes stateless)
 - Delete the client ring buffer + `push()`; sparklines draw from the response
   `history` array directly (sample-indexed x-axis, as today).
 - First paint shows a full sparkline (no empty-chart phase after refresh);
