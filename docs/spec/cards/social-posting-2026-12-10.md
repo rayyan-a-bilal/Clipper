@@ -119,13 +119,28 @@ the existing retryable/blocked vocabulary.
 
 ## 4. Lanes (each its own RED→GREEN commit; order = build order)
 
-- [ ] **Y1 — YouTube credential bootstrap**: `clipper post-auth youtube`
-      (or documented manual flow): prints the consent URL, takes the
-      pasted code, writes the 0600 JSON; never logs secrets. httpx only,
-      no new deps. CPU tests with a fake token endpoint.
-- [ ] **Y2 — live proof**: ONE real upload from a throwaway clip after
-      user credentials land (evidence: `platform_post_id`, outbox row
-      `published`, the video on the channel).
+- [x] **Y1 — YouTube credential bootstrap: SHIPPED 2026-12-10**
+      (`6be084c` + `dfbbacd` + `2570bf1` on `social-posting-2026-12-10`):
+      `clipper post-auth youtube` — consent URL (`--print-url` for clean
+      copy-paste), paste code OR whole redirect URL (`extract_code`),
+      0600 JSON write with refuse-clobber (`--force`). LIVE-RUN LESSONS
+      recorded: desktop-type client required (web client →
+      redirect_uri_mismatch); `http://localhost` must be registered as
+      authorized redirect URI. User credentials landed +
+      `load_youtube` verified against
+      `/mnt/rai-storage/clips/credentials/youtube.json` (config.yaml
+      `posting.credentials_file`). 15 CPU tests,
+      `tests/test_m10x_y1_post_auth.py`.
+- [ ] **Y2 — live proof: PREPARED, ON HOLD — user directive 2026-12-10
+      "don't post anything".** Preflight done: export + dry-run enqueue
+      + post-run exercised end-to-end (row cancelled after; outbox
+      clean). Found + fixed a REAL bug: the payload `media_path` was the
+      stale pre-2026-12-08 relative `data/exports/...` (spec decision
+      **m10-12**, `3edadcc`) — every live post would have blocked on
+      "media file missing". Candidate clip identified: smallest export
+      `3119a203…-clip01` (approved, 6.7s). Remaining when user lifts
+      the hold: re-enqueue `--live` (privacy hard-defaults `private`) +
+      `post-run` + evidence (platform_post_id, `published` row).
 - [ ] **T1 — TikTokAdapter live**: additive credentials channel +
       adapter behind the existing `PostAdapter` protocol; dev/sandbox
       mode proven against the user's account; audit submission tracked
