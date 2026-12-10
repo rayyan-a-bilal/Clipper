@@ -2499,3 +2499,58 @@ html.js #tabpanel-clips:not(.on) ~ .inspector { display: none; }
 .gpu-powerform button:hover { border-color: var(--accent); color: var(--accent); }
 .gpu-powerform button:focus-visible,
 .gpu-powerform input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* =========================================================================
+   GPU ROLES W4 (docs/spec/cards/gpu-roles-2026-12-10.md §W4) — users
+   admin + shell identity. Role badges share one visual language with the
+   sidebar identity chip; row actions are quiet link-buttons (exactly-one-
+   primary discipline: the ONLY primary on the page is "create account").
+   ========================================================================= */
+.rolerule {
+  display: inline-block; font-size: 10px; letter-spacing: 0.04em;
+  text-transform: lowercase; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--line-2); color: var(--dim);
+}
+.rolerule.admin { border-color: var(--accent); color: var(--accent); }
+
+.linkbtn {
+  background: none; border: none; padding: 0; margin-right: 10px;
+  color: var(--dim); font-size: 11px; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.linkbtn:hover { color: var(--body); }
+.linkbtn.danger { color: var(--err); }
+.linkbtn.danger:hover { color: #eb9a91; }
+.linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.useraddform {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+  margin-top: 10px;
+}
+.useraddform label {
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 10px; color: var(--faint);
+}
+.useraddform input, .useraddform select {
+  background: var(--well); border: 1px solid var(--line-2); border-radius: 6px;
+  color: var(--body); font-size: 12px; padding: 6px 8px; min-width: 160px;
+}
+.useraddform input:focus-visible, .useraddform select:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+
+/* sidebar identity chip (base.html — rendered per request, S1) */
+.sbuser {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px 0; min-width: 0;
+}
+.sbuname {
+  font-size: 11px; color: var(--body); min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sburule {
+  font-size: 10px; letter-spacing: 0.04em; padding: 0 6px;
+  border-radius: 999px; border: 1px solid var(--line-2); color: var(--dim);
+  flex: none;
+}
+.sburule.admin { border-color: var(--accent); color: var(--accent); }

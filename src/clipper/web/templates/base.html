@@ -53,6 +53,8 @@
   {# Studio overhaul V3: registry filter chips (no-op off registry pages) #}
   <script src="/static/registry.js" defer></script>
   <script src="/static/gpumon.js" defer></script>
+  <script src="/static/hxflash.js" defer></script>
+  <script src="/static/users.js" defer></script>
   {%- if web_auth %}
   {# M13b: CSRF double-submit + 401→/login redirect (inert when auth is off) #}
   <script src="/static/auth.js" defer></script>
@@ -109,6 +111,18 @@
           </svg>
           <span class="sblab">gpu</span>
         </a>
+        {# gpu-roles W4: user administration — only exists when accounts
+           exist (web.auth on); the /users routes are admin-gated anyway. #}
+        {% if web_auth %}
+        <a class="navlink sbitem" href="/users" title="Users (admin)">
+          <svg class="sbic" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="8" r="3.5"/>
+            <path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 15.6c1.7.7 2.7 2.2 3 4.4"/>
+          </svg>
+          <span class="sblab">users</span>
+        </a>
+        {% endif %}
         {% endif %}
         {%- if web_auth %}
         <a class="navlink sbitem" href="/logout" title="Sign out">
@@ -135,6 +149,19 @@
       {# Bottom-pinned system status (studio card §1): worker lock, post
          lane (where known), queue state, exit. The old topbar lockzone
          lives here verbatim — same dots, same titles. #}
+      {# gpu-roles W4: signed-in identity + role, rendered PER REQUEST
+         (request.state.clipper_user + a fresh DB role read — S1: nothing
+         is cached in the session, a demotion shows on the next paint). #}
+      {% if web_auth %}
+      <div class="sbuser">
+        <span class="sbuname" title="signed in as">{{ request.state.clipper_user }}</span>
+        {% if is_admin(request) %}
+        <span class="sburule admin" title="admin — full access incl. GPU power limits">admin</span>
+        {% else %}
+        <span class="sburule" title="user — QC access only">user</span>
+        {% endif %}
+      </div>
+      {% endif %}
       <div class="sbstatus">
         <div class="klabel">system</div>
         <div class="sbstatrow" title="worker.lock — held while a pipeline stage or a mutation runs">

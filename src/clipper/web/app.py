@@ -232,10 +232,14 @@ def create_app(
 
     from . import authsec
     from . import gpu as gpu_lane
+    from . import users as users_lane
 
     app.state.gpu_adapter = NvidiaSmiGpuAdapter()
     app.state.gpu_cache = None
     gpu_lane.register(app)
+    # gpu-roles W4: users admin lane (admin-gated routes over the SAME M13
+    # accounts table the CLI manages — no new store, no signup, ever).
+    users_lane.register(app)
     app.state.templates.env.globals["is_admin"] = (
         lambda request: authsec.is_admin(app, request)
     )

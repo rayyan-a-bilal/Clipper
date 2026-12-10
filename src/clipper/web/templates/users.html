@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import crumbs %}
+{# Users admin (gpu-roles card W4) — admin-only. Account creation is the
+   ONLY create path in the web (no signup, ever — m13-3 amended); every
+   mutation re-renders #userstable (partials/usertable.html), errors ride
+   the U1 flash contract. #}
+{% block title %}clipper QC — users{% endblock %}
+{% block crumbbar %}{{ crumbs([("jobs", "/"), ("users", none)]) }}{% endblock %}
+{% block content %}
+<section class="pagehead">
+  <div class="klabel">Access</div>
+  <h1 class="pagetitle">users</h1>
+  <p class="sub">accounts for this dashboard — managed by admins only. role
+  <b>admin</b> additionally unlocks the GPU monitor and power limits.</p>
+</section>
+
+{% include "partials/usertable.html" %}
+
+<details class="pipecard" id="useraddfold">
+  <summary>add user</summary>
+  {# NAMES are the API (route contract in web/users.py). Password is posted
+     over the same session — the audit log never records bodies (m13-5). #}
+  <form class="useraddform" hx-post="/users/add" hx-target="#userstable"
+        hx-swap="outerHTML">
+    <label>username
+      <input type="text" name="username" required autocomplete="off"
+             pattern="[a-z0-9][a-z0-9_.\-]{0,31}" title="lowercase letters, digits, . _ - (1-32 chars)">
+    </label>
+    <label>password
+      <input type="password" name="password" required minlength="8"
+             autocomplete="new-password">
+    </label>
+    <label>role
+      <select name="role">
+        <option value="user" selected>user</option>
+        <option value="admin">admin</option>
+      </select>
+    </label>
+    <button type="submit" class="primary">create account</button>
+  </form>
+</details>
+{% endblock %}
