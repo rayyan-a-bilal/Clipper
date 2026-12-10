@@ -13,6 +13,7 @@
 - **Operating rules, paths, venv ritual, acceptance commands**: `.agents/skills/clipper-project/SKILL.md` (load for ANY clipper task)
 - **Web/dashboard work**: `.agents/skills/clipper-ui/SKILL.md`
 - **Pipeline code work**: `.agents/skills/clipper-codegen/SKILL.md`
+- **Global engineering skills** (`~/.agents/skills/`): `senior-debugging` (debugging/architecture), `pre-landing-review` (two-axis diff review before merge — Standards + Spec), `blast-radius` (prove a change is safe by running code), plus UI/UX: `senior-ui-ux`, `ui-ux-pro-max`, `awesome-design`
 
 ## Development Environment
 - Python 3.11
