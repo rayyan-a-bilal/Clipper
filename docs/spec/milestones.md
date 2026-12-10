@@ -827,3 +827,13 @@ Branch from `main` tip `4bba3e4` (carries M10a+M10b+M10c ✓). Card scope: the *
 - ACCEPTANCE (venv, this session): `pytest tests/test_m13_auth.py -q` → 36 passed; full `pytest -m "not gpu" -q` → **1285 passed, 1 deselected** (~30s); `ruff check .` → clean.
 - LIVE VERIFICATION (this session, temp data dir + `CLIPPER_WEB_AUTH=1`, port 8901): anonymous `/` → 303 `/login?next=/`; anonymous `/api/status` → 401; wrong password → 401; correct login → 303 + `clipper_session`/`clipper_csrf` cookies; authed `/` → 200; POST stop w/o CSRF → 422, w/ CSRF → routed (404 unknown job), cross-Origin → 403; audit.log shows all three POSTs attributed to `testop`; `POST /jobs/new` with `http://127.0.0.1:8000/admin` and `http://169.254.169.254/...` → 422 flash "non-public address (m13-10 SSRF guard)"; security headers present.
 - Residual accepted risks (recorded in spec + audit): m13-6 deferred (authenticated operator can still kill in-flight runs; audit log attributes it); m13-11 `ejs:github` remote component kept (supply-chain risk documented); SSRF guard fails open on DNS failure.
+
+## M14 — state-change motion & feedback (COMPLETE — 2026-12-08/09)
+- Spec: `docs/spec/m14-ux-motion.md` (DECIDED 2026-12-09). Keyed change-flash on polled swaps, terminal toasts, dropdown motion, intra-stage progress, mutation toasts, thumbnail shimmer; clip grid as its own sig-gated polled region; poll-while-queued + wake-on-tab-return.
+
+## Post-milestone task cards (the current working unit — 2026-12-08 → 2026-12-10)
+- `docs/spec/cards/design-repass-2026-12-08.md` — D0–D4 SHIPPED (Carbon & Verdigris accent, token sweep, copy/hierarchy, thumbnails + loading states); D5 pending.
+- `docs/spec/cards/quickclip-2026-12-09.md` — Q1–Q6 **COMPLETE 2026-12-09**: duration bounds 30–180 s, friction-free force-select, Quick mode (pure `quick_split.py`, migration v6), format presets (v7), knob feedback, durable task queue (migration v8, `web/queue.py` supervisor + Activity tray, background downloads/rerenders).
+- `docs/spec/cards/redesign-2026-12-09.md` — R1–R5 built ("Quiet Dashboard": tabbed job page via `web/tabs.py`, attention-grouped jobs list, clip accordion, single-pass row builders, motion M1–M6). R5 awaiting user visual acceptance.
+- `docs/spec/cards/perf-2026-12-10.md` — **DRAFTED, NOT STARTED**: L1 long-segment (5–10 min) quick mode + P1 N+1 audit, P2 indexes, P3 HTTP caching, P4 lazy images, P5 optimistic UI.
+- Full session detail: AGENTS.md tail (2026-12-08/09/10 entries) + `docs/OPS-RUNBOOK.md` (systemd, AER, web-ctl).

@@ -1,7 +1,7 @@
 # Design repass card — 20-point product-first pass (user checklist, 2026-12-08)
 
 Date: 2026-12-08. Status: **IN FLIGHT** — D0 decided 2026-12-08 (Carbon &
-Verdigris, user-driven); D1 built same day. D2–D5 pending.
+Verdigris, user-driven); D1 built same day. **D2–D4 SHIPPED 2026-12-08** (copy/hierarchy `3a828dd`; thumbnails + loading states + stale-path repair `6d4881a`). **D5 pending.**
 
 User directive (verbatim intent): *"Delete filler badges, drop redundant labels,
 unitalicize random words, mono only where needed, use a design system, show the
