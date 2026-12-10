@@ -21,7 +21,7 @@
     <span><kbd>j/k</kbd> next / prev clip · <kbd>a</kbd> approve ·
       <kbd>x</kbd> reject · <kbd>r</kbd> re-render</span>
     <a class="postlink" href="/clips/{{ clip.clip_id }}/posting"
-       title="Eligibility, payload preview, DRY-RUN/LIVE post (M10d)">
+       title="Eligibility, payload preview, dry-run / live posting">
       posting → <span class="postlink-note">(outbox · dry-run default)</span>
     </a>
     {# 2026-12-08 — delete after download (user request): removes the clip
@@ -82,7 +82,7 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
 
     <div>
       <section id="plan">
-        {{ sechead("approved plan · m5", "Plan") }}
+        {{ sechead("approved plan", "Plan") }}
         <dl class="meta">
           <dt>metadata</dt>
           <dd>
@@ -140,7 +140,7 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
 
       <p class="hint editnote">
         Trim / caption / style / layout edits persist under the worker lock
-        (M9d/M9g services; validate-before-write). Regenerate metadata is
+        (validated before write). Regenerate metadata is
         batch&nbsp;=&nbsp;1 with a deterministic fallback — it never fails the job.
       </p>
       <div id="edit-forms"></div>

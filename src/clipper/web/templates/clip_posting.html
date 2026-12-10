@@ -54,8 +54,8 @@
         publish publicly</span>
       </dd>
       <dt>media</dt><dd><code>{{ payload_media_path }}</code>
-        <span class="hint subnote">the M9d export final —
-        byte-identical, copy-only; M10 never re-renders</span></dd>
+        <span class="hint subnote">the render export —
+        byte-identical, copied as-is; posting never re-renders</span></dd>
     </dl>
   </aside>
 
@@ -118,7 +118,7 @@
           </p>
         </form>
       </fieldset>
-      {% if not eligible %}<p class="hint">Buttons disabled — resolve the eligibility reasons above first (approve the clip / fix the job state / run the M9d export).</p>{% endif %}
+      {% if not eligible %}<p class="hint">Buttons disabled — resolve the eligibility reasons above first (approve the clip / fix the job state / run the render export).</p>{% endif %}
     </section>
   </div>
 </div>

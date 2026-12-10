@@ -163,7 +163,7 @@
       <td class="actions nowrap">
         {%- if r.state in ("failed", "blocked") %}
         <button type="button" class="compact" hx-post="/posts/{{ r.id }}/retry" hx-swap="none"
-          title="explicit retry (m10-5): attempts reset, re-attempted immediately under post.lock">retry</button>
+          title="retry now — attempts reset and it is re-attempted immediately">retry</button>
         {%- endif %}
         {%- if r.state in ("pending", "scheduled") %}
         <button type="button" class="danger compact" hx-post="/posts/{{ r.id }}/cancel" hx-swap="none"

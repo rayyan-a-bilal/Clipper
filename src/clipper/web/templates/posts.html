@@ -28,7 +28,7 @@
   <p class="hint wide">
     state vocabulary: {% for s in states %}<span class="mono">{{ s }}</span>{% if not loop.last %}&nbsp;·&nbsp;{% endif %}{% endfor %}
 . Errors are redacted ({{ redacted_marker }}). Retry and cancel
-    delegate to the M10c posting worker under the separate <span class="mono">post.lock</span>
+    delegate to the posting worker under the separate <span class="mono">post.lock</span>
     lane — contention answers 409 with the holder, never a hang.
   </p>
 {% endif %}

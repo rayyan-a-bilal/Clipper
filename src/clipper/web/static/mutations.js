@@ -398,7 +398,7 @@
     html.push(`</div><div class="row"><button type="submit">save style / layout</button></div></form></section>`);
 
     // -- render / preview
-    html.push(`<section class="edsec"><h3>Render <span class="dim">(M9e)</span></h3>
+    html.push(`<section class="edsec"><h3>Render</h3>
       <form class="editor" hx-post="/clips/${esc(clip)}/rerender" hx-swap="none">
       <label class="chk"><input type="checkbox" name="relayout" value="true"> re-run layout for this clip</label>
       <label class="chk"><input type="checkbox" name="cpu_render" value="true"> CPU render (debug)</label>

@@ -29,8 +29,8 @@
   {{ sechead("phase 1 preview → phase 2 confirm · one-step undo", batch_title) }}
   <p class="hint batch-intro">
     Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change, no
-    snapshot). The explicit confirm (phase&nbsp;2) applies it and keeps ONE undo step
-    undo step. Select clips with the batch checkboxes above.
+    snapshot). The explicit confirm (phase&nbsp;2) applies it and keeps ONE undo
+    step. Select clips with the batch checkboxes above.
   </p>
   <form id="batch-form"
         {% if clips %}hx-post="/jobs/{{ job.job_id }}/batch-apply" hx-target="#batch-diff" hx-swap="innerHTML" hx-include=".batch-sel"{% endif %}>
@@ -66,7 +66,7 @@
   {{ ovrpanel("/jobs/" ~ job.job_id ~ "/gate-override",
       [("weighted ≥", gate.weighted), ("hook ≥", gate.hook),
        ("self-contained ≥", gate.self_contained), ("target clips", gate.target_count)],
-      "Scoring weights (fixed by code, M5 spec): hook " ~ gate.weights.hook ~ " · payoff " ~ gate.weights.payoff
+      "Scoring weights (fixed by code): hook " ~ gate.weights.hook ~ " · payoff " ~ gate.weights.payoff
         ~ " · self-contained " ~ gate.weights.self_contained ~ " · emotion " ~ gate.weights.emotion
         ~ " · clarity " ~ gate.weights.clarity ~ ".",
       [ {"name": "weighted", "label": "weighted ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.weighted},
@@ -82,7 +82,7 @@
 {% endif %}
 {% endset %}
 <section id="asr">
-  {{ sechead("m3d · adjustable per job (2026-12-07) · defaults: cfg.asr", "Transcription knobs", asr_aside) }}
+  {{ sechead("adjustable per job — unset values use the global config", "Transcription knobs", asr_aside) }}
   {% set asr_hint %}<span class="hint">SAVE writes this job's <code>asr_override.json</code> (never the global config).</span>{% endset %}
   {{ ovrpanel("/jobs/" ~ job.job_id ~ "/asr-override",
       [("beam size", asr.beam_size), ("vad filter", "on" if asr.vad_filter else "off")],

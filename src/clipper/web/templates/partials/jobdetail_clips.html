@@ -64,7 +64,7 @@
             <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/approve" hx-swap="none">approve</button>
             <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/reject" hx-swap="none">reject</button>
             <button type="button" class="compact" hx-post="/clips/{{ c.plan.clip_id }}/rerender" hx-swap="none"
-              title="re-render with the current plan (dirty-set matrix, M9e)">rerender</button>
+              title="re-render with the current plan — only changed clips are re-encoded">rerender</button>
             <button type="button" class="danger compact" hx-post="/clips/{{ c.plan.clip_id }}/delete" hx-swap="none"
               title="delete this clip for good — remove it after you have downloaded/exported it"
               hx-confirm="Delete clip {{ c.plan.clip_id }} for good?
