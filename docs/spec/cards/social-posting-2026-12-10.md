@@ -3,8 +3,10 @@
 Asked 2026-12-10: "start setting up an orchestrator that can post to
 tiktok, instagram, and youtube shorts at minimum."
 
-**Status: PLANNED — lanes OPEN. Blocked on user decisions (§Decisions).**
+**Status: DECISIONS RECORDED (2026-12-10, user) — lanes OPEN, ready for a
+fresh session. Build order agreed: Y → T → I → O.**
 Branch (when go): `social-posting-<date>` off `main`.
+**This card is the full brief — a fresh session should need nothing else.**
 
 ## 0. What ALREADY exists (do not rebuild)
 
@@ -31,75 +33,122 @@ The orchestrator core shipped with M10a–d and is complete:
   root-owned, nothing in `/etc/clipper.env`.
 
 So "the orchestrator" = the two live adapters + credential bootstrap +
-a multi-platform enqueue shortcut. The outbox/worker/web/CLI are done.
+a multi-platform enqueue shortcut **alongside** per-platform control.
+The outbox/worker/CLI are done.
 
-## 1. Platform reality (why this is a decisions card, not just code)
+## 1. DECISIONS (user, 2026-12-10 — RESOLVED, do not re-ask)
 
-### YouTube Shorts — smallest lift, ship first
-- Adapter exists. Needed: a Google Cloud project with **YouTube Data API
-  v3** enabled, an **OAuth client (desktop)**, and a ONE-TIME consent
-  flow to mint the refresh token.
-- Quota: an upload costs **1600 units**; default 10,000/day ⇒ ~6 uploads
-  per day without a quota increase request.
-- Format note: clips render tiktok/landscape/square — Shorts wants 9:16
-  (≤3 min since Oct 2024; our 30–180 s gate is fine). Landscape clips
-  should get a UI warning, not a silent post.
+1. **YouTube**: ✅ user will create the Google Cloud project + OAuth
+   client (desktop type, YouTube Data API v3). Lanes Y1/Y2 proceed.
+2. **TikTok**: ✅ **production audit** — "we have a good baseline for
+   that". Practical sequencing baked into T1: the adapter must work in
+   **dev/sandbox mode FIRST** (posts only to accounts linked as app
+   testers — i.e. the user's own account — with NO review), and the
+   audit submission runs in PARALLEL; production mode is a flag flip +
+   re-test after approval, not a rewrite. Which account is the target:
+   the user's (confirm at T1 kickoff).
+3. **Instagram**: ✅ target account **is** a Business/Creator account.
+   Meta developer app acceptable. OPEN sub-decision: the public
+   `video_url` strategy — options compared in §2, decision due at I1
+   kickoff (recommended: R2).
+4. **Orchestrator UX (O lane)**: ✅ BOTH shapes — a bulk "post to all
+   eligible platforms" action **and** the existing per-platform
+   individual control (per-clip posting page stays exactly as it is;
+   bulk is an ADDITIVE shortcut, never a replacement). UNIQUE
+   (clip, platform) makes bulk + individual coexistence safe by
+   construction (re-clicks are no-ops/refusals).
+5. **Outbox design bar (user, verbatim)**: "This outbox data should
+   follow all good design conventions" → lane O2: the `/posts` outbox
+   surface + the clip posting page get a design pass against the
+   `clipper-ui` skill contract (Runway design system: tokens, type
+   scale floor 10px, exactly-one-primary per region, meaningful
+   data-dense layout, phone-safe ≤ viewport width, plain-text
+   `data-sig` poll gates, zero inline handlers). Not a redesign for
+   its own sake — audit the existing M10d surfaces against the skill
+   and fix what violates it.
 
-### TikTok — medium lift, approval-gated
-- **Content Posting API v2** (direct post / upload-to-open). Two modes:
-  - **Sanbox mode**: works with NO app review, but can only post to the
-    account(s) added as sandbox testers — fine for a personal channel.
-  - **Production mode**: requires TikTok **app audit** (business
-    verification, review queue) before any account can be served.
-- Adapter work: token refresh + initialize/chunked-or-single upload +
-  status polling. Needs a client-key/secret/refresh-token credentials
-  channel (extend `credentials.py` additively).
+## 2. Instagram `video_url` strategies (the I1 blocker — pick at kickoff)
 
-### Instagram Reels — biggest lift, one hard infra constraint
-- **Instagram Content Publishing API** (Graph): requires a **Meta
-  developer app**, an Instagram **Business or Creator** account, linked
-  to a **Facebook Page**, and app review for
-  `instagram_content_publish` (self-review is usually quick for own
-  accounts, but it IS a review).
-- **Hard constraint**: Reels publish takes a `video_url` that **Meta's
-  crawlers must fetch from the public internet**. Our renders live on a
-  tailnet-only box. Options (user decision): Tailscale **Funnel** on
-  rai-server (public HTTPS to a specific path, tokenized), or a bucket
-  (S3/R2 — new dependency + credentials), or skip IG until an option is
-  chosen. This is the deciding factor for the IG lane, not the code.
+Instagram Content Publishing (Reels) takes a `video_url` that **Meta's
+crawlers must fetch from the public internet** — our renders live on a
+tailnet-only box. Options:
 
-## 2. Lanes (each its own RED→GREEN commit; order = build order)
+| option | how | pros | cons |
+|---|---|---|---|
+| **A. Cloudflare R2** (recommended) | upload `final.mp4` to an R2 bucket, hand Meta a presigned (or public-bucket) URL; presign expires after the post | zero exposure of rai-server; egress-free (R2 free tier 10 GB storage); lifecycle is trivial (delete object after `published`) | new credential + ~1 dep (or raw S3-API via httpx — **zero new deps**, R2 speaks S3 API + SigV4); bucket setup ~15 min |
+| **B. Tailscale Funnel** | `tailscale funnel` exposes one HTTPS path on rai-server; a tokenized route serves the mp4 | no cloud account, no dep | public attack surface on the prod box; the serving route must be token-gated (Meta can't auth) + rate-limited + logged; funnel bandwidth/ToS questions; security review owed before ship |
+| **C. Any S3-compatible bucket** (AWS/others) | same shape as A | same as A | egress costs; more setup than R2 |
+
+**Recommendation: A (R2 via httpx + SigV4, zero new deps)** — decided
+at I1 kickoff by the user; B is the fallback if the user refuses any
+cloud account. Either way the upload step lives in the I1 adapter lane
+(pre-publish: upload → get URL → publish → schedule cleanup), behind
+the same `PostAdapter` protocol, and its failure modes classify into
+the existing retryable/blocked vocabulary.
+
+## 3. Platform notes (facts the lanes are built against)
+
+### YouTube Shorts (Y lanes — adapter already live)
+- Google Cloud project + **YouTube Data API v3** + OAuth desktop client;
+  one-time consent flow mints the refresh token.
+- Quota: an upload costs **1600 units**; default 10,000/day ⇒ ~6
+  uploads/day without a quota-increase request. The outbox's one-post-
+  at-a-time + backoff discipline fits this naturally.
+- Format: Shorts wants 9:16 (≤3 min since Oct 2024; our 30–180 s gate
+  is fine). **Landscape clips get a UI warning, never a silent post**
+  (O lane carries the warning; adapters stay format-agnostic).
+
+### TikTok (T1 — production audit agreed)
+- **Content Posting API v2** (file upload → direct post). Dev mode:
+  posts only to tester-linked accounts, no review — build + prove
+  there first. Production mode needs the **app audit** (business
+  verification + review queue) — submit in parallel; flipping is config,
+  not code.
+- Adapter: client-key/secret + access/refresh token channel (extend
+  `credentials.py` additively — same 0600-file discipline), token
+  refresh, upload (single or chunked by size), status poll, redacted
+  errors. Dry-run parity with the YT adapter is mandatory.
+
+### Instagram (I1 — after §2 decision)
+- Meta developer app + IG **Business/Creator** account (✅ confirmed) +
+  linked Facebook Page; app review for `instagram_content_publish`
+  (self-review is typically quick for own accounts).
+- Reels publish = `media_id` flow: create container with `video_url`
+  (§2) → poll status → publish. Media constraints: MP4/MOV, H.264 +
+  AAC, 9:16 preferred — landscape warning as above.
+
+## 4. Lanes (each its own RED→GREEN commit; order = build order)
 
 - [ ] **Y1 — YouTube credential bootstrap**: `clipper post-auth youtube`
       (or documented manual flow): prints the consent URL, takes the
       pasted code, writes the 0600 JSON; never logs secrets. httpx only,
       no new deps. CPU tests with a fake token endpoint.
 - [ ] **Y2 — live proof**: ONE real upload from a throwaway clip after
-      user restart + credentials in place (evidence: `platform_post_id`,
-      outbox row `published`, the video on the channel).
-- [ ] **T1 — TikTokAdapter live** (sandbox mode first): additive
-      credentials channel + adapter behind the existing `PostAdapter`
-      protocol; dry-run parity with the YT adapter; live proof lane
-      separate.
-- [ ] **I1 — InstagramAdapter live**: ONLY after §1-IG decisions land
-      (account type + public-URL strategy). Same protocol/parity rules.
-- [ ] **O1 — multi-platform enqueue**: "post to all eligible platforms"
-      on the clip page — one click enqueues N outbox records (existing
-      UNIQUE guard makes re-clicks safe). Delegation-only route per the
-      M10d layering rule. Format warnings (landscape clip → Shorts/Reels).
+      user credentials land (evidence: `platform_post_id`, outbox row
+      `published`, the video on the channel).
+- [ ] **T1 — TikTokAdapter live**: additive credentials channel +
+      adapter behind the existing `PostAdapter` protocol; dev/sandbox
+      mode proven against the user's account; audit submission tracked
+      (user action); production flip = config + re-test. Live proof as
+      its own step.
+- [ ] **T2 — production audit flip** (after TikTok approves): config
+      switch + one live proof post.
+- [ ] **I1 — InstagramAdapter live**: ONLY after the §2 public-URL
+      decision lands. Upload→URL→container→publish→cleanup inside the
+      adapter lane; same protocol/parity/error rules.
+- [ ] **O1 — post-to-all + individual control**: "post to all eligible
+      platforms" on the clip page (delegation-only route per the M10d
+      layering rule; N outbox records; UNIQUE guard makes re-clicks
+      safe) + format warnings (landscape clip → Shorts/Reels). The
+      per-platform posting page STAYS as-is — individual control is a
+      user requirement, bulk is additive.
+- [ ] **O2 — outbox design pass**: `/posts` + clip posting page audited
+      against the `clipper-ui` skill contract (design system tokens,
+      type-scale floor, one-primary-per-region, meaningful dense data,
+      phone-safe, poll-gate + no-inline-handler rules); violations
+      fixed; pinned by tests per the usual frontend contract map.
 
 Non-goals (standing): no auto-publish without the two-step LIVE confirm
-(m10-7 no-silent-success), no `scheduled_at`-style auto-scheduler beyond
-the existing explicit `--at`, no new pip deps without asking, no sudo.
-
-## 3. DECISIONS NEEDED FROM THE USER (blocking)
-
-1. **YouTube**: willing to create a Google Cloud project + OAuth client
-   (~10 min, free)? Then Y1/Y2 proceed immediately.
-2. **TikTok**: sandbox-only (own account, no review — works today) or
-   pursue production audit? Which account is the target?
-3. **Instagram**: is the target account a Business/Creator account? Is a
-   Meta developer app acceptable? And which public-URL strategy for the
-   `video_url` (Tailscale Funnel vs bucket)? — IG is the lane that may
-   legitimately not ship this month.
-4. Confirm build order **Y → T → (I when unblocked) → O1**.
+(m10-7 no-silent-success), no auto-scheduler beyond explicit `--at`, no
+new pip deps without asking (R2 lane A aims for ZERO — httpx+SigV4), no
+sudo/systemd changes, no Funnel exposure without a security note.
