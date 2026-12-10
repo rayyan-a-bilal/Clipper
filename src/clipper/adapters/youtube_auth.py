@@ -76,6 +76,35 @@ def build_auth_url(client_id: str, redirect_uri: str = DEFAULT_REDIRECT_URI) -> 
     return f"{AUTH_URL}?{urllib.parse.urlencode(params)}"
 
 
+def extract_code(text: str) -> str:
+    """Accept either the bare authorization code OR a full redirect URL
+    (users paste the whole `http://localhost/?code=...` address bar —
+    extract the code param). A pasted CONSENT-URL fragment is a clear,
+    concrete error — that URL never contains a code."""
+    t = text.strip()
+    if "code=" in t:
+        seg = t.split("code=", 1)[1]
+        seg = seg.split("&", 1)[0].split("#", 1)[0].strip()
+        if seg:
+            return seg
+    _consent_markers = (
+        "accounts.google.com",
+        "scope=",
+        "client_id=",
+        "access_type=",
+        "prompt=consent",
+        "redirect_uri",
+    )
+    if any(marker in t for marker in _consent_markers):
+        raise YouTubeAuthError(
+            "that looks like part of the CONSENT url — the authorization "
+            "code comes from the REDIRECT url (http://localhost/?code=...) "
+            "the browser lands on AFTER you approve. Copy the value after "
+            "'code=' from THAT address bar."
+        )
+    return t
+
+
 def exchange_code(
     client: httpx.Client,
     *,
@@ -179,6 +208,7 @@ def run_youtube_auth(
             f"credentials file already exists: {p} — pass --force to "
             "replace it (the existing file keeps working as-is)."
         )
+    code = extract_code(code)  # bare code OR full redirect URL paste
     factory = client_factory or (lambda timeout_s: httpx.Client(timeout=timeout_s))
     client = factory(cfg.posting.timeout_s)
     try:

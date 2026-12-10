@@ -136,6 +136,57 @@ def test_exchange_code_missing_refresh_token_explains_the_fix():
 
 
 # ---------------------------------------------------------------------------
+# extract_code (paste ergonomics)
+# ---------------------------------------------------------------------------
+
+
+def test_extract_code_accepts_bare_code():
+    assert youtube_auth.extract_code(" 4/0AeuB-test-code ") == "4/0AeuB-test-code"
+
+
+def test_extract_code_pulls_code_from_full_redirect_url():
+    url = "http://localhost/?code=4/0AeuB-real&scope=https%3A%2F%2Fx&authuser=0"
+    assert youtube_auth.extract_code(url) == "4/0AeuB-real"
+
+
+def test_extract_code_refuses_consent_url_fragment():
+    frag = (
+        "https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fyoutube.upload"
+        "+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fyoutube.force-ssl"
+        "&access_type=offline&prompt=consent"
+    )
+    with pytest.raises(YouTubeAuthError) as ei:
+        youtube_auth.extract_code(frag)
+    assert "CONSENT" in str(ei.value)
+    # a full consent URL is caught too
+    with pytest.raises(YouTubeAuthError):
+        youtube_auth.extract_code(
+            f"https://accounts.google.com/o/oauth2/v2/auth?client_id={CID}"
+        )
+
+
+def test_run_youtube_auth_accepts_redirect_url_paste(tmp_path):
+    p = tmp_path / "youtube.json"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = parse_qs(request.content.decode())
+        assert body["code"] == ["4/0AeuB-test-code"]  # extracted, not the URL
+        return httpx.Response(200, json={"refresh_token": REFRESH})
+
+    factory = lambda timeout_s: httpx.Client(  # noqa: E731
+        transport=httpx.MockTransport(handler), timeout=timeout_s
+    )
+    out = run_youtube_auth(
+        _cfg(str(p)),
+        client_id=CID,
+        client_secret=CSEC,
+        code="http://localhost/?code=4/0AeuB-test-code&scope=x",
+        client_factory=factory,
+    )
+    assert out == p
+
+
+# ---------------------------------------------------------------------------
 # write_credentials_file
 # ---------------------------------------------------------------------------
 
