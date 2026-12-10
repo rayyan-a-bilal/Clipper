@@ -43,21 +43,29 @@ __all__ = [
     "CSRF_COOKIE",
     "CSRF_HEADER",
     "SESSION_COOKIE",
+    "ROLES",
     "AuthError",
     "authenticate",
     "create_session",
     "create_user",
+    "get_user_role",
     "hash_password",
     "list_users",
+    "list_users_full",
     "new_csrf_token",
     "new_session_token",
     "purge_expired_sessions",
     "remove_user",
     "resolve_session",
     "revoke_user_sessions",
+    "set_user_role",
     "token_hash",
     "verify_password",
 ]
+
+# gpu-roles W1 (docs/spec/cards/gpu-roles-2026-12-10.md): the role domain.
+# Enforced in the CORE — every write path validates against this set.
+ROLES = ("admin", "user")
 
 # scrypt parameters — 2026-12-08 picks (recorded per spec-before-code):
 # N=2**14 (standard interactive-login cost), r=8, p=1, 32-byte key.
@@ -138,8 +146,16 @@ def new_csrf_token() -> str:
 # --- SQLite helpers (thin edge; the crypto above is the pure core) ---------
 
 
-def create_user(conn: sqlite3.Connection, username: str, password: str) -> None:
-    """Create one operator account. Duplicate username → ``AuthError``."""
+def create_user(
+    conn: sqlite3.Connection, username: str, password: str, role: str = "user"
+) -> None:
+    """Create one operator account. Duplicate username → ``AuthError``.
+
+    gpu-roles W1: ``role`` is validated against ``ROLES`` in the CORE —
+    new accounts default to 'user' (least privilege).
+    """
+    if role not in ROLES:
+        raise AuthError(f"role must be one of {', '.join(ROLES)}")
     username = (username or "").strip()
     if not USERNAME_RE.match(username):
         raise AuthError(
@@ -157,11 +173,61 @@ def create_user(conn: sqlite3.Connection, username: str, password: str) -> None:
     if row is not None:
         raise AuthError(f"user {username!r} already exists")
     conn.execute(
-        "INSERT INTO users (username, password_hash, created_at) "
-        "VALUES (?, ?, ?)",
-        (username, hash_password(password), datetime.now().isoformat()),
+        "INSERT INTO users (username, password_hash, created_at, role) "
+        "VALUES (?, ?, ?, ?)",
+        (username, hash_password(password), datetime.now().isoformat(), role),
     )
     conn.commit()
+
+
+def get_user_role(conn: sqlite3.Connection, username: str) -> str:
+    """The user's role, read FRESH from the DB every call (S1: roles are
+    never cached in sessions — a demotion takes effect on the next request).
+    Unknown user → ``AuthError``.
+    """
+    row = conn.execute(
+        "SELECT role FROM users WHERE username = ?", (username,)
+    ).fetchone()
+    if row is None:
+        raise AuthError(f"no user {username!r}")
+    return str(row[0])
+
+
+def _count_admins(conn: sqlite3.Connection) -> int:
+    row = conn.execute(
+        "SELECT COUNT(*) FROM users WHERE role = 'admin'"
+    ).fetchone()
+    return int(row[0])
+
+
+def set_user_role(conn: sqlite3.Connection, username: str, role: str) -> None:
+    """Promote/demote. LAST-ADMIN GUARD (S1, in the core): refusing to
+    demote the only remaining admin is what makes lockout impossible —
+    CLI, web UI and any future path all inherit it."""
+    if role not in ROLES:
+        raise AuthError(f"role must be one of {', '.join(ROLES)}")
+    current = get_user_role(conn, username)
+    if current == "admin" and role != "admin" and _count_admins(conn) <= 1:
+        raise AuthError(
+            "refusing: that would demote the only admin — promote another "
+            "admin first"
+        )
+    conn.execute(
+        "UPDATE users SET role = ? WHERE username = ?", (role, username)
+    )
+    conn.commit()
+
+
+def list_users_full(conn: sqlite3.Connection) -> list[dict]:
+    """(username, role, created_at) dicts, ordered by username — the web
+    users page + `clipper user list` read this."""
+    rows = conn.execute(
+        "SELECT username, role, created_at FROM users ORDER BY username"
+    ).fetchall()
+    return [
+        {"username": str(r[0]), "role": str(r[1]), "created_at": r[2]}
+        for r in rows
+    ]
 
 
 def list_users(conn: sqlite3.Connection) -> list[str]:
@@ -170,7 +236,18 @@ def list_users(conn: sqlite3.Connection) -> list[str]:
 
 
 def remove_user(conn: sqlite3.Connection, username: str) -> bool:
-    """Delete the account AND its sessions. True if the user existed."""
+    """Delete the account AND its sessions. True if the user existed.
+
+    LAST-ADMIN GUARD (S1): deleting the only admin is refused in the core.
+    """
+    row = conn.execute(
+        "SELECT role FROM users WHERE username = ?", (username,)
+    ).fetchone()
+    if row is not None and str(row[0]) == "admin" and _count_admins(conn) <= 1:
+        raise AuthError(
+            "refusing: that would delete the only admin — promote another "
+            "admin first"
+        )
     cur = conn.execute("DELETE FROM users WHERE username = ?", (username,))
     conn.execute("DELETE FROM sessions WHERE username = ?", (username,))
     conn.commit()

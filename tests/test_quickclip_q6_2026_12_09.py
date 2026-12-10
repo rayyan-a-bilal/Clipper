@@ -55,7 +55,7 @@ def _cfg(tmp_path: Path) -> Config:
 def test_migration_v8_creates_tasks_table(tmp_path):
     cfg = _cfg(tmp_path)
     db = Database(cfg)
-    assert db.get_schema_version() == 8
+    assert db.get_schema_version() >= 8  # head moves with migrations; v8 is the floor
     conn = db.get_connection()
     cols = {
         r["name"] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()

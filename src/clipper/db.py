@@ -278,6 +278,24 @@ class Database:
             # Record on THIS connection (M0 db-init fix pattern).
             self._record_schema_version(cursor, 8)
 
+        # Migration v9: roles (docs/spec/cards/gpu-roles-2026-12-10.md W1).
+        # Additive ONLY: one column on `users` with a backward-compatible
+        # default — every pre-W1 account reads back as role='user'. The
+        # value domain {admin, user} is enforced in auth.py (the CORE),
+        # not here. Migrations v1–v8 are never edited.
+        if version < 9:
+            try:
+                cursor.execute(
+                    "ALTER TABLE users "
+                    "ADD COLUMN role TEXT NOT NULL DEFAULT 'user'"
+                )
+            except Exception:
+                # Column already present (e.g. DB built by a newer init) —
+                # same discipline as v2/v6.
+                pass
+            # Record on THIS connection (M0 db-init fix pattern).
+            self._record_schema_version(cursor, 9)
+
     def _record_schema_version(self, cursor, version: int) -> None:
         """Record a migration on the caller's open cursor/connection.
 

@@ -1039,8 +1039,12 @@ def user_add(
         None, "--password", "-p",
         help="Password (avoid — visible in `ps`); prompted securely when omitted.",
     ),
+    admin: bool = typer.Option(
+        False, "--admin",
+        help="Create with the admin role (default: user — least privilege).",
+    ),
 ):
-    """Create an operator account (all accounts are operators — m13 flat role)."""
+    """Create an operator account (roles: gpu-roles W1 — admin or user)."""
     import getpass
 
     from clipper import auth as auth_mod
@@ -1052,13 +1056,37 @@ def user_add(
     db = get_db(get_config())
     conn = db.get_connection()
     try:
-        auth_mod.create_user(conn, username, pw)
+        auth_mod.create_user(
+            conn, username, pw, role="admin" if admin else "user"
+        )
     except auth_mod.AuthError as e:
         typer.echo(f"Error: {e}")
         raise typer.Exit(1) from e
     finally:
         conn.close()
-    typer.echo(f"user {username!r} created")
+    typer.echo(
+        f"user {username!r} created ({'admin' if admin else 'user'})"
+    )
+
+
+@user_app.command("role")
+def user_role(
+    username: str = typer.Argument(..., help="Login whose role to change."),
+    role: str = typer.Argument(..., help="New role: admin or user."),
+):
+    """Promote or demote an account (last-admin guard applies)."""
+    from clipper import auth as auth_mod
+
+    db = get_db(get_config())
+    conn = db.get_connection()
+    try:
+        auth_mod.set_user_role(conn, username, role)
+    except auth_mod.AuthError as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+    finally:
+        conn.close()
+    typer.echo(f"user {username!r} is now {role!r}")
 
 
 @user_app.command("list")
@@ -1069,14 +1097,14 @@ def user_list():
     db = get_db(get_config())
     conn = db.get_connection()
     try:
-        users = auth_mod.list_users(conn)
+        full = auth_mod.list_users_full(conn)
     finally:
         conn.close()
-    if not users:
+    if not full:
         typer.echo("no users — create one with `clipper user add <name>`")
         return
-    for name in users:
-        typer.echo(name)
+    for u in full:
+        typer.echo(f"{u['username']:<24} {u['role']}")
 
 
 @user_app.command("remove")

@@ -15,7 +15,7 @@ from clipper.config import Config, PathsConfig
 from clipper.db import Database
 
 # Q3: v6 (quickclip card) added jobs.mode+captions; v5 = M13 sessions
-EXPECT_VERSION = 8  # Q6 task queue (quickclip-2026-12-09)
+EXPECT_VERSION = 9  # roles (gpu-roles-2026-12-10 W1)
 FRESH_INIT_BUDGET_S = 5.0  # bug measured 10.0s before the fix
 
 
