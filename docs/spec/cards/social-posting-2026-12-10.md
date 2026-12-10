@@ -67,7 +67,9 @@ The outbox/worker/CLI are done.
    its own sake — audit the existing M10d surfaces against the skill
    and fix what violates it.
 
-## 2. Instagram `video_url` strategies (the I1 blocker — pick at kickoff)
+## 2. Instagram `video_url` strategies (the I1 blocker — **RESOLVED: A**,
+adopted 2026-12-10 when the user said "continue with T1 and I1" after
+the recommendation; R2 bucket creation is the remaining user action)
 
 Instagram Content Publishing (Reels) takes a `video_url` that **Meta's
 crawlers must fetch from the public internet** — our renders live on a
@@ -141,16 +143,51 @@ the existing retryable/blocked vocabulary.
       `3119a203…-clip01` (approved, 6.7s). Remaining when user lifts
       the hold: re-enqueue `--live` (privacy hard-defaults `private`) +
       `post-run` + evidence (platform_post_id, `published` row).
-- [ ] **T1 — TikTokAdapter live**: additive credentials channel +
-      adapter behind the existing `PostAdapter` protocol; dev/sandbox
-      mode proven against the user's account; audit submission tracked
-      (user action); production flip = config + re-test. Live proof as
-      its own step.
+- [x] **T1 — TikTokAdapter live: CODE SHIPPED 2026-12-10** — LIVE PROOF
+      PENDING the user's TikTok developer app. Commits `c74d1a2`
+      (additive credentials channel: `PlatformSecrets` +
+      `load_tiktok/load_instagram/load_r2` + generic `write_secrets_file`,
+      config keys `posting.{tiktok,instagram,r2}_credentials_file`,
+      config.yaml absolute storage-root paths) + `7b835f2` (adapter:
+      token refresh at v2/oauth/token with **rotated-refresh persistence**
+      back to the 0600 file — TikTok rotates ~daily; FILE_UPLOAD init,
+      privacy map private/unlisted→`SELF_ONLY`, public→
+      `PUBLIC_TO_EVERYONE`; single-chunk cap 64 MB — chunked protocol is
+      its own future lane; Content-Range PUT; status poll
+      PUBLISH_COMPLETE/FAILED/exhaustion→retryable; best-effort
+      creator_info for the canonical post URL) + `3c0b74d` (`clipper
+      post-auth tiktok`: authorize URL → paste code/redirect-URL →
+      exchange → 0600 `tiktok.json`, refuse-clobber BEFORE network).
+      54 new CPU tests (MockTransport; suite 1813 passed). Dry-run
+      validated against the REAL DB (enqueue → post-run → `dry_run`
+      state → cancelled to free the slot). LIVE-PROOF STEPS when the
+      user has the app: TikTok developer portal app (dev mode) →
+      `post-auth tiktok` → enqueue `--live` (SELF_ONLY) → `post-run` →
+      evidence. API shapes (v2 init/status/creator_info, token rotation)
+      built from the official docs; the live run is the first real
+      contact — expect one correction cycle.
 - [ ] **T2 — production audit flip** (after TikTok approves): config
       switch + one live proof post.
-- [ ] **I1 — InstagramAdapter live**: ONLY after the §2 public-URL
-      decision lands. Upload→URL→container→publish→cleanup inside the
-      adapter lane; same protocol/parity/error rules.
+- [x] **I1 — InstagramAdapter live: CODE SHIPPED 2026-12-10** — LIVE
+      PROOF BLOCKED on user infra (§2 **option A adopted**: R2 via
+      httpx+SigV4, zero new deps — card recommendation, user said
+      "continue with T1 and I1"). Commits `ec77b3e` (pure SigV4 signer
+      `src/clipper/s3sign.py` — **proven against the official AWS
+      get-vanilla test vector**, published signature reproduced exactly;
+      `authorization_header` + `presigned_url`) + `7b835f2` (adapter:
+      signed PUT of final.mp4 to R2 → presigned GET `video_url` (1 h)
+      → REELS container → status poll FINISHED/ERROR/exhaustion→
+      retryable → media_publish → permalink → **best-effort R2 DELETE**
+      cleanup, never fatal) + `3c0b74d` (`clipper post-auth instagram`:
+      long-lived Graph token + IG user id → 0600 file, zero network).
+      31 new CPU tests. LIVE-PROOF BLOCKERS (user actions): (1) R2
+      bucket + API token (Object Read & Write) → `r2.json` (keys
+      account_id/access_key_id/secret_access_key/bucket); (2) Meta
+      developer app + long-lived token + linked FB Page →
+      `instagram.json` via post-auth instagram; (3) app review for
+      instagram_content_publish (self-review, own accounts). Recommend
+      a bucket lifecycle rule (expire objects after 1 d) so a failed
+      cleanup can't leak the URL forever.
 - [ ] **O1 — post-to-all + individual control**: "post to all eligible
       platforms" on the clip page (delegation-only route per the M10d
       layering rule; N outbox records; UNIQUE guard makes re-clicks

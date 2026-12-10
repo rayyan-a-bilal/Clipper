@@ -57,7 +57,7 @@ Film-production-grade dark interface: **the UI stays invisible, the content (cli
 - `app.py::create_app(cfg, assets_dir=None)` — factory. Inject `assets_dir` in tests. **Per-request DB connections — deliberate (WAL readers never block the CLI writer); do not "fix" to shared.**
 - `routes.py` — ALL M9 GET pages. GET routes are FROZEN for mutations (add lane files). Exposes to templates: `locks`, page contexts below.
 - `mutations.py` — M9g POST lane → `qc_edits.py` under `worker.lock`.
-- `posts.py` — M10d posting lane (SIBLING to mutations) → `post_worker` under `data/run/post.lock` — **NEVER `worker.lock`**. Dry-run default; LIVE = typed clip_id; `posts.redact()` on all errors.
+- `posts.py` — M10d posting lane (SIBLING to mutations) → `post_worker` under `data/run/post.lock` — **NEVER `worker.lock`**. Dry-run default; LIVE = typed clip_id; `posts.redact()` on all errors. **M10x (2026-12-10): `UNIMPLEMENTED_NOW = ()` — tiktok/instagram now have LIVE adapters; the template's "(v1: not implemented — fails closed)" option suffix is a dead-code hook. Missing credentials surface as `blocked: credentials: ...` from the adapter.**
 - Services (NOT web — keep out of `web/`): `qc_edits.py`, `post_worker.py`, `posting.py`, `overrides.py`, `rerender.py`.
 - Context map (Jinja vars):
   - `/` jobs: `jobs` (job_id, state, source_path, client, niche, created_at, clip_count, rail[rail rows have `rendered`]), `locks`

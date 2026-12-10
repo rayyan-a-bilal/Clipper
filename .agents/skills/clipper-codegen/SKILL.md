@@ -28,6 +28,8 @@ Load `.agents/skills/clipper-project/SKILL.md` for paths, venv ritual, milestone
 | Orchestration of one stage | `stages/<name>.py` (typed in → artifact → typed out) |
 | Business rules (selection, cuts, overrides, posting logic, tracking, layouts, captions) | pure top-level modules |
 | Concurrency/lock ownership | `worker.py` / `post_worker.py` ONLY — one lane one lock |
+| Platform credentials (posting) | 0600 JSON files via `adapters/credentials.py` — `load_youtube` (env triple wins) + `load_tiktok`/`load_instagram`/`load_r2` (`PlatformSecrets`, repr-redacted secrets, M10x 2026-12-10); generic `write_secrets_file` for bootstraps; NEVER env-dump new platform secrets into `/etc/clipper.env` |
+| Crypto/signing primitives | pure top-level modules — see `s3sign.py` (SigV4, proven vs the official AWS get-vanilla vector): caller supplies ALL timestamps, tests pin byte-identical output |
 | Thin CLI + job scripts | `cli.py` / `scripts/*_job.py` |
 | Browser surface | `web/` (see `clipper-ui` skill) |
 
