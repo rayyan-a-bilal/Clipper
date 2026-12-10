@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{# Audit 2026-12-10 U1 (F10) — the designed error page. Every 404/500 a
+   browser navigation can hit renders THIS instead of FastAPI's bare JSON:
+   base chrome (nav, activity tray) + the concrete reason + a way back.
+   Context: status (int), message (plain text — escaped by Jinja). #}
+{% from "partials/_ui.html" import crumbs %}
+{% block title %}clipper — {{ status }}{% endblock %}
+{% block content %}
+{{ crumbs([("jobs", "/"), (status ~ "", none)]) }}
+
+<section class="pagehead errpage">
+  <div class="klabel">{% if status >= 500 %}Something broke{% else %}Not found{% endif %}</div>
+  <h1>{{ status }}</h1>
+  <p class="page-meta">{{ message }}</p>
+  <p class="runrow">
+    <a class="backlink" href="/">← back to jobs</a>
+  </p>
+  {% if status >= 500 %}
+  <p class="hint">This is a server-side failure — the details are in the
+  <code>clipper web</code> server log. Pipeline state is untouched; reload
+  or go back and try again.</p>
+  {% endif %}
+</section>
+{% endblock %}

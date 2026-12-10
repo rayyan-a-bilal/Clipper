@@ -350,6 +350,18 @@ def _clip_detail(app: FastAPI, clip_id: str) -> dict:
     job_id = job["job_id"]
     job_dir = _job_dir(app, job_id)
     plans = _read_model(job_dir / "clip_plans.json", ClipPlansArtifact)
+    if plans is None:
+        # Audit 2026-12-10 U1 (F1, P0): the artifact can legitimately be
+        # absent (deleted job tree, half-cleaned data dir) — `_read_model`
+        # answers None and the old code crashed with AttributeError → raw
+        # 500. Honest 404 naming the missing artifact instead.
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"clip_plans.json is missing for job {job_id} — "
+                f"clip {clip_id} cannot be shown"
+            ),
+        )
     plan = next((p for p in plans.plans if p.clip_id == clip_id), None)
     if plan is None:
         raise HTTPException(

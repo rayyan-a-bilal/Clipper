@@ -77,6 +77,65 @@ def _load_best_effort(fn, *args, default):
         return default
 
 
+def install_error_pages(app: FastAPI) -> None:
+    """Audit 2026-12-10 U1 (F10) — designed error pages.
+
+    One contract, three clients (pinned by tests/test_error_pages_2026_12_10.py):
+    - browser navigation (Accept: text/html)  → ``error.html`` on base.html
+      (status kept — never a fake 200);
+    - htmx request (HX-Request)               → flash fragment +
+      ``HX-Retarget: #flash`` (the uniform mutation-lane contract);
+    - anything else                           → the FastAPI-default JSON
+      ``{"detail": …}`` (API/tooling clients unchanged).
+    Unhandled exceptions get the same treatment at 500; the raw exception
+    text NEVER renders (message stays generic; the traceback stays in the
+    server log — Starlette re-raises after sending, so uvicorn logs it).
+    """
+    import html as _html
+
+    from fastapi.responses import HTMLResponse, JSONResponse
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+
+    templates = app.state.templates
+
+    def _wants_html(request) -> bool:
+        return "text/html" in request.headers.get("accept", "")
+
+    async def http_error(request, exc):  # noqa: ANN001
+        detail = str(exc.detail)
+        status = int(getattr(exc, "status_code", 500))
+        if request.headers.get("hx-request"):
+            return HTMLResponse(
+                f'<p class="flash-err">{_html.escape(detail)}</p>',
+                status_code=status,
+                headers={"HX-Retarget": "#flash"},
+            )
+        if _wants_html(request):
+            return templates.TemplateResponse(
+                request, "error.html",
+                {"status": status, "message": detail},
+                status_code=status,
+            )
+        return JSONResponse({"detail": detail}, status_code=status)
+
+    async def unhandled_error(request, exc):  # noqa: ANN001, ARG001
+        if _wants_html(request):
+            return templates.TemplateResponse(
+                request, "error.html",
+                {
+                    "status": 500,
+                    "message": "Internal server error — see the server log.",
+                },
+                status_code=500,
+            )
+        return JSONResponse(
+            {"detail": "internal server error"}, status_code=500
+        )
+
+    app.add_exception_handler(StarletteHTTPException, http_error)
+    app.add_exception_handler(Exception, unhandled_error)
+
+
 def create_app(
     cfg: Config,
     assets_dir: str | Path | None = None,
@@ -133,6 +192,11 @@ def create_app(
     from . import hardening
 
     hardening.install(app)
+    # Audit 2026-12-10 U1 (F10): designed 404/500 pages — HTML navigations
+    # get error.html, htmx keeps the flash-fragment contract, everything
+    # else keeps JSON. Registered before the mutation lanes so their
+    # explicit fragment responses (which never raise) are unaffected.
+    install_error_pages(app)
     # M9g: interactive mutation POST routes (delegate to the M9d/M9e/M9g
     # services; M9f GET routes above stay intact).
     mutations.register(app)
