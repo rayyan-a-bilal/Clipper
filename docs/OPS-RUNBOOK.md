@@ -69,6 +69,25 @@ Two crontab lines keep the dashboard alive:
 Optional (needs sudo, gives `Restart=always` supervision): install
 `deploy/clipper-web.service` per the comments in that file.
 
+Prod runs as that systemd unit (since 2026-12-08). Restart after a deploy:
+
+```
+echo '<pw>' | sudo -S -p '' systemctl restart clipper-web.service
+```
+
+> **RESTART-VERIFICATION TRAP (incident 2026-12-10).** After restarting,
+> verify the restart actually happened: `systemctl show
+> clipper-web.service -p MainPID -p ActiveEnterTimestamp` — the PID **must
+> have changed**. That same day a botched restart (a mangled pipe ate the
+> sudo failure silently) left prod as a Frankenstein: OLD Python process +
+> Jinja auto-reloading NEW templates from disk → every authenticated page
+> 500ed (`'shell' is undefined`). Static files and the unauthenticated 303
+> on `/` do **NOT** prove the new code is live — they serve/redirect
+> before any Python renders. Real verification: MainPID changed, journal
+> clean (`journalctl -u clipper-web.service --since '-5 min' | grep -c
+> Traceback` → 0), and one rendered page checked (in-process
+> `TestClient` with `cfg.web.auth = False`, or a logged-in browser).
+
 ## 4. Triage: "the API / site is unavailable"
 
 Work down the layers; the first failure tells you the culprit.
