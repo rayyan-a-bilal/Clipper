@@ -18,8 +18,9 @@
     }
   });
 
-  // Same for raw fetch() calls (the nav "exit" button posts /api/shutdown
-  // via fetch, not htmx). No-op when the cookie is absent (auth off).
+  // Same for raw fetch() calls (mutations.js keyboard shortcuts post
+  // /clips/… via fetch, not htmx; the exit button became htmx in U6).
+  // No-op when the cookie is absent (auth off).
   var _fetch = window.fetch;
   window.fetch = function (input, init) {
     var token = getCookie("clipper_csrf");

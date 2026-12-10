@@ -185,6 +185,19 @@ main {
 }
 .navlink:hover { color: var(--text); text-decoration: none; }
 
+/* Audit 2026-12-10 U6 (F6): exit is a real htmx <button> now (no inline
+   JS) — wear the navlink look, not the 42px button kit. */
+.topbar button.navexit {
+  min-height: 0;
+  padding: 8px 2px;
+  background: transparent;
+  border: 0;
+  color: var(--dim);
+  font: 500 15px/1.4 var(--font);
+  letter-spacing: -0.16px;
+}
+.topbar button.navexit:hover { color: var(--text); background: transparent; }
+
 .topbar .tag {
   font-size: 11px;
   font-weight: 450;

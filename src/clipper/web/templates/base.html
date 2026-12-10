@@ -101,12 +101,20 @@
       <summary><span class="dot" id="pipewrap-dot"></span><span id="pipewrap-label">pipeline…</span></summary>
       <div class="pipe-panel" id="pipewrap-panel"><p class="hint">loading…</p></div>
     </details>
-    {# 2026-12-07: quit the dashboard server (graceful SIGINT). #}
-    <a class="navlink navexit" href="#" id="quitbtn"
+    {# Audit 2026-12-10 U6 (F6): exit was an inline-JS <a> (confirm →
+       fetch → window.close) — the banned inline-handler pattern, and
+       window.close() is a no-op on user-opened tabs (dead-end feedback).
+       Now a plain htmx button: hx-confirm (native confirm), hx-post to
+       the SAME route; the route's flash fragment ("Server is shutting
+       down…") lands in #flash and pipewrap's next poll reports the
+       server gone. Last inline handler in the app → CSP progress. #}
+    <button type="button" class="navlink navexit" id="quitbtn"
        title="Shut down this dashboard server (clipper web) — in-flight runs stop too; RE-RUN resumes where they left off."
-       onclick="if(confirm('Exit the clipper dashboard server?\nAny in-flight pipeline run will be stopped (you can RE-RUN it afterwards).')){fetch('/api/shutdown',{method:'POST'}).then(()=>window.close());}else{return false;}">
+       hx-post="/api/shutdown" hx-target="#flash" hx-swap="innerHTML"
+       hx-confirm="Exit the clipper dashboard server?
+Any in-flight pipeline run will be stopped (you can RE-RUN it afterwards).">
       exit ↗
-    </a>
+    </button>
     {# View-mode switch (2026-12-09, user request): force the desktop or
        phone layout regardless of the actual screen — the icon shows the
        mode you would switch TO. Preference persists in localStorage. #}
