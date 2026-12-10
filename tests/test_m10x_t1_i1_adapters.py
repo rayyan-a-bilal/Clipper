@@ -640,6 +640,16 @@ def test_instagram_missing_r2_credentials_blocked(cfg, tmp_path):
     assert script.requests == []
 
 
+def test_web_gate_no_longer_marks_platforms_unimplemented(cfg):
+    """M10x: every platform in the vocabulary now has a live adapter —
+    the fail-closed 'not implemented' gate must be empty."""
+    from clipper.web import posts as web_posts
+
+    assert web_posts.UNIMPLEMENTED_NOW == ()
+    for platform in web_posts.POST_PLATFORMS:
+        assert isinstance(get_post_adapter(platform, cfg), PostAdapter)
+
+
 def test_instagram_result_shape_unchanged(cfg, tmp_path):
     r = _ig_full_script()
     res = _ig_adapter(cfg, r).publish(_payload(tmp_path, "instagram"), False)

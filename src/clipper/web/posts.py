@@ -63,11 +63,13 @@ from . import routes as ro
 
 __all__ = ["POST_PLATFORMS", "register", "redact"]
 
-# The PostPlatform vocabulary (m10-10). tiktok/instagram are v1 STUBS
-# (their platforms await their own cards) — selectable, but fail CLOSED
-# into a concrete `blocked: not implemented` result (m10-7).
+# The PostPlatform vocabulary (m10-10). Since M10x (T1/I1, 2026-12-10)
+# every platform has a LIVE adapter — the tuple is EMPTY; a platform
+# missing credentials fails CLOSED at the adapter with a concrete
+# `blocked: credentials: ...` (m10-7), so the gate stays as a hook for
+# any future stub platform.
 POST_PLATFORMS = ("youtube_shorts", "manual", "tiktok", "instagram")
-UNIMPLEMENTED_NOW = ("tiktok", "instagram")
+UNIMPLEMENTED_NOW: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
