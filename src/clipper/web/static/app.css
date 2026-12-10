@@ -281,7 +281,7 @@ main {
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
-.crumbs a { color: var(--dim); font-family: var(--mono); font-size: 11.5px; }
+.crumbs a { color: var(--dim); font-family: var(--mono); font-size: 12px; }
 .crumbs a:hover { color: var(--text); }
 .crumbs .sep { color: var(--faint); }
 .crumbs b { color: var(--dim); font-weight: 500; }
@@ -501,13 +501,13 @@ button.htmx-requesting::after {
 a.pipe-row { color: inherit; text-decoration: none; }
 a.pipe-row:hover { background: var(--row-hover); }
 a.pipe-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pipe-row .mono { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+.pipe-row .mono { font-size: 12px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
 .pipe-st { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; min-width: 74px; }
 .pipe-st.passed { color: var(--ok); }
 .pipe-st.failed { color: var(--err); }
 .pipe-st.ongoing { color: var(--warn); }
 .pipe-st.pending { color: var(--dim); }
-.pipe-err { color: var(--err); font-size: 11.5px; margin-left: auto; }
+.pipe-err { color: var(--err); font-size: 12px; margin-left: auto; }
 /* 2026-12-07: gate panel inputs (M5c override) */
 form input[type="number"] {
   background: var(--well); border: 1px solid var(--line-2); border-radius: var(--r);
@@ -742,7 +742,7 @@ details.donegroup[open] > summary.grouphead::before { content: "\25BE"; /* ▾ *
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--faint);
   border: 1px solid var(--line);
   border-radius: var(--r-in);
@@ -750,7 +750,7 @@ details.donegroup[open] > summary.grouphead::before { content: "\25BE"; /* ▾ *
   white-space: nowrap;
 }
 .fchip .dot { width: 5px; height: 5px; }
-.stepper .fchip b { font-weight: 500; color: var(--dim); text-transform: uppercase; letter-spacing: 0.3px; font-size: 9.5px; }
+.stepper .fchip b { font-weight: 500; color: var(--dim); text-transform: uppercase; letter-spacing: 0.3px; font-size: 10px; }
 .fchip b { font-weight: 600; color: var(--body); }
 .postlink {
   display: inline-flex;
@@ -896,7 +896,7 @@ details[open] > summary { margin-bottom: 8px; }
   border-radius: var(--r2);
   background: var(--well);
 }
-.sents .w { font-family: var(--mono); font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+.sents .w { font-family: var(--mono); font-size: 12px; color: var(--faint); white-space: nowrap; }
 .sents button { margin: 0; min-height: 28px; padding: 0 10px; font-size: 11px; }
 
 /* ------------------------------------------------------- batch */
@@ -922,14 +922,14 @@ details[open] > summary { margin-bottom: 8px; }
 }
 .batch-diff h3 { margin-top: 18px; }
 .batch-diff h4 {
-  font-size: 12.5px;
+  font-size: 13px;
   font-family: var(--mono);
   font-weight: 500;
   color: var(--text);
   letter-spacing: 0;
   margin: 16px 0 6px;
 }
-.batch-diff p { font-size: 13.5px; margin: 8px 0; }
+.batch-diff p { font-size: 13px; margin: 8px 0; }
 
 /* ------------------------------------------------------- posting */
 
@@ -992,6 +992,15 @@ details[open] > summary { margin-bottom: 8px; }
    Every reusable pattern from partials/_ui.html lands here —
    templates carry ZERO inline style attributes. One scale:
    spacing 4/8/12/16/24/40, radius 4/6/8 (--r/--r2/--r3).
+   Type scale (audit 2026-12-10 U7/F11 — declared + test-enforced;
+   NO half-pixel font sizes): integers 10–18, 20, 24, 30, 40 + the
+   display clamps (h1 36→48, .hdid 28→38). 2026-12-10: the 14 surviving
+   .5px sizes snapped UP to the nearest integer step (13.5 → 13 — 14 was
+   already a shipped step, but 13.5's prose/mono contexts read better at
+   13). The card's ideal 8-step set (10/11/12/13/15/17/20/24) was
+   widened to the MEASURED reality: 14/16/18/30/40 ship in 20 rules and
+   re-sizing them is a density decision, not drift cleanup. Any new
+   rule must use an integer from this list. */
    ============================================================ */
 
 /* page head — title row that holds an id + status badges side by side */
@@ -1221,7 +1230,7 @@ section#format, section#gate, section#asr { margin-bottom: 8px; }
 /* utility scale — the ONLY permitted magic values live here */
 .num { text-align: right; }
 .nowrap { white-space: nowrap; }
-.small { font-size: 12.5px; }
+.small { font-size: 13px; }
 .wide { max-width: 100ch; }
 .wide-lines { line-height: 1.6; }
 .stack { display: block; margin-top: 8px; }
@@ -1425,7 +1434,7 @@ details.newjob form { padding: 6px 24px 20px; }
 .knob select { width: auto; flex: 1 1 auto; min-width: 0; min-height: 32px; font-size: 13px; }
 form input[type="number"].knob-num {
   width: 78px; min-height: 30px; padding: 3px 8px; flex: 0 0 auto;
-  font: 500 12.5px var(--mono); text-align: right; font-variant-numeric: tabular-nums;
+  font: 500 13px var(--mono); text-align: right; font-variant-numeric: tabular-nums;
 }
 .knob-num::placeholder { color: var(--faint); font-weight: 400; }
 .knob-inline .knob-ctl { margin-top: 6px; }
@@ -1506,11 +1515,11 @@ html.js .tabpanel.on { display: block; }
   background: var(--well); border: 1px solid var(--line-2); border-radius: var(--r); cursor: pointer;
 }
 .knob-color input[type="color"]:disabled { opacity: 0.35; cursor: default; }
-.knob-raw { font-size: 11.5px; color: var(--dim); }
+.knob-raw { font-size: 12px; color: var(--dim); }
 
 /* trim timeline */
 .trimpanel { border: 1px solid var(--line); border-radius: var(--r2); background: var(--well); padding: 14px 16px 16px; margin-top: 12px; }
-.trimread { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; font: 500 13.5px var(--mono); color: var(--text); }
+.trimread { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; font: 500 13px var(--mono); color: var(--text); }
 .trimread .trimlab { color: var(--faint); font-weight: 400; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-right: 4px; }
 .trimlen { color: var(--dim); }
 .trimwarn { color: var(--warn); font: 500 12px var(--font); }
@@ -1522,7 +1531,7 @@ html.js .tabpanel.on { display: block; }
 .sentblock {
   position: absolute; top: 8px; bottom: 8px; padding: 3px 6px;
   border: 1px solid var(--line); border-radius: var(--r-in); background: var(--panel);
-  color: var(--dim); font: 400 10.5px/1.6 var(--font);
+  color: var(--dim); font: 400 11px/1.6 var(--font);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: opacity 0.12s ease;
 }
@@ -1538,7 +1547,7 @@ html.js .tabpanel.on { display: block; }
 .trim-form label { margin: 6px 18px 6px 0; }
 .scrubrow { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
 .scrubrow .scrub { flex: 1 1 auto; }
-.scrubtime { font: 400 11.5px var(--mono); color: var(--faint); white-space: nowrap; }
+.scrubtime { font: 400 12px var(--mono); color: var(--faint); white-space: nowrap; }
 .sents li { transition: opacity 0.12s ease; }
 .sents li.out { opacity: 0.4; }
 .chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
