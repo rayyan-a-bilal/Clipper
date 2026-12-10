@@ -2,9 +2,81 @@
   "schema_version": 1,
   "fonts": [
     {
+      "file": "AlfaSlabOne-Regular.ttf",
+      "family": "Alfa Slab One",
+      "stem": "AlfaSlabOne-Regular",
+      "fallback_used": false
+    },
+    {
+      "file": "Anton-Regular.ttf",
+      "family": "Anton",
+      "stem": "Anton-Regular",
+      "fallback_used": false
+    },
+    {
+      "file": "ArchivoBlack-Regular.ttf",
+      "family": "Archivo Black",
+      "stem": "ArchivoBlack-Regular",
+      "fallback_used": false
+    },
+    {
+      "file": "Bangers-Regular.ttf",
+      "family": "Bangers",
+      "stem": "Bangers-Regular",
+      "fallback_used": false
+    },
+    {
+      "file": "Barlow-Bold.ttf",
+      "family": "Barlow",
+      "stem": "Barlow-Bold",
+      "fallback_used": false
+    },
+    {
+      "file": "BebasNeue-Regular.ttf",
+      "family": "Bebas Neue",
+      "stem": "BebasNeue-Regular",
+      "fallback_used": false
+    },
+    {
+      "file": "Lato-Black.ttf",
+      "family": "Lato Black",
+      "stem": "Lato-Black",
+      "fallback_used": false
+    },
+    {
+      "file": "Montserrat-Black.ttf",
+      "family": "Montserrat Black",
+      "stem": "Montserrat-Black",
+      "fallback_used": false
+    },
+    {
+      "file": "Montserrat-Bold.ttf",
+      "family": "Montserrat",
+      "stem": "Montserrat-Bold",
+      "fallback_used": false
+    },
+    {
       "file": "Montserrat-ExtraBold.ttf",
       "family": "Montserrat ExtraBold",
       "stem": "Montserrat-ExtraBold",
+      "fallback_used": false
+    },
+    {
+      "file": "Montserrat-SemiBold.ttf",
+      "family": "Montserrat SemiBold",
+      "stem": "Montserrat-SemiBold",
+      "fallback_used": false
+    },
+    {
+      "file": "PassionOne-Black.ttf",
+      "family": "Passion One Black",
+      "stem": "PassionOne-Black",
+      "fallback_used": false
+    },
+    {
+      "file": "Poppins-ExtraBold.ttf",
+      "family": "Poppins ExtraBold",
+      "stem": "Poppins-ExtraBold",
       "fallback_used": false
     }
   ]

@@ -21,10 +21,37 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FONTS_DIR="${FONTS_DIR:-${REPO_ROOT}/assets/fonts}"
 mkdir -p "${FONTS_DIR}"
 
-# --- M7a: Montserrat ExtraBold (ASS Fontname "Montserrat ExtraBold") ----
-# Source: Montserrat (SIL OFL) canonical TTF — JulietaUla/Montserrat.
-MONTserrat="https://github.com/JulietaUla/Montserrat/raw/master/fonts/ttf/Montserrat-ExtraBold.ttf"
-MONT_TARGET="${FONTS_DIR}/Montserrat-ExtraBold.ttf"
+# --- The font set (ALL SIL OFL — verified HTTP 200 on 2026-12-10) -------
+# M7a shipped Montserrat ExtraBold; the 2026-12-10 "popular fonts" ask
+# added 12 more caption faces (google/fonts main + JulietaUla/Montserrat).
+# Rules for this list: (1) free license ONLY (SIL OFL), (2) STATIC ttf —
+# variable fonts render at their default weight under libass, so anything
+# [wght].ttf in google/fonts is deliberately EXCLUDED (Oswald, Roboto,
+# Inter, Raleway …), (3) every URL HEAD-checked before it landed here.
+GF="https://raw.githubusercontent.com/google/fonts/main"
+MS="https://raw.githubusercontent.com/JulietaUla/Montserrat/master/fonts/ttf"
+
+# "url filename" per line — filename is the on-disk target name.
+FONT_SET=(
+  # M7a original
+  "${MS}/Montserrat-ExtraBold.ttf Montserrat-ExtraBold.ttf"
+  # Montserrat family companions
+  "${MS}/Montserrat-Black.ttf Montserrat-Black.ttf"
+  "${MS}/Montserrat-Bold.ttf Montserrat-Bold.ttf"
+  "${MS}/Montserrat-SemiBold.ttf Montserrat-SemiBold.ttf"
+  # heavy display / impact
+  "${GF}/ofl/anton/Anton-Regular.ttf Anton-Regular.ttf"
+  "${GF}/ofl/bebasneue/BebasNeue-Regular.ttf BebasNeue-Regular.ttf"
+  "${GF}/ofl/archivoblack/ArchivoBlack-Regular.ttf ArchivoBlack-Regular.ttf"
+  "${GF}/ofl/passionone/PassionOne-Black.ttf PassionOne-Black.ttf"
+  "${GF}/ofl/alfaslabone/AlfaSlabOne-Regular.ttf AlfaSlabOne-Regular.ttf"
+  # rounded / playful
+  "${GF}/ofl/bangers/Bangers-Regular.ttf Bangers-Regular.ttf"
+  # clean workhorses
+  "${GF}/ofl/barlow/Barlow-Bold.ttf Barlow-Bold.ttf"
+  "${GF}/ofl/lato/Lato-Black.ttf Lato-Black.ttf"
+  "${GF}/ofl/poppins/Poppins-ExtraBold.ttf Poppins-ExtraBold.ttf"
+)
 
 install_one() {
   local url="$1" target="$2"
@@ -42,7 +69,11 @@ install_one() {
   echo "[install_fonts] target: ${target}"
 }
 
-install_one "${MONTserrat}" "${MONT_TARGET}"
+for entry in "${FONT_SET[@]}"; do
+  # shellcheck disable=SC2086  (intentional word-split of "url filename")
+  set -- ${entry}
+  install_one "$1" "${FONTS_DIR}/$2"
+done
 
 # --- M9c (m9-3): font FAMILY inventory (fc-scan, stem fallback flagged) --
 #
