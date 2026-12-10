@@ -1,0 +1,76 @@
+# Clipper — Slim Startup Override (AGENTS.override.md)
+
+> Pi-only optimization (2026-12-10, approved by user): this file REPLACES `AGENTS.md` at Pi
+> startup in this directory. `AGENTS.md` is untouched on disk and remains the full git-tracked
+> history. Rules below are a verbatim copy of AGENTS.md's current-rules sections — do not let
+> them drift (see standing rule at the bottom).
+
+## Where everything lives (read on demand — never wholesale)
+- **Full project history + dated session log**: `AGENTS.md` (~230 KB — read specific sections only, e.g. `grep -n "^## " AGENTS.md` then read that line range)
+- **Milestone history/index**: `docs/spec/milestones.md`; per-milestone specs: `docs/spec/m*.md`
+- **Task cards (the working unit)**: `docs/spec/cards/*.md`
+- **Security/ops audits & runbook**: `docs/SECURITY-AUDIT-*.md`, `docs/OPS-RUNBOOK.md`
+- **Operating rules, paths, venv ritual, acceptance commands**: `.agents/skills/clipper-project/SKILL.md` (load for ANY clipper task)
+- **Web/dashboard work**: `.agents/skills/clipper-ui/SKILL.md`
+- **Pipeline code work**: `.agents/skills/clipper-codegen/SKILL.md`
+
+## Development Environment
+- Python 3.11
+- pydantic v2
+- typer
+- ruff
+- pytest
+
+## Architecture
+- All data contracts live ONLY in `src/clipper/models/`
+- All GPU/ffmpeg/network/model access must go through `adapters/`
+- Every adapter must have a CPU-only Fixture/Mock for tests
+- Pure logic must be separated from I/O
+- Tests must never require GPU, CUDA, live LLM, model downloads, or root
+
+## Constraints
+- No new dependencies without asking first
+- No sudo/systemd/model downloads
+- `onnxruntime-gpu` 1.32 needs cuBLAS-13 + cuDNN-9, which are NOT installed system-wide (no sudo). They exist as user-local pip packages in the comfy-cli venv — `scripts/cuda_env.sh` sources `LD_LIBRARY_PATH` (`nvidia/cu13/lib` + `nvidia/cudnn/lib`) and pins `CUDA_VISIBLE_DEVICES=0` (2080S, cc 7.5; P100s cc 6.0 unsupported by ORT 1.32 CUDA EP). Run GPU jobs as: `source scripts/cuda_env.sh && python scripts/<job>.py ...`
+- One milestone at a time only
+- Blocked after 3 attempts -> write BLOCKED.md and ask
+- Definition of done: acceptance commands pass, ruff clean, tests green
+
+## Milestones (current — the block above this line was the SUPERSEDED pre-M5 plan; replaced 2026-12-04)
+M0 - Scaffold / CLI / DB (COMPLETE, incl. init-timeout fix)
+M1 - Ingest: probe, proxy, audio (COMPLETE)
+M2 - Transcription (COMPLETE)
+M3 - Scene/shot analysis (COMPLETE)
+M4 - Clip candidates generation (COMPLETE)
+M5 - LLM scoring + selection + cuts + draft ClipPlans (COMPLETE, M5a/b/c)
+M6 - GPU face analysis, tracking, layout decision, crop path (COMPLETE, M6a-g incl. face_follow + bridge_tracks)
+M7 - GPU render NVDEC/NVENC + captions + hook (COMPLETE, M7a-h incl. Dialogue: case + karaoke fixes; bench proof pending)
+M8 - Worker orchestration, one job at a time (COMPLETE, M8a/b/c — `clipper run` drives the real pipeline)
+M9 - QC dashboard (server-hosted FastAPI/Jinja2/HTMX) (COMPLETE, M9a-g)
+M10 - Posting outbox (COMPLETE M10a-d; M10x platform adapters REMAIN — own cards)
+M11 - URL sources: YouTube → local file → queued job (COMPLETE 2026-12-07 — `yt-dlp` approved dep, `clipper download` + dashboard “New job from URL”)
+M12 - Run pipeline from dashboard (COMPLETE 2026-12-07 — RUN/RE-RUN buttons (queued/failed) → off-thread `runsvc.RunQueue` → `worker.run_job` + prod runners (same as CLI); one job at a time; 2.5 s auto-refresh while running; CLI `clipper run` unchanged)
+
+Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+rerender, M10x.
+
+## Testing Rules
+- All tests must run in CPU-only environment
+- No GPU/CUDA dependencies
+- No live LLM calls
+- No model downloads
+- No root privileges required
+
+
+- **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
+
+## Current status (2026-12-10)
+Suite **1516 passed / 1 skipped** (not-gpu), ruff clean; prod DB schema **v8**; dashboard = systemd `clipper-web.service` on `127.0.0.1:8000` behind tailscale serve, auth ON; data root `/mnt/rai-storage/clips`. Open: perf card (new session), R5 visual acceptance (user), GPU reseat (user), alert channel choice (ntfy vs ALERT_CMD). Known wart: `routes.py::_clip_detail` 500s (AttributeError) when a clip's `clip_plans.json` is missing from the data dir — wants a graceful 404.
+
+## STANDING RULE (user directive 2026-12-10) — docs/skills sync is part of every session
+The "mental model" for this project = `.agents/skills/clipper-project/SKILL.md` + `.agents/skills/clipper-ui/SKILL.md` + this file + `docs/spec/cards/*.md` statuses. **Every session that ships anything MUST end with: AGENTS.md progress entry, milestones.md pointer line, card lane statuses flipped, and the two skills' status/facts updated — then commit.** Skills are what a fresh agent session loads; if the repo state and the skills disagree, the skills send the next session down the wrong path.
+
+
+**Addendum (2026-12-10):** with the slim override in effect, "current status" also lives in
+`AGENTS.override.md` §Current status — sessions that ship anything must update THIS file's
+status section and `clipper-project/SKILL.md` status, and append the dated progress entry to
+`AGENTS.md` as before (it is the history; the override is the loaded window onto it).
