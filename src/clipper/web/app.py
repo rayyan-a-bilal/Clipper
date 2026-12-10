@@ -223,6 +223,22 @@ def create_app(
     queue_lane.reconcile_orphaned_tasks(cfg)
     app.state.task_queue = queue_lane.TaskQueue(cfg, db=app.state.db)
     queue_lane.register(app)
+    # gpu-roles W3 (docs/spec/cards/gpu-roles-2026-12-10.md): GPU monitor
+    # lane. The adapter is INJECTED here — tests swap app.state.gpu_adapter
+    # for the CPU-only FixtureGpuAdapter; nothing imports nvidia-smi per
+    # request. The `is_admin` Jinja global feeds the sidebar's admin-only
+    # GPU link (cosmetic — the route-level gate is authsec.is_admin).
+    from clipper.adapters.gpu import NvidiaSmiGpuAdapter
+
+    from . import authsec
+    from . import gpu as gpu_lane
+
+    app.state.gpu_adapter = NvidiaSmiGpuAdapter()
+    app.state.gpu_cache = None
+    gpu_lane.register(app)
+    app.state.templates.env.globals["is_admin"] = (
+        lambda request: authsec.is_admin(app, request)
+    )
     # M13 (DECIDED 2026-12-08, docs/spec/m13.md): accounts + CSRF + audit
     # log, installed ONLY when web.auth is true — with the knob false the
     # loopback/tunnel behaviour is byte-identical to the M12 surface.

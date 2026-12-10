@@ -48,7 +48,7 @@ from clipper import auth
 from clipper.config import Config
 from clipper.db import Database
 
-__all__ = ["install"]
+__all__ = ["install", "current_username", "is_admin"]
 
 # Paths reachable WITHOUT a session (login page + static assets).
 _EXEMPT_PREFIXES = ("/login", "/logout", "/static/")
@@ -114,6 +114,43 @@ def _csrf_ok(request) -> bool:
     return bool(token) and token == cookie
 
 
+# ---------------------------------------------------------------------------
+# gpu-roles W3 (docs/spec/cards/gpu-roles-2026-12-10.md §Security S1/S6):
+# request identity + the admin gate. The role is resolved from the DB on
+# EVERY call — never cached in the session or a cookie (a demoted user
+# loses admin rights on their very next request, no logout needed).
+# ---------------------------------------------------------------------------
+
+
+def current_username(request: Request) -> str | None:
+    """Signed-in username for this request, or None.
+
+    Set by AuthMiddleware.dispatch; with web.auth=false the middleware
+    never runs and this is None (the loopback-dev boundary, S6)."""
+    return getattr(request.state, "clipper_user", None)
+
+
+def is_admin(app: FastAPI, request: Request) -> bool:
+    """The single admin gate (S6 pinned both ways by tests).
+
+    web.auth=FALSE  → True: the app only binds loopback, so the operator
+                      at the terminal IS the admin (dev parity). This is
+                      ONLY safe because of the loopback bind invariant —
+                      tailscale exposure requires web.auth=true.
+    web.auth=TRUE   → the session user's DB role is exactly 'admin'.
+    """
+    if not bool(getattr(app.state, "web_auth", False)):
+        return True
+    username = current_username(request)
+    if not username:
+        return False
+    conn = app.state.db.get_connection()
+    try:
+        return auth.get_user_role(conn, username) == "admin"
+    finally:
+        conn.close()
+
+
 def _flash(message: str, status: int) -> HTMLResponse:
     text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return HTMLResponse(
@@ -158,6 +195,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
             username = auth.resolve_session(
                 conn, request.cookies.get(auth.SESSION_COOKIE, "")
             )
+
+            # gpu-roles W3: expose the identity to routes (S1 — the role
+            # itself is NEVER stored here; is_admin() re-reads the DB).
+            request.state.clipper_user = username
 
             # -- 1. session required ------------------------------------------------
             if username is None:

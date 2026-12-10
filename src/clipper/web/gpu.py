@@ -1,0 +1,158 @@
+"""GPU monitor web lane (gpu-roles card W3 — docs/spec/cards/gpu-roles-2026-12-10.md).
+
+Three routes, one adapter (``app.state.gpu_adapter`` — real NvidiaSmi in
+prod, Fixture in tests; swapped, never imported per-request):
+
+- ``GET  /api/gpu``        — JSON snapshot, ANY signed-in user (S7:
+  telemetry is not sensitive). Server-side cache <1 s (S3 DoS).
+- ``GET  /gpu``            — admin-only page (403 designed page otherwise;
+  the gate is authsec.is_admin, hiding nav is cosmetic).
+- ``POST /api/gpu/power``  — admin-only power-limit mutation. Validation
+  (whole watts, inside the driver-reported envelope) runs BEFORE any
+  subprocess (S2); success AND failure are audit-logged with detail (S4).
+
+Security checklist references (card §Security): S1 admin gate per-request,
+S2 argv-list/no-shell + validated ints, S3 cache, S4 audit, S5 the JS
+renders driver strings via textContent only, S6 gate pinned both ways.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from datetime import datetime
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from clipper.adapters.gpu import GpuError
+from clipper.gpumon import validate_power_watts
+from clipper.web import authsec
+
+__all__ = ["register"]
+
+_CACHE_TTL_S = 1.0  # S3: driver polls cost real time — never per-request
+
+
+def _snapshot_cached(app: FastAPI) -> dict:
+    """Snapshot with a <1 s per-process cache (S3). Raises GpuError."""
+    cache = getattr(app.state, "gpu_cache", None)
+    now = time.monotonic()
+    if cache is not None and now - cache["at"] < _CACHE_TTL_S:
+        return cache["payload"]
+    payload = app.state.gpu_adapter.snapshot().model_dump()
+    app.state.gpu_cache = {"at": now, "payload": payload}
+    return payload
+
+
+def _detail_audit(app: FastAPI, user: str | None, status: int, detail: str) -> None:
+    """S4: the middleware audits method/path/status; the power lane ALSO
+    records the operand (gpu index + watts + outcome) in the same JSONL —
+    never a form body, just the validated numbers."""
+    try:
+        p = authsec._audit_path(app.state.cfg)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        entry = {
+            "ts": datetime.now().isoformat(),
+            "user": user or "-",
+            "method": "POST",
+            "path": "/api/gpu/power",
+            "status": status,
+            "detail": detail,
+        }
+        with p.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry) + "\n")
+    except OSError:
+        pass
+
+
+def _envelope(app: FastAPI, gpu_index: int) -> tuple[float | None, float | None]:
+    """Driver-reported (min, max) watts for one GPU — (None, None) when the
+    driver didn't report an envelope (validation still enforces whole watts)."""
+    try:
+        payload = _snapshot_cached(app)
+    except GpuError:
+        return (None, None)
+    for gpu in payload.get("gpus", []):
+        if gpu.get("index") == gpu_index:
+            return gpu.get("power_min_limit_w"), gpu.get("power_max_limit_w")
+    return (None, None)
+
+
+def register(app: FastAPI) -> None:
+    @app.get("/api/gpu", include_in_schema=False)
+    async def api_gpu(request: Request) -> JSONResponse:
+        # This telemetry endpoint keeps its OWN error contract —
+        # {"error": <driver text>} at 503 — because gpumon.js renders it
+        # inline; driver text only, argv/env never surface (S2).
+        try:
+            payload = _snapshot_cached(app)
+        except (GpuError, OSError) as exc:
+            text = (
+                str(exc)
+                if isinstance(exc, GpuError)
+                else "nvidia-smi not available on this host"
+            )
+            return JSONResponse({"error": text}, status_code=503)
+        return JSONResponse(payload)
+
+    @app.get("/gpu", response_class=HTMLResponse, include_in_schema=False)
+    async def gpu_page(request: Request) -> HTMLResponse:
+        if not authsec.is_admin(app, request):
+            authsec._audit(
+                app.state.cfg,
+                authsec.current_username(request),
+                "GET",
+                "/gpu",
+                403,
+            )
+            # U1 contract: designed 403 page for HTML, flash for htmx.
+            raise HTTPException(403, "Admin only")
+        return app.state.templates.TemplateResponse(
+            request=request, name="gpu.html", context={"active": "gpu"}
+        )
+
+    @app.post("/api/gpu/power", include_in_schema=False)
+    async def gpu_power(request: Request) -> HTMLResponse:
+        if not authsec.is_admin(app, request):
+            authsec._audit(
+                app.state.cfg,
+                authsec.current_username(request),
+                "POST",
+                "/api/gpu/power",
+                403,
+            )
+            raise HTTPException(403, "Admin only")
+
+        form = await request.form()
+        user = authsec.current_username(request)
+        raw_index = str(form.get("gpu_index", ""))
+        raw_watts = str(form.get("watts", ""))
+
+        # S2: parse to ints HERE — nothing user-supplied reaches argv, and
+        # only as a validated int, via the adapter's own re-validation.
+        try:
+            gpu_index = int(raw_index)
+        except ValueError:
+            _detail_audit(app, user, 422, f"gpu={raw_index!r} watts={raw_watts!r}")
+            raise HTTPException(422, "unknown GPU") from None
+        try:
+            lo, hi = _envelope(app, gpu_index)
+            watts = validate_power_watts(raw_watts, lo, hi)
+        except ValueError as exc:
+            _detail_audit(app, user, 422, f"gpu={gpu_index} refused: {exc}")
+            raise HTTPException(422, str(exc)) from None
+
+        try:
+            app.state.gpu_adapter.set_power_limit(gpu_index, watts)
+        except GpuError as exc:
+            # S4: failures are audited too, with the driver's own text.
+            _detail_audit(
+                app, user, 503, f"gpu={gpu_index} watts={watts} failed: {exc}"
+            )
+            raise HTTPException(503, str(exc)) from None
+        _detail_audit(app, user, 200, f"gpu={gpu_index} watts={watts} ok")
+        msg = f"power limit set — GPU {gpu_index} → {watts} W"
+        return HTMLResponse(
+            f'<p class="flash-ok">{msg}</p>', headers={"HX-Retarget": "#flash"}
+        )

@@ -52,6 +52,7 @@
   <script src="/static/jobgroups.js" defer></script>
   {# Studio overhaul V3: registry filter chips (no-op off registry pages) #}
   <script src="/static/registry.js" defer></script>
+  <script src="/static/gpumon.js" defer></script>
   {%- if web_auth %}
   {# M13b: CSRF double-submit + 401→/login redirect (inert when auth is off) #}
   <script src="/static/auth.js" defer></script>
@@ -95,6 +96,20 @@
           <span class="sblab">outbox</span>
           {% if sh.ready %}<span class="sbbadge ok" title="{{ sh.ready }} posts ready to publish">{{ sh.ready }}</span>{% endif %}
         </a>
+        {# gpu-roles W3 (docs/spec/cards/gpu-roles-2026-12-10.md): the GPU
+           monitor link is admin-only — COSMETIC only; the real gate is
+           authsec.is_admin() inside the /gpu + /api/gpu/power routes (S1).
+           With web.auth=false (loopback dev) is_admin() is True (S6). #}
+        {% if is_admin(request) %}
+        <a class="navlink sbitem" href="/gpu" title="GPU monitor (admin)">
+          <svg class="sbic" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="7" width="16" height="10" rx="2"/>
+            <path d="M8 7v10M4 11H2M4 13H2M20 11h2M20 13h2M8 11h3M8 13h5"/>
+          </svg>
+          <span class="sblab">gpu</span>
+        </a>
+        {% endif %}
         {%- if web_auth %}
         <a class="navlink sbitem" href="/logout" title="Sign out">
           <svg class="sbic" viewBox="0 0 24 24" fill="none" stroke="currentColor"

@@ -1,0 +1,301 @@
+/* GPU monitor (gpu-roles card W3 — docs/spec/cards/gpu-roles-2026-12-10.md).
+ *
+ * Polls GET /api/gpu every 2.5 s, keeps a client-side ring buffer (~40
+ * samples) and draws hand-rolled SVG sparklines. NO chart library, NO
+ * build step (no-new-deps rule).
+ *
+ * SECURITY (card S5): driver-sourced strings (GPU names, process paths)
+ * are rendered via textContent / createElement ONLY — never a raw-HTML
+ * sink (pinned by tests/test_gpu_web_w3_2026_12_10.py). The power-limit form
+ * is native htmx (hx-post + hx-confirm); CSRF rides the auth.js
+ * htmx:configRequest hook.
+ *
+ * Cards are built ONCE on the first successful poll; later polls only
+ * update text/paths so the operator's watts input is never clobbered.
+ */
+(function () {
+  "use strict";
+
+  var mount = document.getElementById("gpumon");
+  if (!mount) return; /* every other page: inert */
+
+  var POLL_MS = parseInt(mount.getAttribute("data-poll-ms") || "2500", 10);
+  var RING = 40; /* ~100 s of history at 2.5 s */
+  var statusEl = document.getElementById("gpu-status");
+  var updatedEl = document.getElementById("gpu-updated");
+  var cardsEl = document.getElementById("gpu-cards");
+
+  /* Per-GPU state, keyed by uuid: ring buffers + DOM refs. */
+  var state = {};
+  var built = false;
+  var timer = null;
+
+  function fmt(v, unit) {
+    if (v === null || v === undefined) return "—";
+    return v + (unit || "");
+  }
+
+  /* --- sparkline: hand-rolled SVG polyline (no library) ---------------- */
+  function spark(gpu, key, max) {
+    var s = state[gpu.uuid];
+    var ring = s.rings[key];
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "spark");
+    svg.setAttribute("viewBox", "0 0 100 24");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    var n = ring.length;
+    if (n >= 2) {
+      var pts = [];
+      for (var i = 0; i < n; i++) {
+        var x = (i / (RING - 1)) * 100;
+        var v = Math.max(0, Math.min(1, ring[i] / max));
+        pts.push(x.toFixed(1) + "," + (23 - v * 22).toFixed(1));
+      }
+      var pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      pl.setAttribute("points", pts.join(" "));
+      pl.setAttribute("fill", "none");
+      pl.setAttribute("stroke", "currentColor");
+      pl.setAttribute("stroke-width", "1.5");
+      svg.appendChild(pl);
+    }
+    return svg;
+  }
+
+  function push(gpu, key, value, max) {
+    var ring = state[gpu.uuid].rings[key];
+    ring.push(value === null || value === undefined ? 0 : value);
+    if (ring.length > RING) ring.shift();
+  }
+
+  /* --- card construction (ONCE — textContent only, S5) ------------------ */
+  function metricRow(card, key, label, unit) {
+    var row = document.createElement("div");
+    row.className = "gpu-metric";
+    var lab = document.createElement("span");
+    lab.className = "gpu-mlabel";
+    lab.textContent = label;
+    var val = document.createElement("b");
+    val.className = "gpu-mval mono";
+    val.textContent = "—";
+    var sp = document.createElement("span");
+    sp.className = "gpu-spark";
+    row.appendChild(lab);
+    row.appendChild(sp);
+    row.appendChild(val);
+    card.appendChild(row);
+    state[gpu_uuid_of(card)].metrics[key] = { val: val, sparkHost: sp, unit: unit };
+  }
+
+  var gpu_uuid_of = function (card) { return card.getAttribute("data-uuid"); };
+
+  function buildCard(gpu) {
+    var card = document.createElement("section");
+    card.className = "gpucard";
+    card.setAttribute("data-uuid", gpu.uuid);
+
+    var head = document.createElement("div");
+    head.className = "gpu-head";
+    var title = document.createElement("h2");
+    title.className = "gpu-name";
+    title.textContent = "GPU " + gpu.index + " · " + gpu.name; /* textContent — S5 */
+    var idx = document.createElement("span");
+    idx.className = "gpu-idx mono";
+    idx.textContent = "[" + gpu.index + "]";
+    head.appendChild(title);
+    head.appendChild(idx);
+    card.appendChild(head);
+
+    state[gpu.uuid] = {
+      rings: { util: [], mem: [], temp: [], power: [] },
+      metrics: {},
+      procsBody: null,
+      limit: null,
+    };
+    metricRow(card, "util", "gpu util", "%");
+    metricRow(card, "mem", "mem used", " MiB");
+    metricRow(card, "power", "power", " W");
+    metricRow(card, "temp", "temp", "°C");
+
+    /* processes table (S5: pid/name/mem via textContent) */
+    var tbl = document.createElement("table");
+    tbl.className = "gpu-procs";
+    var thead = document.createElement("thead");
+    var hr = document.createElement("tr");
+    ["pid", "process", "mem"].forEach(function (h) {
+      var th = document.createElement("th");
+      th.textContent = h;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    var tbody = document.createElement("tbody");
+    tbl.appendChild(thead);
+    tbl.appendChild(tbody);
+    card.appendChild(tbl);
+    state[gpu.uuid].procsBody = tbody;
+
+    /* power-limit control — admin-only surface; native htmx confirm+post.
+       Input is NOT rebuilt on poll (card DOM is built once). */
+    var form = document.createElement("form");
+    form.className = "gpu-powerform";
+    form.setAttribute("hx-post", "/api/gpu/power");
+    form.setAttribute("hx-target", "#flash");
+    form.setAttribute("hx-swap", "innerHTML");
+    form.setAttribute(
+      "hx-confirm",
+      "Set the power limit on GPU " + gpu.index + "? The change applies immediately."
+    );
+    var gi = document.createElement("input");
+    gi.type = "hidden";
+    gi.name = "gpu_index";
+    gi.value = String(gpu.index);
+    var wi = document.createElement("input");
+    wi.type = "number";
+    wi.name = "watts";
+    wi.required = true;
+    wi.className = "mono";
+    wi.min = "1";
+    wi.max = "1000";
+    wi.placeholder = "watts";
+    wi.setAttribute("aria-label", "power limit in watts for GPU " + gpu.index);
+    var btn = document.createElement("button");
+    btn.type = "submit";
+    btn.className = "btn";
+    btn.textContent = "set power limit";
+    form.appendChild(gi);
+    form.appendChild(wi);
+    form.appendChild(btn);
+    card.appendChild(form);
+
+    cardsEl.appendChild(card);
+    /* htmx 1.9.x does NOT auto-observe new DOM (that landed in 2.0) —
+       the power-limit form only works after an explicit process(). */
+    if (window.htmx && window.htmx.process) window.htmx.process(card);
+  }
+
+  /* --- per-poll update (text/paths only) -------------------------------- */
+  function updateCard(gpu) {
+    var s = state[gpu.uuid];
+    if (!s) return;
+    push(gpu, "util", gpu.util_gpu_pct, 100);
+    push(gpu, "mem", gpu.mem_used_mib, gpu.mem_total_mib || 1);
+    push(gpu, "power", gpu.power_draw_w, gpu.power_max_limit_w || 400);
+    push(gpu, "temp", gpu.temp_c, 100);
+
+    var memPct = gpu.mem_total_mib
+      ? Math.round((gpu.mem_used_mib / gpu.mem_total_mib) * 100)
+      : null;
+    var vals = {
+      util: fmt(gpu.util_gpu_pct, "%"),
+      mem: fmt(gpu.mem_used_mib, " MiB") + (memPct === null ? "" : " · " + memPct + "%"),
+      power: fmt(gpu.power_draw_w, " W") +
+        (gpu.power_limit_w ? " / " + fmt(gpu.power_limit_w) + " W" : ""),
+      temp: fmt(gpu.temp_c, "°C"),
+    };
+    Object.keys(s.metrics).forEach(function (key) {
+      var m = s.metrics[key];
+      m.val.textContent = vals[key];
+      var max = key === "mem" ? gpu.mem_total_mib || 1
+        : key === "power" ? gpu.power_max_limit_w || 400 : 100;
+      var fresh = spark(gpu, key, max);
+      m.sparkHost.replaceChildren(fresh);
+    });
+
+    /* process rows — rebuilt with textContent only (S5) */
+    var body = s.procsBody;
+    body.replaceChildren();
+    (gpu.processes || []).forEach(function (p) {
+      var tr = document.createElement("tr");
+      var td1 = document.createElement("td");
+      td1.className = "mono";
+      td1.textContent = String(p.pid);
+      var td2 = document.createElement("td");
+      td2.className = "gpu-procname";
+      td2.textContent = p.name;
+      td2.title = p.name;
+      var td3 = document.createElement("td");
+      td3.className = "mono";
+      td3.textContent = fmt(p.used_mib, " MiB");
+      tr.appendChild(td1);
+      tr.appendChild(td2);
+      tr.appendChild(td3);
+      body.appendChild(tr);
+    });
+
+    /* prefetch the power-limit envelope into the watts input placeholder */
+    var wi = cardsEl
+      .querySelector('[data-uuid="' + gpu.uuid + '"] input[name="watts"]');
+    if (wi && gpu.power_min_limit_w !== null && gpu.power_min_limit_w !== undefined) {
+      wi.placeholder = gpu.power_min_limit_w + "–" + gpu.power_max_limit_w + " W";
+      wi.min = String(gpu.power_min_limit_w);
+      wi.max = String(gpu.power_max_limit_w);
+    }
+  }
+
+  function renderError(msg) {
+    statusEl.textContent = "driver error — " + msg;
+    statusEl.className = "sub gpu-errtext";
+    updatedEl.textContent = "";
+  }
+
+  function poll() {
+    fetch("/api/gpu", { headers: { accept: "application/json" } })
+      .then(function (r) {
+        return r.json().then(function (body) { return { ok: r.ok, body: body }; });
+      })
+      .then(function (res) {
+        if (!res.ok || res.body.error) {
+          renderError(res.body.error || ("HTTP " + res.body.status));
+          return;
+        }
+        statusEl.textContent =
+          res.body.gpus.length + " GPU" + (res.body.gpus.length === 1 ? "" : "s");
+        statusEl.className = "sub";
+        updatedEl.textContent = "updated " + new Date().toLocaleTimeString();
+        res.body.gpus.forEach(function (gpu) {
+          if (!state[gpu.uuid]) buildCard(gpu);
+          updateCard(gpu);
+        });
+        built = true;
+      })
+      .catch(function () {
+        renderError("dashboard unreachable");
+      });
+  }
+
+  /* htmx 1.9.x never swaps non-2xx bodies, so the flash fragment that
+     ships with a 4xx/5xx (validation error, driver refusal, admin gate)
+     would be invisible. Re-surface it HERE: parse the server-escaped
+     fragment and re-render its TEXT via textContent — still no raw-HTML
+     sink (S5). auth.js keeps its own 401 → /login handler; both run. */
+  document.addEventListener("htmx:responseError", function (evt) {
+    var xhr = evt.detail && evt.detail.xhr;
+    var flash = document.getElementById("flash");
+    if (!xhr || !flash) return;
+    var text = "";
+    try {
+      text =
+        new DOMParser().parseFromString(xhr.responseText || "", "text/html")
+          .body.textContent || "";
+    } catch (e) {
+      text = "";
+    }
+    var p = document.createElement("p");
+    p.className = "flash-err";
+    p.textContent = text.trim() || "request failed (HTTP " + xhr.status + ")";
+    flash.replaceChildren(p);
+  });
+
+  poll();
+  timer = setInterval(poll, POLL_MS);
+  /* Pause polling when the tab is hidden (be nice to the driver). */
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      clearInterval(timer);
+      timer = null;
+    } else if (!timer) {
+      poll();
+      timer = setInterval(poll, POLL_MS);
+    }
+  });
+})();

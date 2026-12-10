@@ -39,13 +39,18 @@ class NvidiaSmiGpuAdapter:
         self._timeout = timeout_s
 
     def _run(self, *args: str) -> str:
-        proc = subprocess.run(  # noqa: S603 — argv list, no shell
-            [self._bin, *args],
-            capture_output=True,
-            text=True,
-            timeout=self._timeout,
-            check=False,
-        )
+        try:
+            proc = subprocess.run(  # noqa: S603 — argv list, no shell
+                [self._bin, *args],
+                capture_output=True,
+                text=True,
+                timeout=self._timeout,
+                check=False,
+            )
+        except FileNotFoundError:
+            raise GpuError("nvidia-smi not found on this host") from None
+        except subprocess.TimeoutExpired:
+            raise GpuError("nvidia-smi timed out") from None
         if proc.returncode != 0:
             # Driver text only (e.g. "Insufficient Permissions"); stderr may
             # echo the argv — strip to the last informative line, drop any
