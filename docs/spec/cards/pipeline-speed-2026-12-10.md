@@ -14,6 +14,14 @@ guessed. The honest answer to 500–1000%: **per-job, no — the ceiling is
 rest is environment (GPU0 VRAM held by another process; the P100s are
 unusable by ORT 1.32 CUDA EP — cc 6.0). Numbers below are the proof.
 
+**STATUS 2026-12-10: P1–P4 LANDED** on branch `pipeline-speed-2026-12-10`
+(P1 `356d941`, P2 `10f7b7b`, P3 `2b7a6e9`, P4 `1632e45`) — awaiting
+ff-merge + a real rerun of job dc8a to re-measure wall time end-to-end.
+P5 (concurrent jobs / per-GPU pinning) stays a separate future card.
+Measured: layout worst-case 630.9 s → 74.7 s (**8.4×**, P1+P2);
+render 1.06× (hardware-capped, positive-not-negative kept, P3);
+ASR fallback now visible on the dashboard (P4).
+
 ## 1. Where the time actually goes (prod DB, 61 timed stage rows, 6 jobs)
 
 | stage      | total s | n | mean s | max s |
@@ -157,6 +165,30 @@ render 288.6 = 96%. Audio-heavy job `269d71c4` (608 s wall): transcribe
   cuda:2 attempts after cuda:0. If no, document and stop.
 - Acceptance: GPU path bench ≥ 8× realtime; CPU fallback visible on the
   dashboard; suite green.
+
+**P4 RESULT (2026-12-10, commit `1632e45`)** — the fallback is now
+**loud**; the batch/P100 half is **proven dead** and stopped:
+- Batched inference: **no API to ship.** faster-whisper 1.2.1 /
+  ctranslate2 4.9 expose no batch-transcribe entry point;
+  `WhisperModel.transcribe` is per-audio. Not attempted further.
+- P100 experiment (timeboxed, ended in a documented stop): ctranslate2
+  rejects both P100s outright — `"User requested float16 or int8
+  compute_type but the selected device does not support it"` for fp16
+  AND int8 (cc 6.0; same wall ORT 1.32 hit for the face EP). With
+  `CUDA_VISIBLE_DEVICES=1,2` every attempt fails; with GPU0 the OOM
+  reproduces the exact silent-CPU-fallback prod symptom. No cuda:1/2
+  attempts added — there would be nothing to gain.
+- Shipped: `FasterWhisperASR.last_load_note` (set only on an
+  auto→CPU fallback; explicit `device=cpu` stays silent) →
+  `run_transcribe` mirrors it into `<job>/asr_note.txt` (tiny sidecar;
+  a successful rerun CLEARS a stale note) → job head renders one warn
+  line (`.asrnote`, both the full page and the 2.5 s poll partial; not
+  in the poll sig — the note only changes with a stage transition).
+- Acceptance: GPU-path ≥ 8× realtime — **not measurable today** (GPU0
+  has ~1.1 GB free; the prod log's 6.3× fp16 number stands as the
+  reference, and freeing pid 509425's 7 GB is a user action). CPU
+  fallback visible on the dashboard — **DONE** (9 tests pin adapter →
+  stage → head; suite 1685 passed, ruff clean).
 
 ### P5 — (separate card, NOT this one) concurrent jobs, per-GPU pinning
 - The real "use the other GPUs" answer: worker slots, per-GPU device
