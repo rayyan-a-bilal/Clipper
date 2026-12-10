@@ -1131,6 +1131,149 @@ def post_auth_youtube(
     )
 
 
+@post_auth_app.command("tiktok")
+def post_auth_tiktok(
+    client_key: str = typer.Option(
+        None, "--client-key",
+        help="TikTok app client key (else prompted).",
+    ),
+    client_secret: str = typer.Option(
+        None, "--client-secret",
+        help="TikTok app client secret (avoid — visible in `ps`); prompted securely when omitted.",
+    ),
+    redirect_uri: str = typer.Option(
+        "http://localhost", "--redirect-uri",
+        help="MUST match the app's registered redirect URI exactly.",
+    ),
+    file: str = typer.Option(
+        None, "--file",
+        help="Credentials JSON path (default: posting.tiktok_credentials_file).",
+    ),
+    force: bool = typer.Option(
+        False, "--force",
+        help="Replace an existing credentials file (refused by default).",
+    ),
+    print_url: bool = typer.Option(
+        False, "--print-url",
+        help="Print ONLY the authorize URL and exit (no prompts).",
+    ),
+):
+    """
+    Mint the TikTok refresh token and write the 0600 credentials file
+    (M10x T1). Interactive: open the printed URL in a browser, approve
+    with the TESTER-linked account (dev mode — no app review needed),
+    copy the `code` from the redirect address bar (the page fails to
+    load — expected), paste it here.
+    """
+    import getpass
+
+    from .adapters import tiktok_auth
+
+    if print_url:
+        ck_only = (client_key or "").strip()
+        if not ck_only:
+            typer.echo("Error: --client-key required")
+            raise typer.Exit(1)
+        typer.echo(tiktok_auth.build_auth_url(ck_only, redirect_uri=redirect_uri))
+        raise typer.Exit(0)
+
+    ck = (client_key or typer.prompt("TikTok client key")).strip()
+    cs = (
+        client_secret
+        or getpass.getpass("TikTok client secret: ")
+    ).strip()
+    if not ck or not cs:
+        typer.echo("Error: client key and secret must not be empty")
+        raise typer.Exit(1)
+
+    typer.echo("1. Open this URL in a browser and log in with the target account:")
+    typer.echo("")
+    typer.echo(f"   {tiktok_auth.build_auth_url(ck, redirect_uri=redirect_uri)}")
+    typer.echo("")
+    typer.echo(
+        "2. After approving, the browser redirects to a URL that FAILS to "
+        "load — that's expected."
+    )
+    typer.echo("3. Copy the `code` value from that address bar and paste it below.")
+    code = typer.prompt("Authorization code").strip()
+    if not code:
+        typer.echo("Error: empty authorization code")
+        raise typer.Exit(1)
+
+    try:
+        path = tiktok_auth.run_tiktok_auth(
+            get_config(),
+            client_key=ck,
+            client_secret=cs,
+            code=code,
+            redirect_uri=redirect_uri,
+            file=file,
+            overwrite=force,
+        )
+    except Exception as e:  # CredentialError and friends — concrete only
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+    typer.echo(
+        f"wrote TikTok credentials -> {path} (mode 0600) — "
+        "live posting: clipper post CLIP --platform tiktok --live"
+    )
+
+
+@post_auth_app.command("instagram")
+def post_auth_instagram(
+    access_token: str = typer.Option(
+        None, "--access-token",
+        help="Long-lived Graph user token (avoid — visible in `ps`); prompted securely when omitted.",
+    ),
+    ig_user_id: str = typer.Option(
+        None, "--ig-user-id",
+        help="Instagram Business account ID (IG user id) the Reels post to.",
+    ),
+    file: str = typer.Option(
+        None, "--file",
+        help="Credentials JSON path (default: posting.instagram_credentials_file).",
+    ),
+    force: bool = typer.Option(
+        False, "--force",
+        help="Replace an existing credentials file (refused by default).",
+    ),
+):
+    """
+    Write the Instagram Graph credentials file (M10x I1). No network:
+    the long-lived token comes from the Meta developer flow (Graph API
+    Explorer / system-user token) — this command just stores it 0600.
+    """
+    import getpass
+
+    from .adapters.credentials import write_secrets_file
+
+    tok = (access_token or getpass.getpass("Graph access token: ")).strip()
+    uid = (ig_user_id or typer.prompt("Instagram user id (IG business id)")).strip()
+    if not tok or not uid:
+        typer.echo("Error: access token and ig-user-id must not be empty")
+        raise typer.Exit(1)
+
+    cfg = get_config()
+    raw = file if file is not None else cfg.posting.instagram_credentials_file
+    if not raw:
+        typer.echo(
+            "Error: no credentials path — pass --file or set "
+            "posting.instagram_credentials_file in config.yaml"
+        )
+        raise typer.Exit(1)
+    try:
+        path = write_secrets_file(
+            raw, {"access_token": tok, "ig_user_id": uid}, overwrite=force
+        )
+    except Exception as e:  # CredentialError — refuse-clobber etc.
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+    typer.echo(
+        f"wrote Instagram credentials -> {path} (mode 0600) — "
+        "live posting: clipper post CLIP --platform instagram --live"
+    )
+
+
 # ---------------------------------------------------------------------------
 # M13 — user management (docs/spec/m13.md DECIDED 2026-12-08).
 # CLI-ONLY account management: there is NO signup route (authorized
