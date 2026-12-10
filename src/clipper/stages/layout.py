@@ -42,6 +42,7 @@ import json
 import logging
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ..adapters.vision import select_vision_fps
@@ -562,13 +563,43 @@ def run_layout(
 
         updates: dict[str, ClipPlan] = {}
         records: list[dict] = []
-        for plan in scope:
-            updated_plan, record = _process_clip(
-                plan, job_dir, cfg, probe, shots.shots,
-                source_path, vision, detector, forced_layout, frame_reader,
-            )
-            updates[plan.clip_id] = updated_plan
-            records.append(record)
+        # P2 (pipeline-speed-2026-12-10): clips are INDEPENDENT (each
+        # writes its own clip dir), so run them concurrently when more
+        # than one worker is configured. The detector (one ORT session)
+        # is shared: onnxruntime documents InferenceSession.run as
+        # thread-safe, and the decode/numpy work releases the GIL.
+        # Records stay in SCOPE order (submitted in order, collected in
+        # order) — artifact/DB semantics are unchanged.
+        workers = max(1, int(getattr(cfg.faces, "layout_workers", 1)))
+        if workers == 1 or len(scope) <= 1:
+            for plan in scope:
+                updated_plan, record = _process_clip(
+                    plan, job_dir, cfg, probe, shots.shots,
+                    source_path, vision, detector, forced_layout, frame_reader,
+                )
+                updates[plan.clip_id] = updated_plan
+                records.append(record)
+        else:
+            with ThreadPoolExecutor(
+                max_workers=min(workers, len(scope))
+            ) as pool:
+                futures = [
+                    (plan, pool.submit(
+                        _process_clip,
+                        plan, job_dir, cfg, probe, shots.shots,
+                        source_path, vision, detector, forced_layout,
+                        frame_reader,
+                    ))
+                    for plan in scope
+                ]
+                # Collect in submission order: the FIRST failure (in scope
+                # order) propagates; `with` still joins the rest, and the
+                # M6e detector.close() rule lives in this function's
+                # finally block either way.
+                for plan, fut in futures:
+                    updated_plan, record = fut.result()
+                    updates[plan.clip_id] = updated_plan
+                    records.append(record)
         logger.info(
             "layout: %d clip(s) processed: %s",
             len(records),

@@ -104,10 +104,20 @@ render 288.6 = 96%. Audio-heavy job `269d71c4` (608 s wall): transcribe
   always-on-failure (M6e rule); deterministic artifact writes unchanged;
   progress logging per completed clip.
 - Worker count: `cfg.faces.layout_workers` (default 2, additive config
-  field, env `CLIPPER_FACES_LAYOUT_WORKERS`) — NOT a migration.
+  field, env **`CLIPPER_LAYOUT_WORKERS`** — repo convention is
+  `CLIPPER_<FIELD>` for nested configs, not `CLIPPER_FACES_<FIELD>`) —
+  NOT a migration.
 - Acceptance: layout wall ≤ 45% of serial on the same job (re-layout a
   /tmp copy of dc8a); `layout.json` bytes identical to serial run
   (determinism pin).
+- **RESULT (measured 2026-12-10, /tmp copy of dc8a, real GPU detector):**
+  serial 105.1 s → workers=2 **74.7 s (1.41×)**, `layout.json` byte-
+  identical. Acceptance ≤45% NOT met — and workers=3 CRASHES: ORT/cuDNN
+  `CUDNN_BACKEND_API_FAILED` on GPU0, because only ~1.1 GB VRAM is free
+  (foreign process holds 7 GB). **2 is the robust ceiling on this box;
+  do not raise the default.** Combined with P1: layout 630.9 s → 74.7 s
+  = **8.4×** on the worst prod job. The remaining headroom is VRAM, not
+  code — freeing GPU0 is the user's call.
 
 ### P3 — clip-parallel render
 - `stages/render.py`: same executor pattern over clips (2–3 concurrent

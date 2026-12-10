@@ -206,6 +206,10 @@ class FacesConfig(BaseSettings):
     # not apply but face_follow does (default 0.3).
     face_follow_enabled: bool = True
     follow_persistence_min: float = 0.3
+    # P2 (pipeline-speed-2026-12-10): clips are laid out CONCURRENTLY by
+    # this many worker threads (one shared ORT session — Run() is
+    # thread-safe; numpy/cv2 release the GIL). 1 = strictly serial.
+    layout_workers: int = 2
 
 class CaptionsConfig(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CLIPPER_")
