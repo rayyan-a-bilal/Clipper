@@ -32,6 +32,13 @@
   </div>
 
   <div class="jobhead-acts">
+    {# D2 (downloads-gpuhist card): the full source video, downloadable any
+       time proxy.mp4 exists (ingest makes it). Plain anchor — GET nav, the
+       server derives the filename. Ghost style: never the primary CTA. #}
+    {% if has_proxy %}
+    <a class="dlbtn" href="/media/jobs/{{ job.job_id }}/proxy.mp4?download=1" download
+       title="download the full source video to this device">source video ↓</a>
+    {% endif %}
     {# §2 header actions — the primary CTA, then the ⋯ overflow (delete) #}
     {% if job.state == "awaiting_qc" %}
     <a class="primary qccta" href="#clips" title="jump to the clip rail and finish the review">Complete QC →</a>

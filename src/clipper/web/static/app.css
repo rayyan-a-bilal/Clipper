@@ -1175,6 +1175,20 @@ details[open] > summary { margin-bottom: 8px; }
 }
 .clipacts .postlink { margin-left: 0; }
 
+/* D2 (downloads-gpuhist card): download anchors — mirrors the base button
+   geometry (40px+ touch target for iPhone) with the ghost treatment so they
+   never compete with the region's primary CTA. */
+.dlbtn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 16px;
+  background: transparent; border: 1px solid var(--line-2);
+  border-radius: var(--r); color: var(--body);
+  font-size: 13px; font-weight: 500; text-decoration: none;
+  cursor: pointer;
+}
+.dlbtn:hover { color: var(--text); border-color: var(--line-3); text-decoration: none; }
+.dlbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* Audit 2026-12-10 U5 (F8) — Settings tab folds: format/gate/ASR collapse
    into auditgroup-style <details> rows (batch stays open). The global
    72px section rhythm is for content sections — folded settings rows sit

@@ -879,6 +879,9 @@ def register(app: FastAPI) -> None:
             "head_sig": _head_sig(job, stages, report, prog),
             "progress": prog,
             "locks": lock_state(app),
+            # D2: source-video download button visibility (BOTH head contexts
+            # must carry it or the button flickers away on the 2.5s poll).
+            "has_proxy": (job_dir / "proxy.mp4").is_file(),
         }
 
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
@@ -898,6 +901,7 @@ def register(app: FastAPI) -> None:
             "job": job,
             "report": report,
             "stages": stages,
+            "has_proxy": (job_dir / "proxy.mp4").is_file(),
             # 2026-12-09: signature-gated polling (see _jobs_sig) — the
             # head fragment's RUN/STOP buttons must survive idle polls.
             "head_sig": _head_sig(job, stages, report, prog),

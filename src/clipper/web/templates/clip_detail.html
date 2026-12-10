@@ -88,6 +88,13 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
                 title="reject this clip (keyboard: x)">reject</button>
         <button type="button" hx-post="/clips/{{ clip.clip_id }}/rerender" hx-swap="none"
                 title="re-render now with the current plan (keyboard: r) — style/trim options live in the editor below">re-render</button>
+        {# D2 (downloads-gpuhist card): the finished clip as a file — rendered
+           clips only. Plain anchor; the server derives the filename; iPhone
+           Safari saves attachments to Files. Ghost style, never primary. #}
+        {% if rendered %}
+        <a class="dlbtn" href="{{ video_src }}?download=1" download
+           title="download the finished clip to this device (iPhone: saves to Files)">download ↓</a>
+        {% endif %}
         <a class="postlink clipacts-post" href="/clips/{{ clip.clip_id }}/posting"
            title="Eligibility, payload preview, dry-run / live posting">posting →</a>
       </div>
