@@ -1,59 +1,90 @@
-{# Redesign R1 (docs/spec/cards/redesign-2026-12-09.md): the pipeline
-   stepper is its OWN partial so the job page can show it as a tab AND
-   the polled head region can keep including it (byte-identical output).
-   Uses: job, stages, progress. #}
+{# Redesign R1: the pipeline stepper is its OWN partial so the job page
+   can show it as a tab AND the polled head region can keep including it.
+   Uses: job, stages, progress.
+   Studio overhaul V2 (§2): the 9-column grid collapses into a single-line
+   interactive status PILL (✓ 9/9 Stages Complete · prep → render) — a
+   native <details> (zero JS, no-JS resilient) that expands to the full
+   diagnostic grid. Server-side `open` ONLY when a stage failed (the card's
+   auto-expand-on-error rule); a completed job stays collapsed. #}
 <section id="stages">
   {% from "partials/_ui.html" import sechead %}
-  {# 2026-12-08 D2 item 9: the headline now carries the run's actual state. #}
   {% set stages_done = stages | selectattr("done") | list | length %}
+  {% set ns = namespace(failed=none, inflight=none) %}
+  {% for s in stages %}
+    {% if s.fines | selectattr("state", "equalto", "failed") | list %}
+      {% if ns.failed is none %}{% set ns.failed = s.name %}{% endif %}
+    {% endif %}
+    {% if job.state == "running" and not s.done and s.fines | selectattr("state", "equalto", "running") | list %}
+      {% if ns.inflight is none %}{% set ns.inflight = s.name %}{% endif %}
+    {% endif %}
+  {% endfor %}
+  {# first → last stage name for the pill's range ("prep → render") #}
+  {% set first_stage = stages[0].name if stages else "" %}
+  {% set last_stage = stages[-1].name if stages else "" %}
   {{ sechead(stages_done ~ "/" ~ (stages | length) ~ " stages done · coarse pass, then fine grain · left → right = run order", "Pipeline") }}
   {# m14-2: intra-stage progress (score: "llm batch 3/12", render:
      "clip02 2/5") — shown ONLY while the published stage is the one
      actually in flight, so a stale file can never leak. #}
-  {% set ns = namespace(live=none) %}
+  {% set ns2 = namespace(live=none) %}
   {% for s in stages %}
     {% if job.state == "running" and not s.done and s.fines | selectattr("state", "equalto", "running") | list %}
-      {% set ns.live = s.name %}
+      {% set ns2.live = s.name %}
     {% endif %}
   {% endfor %}
-  {% if progress and progress.stage == ns.live %}
+  {% if progress and progress.stage == ns2.live %}
   <p class="hint" id="stage-progress">{{ progress.stage }} — {{ progress.label }} {{ progress.done }}/{{ progress.total }}</p>
   {% endif %}
-  <div class="stepper">
-    {# 2026-12-08 FIX (user: "falsely reported that a stage was running when
-       nothing was actually running"): every non-done stage used to render as
-       "in-flight" with a pulsing dot — on a queued/failed job that is a lie.
-       The state now comes from the FINE stage rows: only a stage with a
-       `running` fine (while the job itself is `running`) is in-flight;
-       a `failed` fine shows failed; everything else is pending. #}
-    {% for stage in stages %}
-      {% set fines_running = stage.fines | selectattr("state", "equalto", "running") | list %}
-      {% set fines_failed = stage.fines | selectattr("state", "equalto", "failed") | list %}
-      {% if stage.done %}
-        {% set stcls = "done" %}{% set sttxt = "done" %}{% set stdot = "ok" %}{% set stnum = "✓" %}
-      {% elif job.state == "running" and fines_running %}
-        {% set stcls = "inflight" %}{% set sttxt = "in-flight" %}{% set stdot = "warn pulse" %}{% set stnum = "◌" %}
-      {% elif fines_failed %}
-        {% set stcls = "failed" %}{% set sttxt = "failed" %}{% set stdot = "err" %}{% set stnum = "✕" %}
+  <details class="pipecard"{% if ns.failed %} open{% endif %}>
+    <summary class="pipepill">
+      {% if ns.failed %}
+        <span class="dot err"></span>
+        <b class="err">✕ failed at {{ ns.failed }}</b>
+      {% elif ns.inflight %}
+        <span class="dot warn pulse"></span>
+        <b class="warn">running {{ ns.inflight }}</b>
+      {% elif stages_done == (stages | length) %}
+        <span class="dot ok"></span>
+        <b class="ok">✓ {{ stages_done }}/{{ stages | length }} stages complete</b>
       {% else %}
-        {% set stcls = "" %}{% set sttxt = "pending" %}{% set stdot = "" %}{% set stnum = "◌" %}
+        <span class="dot"></span>
+        <b>{{ stages_done }}/{{ stages | length }} stages done</b>
       {% endif %}
-      <div class="step {{ stcls }}" data-k="step:{{ stage.name }}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }}{{ ', ' if not loop.last }}{% endfor %}">
-        <div class="stepn">{{ stnum }}&nbsp;&nbsp;{{ "%02d"|format(loop.index) }}</div>
-        <div class="stepnm">{{ stage.name }}</div>
-        <div class="stepst">
-          <span class="dot {{ stdot }}"></span>
-          {{ sttxt }}
+      <span class="piperange mono">{{ first_stage }} → {{ last_stage }}</span>
+      <span class="pipexpand dim">details ▾</span>
+    </summary>
+    <div class="stepper">
+      {# 2026-12-08 FIX: every non-done stage used to render as "in-flight"
+         with a pulsing dot — on a queued/failed job that is a lie. The
+         state now comes from the FINE stage rows. #}
+      {% for stage in stages %}
+        {% set fines_running = stage.fines | selectattr("state", "equalto", "running") | list %}
+        {% set fines_failed = stage.fines | selectattr("state", "equalto", "failed") | list %}
+        {% if stage.done %}
+          {% set stcls = "done" %}{% set sttxt = "done" %}{% set stdot = "ok" %}{% set stnum = "✓" %}
+        {% elif job.state == "running" and fines_running %}
+          {% set stcls = "inflight" %}{% set sttxt = "in-flight" %}{% set stdot = "warn pulse" %}{% set stnum = "◌" %}
+        {% elif fines_failed %}
+          {% set stcls = "failed" %}{% set sttxt = "failed" %}{% set stdot = "err" %}{% set stnum = "✕" %}
+        {% else %}
+          {% set stcls = "" %}{% set sttxt = "pending" %}{% set stdot = "" %}{% set stnum = "◌" %}
+        {% endif %}
+        <div class="step {{ stcls }}" data-k="step:{{ stage.name }}" title="{% for f in stage.fines %}{{ f.name }}: {{ f.state }}{{ ', ' if not loop.last }}{% endfor %}">
+          <div class="stepn">{{ stnum }}&nbsp;&nbsp;{{ "%02d"|format(loop.index) }}</div>
+          <div class="stepnm">{{ stage.name }}</div>
+          <div class="stepst">
+            <span class="dot {{ stdot }}"></span>
+            {{ sttxt }}
+          </div>
+          <div class="fines">
+            {% for f in stage.fines %}
+              <span class="fchip" title="{{ f.name }} — {{ f.state }}">
+                <span class="dot {% if f.state in ("done", "completed") %}ok{% elif "pending" in f.state.lower() %}{% else %}warn{% endif %}"></span>
+                {{ f.name }}
+              </span>
+            {% endfor %}
+          </div>
         </div>
-        <div class="fines">
-          {% for f in stage.fines %}
-            <span class="fchip" title="{{ f.name }} — {{ f.state }}">
-              <span class="dot {% if f.state in ("done", "completed") %}ok{% elif "pending" in f.state.lower() %}{% else %}warn{% endif %}"></span>
-              {{ f.name }}
-            </span>
-          {% endfor %}
-        </div>
-      </div>
-    {% endfor %}
-  </div>
+      {% endfor %}
+    </div>
+  </details>
 </section>

@@ -34,7 +34,9 @@ def test_detail_pages_have_exactly_one_h1(client):
     for path in (f"/jobs/{JOB}",):
         html = client.get(path).text
         assert html.count("<h1") == 1
-        assert 'class="pagetitle"' in html.split("<h1", 1)[1][:40]
+        # V2: the job h1 carries `pagetitle jobtitle` — pin the class
+        # contract, not the exact attribute string.
+        assert "pagetitle" in html.split("<h1", 1)[1][:60]
 
 
 def test_topbar_nav_is_a_labelled_landmark_with_skip_link(client):

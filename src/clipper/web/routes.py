@@ -162,6 +162,20 @@ def _ago(iso: str | None) -> str:
     return "just now"
 
 
+_YT_ID = re.compile(r"\[([A-Za-z0-9_-]{6,})\]")
+
+
+def _decorate_job(job: dict) -> dict:
+    """Studio overhaul V2 (§2): the human fields the job head renders —
+    clean video title, the yt-dlp [id] tag as a badge, and the relative
+    created time. Pure derivation from the row; never raises."""
+    job["title"] = pretty_title(job.get("source_path")) or (job.get("job_id") or "")[:8]
+    m = _YT_ID.search(job.get("source_path") or "")
+    job["yt_id"] = m.group(1) if m else None
+    job["ago"] = _ago(job.get("created_at"))
+    return job
+
+
 def _shell_context(app: FastAPI) -> dict:
     """Sidebar data: nav badge counts + recent jobs + system status.
     One connection, tiny queries — full-page renders only (see `shell`)."""
@@ -797,6 +811,7 @@ def register(app: FastAPI) -> None:
         B3 defect was also hiding in the poll path. The head template +
         its pipeline include use exactly these keys, nothing else."""
         job = _job_or_404(app, job_id)
+        _decorate_job(job)
         job_dir = _job_dir(app, job_id)
         report = _read_model(job_dir / "report.json", JobReport)
         stages = _stage_rows(app, job_id)
@@ -812,6 +827,7 @@ def register(app: FastAPI) -> None:
 
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
         job = _job_or_404(app, job_id)
+        _decorate_job(job)
         job_dir = _job_dir(app, job_id)
         report = _read_model(job_dir / "report.json", JobReport)
         rails = _clip_rail(app, job)
