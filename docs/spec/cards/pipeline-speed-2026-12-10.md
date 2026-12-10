@@ -191,6 +191,10 @@ render 288.6 = 96%. Audio-heavy job `269d71c4` (608 s wall): transcribe
   stage → head; suite 1685 passed, ruff clean).
 
 ### P5 — (separate card, NOT this one) concurrent jobs, per-GPU pinning
+- SUPERSEDED 2026-12-10 by `docs/spec/cards/multigpu-2026-12-10.md` —
+  its capability probes landed P6 (`bfaed3f`) + P5a (`c897076`) on
+  branch `postdeploy-2026-12-10`; the multi-PIPELINE lanes are P5b–d
+  there.
 - The real "use the other GPUs" answer: worker slots, per-GPU device
   pinning, dashboard multi-job awareness. Blast radius: worker
   orchestration + runsvc + dashboard RUN flow + worker.lock semantics.
