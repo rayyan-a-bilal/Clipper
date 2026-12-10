@@ -109,7 +109,11 @@ def exchange_code(
         raise CredentialError("token exchange returned invalid JSON") from None
     # TikTok answers top-level or wrapped in "data" depending on the
     # endpoint generation — accept both.
-    data = raw.get("data") if isinstance(raw, dict) and isinstance(raw.get("data"), dict) else raw
+    data = (
+        raw.get("data")
+        if isinstance(raw, dict) and isinstance(raw.get("data"), dict)
+        else raw
+    )
     refresh = (data or {}).get("refresh_token")
     if not refresh:
         raise CredentialError(
@@ -142,7 +146,11 @@ def run_tiktok_auth(
     """Full bootstrap: resolve the target path (refuse-clobber FIRST —
     a bad re-auth must not burn the pasted code), exchange the code,
     write the 0600 file. Returns the written path."""
-    raw = file if file is not None else getattr(cfg.posting, "tiktok_credentials_file", None)
+    raw = (
+        file
+        if file is not None
+        else getattr(cfg.posting, "tiktok_credentials_file", None)
+    )
     if not raw:
         raise CredentialError(
             "no credentials file path — pass --file or set "

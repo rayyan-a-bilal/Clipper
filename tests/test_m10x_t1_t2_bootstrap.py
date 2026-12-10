@@ -101,7 +101,11 @@ def test_exchange_code_urlencoded_form_and_result():
 
 def test_exchange_code_data_wrapped_response_accepted():
     client = _client(
-        [httpx.Response(200, json={"data": {"refresh_token": REFRESH, "open_id": OPEN_ID}})]
+        [
+            httpx.Response(
+                200, json={"data": {"refresh_token": REFRESH, "open_id": OPEN_ID}}
+            )
+        ]
     )
     out = exchange_code(client, client_key=CK, client_secret=CSEC, code=CODE)
     assert out["refresh_token"] == REFRESH
@@ -195,14 +199,22 @@ def test_cli_post_auth_tiktok_happy_path(tmp_path, monkeypatch):
         from clipper.adapters.credentials import write_secrets_file
 
         return write_secrets_file(
-            p, {"client_key": client_key, "client_secret": client_secret, "refresh_token": REFRESH},
+            p,
+            {
+                "client_key": client_key,
+                "client_secret": client_secret,
+                "refresh_token": REFRESH,
+            },
             overwrite=kw.get("overwrite", False),
         )
 
     monkeypatch.setattr(tiktok_auth, "run_tiktok_auth", fake_run)
     result = CliRunner().invoke(
         cli.app,
-        ["post-auth", "tiktok", "--client-key", CK, "--client-secret", CSEC, "--file", str(p)],
+        [
+            "post-auth", "tiktok",
+            "--client-key", CK, "--client-secret", CSEC, "--file", str(p),
+        ],
         input=f"{CODE}\n",
     )
     assert result.exit_code == 0, result.output
@@ -236,7 +248,11 @@ def test_cli_post_auth_tiktok_error_exits_1(tmp_path, monkeypatch):
     monkeypatch.setattr(tiktok_auth, "run_tiktok_auth", fake_run)
     result = CliRunner().invoke(
         cli.app,
-        ["post-auth", "tiktok", "--client-key", CK, "--client-secret", CSEC, "--file", str(tmp_path / "t.json")],
+        [
+            "post-auth", "tiktok",
+            "--client-key", CK, "--client-secret", CSEC,
+            "--file", str(tmp_path / "t.json"),
+        ],
         input=f"{CODE}\n",
     )
     assert result.exit_code == 1
@@ -251,7 +267,11 @@ def test_cli_post_auth_instagram_writes_0600_and_is_network_free(tmp_path):
     p = tmp_path / "instagram.json"
     result = CliRunner().invoke(
         cli.app,
-        ["post-auth", "instagram", "--access-token", "IG-token", "--ig-user-id", "1784", "--file", str(p)],
+        [
+            "post-auth", "instagram",
+            "--access-token", "IG-token", "--ig-user-id", "1784",
+            "--file", str(p),
+        ],
     )
     assert result.exit_code == 0, result.output
     assert stat.S_IMODE(p.stat().st_mode) == 0o600
@@ -259,7 +279,11 @@ def test_cli_post_auth_instagram_writes_0600_and_is_network_free(tmp_path):
     # refuse-clobber on re-run
     result2 = CliRunner().invoke(
         cli.app,
-        ["post-auth", "instagram", "--access-token", "IG-token", "--ig-user-id", "1784", "--file", str(p)],
+        [
+            "post-auth", "instagram",
+            "--access-token", "IG-token", "--ig-user-id", "1784",
+            "--file", str(p),
+        ],
     )
     assert result2.exit_code == 1
     assert "--force" in result2.output

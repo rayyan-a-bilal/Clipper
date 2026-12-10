@@ -1139,7 +1139,10 @@ def post_auth_tiktok(
     ),
     client_secret: str = typer.Option(
         None, "--client-secret",
-        help="TikTok app client secret (avoid — visible in `ps`); prompted securely when omitted.",
+        help=(
+            "TikTok app client secret (avoid — visible in `ps`); "
+            "prompted securely when omitted."
+        ),
     ),
     redirect_uri: str = typer.Option(
         "http://localhost", "--redirect-uri",
@@ -1223,7 +1226,10 @@ def post_auth_tiktok(
 def post_auth_instagram(
     access_token: str = typer.Option(
         None, "--access-token",
-        help="Long-lived Graph user token (avoid — visible in `ps`); prompted securely when omitted.",
+        help=(
+            "Long-lived Graph user token (avoid — visible in `ps`); "
+            "prompted securely when omitted."
+        ),
     ),
     ig_user_id: str = typer.Option(
         None, "--ig-user-id",
