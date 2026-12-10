@@ -10,6 +10,9 @@
   <div class="gpumon-head">
     <h1 class="pagetitle">gpu</h1>
     <span class="gpu-updated mono" id="gpu-updated" aria-live="polite">polling…</span>
+    {# G2 (downloads-gpuhist card): the history is server-side now — refresh
+       and tab-switch no longer reset the sparklines. #}
+    <span class="hint">history: last 30 samples (~75 s)</span>
   </div>
   <p class="sub" id="gpu-status" aria-live="polite">loading telemetry…</p>
   {# Per-GPU cards: built by gpumon.js (textContent only — S5). #}

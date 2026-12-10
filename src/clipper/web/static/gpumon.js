@@ -20,7 +20,14 @@
   if (!mount) return; /* every other page: inert */
 
   var POLL_MS = parseInt(mount.getAttribute("data-poll-ms") || "2500", 10);
-  var RING = 40; /* ~100 s of history at 2.5 s */
+  /* G2 (downloads-gpuhist card): the ring buffer moved SERVER-side
+     (web/gpu.py, _HISTORY_MAX). The client is stateless — every response
+     carries the last 30 observed samples, so a refresh or tab-switch no
+     longer resets the sparklines. x-axis divisor mirrors the server ring
+     so partial history keeps a stable chart width. */
+  var HMAX = 30;
+  /* sample row layout: [ts, util, mem_used, power_draw, temp, fan] */
+  var SAMPLE_IDX = { util: 1, mem: 2, power: 3, temp: 4, fan: 5 };
   var statusEl = document.getElementById("gpu-status");
   var updatedEl = document.getElementById("gpu-updated");
   var cardsEl = document.getElementById("gpu-cards");
@@ -43,37 +50,36 @@
     return Math.round(mib) + " MiB";
   }
 
-  /* --- sparkline: hand-rolled SVG polyline (no library) ---------------- */
+  /* --- sparkline: hand-rolled SVG polyline (no library) ----------------
+     Draws from the SERVER history (s.hist) — nulls ([N/A] fan) skip the
+     point instead of plotting a fake zero. */
   function spark(gpu, key, max) {
-    var s = state[gpu.uuid];
-    var ring = s.rings[key];
+    var hist = state[gpu.uuid].hist || [];
+    var idx = SAMPLE_IDX[key];
     var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "spark");
     svg.setAttribute("viewBox", "0 0 100 24");
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
-    var n = ring.length;
-    if (n >= 2) {
+    if (hist.length >= 2) {
       var pts = [];
-      for (var i = 0; i < n; i++) {
-        var x = (i / (RING - 1)) * 100;
-        var v = Math.max(0, Math.min(1, ring[i] / max));
+      for (var i = 0; i < hist.length; i++) {
+        var raw = hist[i][idx];
+        if (raw === null || raw === undefined) continue;
+        var x = (i / (HMAX - 1)) * 100;
+        var v = Math.max(0, Math.min(1, raw / max));
         pts.push(x.toFixed(1) + "," + (23 - v * 22).toFixed(1));
       }
-      var pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-      pl.setAttribute("points", pts.join(" "));
-      pl.setAttribute("fill", "none");
-      pl.setAttribute("stroke", "currentColor");
-      pl.setAttribute("stroke-width", "1.5");
-      svg.appendChild(pl);
+      if (pts.length >= 2) {
+        var pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        pl.setAttribute("points", pts.join(" "));
+        pl.setAttribute("fill", "none");
+        pl.setAttribute("stroke", "currentColor");
+        pl.setAttribute("stroke-width", "1.5");
+        svg.appendChild(pl);
+      }
     }
     return svg;
-  }
-
-  function push(gpu, key, value, max) {
-    var ring = state[gpu.uuid].rings[key];
-    ring.push(value === null || value === undefined ? 0 : value);
-    if (ring.length > RING) ring.shift();
   }
 
   /* --- card construction (ONCE — textContent only, S5) ------------------ */
@@ -115,7 +121,7 @@
     card.appendChild(head);
 
     state[gpu.uuid] = {
-      rings: { util: [], mem: [], temp: [], power: [], fan: [] },
+      hist: [], /* server history, replaced wholesale each poll (G2) */
       metrics: {},
       procsBody: null,
       limit: null,
@@ -192,15 +198,6 @@
   function updateCard(gpu) {
     var s = state[gpu.uuid];
     if (!s) return;
-    push(gpu, "util", gpu.util_gpu_pct, 100);
-    push(gpu, "mem", gpu.mem_used_mib, gpu.mem_total_mib || 1);
-    push(gpu, "power", gpu.power_draw_w, gpu.power_max_limit_w || 400);
-    push(gpu, "temp", gpu.temp_c, 100);
-    /* fan can be [N/A] (Tesla P100s) — skip the ring rather than plot a
-       fake zero; the value cell says n/a and the sparkline stays empty. */
-    if (gpu.fan_pct !== null && gpu.fan_pct !== undefined) {
-      push(gpu, "fan", gpu.fan_pct, 100);
-    }
 
     var memPct = gpu.mem_total_mib
       ? Math.round((gpu.mem_used_mib / gpu.mem_total_mib) * 100)
@@ -287,8 +284,12 @@
           res.body.gpus.length + " GPU" + (res.body.gpus.length === 1 ? "" : "s");
         statusEl.className = "sub";
         updatedEl.textContent = "updated " + new Date().toLocaleTimeString();
+        var hist = res.body.history || {};
         res.body.gpus.forEach(function (gpu) {
           if (!state[gpu.uuid]) buildCard(gpu);
+          /* G2: swap in the server history BEFORE rendering, so even the
+             first paint after a refresh shows a full sparkline. */
+          state[gpu.uuid].hist = hist[gpu.uuid] || [];
           updateCard(gpu);
         });
         built = true;
