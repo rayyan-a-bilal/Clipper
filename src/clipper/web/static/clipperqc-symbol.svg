@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ClipperQC symbol">
+  <g fill="none" stroke="#22D3C5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 7H42Q49 7 49 14V50Q49 57 42 57H20Q13 57 13 50V14Q13 7 20 7Z" opacity=".95"/>
+    <path d="M24 21L40 32L24 43Z" stroke="#F4F7FB" stroke-width="3.5"/>
+    <path d="M11 18L27 31L11 46" stroke-width="4.5"/>
+  </g>
+  <circle cx="27" cy="31" r="3.2" fill="#22D3C5"/>
+</svg>

@@ -175,6 +175,17 @@ main {
   text-transform: uppercase;
   color: var(--text);
 }
+/* 2026-12-10 logo kit: the symbol mark rides beside the wordmark. The
+   baseline alignment of .brand would sit it on the text baseline — the
+   mark centres instead. At the ≤1100px rail the wordmark text goes to
+   font-size 0 and the mark IS the identity (replaces the old "CQ"
+   ::before monogram). */
+.brand .brandmark {
+  width: 22px;
+  height: 22px;
+  align-self: center;
+  flex: none;
+}
 .brand .brandsub {
   font-size: 11px;
   font-weight: 450;
@@ -2096,12 +2107,9 @@ html[data-view="phone"] #pipewrap[open] .pipe-panel { animation-name: sheetin; }
   .sb-brand { justify-content: center; padding: 0; }
   .sb-brand .brand { font-size: 0; gap: 0; letter-spacing: 0; }
   .sb-brand .brand::before {
-    content: "CQ";
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--accent);
+    content: none; /* logo kit: the SVG mark replaces the CQ monogram */
   }
+  .sb-brand .brandmark { width: 26px; height: 26px; }
   .sblab, .sbrec, .sbstatus .klabel, .sbstatrow .sbtxt { display: none; }
   /* rail identity: monogram only (name/pill overflowed the 64px rail).
      `.sbuser .sbmono` beats the base `.sbmono { display: none }` which sits

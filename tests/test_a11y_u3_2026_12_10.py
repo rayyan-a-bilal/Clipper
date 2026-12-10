@@ -69,3 +69,17 @@ def test_chrome_identity_favicon_theme_color_title(client):
 def test_titles_share_the_brand_prefix(client):
     html = client.get(f"/jobs/{JOB}").text
     assert "<title>clipper QC — " in html
+
+
+def test_logo_kit_favicon_and_sidebar_mark(client):
+    """2026-12-10 logo kit: the data-URI placeholder favicon is replaced
+    by the real ClipperQC asset, and the sidebar wordmark carries the
+    symbol mark. Pins the CONTRACT (asset paths + element), not pixels."""
+    html = client.get("/").text
+    assert 'href="/static/clipperqc-favicon.svg"' in html
+    assert 'class="brandmark" src="/static/clipperqc-symbol.svg"' in html
+    # both assets actually serve (200 + svg)
+    for name in ("clipperqc-favicon.svg", "clipperqc-symbol.svg"):
+        r = client.get(f"/static/{name}")
+        assert r.status_code == 200, name
+        assert "svg" in r.headers.get("content-type", "")

@@ -8,7 +8,9 @@
      tile + the 9:16 clip frame) and the browser-chrome colour matching
      the page canvas. Studio overhaul V1: canvas moved #000 → #09090B. #}
   <meta name="theme-color" content="#09090b">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2345c0cc'/%3E%3Crect%20x='12'%20y='7'%20width='8'%20height='18'%20rx='1.5'%20fill='%23000'/%3E%3C/svg%3E">
+  {# 2026-12-10 logo kit: the data-URI placeholder gave way to the real
+     ClipperQC favicon asset (9:16 frame + scissor cut + play glyph). #}
+  <link rel="icon" type="image/svg+xml" href="/static/clipperqc-favicon.svg">
   {# View mode (desktop/phone layout) — resolved BEFORE first paint so the
      wrong layout never flashes. data-view on <html> is the EFFECTIVE mode;
      the user preference (clipper.view: phone|desktop|absent=auto) persists
@@ -74,7 +76,7 @@
   <div class="shell">
     <aside class="sidebar">
       <div class="sb-brand">
-        <a class="brand" href="/" title="clipper QC — jobs">clipper<span class="brandsub">QC</span></a>
+        <a class="brand" href="/" title="clipper QC — jobs"><img class="brandmark" src="/static/clipperqc-symbol.svg" alt="">clipper<span class="brandsub">QC</span></a>
       </div>
       {# Audit 2026-12-10 U3 (F12): primary links live in a labelled
          landmark — it moved from the topbar to the sidebar, same role. #}
