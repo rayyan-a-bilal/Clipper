@@ -1022,6 +1022,102 @@ def post_run(
 
 
 # ---------------------------------------------------------------------------
+# M10x Y1 — platform credential bootstrap
+# (docs/spec/cards/social-posting-2026-12-10.md lane Y1). Interactive:
+# prints the Google consent URL, takes the pasted `code`, exchanges it
+# for the refresh token and writes the 0600 credentials file that
+# `adapters/credentials.py::load_youtube` reads. Secrets are never
+# echoed (secret inputs use getpass like `user add --password`).
+# ---------------------------------------------------------------------------
+
+post_auth_app = typer.Typer(help="Platform credential bootstrap (M10x).")
+app.add_typer(post_auth_app, name="post-auth")
+
+
+@post_auth_app.command("youtube")
+def post_auth_youtube(
+    client_id: str = typer.Option(
+        None, "--client-id",
+        help="OAuth client ID (else $CLIPPER_YT_CLIENT_ID, else prompted).",
+    ),
+    client_secret: str = typer.Option(
+        None, "--client-secret",
+        help=(
+            "OAuth client secret (avoid — visible in `ps`); else "
+            "$CLIPPER_YT_CLIENT_SECRET, else prompted securely."
+        ),
+    ),
+    file: str = typer.Option(
+        None, "--file",
+        help="Credentials JSON path (default: posting.credentials_file).",
+    ),
+    force: bool = typer.Option(
+        False, "--force",
+        help="Replace an existing credentials file (refused by default).",
+    ),
+):
+    """
+    Mint the YouTube OAuth refresh token and write the 0600 credentials
+    file (M10x Y1). One-time interactive flow: open the printed URL in
+    a browser, approve, copy the `code` from the redirect address bar
+    (the page itself fails to load — that's expected), paste it here.
+    """
+    import getpass
+
+    from .adapters import youtube_auth
+
+    cid = (
+        client_id
+        or os.environ.get("CLIPPER_YT_CLIENT_ID")
+        or typer.prompt("OAuth client ID")
+    ).strip()
+    csec = (
+        client_secret
+        or os.environ.get("CLIPPER_YT_CLIENT_SECRET")
+        or getpass.getpass("OAuth client secret: ")
+    ).strip()
+    if not cid or not csec:
+        typer.echo("Error: client id and secret must not be empty")
+        raise typer.Exit(1)
+
+    typer.echo(
+        "1. Open this URL in a browser and sign in with the target "
+        "Google account:"
+    )
+    typer.echo("")
+    typer.echo(f"   {youtube_auth.build_auth_url(cid)}")
+    typer.echo("")
+    typer.echo(
+        "2. After approving, the browser redirects to a http://localhost URL "
+        "that FAILS to load — that's expected."
+    )
+    typer.echo(
+        "3. Copy the `code` value from that address bar and paste it below."
+    )
+    code = typer.prompt("Authorization code").strip()
+    if not code:
+        typer.echo("Error: empty authorization code")
+        raise typer.Exit(1)
+
+    try:
+        path = youtube_auth.run_youtube_auth(
+            get_config(),
+            client_id=cid,
+            client_secret=csec,
+            code=code,
+            file=file,
+            overwrite=force,
+        )
+    except youtube_auth.YouTubeAuthError as e:
+        typer.echo(f"Error: {e}")
+        raise typer.Exit(1) from e
+    typer.echo(
+        f"wrote YouTube credentials -> {path} (mode 0600) — "
+        "live posting: clipper post CLIP --platform youtube_shorts --live"
+    )
+
+
+# ---------------------------------------------------------------------------
 # M13 — user management (docs/spec/m13.md DECIDED 2026-12-08).
 # CLI-ONLY account management: there is NO signup route (authorized
 # users, by definition). Runs against the same SQLite DB the web app
