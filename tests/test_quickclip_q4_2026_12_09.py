@@ -281,16 +281,19 @@ class TestCaptionGeometry:
         # font size NOT scaled (the 88 default kept verbatim)
         assert f",{cfg.captions.font_size}," in ass
 
-    def test_landscape_playres_and_scaled_font(self):
+    def test_landscape_playres_and_subtitle_geometry(self):
+        # C1 (post-deploy 2026-12-10) REPLACED Q4's uniform tiktok-scale
+        # for non-tiktok presets — it kept the karaoke-stack look on 16:9.
+        # Landscape now derives lower-third subtitle geometry from the
+        # frame; the full contract lives in test_caption_landscape_c1.py.
         from clipper import captions
-        cfg = Config()
         ass = captions.words_to_ass(
-            self._words(), _plan(format="landscape"), cfg)
+            self._words(), _plan(format="landscape"), Config())
         assert "PlayResX: 1920" in ass
         assert "PlayResY: 1080" in ass
-        s = min(1920 / 1080.0, 1080 / 1920.0)
-        assert str(int(round(cfg.captions.font_size * s))) in ass
-        assert str(int(round(cfg.captions.margin_v * s))) in ass
+        # font ~4.6% of height, MarginV a ~5% bottom band (NOT 253px)
+        assert "Montserrat ExtraBold,50," in ass
+        assert ",2,115,115,54,1" in ass
 
     def test_square_playres(self):
         from clipper import captions

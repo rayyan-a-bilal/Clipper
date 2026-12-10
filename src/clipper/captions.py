@@ -171,24 +171,46 @@ def words_to_ass(words: list, plan, cfg) -> str:
     - empty `words` -> valid ASS with ZERO caption events
     """
     cap = cfg.captions
-    # Q4 (quickclip card): PlayRes / margins / font sizes follow the
-    # clip's FORMAT preset. `tiktok` keeps the configured values exactly
-    # (byte-identical pre-Q4 ASS); other presets scale by
-    # s = min(px/1080, py/1920) so the type never swallows the frame.
+    # Q4 (quickclip card): PlayRes follows the clip's FORMAT preset.
+    # C1 (post-deploy 2026-12-10): Q4's uniform-scale for non-tiktok
+    # presets kept the TIKTOK look — 20-char lines and captions floating
+    # ~23% up the frame read as a karaoke stack on 16:9. Non-tiktok now
+    # gets PROPER lower-third subtitle geometry derived from the frame;
+    # tiktok keeps the configured values exactly (byte-identical ASS —
+    # pinned by tests/test_caption_landscape_c1.py).
     fmt = getattr(plan, "format", None) or FormatPreset.tiktok
     px, py = cfg.render.output_width, cfg.render.output_height
-    if fmt != FormatPreset.tiktok:
-        px, py = fmt.dims
-    _s = min(px / 1080.0, py / 1920.0)
+    if fmt == FormatPreset.tiktok:
+        _s = min(px / 1080.0, py / 1920.0)
 
-    def _sc(v: float) -> int:
-        return int(round(v * _s))
+        def _sc(v: float) -> int:
+            return int(round(v * _s))
+
+        cap_font = _sc(cap.font_size)
+        cap_margin_v = _sc(cap.margin_v)
+        cap_margin_lr = _sc(cap.safe_zone_right)
+        cap_chars = cap.max_chars_per_line
+        cap_words = cap.max_words_per_group
+        hook_font = _sc(HOOK_FONT_SIZE)
+        hook_margin_v = _sc(cap.safe_zone_top)
+    else:
+        px, py = fmt.dims
+        # Lower-third subtitle geometry (C1): subtitle-scale type in a
+        # bottom band, line width from the REAL margins.
+        cap_font = max(24, round(py * 0.046))     # ~50px @ 1080p
+        cap_margin_v = max(16, round(py * 0.05))  # bottom band ~54px
+        cap_margin_lr = max(24, round(px * 0.06))
+        cap_chars = min(42, max(20, int(
+            (px - 2 * cap_margin_lr) / (0.6 * cap_font)
+        )))
+        cap_words = max(cap.max_words_per_group, cap_chars // 6)
+        hook_font = max(32, round(py * 0.075))    # hook stays punchy
+        hook_margin_v = cap_margin_v
 
     selected = _select_words(words, plan)
 
     groups = _group_words(
-        selected, cap.max_words_per_group, cap.max_chars_per_line,
-        cap.max_lines
+        selected, cap_words, cap_chars, cap.max_lines
     )
 
     events: list[str] = []
@@ -216,16 +238,16 @@ def words_to_ass(words: list, plan, cfg) -> str:
         )
 
     caption_style = _style_line(
-        "Caption", cap.font, _sc(cap.font_size), alignment=2,
-        margin_l=_sc(cap.safe_zone_right), margin_r=_sc(cap.safe_zone_right),
-        margin_v=_sc(cap.margin_v),
+        "Caption", cap.font, cap_font, alignment=2,
+        margin_l=cap_margin_lr, margin_r=cap_margin_lr,
+        margin_v=cap_margin_v,
         primary=SUNG_COLOR,          # sung (M7h: karaoke colors are STYLE colors)
         secondary=HIGHLIGHT_COLOR    # unsung yellow highlight
     )
     hook_style = _style_line(
-        "Hook", cap.font, _sc(HOOK_FONT_SIZE), alignment=8,
-        margin_l=_sc(cap.safe_zone_right), margin_r=_sc(cap.safe_zone_right),
-        margin_v=_sc(cap.safe_zone_top)
+        "Hook", cap.font, hook_font, alignment=8,
+        margin_l=cap_margin_lr, margin_r=cap_margin_lr,
+        margin_v=hook_margin_v
     )
 
     parts = [
