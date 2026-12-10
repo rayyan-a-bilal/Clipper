@@ -1,6 +1,6 @@
 # Card — iPhone-friendly downloads + persistent GPU history (2026-12-10)
 
-Status: **LANES COMPLETE — deploy pending user approval** (branch: `downloads-gpuhist-2026-12-10`; D1 `2d89da9`, D2 `87b9710`, G1 `f4f692d`, G2 `f917b7d`; suite 1640 passed / 1 deselected, ruff clean). Live probes vs prod data: real headers `…Impressions...-clip01.mp4` / `…-source.mp4` with Range coexisting; Playwright — after reload **all 13 sparklines draw 4 points on the FIRST poll** (3 accumulated pre-reload: history survived, zero-reset dead), buttons 40px/visible/href-pinned at 1600px and 390px, overlap detector 0 on /gpu.
+Status: **DEPLOYED 2026-12-10** (branch `downloads-gpuhist-2026-12-10`, ff `2ee2f4a..33773f2`, user restart — MainPID 2269014 → 2310657). D1 `2d89da9`, D2 `87b9710`, G1 `f4f692d`, G2 `f917b7d`; suite **1640 passed / 1 deselected**, ruff clean. Live probes vs prod data: real headers `…Impressions...-clip01.mp4` / `…-source.mp4` with Range coexisting; Playwright — after reload **all 13 sparklines draw 4 points on the FIRST poll** (3 accumulated pre-reload: history survived, zero-reset dead), buttons 40px/visible/href-pinned at 1600px and 390px, overlap detector 0 on /gpu.
 Origin: user feedback 2026-12-10 (post ui-polish deploy):
 1. "we dont have a good way to download the videos on iphone … while ensuring no attack surfaces"
 2. "lets be able to download the source as well"
