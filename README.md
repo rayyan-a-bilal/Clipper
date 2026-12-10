@@ -1,126 +1,142 @@
-# Clipper - Local, Headless Video Clipping Pipeline
+# Clipper — Local, Headless Video Clipping Pipeline + QC Dashboard
 
-Clipper is a local, headless video clipping pipeline designed for content creation workflows. It processes video files through multiple stages: probe, proxy generation, audio extraction, transcription, shot/silence/energy analysis, and pre-ranked clip candidate generation.
+Clipper turns long-form video into short vertical clips. It runs a fully local, headless pipeline — ingest → transcription → scene analysis → candidate generation → LLM scoring → selection → GPU reframe/caption render — and ships a server-hosted **QC dashboard** (FastAPI + Jinja2 + HTMX) where clips are reviewed, edited, re-rendered, and queued for posting. No cloud services: ASR (faster-whisper), face tracking (YuNet/ONNX), rendering (ffmpeg NVDEC/NVENC), and the LLM (managed ephemeral Ollama) all run on the local GPUs.
 
-## Current Status (2026-11-19)
+## 📍 Current Status (2026-12-10)
 
-| Milestone | State |
+| Area | State |
 |---|---|
-| M0 – Scaffold & CLI | ✅ complete |
-| M1 – Ingest pipeline | ✅ complete, verified end-to-end on real video (probe/proxy/audio) |
-| M2 – Transcription | ✅ complete, verified on real audio (152 words / 22 sentences, validated) |
-| M3 – Scene analysis (M3a foundations + M3b analysis stage) | ✅ complete, verified on real video (12 shots / 22 silence regions / 162 energy windows) |
-| M4 – Clip candidates (M4a foundations + M4b candidates stage) | ✅ complete, verified on real video (4 candidates pre-ranked, skip-deterministic) |
-| M5+ – LLM scoring, selection, cuts | ⏳ not started |
+| M0–M4 — scaffold, ingest, transcription, scene analysis, candidates | ✅ complete |
+| M5 — LLM scoring, selection, cut refinement, draft ClipPlans | ✅ complete |
+| M6 — GPU face detection, tracking, layout decision, crop path | ✅ complete (incl. `face_follow` + track bridging) |
+| M7 — GPU render (NVDEC/NVENC), karaoke captions, hook overlay | ✅ complete |
+| M8 — worker orchestration (`clipper run`, one job at a time, resumable stages) | ✅ complete |
+| M9 — QC dashboard: read + mutate (overrides, trims, rerender, batch, undo) | ✅ complete |
+| M10 — posting outbox (YouTube/Manual adapters, dry-run default, worker + web) | ✅ complete (M10x platform adapters pending) |
+| M11 — URL sources (yt-dlp download → ingest → job) | ✅ complete |
+| M12 — run the pipeline from the dashboard (RUN/RE-RUN/STOP) | ✅ complete |
+| M13 — public exposure: accounts + sessions, CSRF, audit log, SSRF guard | ✅ complete |
+| M14 — state-change motion & feedback | ✅ complete |
+| Quickclip card (Q1–Q6) — quick mode, format presets, **durable background task queue + Activity tray** | ✅ complete (2026-12-09) |
+| Quiet Dashboard redesign (R1–R5) — tabbed job page, attention grouping, accordion, motion pass | ✅ built (R5 awaiting acceptance) |
+| Perf card (L1 long-segment mode, query/index/caching/lazy-image/optimistic-UI lanes) | 📝 drafted, not started |
 
-Notes:
-- ASR currently runs on **CPU int8** — GPUs 0–2 are occupied by another workload. When GPU0 is free: set `CLIPPER_ASR_DEVICE=cuda:0` and `CLIPPER_ASR_COMPUTE_TYPE=float16` (or edit `ASRConfig` defaults in `src/clipper/config.py`) — analysis (M3) is always CPU-only
-- `clipper run --job-id` is still a stub; use the per-milestone scripts (see below)
-- **Headless OpenCV rule:** this server must use `opencv-python-headless` and NEVER `opencv-python` (GUI build fails with `libGL.so.1`). scenedetect ≥0.7 declares `opencv-python` as a dependency, so install it with `pip install scenedetect --no-deps` and get `cv2` from `opencv-python-headless` (`pip check` then shows an expected false-positive)
-- See `BLOCKED.md` for open items (none blocking) and `docs/spec/milestones.md` for full progress notes
+Suite: **1516 CPU-only tests green** · ruff clean · DB schema v8 · production runs as a systemd service behind a tailnet with auth on. Full history: `AGENTS.md` (authoritative log) and `docs/spec/milestones.md`.
 
-## Requirements
+## 🚀 Features
 
-- Python 3.11+
-- FFmpeg (for media processing)
-- scenedetect + opencv-python-headless (M3 shot/silence/energy analysis — headless build ONLY, see Installation note)
-- NVIDIA GPU (optional, ASR only; analysis is CPU-only)
+- **Full local pipeline** — faster-whisper ASR (GPU auto-ladder), scenedetect, YuNet face detection + tracking on GPU, heuristic candidates, LLM scoring via an ephemeral managed Ollama, deterministic selection + cut refinement (pure Python, no LLM at cut time).
+- **GPU reframing** — 1080×1920 output via NVDEC/NVENC: face-follow zoom, full face_track, split-screen, facecam layouts; karaoke ASS captions + hook overlay burned in.
+- **Format presets** — tiktok / shorts / square / landscape identities applied consistently through layout, captions, and safe zones.
+- **Quick mode** — skip the LLM entirely: the whole video is split at sentence boundaries into ~2-minute segments, each becoming a clip (no scoring, no selection).
+- **QC dashboard** — jobs list with attention grouping, tabbed job detail, clip accordion, 20+ caption/layout knobs with tier-1 CSS preview, trims, force-select, gate overrides, one-step undo, batch preview/apply, delete with outbox guards.
+- **Durable background tasks** — downloads and re-renders enqueue into a sqlite task queue and run one-at-a-time under a worker lock (GPU safety by construction); the Activity tray on every page shows live progress, and queued tasks are cancellable.
+- **Posting outbox** — eligibility checks, payload preview, dry-run by default, typed-confirm LIVE, retry/cancel, separate `post.lock` lane.
+- **Security-hardened web surface** — scrypt accounts, hashed session tokens, CSRF double-submit, SSRF guard on downloads, URL id gating, CSP, login throttle, JSONL audit log.
+- **Pure-core / I/O-edge discipline** — all contracts in `models/`, all GPU/ffmpeg/network I/O behind `adapters/` with CPU-only fixtures; every test is CPU-only (no GPU, no network, no model downloads).
 
-## Installation
+## 🛠️ Requirements
+
+- Python 3.11+ · FFmpeg (with NVDEC/NVENC for the GPU path)
+- NVIDIA GPU for production speeds (RTX 20-series+ for the ONNX CUDA EP; CPU fallback paths exist for ASR/detection)
+- Optional: Ollama model store for the LLM scoring stage
+
+## 📦 Installation
 
 ```bash
-# Create a Python 3.11 virtual environment
-python3.11 -m venv .venv
-source .venv/bin/activate
-
-# Install the package in development mode
+git clone https://github.com/rayyan-a-bilal/Clipper.git
+cd Clipper
+python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e .
-
-# ⚠️ scenedetect ≥0.7 pulls full opencv-python (breaks on this headless
-# server with libGL.so.1). Reinstall it without its declared deps and
-# provide cv2 via the headless build instead:
-pip install click tqdm          # scenedetect runtime deps
-pip install scenedetect --no-deps
-pip install --force-reinstall opencv-python-headless
+# manual assets (never done by tests):
+bash scripts/install_models.sh   # YuNet face model
+bash scripts/install_fonts.sh    # Montserrat caption font
 ```
 
-## Usage
+Note: `scenedetect` must be installed with `--no-deps` and `cv2` from `opencv-python-headless` (the GUI OpenCV build fails on headless servers).
 
-### Running Tests
+## 💻 Usage
+
+### QC dashboard
 ```bash
-# Run all tests (excluding GPU tests)
-python -m pytest -m "not gpu"
+clipper web --host 127.0.0.1 --port 8000   # production: systemd clipper-web.service
+```
+Auth is off by default (loopback/tunnel deployment); enable with `web.auth: true` or `CLIPPER_WEB_AUTH=1`, then manage accounts with `clipper user add|list|remove|revoke-sessions`.
 
-# Run ruff checks
+### Pipeline
+```bash
+clipper ingest --source-path <video> --client <name> --niche <niche>
+clipper download --url <https-video-url> --client <name>   # yt-dlp → ingest
+clipper run <job-id> [--retry]          # full pipeline, resumable stages
+clipper run --next [--loop]             # worker loop
+```
+
+### Clip-level operations
+```bash
+clipper rerender <clip-id> [--relayout] [--cpu-render]
+clipper preview <clip-id> --at <seconds>
+clipper approve|reject <clip-id> · clipper force-select <candidate> --reason "..."
+clipper export <job-id>
+clipper post <clip-id> --platform youtube_shorts   # dry-run by default
+```
+
+## 🧪 Testing
+
+```bash
+python -m pytest -m "not gpu"   # 1516 CPU-only tests
 python -m ruff check .
 ```
+Tests never require GPU, CUDA, a live LLM, model downloads, or root — every adapter has a CPU-only fixture.
 
-> [!NOTE]
-> ASR currently runs on **CPU int8** — GPUs 0–2 are occupied by another workload. To use GPU0 once it is free: set `CLIPPER_ASR_DEVICE=cuda:0` and `CLIPPER_ASR_COMPUTE_TYPE=float16` (or edit `ASRConfig` defaults in `src/clipper/config.py`).
+## 📁 Project Structure
 
-### Ingest a Video
-```bash
-python -m clipper ingest --source-path <path-to-video> --client <client-name> --niche <niche-topic>
 ```
-Re-ingesting the same file is idempotent: existing job is reused; a `failed` job is automatically reset and retried.
-
-### Transcribe a Job (M2)
-Runs the transcribe/sentences stages for an existing job (large-v3-turbo is already in the HF cache; CPU-only unless you point it at a GPU):
-```bash
-python scripts/transcribe_job.py <job-id>
-# skips stages already completed; e.g. job 72e7bb26e760466ea2ca31cc0d1ac021 is fully transcribed
-# `python -m clipper run --job-id <job-id>` is not implemented yet
-```
-
-### Analyze a Job (M3)
-Runs the shots → silence → energy analysis stages on an ingested job (CPU-only; requires `scenedetect` + `opencv-python-headless` as above):
-```bash
-python scripts/analyze_job.py <job-id>
-# prints job id, shot count, silence region count, energy window count, artifact paths
-# artifacts: data/jobs/<job-id>/{shots.json,silence.json,energy.json} (schema_version 1)
-# each stage is skipped when already done (state=done + artifact + schema v1); exits 0/1
-```
-- **shots** — PySceneDetect `ContentDetector` (threshold 27.0) on `proxy.mp4`; always ≥1 shot, contiguous, covering `[0, duration]`
-- **silence** — ffmpeg `silencedetect=noise=-35dB:d=0.5` on `audio.wav`
-- **energy** — 0.5s RMS windows from `audio.wav` (16kHz mono pcm_s16le validated; silent windows clamp at −120.0 dB)
-
-### Generate Clip Candidates (M4)
-Runs the `candidates` stage: pre-ranks 3–8 sentence windows (15–75s) from M2 `sentences.json` + M3 `energy.json`/`silence.json` (hook/density/energy/silence/niche features → `cheap_score` PRE-RANK, greedy NMS, top 20), writes `candidates.json` and the `candidates` table (`score_json` stays NULL until M5):
-```bash
-python scripts/candidates_job.py <job-id>
-# prints job id, candidate count, top 5 as [start-end] duration score first-words-preview, artifact path
-# requires M2b (sentences.json) and M3b (energy.json, silence.json) artifacts
-# niche keywords: configure clips.niche_keywords[job.niche] in config.yaml (neutral 0.5 when unset)
-# artifact: data/jobs/<job-id>/candidates.json (schema_version 1); skipped when already done; exits 0/1
+Clipper/
+├── src/clipper/
+│   ├── cli.py               # typer CLI (ingest/download/run/web/user/post/...)
+│   ├── config.py            # pydantic-settings config (CLIPPER_ env + config.yaml)
+│   ├── db.py                # sqlite WAL, additive migrations v1–v8 (jobs/clips/tasks/posts/...)
+│   ├── models/              # all data contracts (schema_version=1)
+│   ├── adapters/            # ALL external I/O: media/ASR/vision/faces/LLM/download/render/post
+│   ├── stages/              # pipeline stages (ingest → render + quick_split)
+│   ├── quick_split.py       # pure sentence-boundary segment packing (quick mode)
+│   ├── layouts.py, tracking.py, cuts.py, captions.py  # pure logic, no I/O
+│   ├── worker.py, runsvc.py, post_worker.py           # execution lanes + locks
+│   ├── rerender.py, qc_edits.py, overrides.py         # QC service layer
+│   └── web/                 # FastAPI + Jinja2 + HTMX dashboard
+│       ├── routes.py, mutations.py, posts.py, runs.py, sources.py
+│       ├── queue.py         # durable task queue supervisor + Activity tray
+│       ├── auth.py / authsec.py  # accounts, sessions, CSRF, audit
+│       └── templates/, static/
+├── tests/                   # 1516 CPU-only tests
+├── scripts/                 # per-stage runners, benches, installers, preflights
+├── deploy/                  # Caddyfile, clipper-web.service (reference + installed)
+├── docs/
+│   ├── spec/                # milestone specs (m2–m14), contracts, cards/ (task cards)
+│   ├── OPS-RUNBOOK.md       # production ops: systemd, auth, tailscale, monitoring
+│   └── SECURITY-AUDIT-*.md
+├── .agents/skills/          # project skills: clipper-project, clipper-ui, clipper-codegen
+└── AGENTS.md                # authoritative progress log + operating rules
 ```
 
-## Project Structure
+## 📚 Documentation
 
-- `src/clipper/` - Core application code
-  - `cli.py` - Command line interface
-  - `config.py` - Configuration management
-  - `db.py` - Database operations  
-  - `devices.py` - Device detection and management
-  - `stages/` - Pipeline stage implementations (`ingest`, `transcribe`, `analyze`, `candidates`)
-  - `adapters/` - Media processing adapters (`media`, `asr`, `scenes` — all with CPU-only fixtures)
-  - `models/` - Data models and artifact contracts
-  - `audio_analysis.py` - Pure CPU silence parsing + RMS windowing
-  - `candidates.py` - Pure CPU candidate windowing + `cheap_score` pre-rank (M4a)
+- `AGENTS.md` — authoritative progress log + operating rules (read first)
+- `docs/spec/milestones.md` — milestone history; `docs/spec/m13.md`, `m14-ux-motion.md` — latest specs
+- `docs/spec/cards/` — task cards (quickclip ✅, redesign ✅, perf 📝 drafted)
+- `docs/spec/contracts.md` — data contract definitions; `docs/spec/scoring_prompt.md` — LLM prompt (canonical, mirrored in code)
+- `docs/OPS-RUNBOOK.md` — deployment/ops runbook; `docs/SECURITY-AUDIT-2026-12-08.md` / `-09.md` — security posture
+- `.agents/skills/` — the mental models for AI-assisted development on this repo (kept in sync every session by standing rule)
 
-- `tests/` - Test suite
-- `scripts/transcribe_job.py` - M2 transcription runner
-- `scripts/analyze_job.py` - M3 analysis runner
-- `scripts/candidates_job.py` - M4 candidates runner
-- `scripts/make_fixtures.py` - Script to create test fixtures
+## 🤝 Contributing
 
-## Development
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/<slug>`)
+3. Commit your changes (`git commit -m 'message'`)
+4. Push to the branch and open a Pull Request
 
-To run all development checks:
-```bash
-python -m pytest -m "not gpu"
-python -m ruff check .
-```
+Project conventions live in `.agents/skills/clipper-project/SKILL.md` (paths, venv ritual, architecture invariants, definition of done).
 
-## License
+## 📄 License
 
 MIT License
