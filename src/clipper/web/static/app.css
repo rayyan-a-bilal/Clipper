@@ -815,15 +815,20 @@ kbd { font: 500 0.85em var(--mono); color: var(--dim); }
 
 .clip-layout {
   display: grid;
-  grid-template-columns: minmax(320px, 5fr) minmax(420px, 7fr);
+  /* minmax(0,…) everywhere: a `1fr`/`Nfr` track's implicit auto minimum lets grid-item
+     min-content (the video's intrinsic size) set the track floor and blow out the page. */
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 28px;
   align-items: start;
 }
 
-.clip-side { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; }
+.clip-layout > * { min-width: 0; }
+
+.clip-side { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 video {
   width: 100%;
+  max-width: 100%;
   max-height: 66vh;
   display: block;
   background: var(--bg);
@@ -1306,7 +1311,7 @@ details.newjob form { padding: 6px 24px 20px; }
 /* ------------------------------------------------------ responsive */
 
 @media (max-width: 980px) {
-  .clip-layout, .postlayout { grid-template-columns: 1fr; }
+  .clip-layout, .postlayout { grid-template-columns: minmax(0, 1fr); }
   .clip-side { position: static; }
   .stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .jobcard { grid-template-columns: 1fr; gap: 14px; }
@@ -1379,13 +1384,17 @@ details.newjob form { padding: 6px 24px 20px; }
    CSS only draws state. Collapsed sections tighten their bottom margin
    so the rail compacts instead of leaving 30px holes. */
 .edtoggle {
-  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  display: flex; align-items: baseline; gap: 8px; width: 100%; flex-wrap: wrap;
   padding: 6px 0; border: 0; background: transparent; color: inherit;
   font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer;
+  white-space: normal;   /* beat the global button nowrap — headings wrap on phones */
 }
 .edtoggle::after {
   content: "\25B8"; margin-left: auto; font-size: 10px; color: var(--faint);
 }
+/* Phone-fit M1: global `button { white-space: nowrap }` is inherited by the heading's
+   hint span — a 667px unbreakable line that overflowed the page at 390px. Let it wrap. */
+.edtoggle .dim { white-space: normal; }
 .edsec-open > h3 .edtoggle::after { content: "\25BE"; }
 .edtoggle:hover { color: var(--text); }
 .edtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1565,7 +1574,7 @@ html.js .tabpanel.on { display: block; }
 .trimh:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .trim-form { margin: 4px 0 0; }
 .trim-form label { margin: 6px 18px 6px 0; }
-.scrubrow { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.scrubrow { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
 .scrubrow .scrub { flex: 1 1 auto; }
 .scrubtime { font: 400 12px var(--mono); color: var(--faint); white-space: nowrap; }
 .sents li { transition: opacity 0.12s ease; }
@@ -1749,8 +1758,11 @@ html[data-view="phone"] .runlive { font-size: 13px; }
 
 /* ---- phone mode: clip editor / posting layouts collapse ---- */
 html[data-view="phone"] .clip-layout,
-html[data-view="phone"] .postlayout { grid-template-columns: 1fr; }
+html[data-view="phone"] .postlayout { grid-template-columns: minmax(0, 1fr); }
 html[data-view="phone"] .clip-side { position: static; }
+/* Phone-fit M2: portrait clips (1080×1925) letterboxed badly under the 66vh cap —
+   on phone the preview takes its natural height and the page scrolls, app-style. */
+html[data-view="phone"] video { max-height: none; }
 html[data-view="phone"] .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* ============================================================
@@ -1940,6 +1952,10 @@ html[data-view="phone"] #pipewrap[open] .pipe-panel { animation-name: sheetin; }
   grid-template-columns: 240px minmax(0, 1fr);
   min-height: 100vh;
 }
+/* Phone-fit M1 (2026-12-10): the grid item's default `min-width: auto` lets content
+   min-content widen the shell column (measured: 438px job detail, 640px clip page on a
+   390px viewport → iOS Safari zooms the whole session out). Zero it at the root. */
+.shellcol { min-width: 0; }
 
 /* ---- sidebar ---------------------------------------------------------- */
 .sidebar {

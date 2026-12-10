@@ -60,7 +60,8 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
         {% set video_aside %}<span class="hint">{{ "v" ~ history.versions[0].n if history and history.versions else "not yet rendered" }}</span>{% endset %}
         {{ sechead("latest render", "Video", video_aside) }}
         {% if rendered %}
-          <video controls preload="metadata" src="{{ video_src }}" poster="{{ thumbnail_src }}"></video>
+          <video controls preload="metadata" playsinline webkit-playsinline
+                 src="{{ video_src }}" poster="{{ thumbnail_src }}"></video>
           <p class="hint mediatop">
             <a href="{{ video_src }}">stream final.mp4</a> · poster <a href="{{ thumbnail_src }}">thumbnail</a>
           </p>
