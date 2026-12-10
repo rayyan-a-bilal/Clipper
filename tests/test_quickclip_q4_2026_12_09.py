@@ -546,7 +546,7 @@ class TestWeb:
         assert r.status_code == 200
         # Q6: instant redirect; format rides the task payload and lands
         # on the job row when the download task runs.
-        assert r.headers["HX-Redirect"] == "/jobs"
+        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
         web["app"].state.task_queue.run_pending()
         row = self._db(web).get_connection().execute(
             "SELECT format FROM jobs"
@@ -557,7 +557,7 @@ class TestWeb:
         r = web["client"].post("/jobs/new", data={
             "url": "https://x/v", "format": "portrait",
         })
-        assert r.headers["HX-Redirect"] == "/jobs"
+        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
         web["app"].state.task_queue.run_pending()
         row = self._db(web).get_connection().execute(
             "SELECT format FROM jobs"

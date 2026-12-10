@@ -424,7 +424,7 @@ class TestWebQuickMode:
         assert r.status_code == 200
         # Q6: instant redirect to the list; mode/captions ride the TASK
         # payload and land on the job row when the task runs.
-        assert r.headers["HX-Redirect"] == "/jobs"
+        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
         web["app"].state.task_queue.run_pending()
         conn = self._db(web)
         row = conn.execute("SELECT mode, captions FROM jobs").fetchone()
@@ -436,7 +436,7 @@ class TestWebQuickMode:
         r = web["client"].post(
             "/jobs/new", data={"url": "https://x/v"}
         )
-        assert r.headers["HX-Redirect"] == "/jobs"
+        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
         web["app"].state.task_queue.run_pending()
         conn = self._db(web)
         row = conn.execute("SELECT mode, captions FROM jobs").fetchone()

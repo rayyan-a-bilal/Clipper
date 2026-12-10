@@ -93,4 +93,5 @@ def register(app: FastAPI) -> None:
             },
             label=f"download {url[:60]}",
         )
-        return _redirect("/jobs")
+        # 2026-12-10 bugfix: jobs list is "/" — "/jobs" 404s.
+        return _redirect("/")

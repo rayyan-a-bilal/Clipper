@@ -268,7 +268,7 @@ class TestWeb:
             data={"url": "  https://x/v ", "client": "Acme", "niche": "talks"})
         assert r.status_code == 200
         # Q6: instant redirect to the list — the job does not exist yet.
-        assert r.headers["HX-Redirect"] == "/jobs"
+        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
         # Nothing ran inside the request (that was the whole point).
         assert web["box"]["dl"].calls == []
         tasks = self._tasks(web)
@@ -329,7 +329,7 @@ class TestWeb:
         with worker_lock(web["cfg"]):
             r = web["client"].post("/jobs/new", data={"url": "https://x/v"})
         assert r.status_code == 200
-        assert r.headers["HX-Redirect"] == "/jobs"
+        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
         t = dict(self._tasks(web)[0])
         assert t["kind"] == "download" and t["status"] == "queued"
         assert web["box"]["dl"].calls == []  # refused BEFORE any download

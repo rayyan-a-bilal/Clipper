@@ -191,7 +191,7 @@ def test_delete_job_route_redirects_to_jobs_and_maps_errors(tmp_path):
 
     r = client.post(f"/jobs/{JOB}/delete")
     assert r.status_code == 200
-    assert r.headers.get("HX-Redirect") == "/jobs"
+    assert r.headers.get("HX-Redirect") == "/"  # 2026-12-10 bugfix: jobs list is "/"
     assert not (cfg.resolved_data_dir / "jobs" / JOB).exists()
 
     r = client.post("/jobs/nope/delete")

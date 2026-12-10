@@ -374,7 +374,9 @@ def register(app: FastAPI) -> None:
         cfg, *_ = _state()
         with ro._conn(app) as conn:
             qc_edits.delete_job(job_id, cfg, conn)
-        return _redirect("/jobs", "job deleted (files removed)")
+        # 2026-12-10 bugfix: the jobs list lives at "/" — "/jobs" was a
+        # dead path (user hit the 404 right after deleting a job).
+        return _redirect("/", "job deleted (files removed)")
 
     @app.post("/clips/{clip_id}/preview", include_in_schema=False)
     async def preview(request: Request, clip_id: str):
