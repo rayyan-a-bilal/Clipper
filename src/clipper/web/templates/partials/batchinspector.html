@@ -1,0 +1,36 @@
+{# Studio overhaul V4 (docs/spec/cards/studio-overhaul-2026-12-10.md §4):
+   batch-apply IS the clips-tab workflow, so it lives beside the grid,
+   not behind a tab switch. This aside is a page-level sibling of
+   #tabpanel-clips inside .clipsplit — the #clips poller swaps only the
+   inner section, so the knob wiring mutations.js builds here survives
+   every poll. Collapsed on non-clips tabs via CSS sibling gate.
+
+   Uses: job, styles, safe_zone_names, clips. #}
+<aside id="batch" class="inspector"
+       data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}'>
+  <details class="pipecard inspfold" open>
+    <summary>
+      <span class="agrouptitle">Style inspector</span>
+      <span class="agroupsub tnum">→ <b id="batch-mcount">0</b> selected</span>
+    </summary>
+    <p class="hint inspintro">
+      Tune the look while the grid stays visible. Phase&nbsp;1 previews the
+      exact per-clip diff (zero state change); confirm applies it with ONE
+      undo step. Select clips with the checkboxes on the left.
+    </p>
+    <form id="batch-form"
+          {% if clips %}hx-post="/jobs/{{ job.job_id }}/batch-apply" hx-target="#batch-diff" hx-swap="innerHTML" hx-include=".batch-sel"{% endif %}>
+      <div id="batch-fields" class="batch-fields"></div>
+      <p class="row">
+        <button type="submit" class="primary" {% if not clips %}disabled{% endif %}>Preview diff</button>
+        <span class="hint" id="batch-hint"></span>
+      </p>
+    </form>
+  </details>
+  <div id="batch-diff"></div>
+  <p class="row">
+    <button type="button" {% if not clips %}disabled{% endif %}
+            hx-post="/jobs/{{ job.job_id }}/undo" hx-swap="none">Undo last batch-apply (one step)</button>
+    <span class="hint" id="batch-pending"></span>
+  </p>
+</aside>

@@ -2367,3 +2367,61 @@ html:not(.js) .regfilter { display: none; }
 .fchipbtn.on b { color: var(--accent); }
 /* the hidden rows (client-side filter only — markup stays complete) */
 tr.reg-hide { display: none; }
+
+/* ============================================================
+   STUDIO OVERHAUL V4 — style inspector beside the clips grid (§4)
+   340px right rail; hidden on other tabs (sibling gate) and
+   stacked under the grid on narrow viewports.
+   ============================================================ */
+
+.clipsplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+/* jobtabs.js toggles `.on` on the tabpanel (never removes it) — when
+   clips is not the active tab the inspector leaves the flow entirely.
+   Scoped to html.js: without JS no .on classes exist and the page is
+   the old stacked layout with everything visible. */
+html.js #tabpanel-clips:not(.on) ~ .inspector { display: none; }
+
+.inspector {
+  position: sticky;
+  top: 76px; /* clears the compact top header */
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+}
+.inspector .inspfold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.inspector .inspfold > summary .agroupsub b { color: var(--accent); }
+.inspintro { margin: 0 12px 10px; }
+
+/* collapsible knob groups inside #batch-fields (built by buildBatch) */
+.inspgrp {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--panel-2);
+  margin: 0 0 8px;
+}
+.inspgrp > summary {
+  padding: 8px 12px;
+  font: 600 13px/1.2 var(--font);
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.inspgrp > summary::-webkit-details-marker { display: none; }
+.inspgrp > summary:hover { color: var(--accent); }
+.inspgrp .batchgrid { padding: 4px 12px 12px; }
+
+@media (max-width: 1200px) {
+  .clipsplit { grid-template-columns: minmax(0, 1fr); }
+  .inspector { position: static; max-height: none; }
+}

@@ -31,10 +31,13 @@ def _settings_html(client):
     return client.get(f"/partials/jobtabs/{JOB}/settings").text
 
 
-def test_exactly_one_primary_in_settings(client):
+def test_no_primary_left_in_settings_after_v4(client):
+    # 2026-12-10 studio overhaul V4: Preview diff MOVED to the clips-tab
+    # style inspector — Settings holds only neutral per-job config writes,
+    # so it must carry NO .primary at all (the old U5 pin asserted exactly
+    # one; the invariant now lives at page level, see test_inspector_v4).
     html = _settings_html(client)
-    assert html.count('class="primary"') == 1
-    assert "Preview diff" in html.split('class="primary"', 1)[1][:200]
+    assert 'class="primary"' not in html
 
 
 def test_format_gate_asr_fold_with_value_summary(client):
@@ -53,13 +56,15 @@ def test_format_gate_asr_fold_with_value_summary(client):
     assert "beam" in html
 
 
-def test_batch_section_stays_visible(client):
-    html = _settings_html(client)
-    start = html.find('<section id="batch"')
-    assert start != -1
-    body = html[start : start + 1500]
-    assert "<details" not in body.split('<section id="gate"')[0]
-    assert "Preview diff" in body
+def test_batch_moved_to_inspector_in_v4(client):
+    # 2026-12-10 studio overhaul V4: batch-apply left the Settings tab for
+    # the clips-tab inspector — the Settings tab must not reference it.
+    settings = _settings_html(client)
+    assert 'id="batch"' not in settings
+    assert "Preview diff" not in settings
+    page = client.get(f"/jobs/{JOB}").text
+    assert 'id="batch"' in page
+    assert 'class="clipsplit"' in page
 
 
 def test_job_card_delete_keeps_confirm_contract(client):

@@ -17,9 +17,15 @@
 
 {% include "partials/jobtabs_bar.html" %}
 
-<div class="tabpanel" id="tabpanel-clips" role="tabpanel" tabindex="0"
-     aria-labelledby="jobtab-clips" data-tabpanel="clips">
-  {% include "partials/jobdetail_clips.html" %}
+<div class="clipsplit">
+  <div class="tabpanel" id="tabpanel-clips" role="tabpanel" tabindex="0"
+       aria-labelledby="jobtab-clips" data-tabpanel="clips">
+    {% include "partials/jobdetail_clips.html" %}
+  </div>
+  {# Studio overhaul V4 (§4): the style inspector rides beside the clips
+     grid (page-level sibling — the #clips poller never touches it) and
+     hides on the other tabs via the #tabpanel-clips[hidden] CSS gate. #}
+  {% include "partials/batchinspector.html" %}
 </div>
 
 <div class="tabpanel" id="tabpanel-registry" role="tabpanel" tabindex="0"

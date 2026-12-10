@@ -61,9 +61,11 @@ def test_tab_partials_carry_their_slice_markers(client):
     # pipeline tab: the stepper section
     r = client.get(f"/partials/jobtabs/{JOB_A}/pipeline")
     assert 'id="stages"' in r.text
-    # settings tab: batch panel + both override panels
+    # settings tab: both override panels — studio overhaul V4 (2026-12-10)
+    # moved batch-apply OUT of Settings (it rides beside the clips grid),
+    # so Settings is pure per-job config now.
     r = client.get(f"/partials/jobtabs/{JOB_A}/settings")
-    assert 'id="batch-fields"' in r.text
+    assert 'id="batch-fields"' not in r.text
     assert "Transcription knobs" in r.text
     # registry tab: the audit table + force-select form
     r = client.get(f"/partials/jobtabs/{JOB_A}/registry")

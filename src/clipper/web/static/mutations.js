@@ -863,33 +863,61 @@
   }
 
   // ------------------------------------------------------------ batch panel
+  // Studio overhaul V4 (§4): the inspector groups its knobs into native
+  // <details> sections (no JS needed to open them; #batch-fields itself is
+  // untouched contract — wireKnobs/serialization still see every input,
+  // open group or not).
+  function inspGroup(title, inner, open) {
+    return (
+      `<details class="inspgrp"${open ? " open" : ""}>` +
+      `<summary>${esc(title)} <span class="dim">▾</span></summary>` +
+      `<div class="knobgrid batchgrid">${inner}</div></details>`
+    );
+  }
+
+  const BATCH_MARGIN_KEYS = new Set(["margin_v", "margin_l", "margin_r"]);
+  const BATCH_SAFE_KEYS = new Set(["safe_top", "safe_right"]);
+
   function buildBatch(section) {
     const fields = section.querySelector("#batch-fields");
     if (!fields) return;
     const styles = JSON.parse(section.dataset.styles || "[]");
     const safeZones = JSON.parse(section.dataset.safeZones || "[]");
-    const html = [];
-    html.push(`<div class="knobgrid batchgrid">`);
-    html.push(knobSelect({ key: "style", label: "style preset", options: styles.map((s) => s.id), value: null, what: what("style") }));
-    for (const [key, label, lo, hi] of CAPTION_INT)
-      html.push(knobNum({ key, label, min: lo, max: hi, value: null, what: what(key) }));
+    const typo = [];
+    const margins = [];
+    const safe = [];
+    const camera = [];
+    typo.push(knobSelect({ key: "style", label: "style preset", options: styles.map((s) => s.id), value: null, what: what("style") }));
+    for (const [key, label, lo, hi] of CAPTION_INT) {
+      const knob = knobNum({ key, label, min: lo, max: hi, value: null, what: what(key) });
+      if (BATCH_MARGIN_KEYS.has(key)) margins.push(knob);
+      else if (BATCH_SAFE_KEYS.has(key)) safe.push(knob);
+      else typo.push(knob);
+    }
     for (const [key, label] of CAPTION_BOOL)
-      html.push(knobSeg({ key, label, options: ["true", "false"], value: null, what: what(key) }));
-    for (const [key, label, options] of CAPTION_CHOICE)
-      html.push(key === "safe_zone_platform"
+      typo.push(knobSeg({ key, label, options: ["true", "false"], value: null, what: what(key) }));
+    for (const [key, label, options] of CAPTION_CHOICE) {
+      const knob = key === "safe_zone_platform"
         ? knobSelect({ key, label, options: safeZones, value: null, what: what(key) })
-        : knobSeg({ key, label, options, value: null, what: what(key) }));
+        : knobSeg({ key, label, options, value: null, what: what(key) });
+      if (key === "safe_zone_platform") safe.push(knob);
+      else typo.push(knob);
+    }
     for (const key of ["primary", "highlight"])
-      html.push(knobColor({ key, label: key === "primary" ? "text colour" : "highlight colour", value: null, what: what(key) }));
-    html.push(knobSelect({ key: "font", label: "font", options: [], value: null, what: what("font") }));
+      typo.push(knobColor({ key, label: key === "primary" ? "text colour" : "highlight colour", value: null, what: what(key) }));
+    typo.push(knobSelect({ key: "font", label: "font", options: [], value: null, what: what("font") }));
     for (const [key, label, kind, lo, hi, step] of LAYOUT_FIELDS) {
       if (kind === "bool")
-        html.push(knobSeg({ key, label, options: ["true", "false"], value: null, what: what(key) }));
+        camera.push(knobSeg({ key, label, options: ["true", "false"], value: null, what: what(key) }));
       else
-        html.push(knobNum({ key, label, min: lo, max: hi, step, value: null, what: what(key) }));
+        camera.push(knobNum({ key, label, min: lo, max: hi, step, value: null, what: what(key) }));
     }
-    html.push(`</div>`);
-    fields.innerHTML = html.join("\n");
+    fields.innerHTML = [
+      inspGroup("Preset & typography", typo.join("\n"), true),
+      inspGroup("Position & margins", margins.join("\n"), false),
+      inspGroup("Platform safe areas", safe.join("\n"), false),
+      inspGroup("Camera & follow", camera.join("\n"), false),
+    ].join("\n");
     wireKnobs(fields);
   }
 
@@ -1010,8 +1038,12 @@
   // batch selection counter — the empty-selection case used to surface only
   // as a 422 after clicking Preview diff; now the count is always visible.
   function updateBatchCount() {
+    const n = document.querySelectorAll(".batch-sel:checked").length;
     const el = document.getElementById("batch-count");
-    if (el) el.textContent = document.querySelectorAll(".batch-sel:checked").length;
+    if (el) el.textContent = n;
+    // V4: the inspector summary mirrors the selection ("→ N selected")
+    const mirror = document.getElementById("batch-mcount");
+    if (mirror) mirror.textContent = n;
   }
   document.addEventListener("change", (ev) => {
     if (ev.target.classList && ev.target.classList.contains("batch-sel"))
