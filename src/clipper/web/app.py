@@ -43,8 +43,10 @@ from clipper.db import Database
 from clipper.models import FontInventory, StylePreset
 
 from . import mutations, posts, routes
+from . import queue as queue_lane
 from . import runs as runs_lane
 from . import sources as sourcesweb
+from . import tabs as tabs_lane
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
 
@@ -121,6 +123,10 @@ def create_app(
     )
 
     routes.register(app)
+    # Redesign R1 (docs/spec/cards/redesign-2026-12-09.md): job-page tab
+    # partials — lazy per-tab segments behind /partials/jobtabs/<job>/<tab>.
+    # GET-only lane file; R2 wires the page's tab bar onto it.
+    tabs_lane.register(app)
     # Hardening (2026-12-09, second security pass): ALWAYS-on edge defenses
     # — the URL ID-format gate + CSP. Independent of web.auth so the
     # loopback/tunnel deployment is hardened too.
@@ -145,6 +151,14 @@ def create_app(
     runsvc.reconcile_orphaned_runs(cfg)
     app.state.run_queue = runsvc.RunQueue(cfg)
     runs_lane.register(app)
+    # Q6 (quickclip card): durable background-task queue — heavy
+    # operations (yt-dlp download, clip re-render) are enqueued into the
+    # `tasks` table and run on ONE supervisor thread off the event loop.
+    # Reconcile tasks stranded 'running' by a previous restart FIRST
+    # (same discipline as the run reconcile above); queued tasks survive.
+    queue_lane.reconcile_orphaned_tasks(cfg)
+    app.state.task_queue = queue_lane.TaskQueue(cfg, db=app.state.db)
+    queue_lane.register(app)
     # M13 (DECIDED 2026-12-08, docs/spec/m13.md): accounts + CSRF + audit
     # log, installed ONLY when web.auth is true — with the knob false the
     # loopback/tunnel behaviour is byte-identical to the M12 surface.

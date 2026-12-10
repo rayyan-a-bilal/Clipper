@@ -246,6 +246,38 @@ def _upsert_clips(conn, job_id: str, plans: list[ClipPlan]) -> None:
     conn.commit()
 
 
+def _job_captions_enabled(conn, job_id: str) -> bool:
+    """Q3 (quickclip card): the job's caption choice recorded at creation.
+
+    Missing column / missing row / any error ⇒ ENABLED (backward
+    compatible — pre-Q3 jobs render exactly as before).
+    """
+    try:
+        row = conn.execute(
+            "SELECT captions FROM jobs WHERE job_id = ?", (job_id,)
+        ).fetchone()
+    except Exception:
+        return True
+    if not row or row[0] is None:
+        return True
+    return bool(row[0])
+
+
+def _strip_captions(ass: str) -> str:
+    """Drop every Dialogue line, keeping the ASS header (Q3 captions=off).
+
+    Same mechanism the M9b rerender path uses to honour
+    ``burn_in=none`` — an ASS document with no Dialogue events composes
+    a clean video with NO caption burn-in.
+    """
+    lines = []
+    for line in ass.split("\n"):
+        if line.startswith("Dialogue:"):
+            continue
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _process_clip(
     plan: ClipPlan,
     job_dir: Path,
@@ -254,9 +286,14 @@ def _process_clip(
     probe: ProbeResult,
     source_path: str,
     render,
+    drop_captions: bool = False,
 ) -> tuple[ClipPlan, dict]:
     """One clip: layout → mezzanine → audio → ASS → final → thumbnail →
-    ``render.json`` (all render I/O through the injected adapter)."""
+    ``render.json`` (all render I/O through the injected adapter).
+
+    ``drop_captions`` (Q3): the job was created with captions OFF —
+    write a header-only ASS so the final composes without captions.
+    """
     started = time.monotonic()
     clip_dir = job_dir / "clips" / plan.clip_id
     clip_dir.mkdir(parents=True, exist_ok=True)
@@ -278,7 +315,10 @@ def _process_clip(
 
     captions_path = clip_dir / _CAPTIONS_FILE
     try:
-        captions_path.write_text(words_to_ass(words, plan, cfg), encoding="utf-8")
+        ass = words_to_ass(words, plan, cfg)
+        if drop_captions:
+            ass = _strip_captions(ass)
+        captions_path.write_text(ass, encoding="utf-8")
     except OSError as e:
         raise StageError(f"Failed to write {captions_path}: {e}") from e
 
@@ -388,10 +428,11 @@ def run_render(
 
         updates: dict[str, ClipPlan] = {}
         records: list[dict] = []
+        drop_captions = not _job_captions_enabled(conn, job_id)
         for i, plan in enumerate(scope, 1):
             updated_plan, record = _process_clip(
                 plan, job_dir, cfg, words_artifact.words, probe,
-                source_path, render,
+                source_path, render, drop_captions=drop_captions,
             )
             updates[plan.clip_id] = updated_plan
             records.append(record)

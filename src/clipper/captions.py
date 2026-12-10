@@ -8,6 +8,8 @@ Public API:
     words_to_ass(words, plan, cfg) -> str
 """
 
+from .models import FormatPreset
+
 MIN_DISPLAY_S = 0.6
 HIGHLIGHT_COLOR = "&H00FFFF&"  # yellow (ASS BGR hex) — unsung karaoke
 SUNG_COLOR = "&HFFFFFF&"  # white — sung karaoke
@@ -169,6 +171,19 @@ def words_to_ass(words: list, plan, cfg) -> str:
     - empty `words` -> valid ASS with ZERO caption events
     """
     cap = cfg.captions
+    # Q4 (quickclip card): PlayRes / margins / font sizes follow the
+    # clip's FORMAT preset. `tiktok` keeps the configured values exactly
+    # (byte-identical pre-Q4 ASS); other presets scale by
+    # s = min(px/1080, py/1920) so the type never swallows the frame.
+    fmt = getattr(plan, "format", None) or FormatPreset.tiktok
+    px, py = cfg.render.output_width, cfg.render.output_height
+    if fmt != FormatPreset.tiktok:
+        px, py = fmt.dims
+    _s = min(px / 1080.0, py / 1920.0)
+
+    def _sc(v: float) -> int:
+        return int(round(v * _s))
+
     selected = _select_words(words, plan)
 
     groups = _group_words(
@@ -201,21 +216,20 @@ def words_to_ass(words: list, plan, cfg) -> str:
         )
 
     caption_style = _style_line(
-        "Caption", cap.font, cap.font_size, alignment=2,
-        margin_l=cap.safe_zone_right, margin_r=cap.safe_zone_right,
-        margin_v=cap.margin_v,
+        "Caption", cap.font, _sc(cap.font_size), alignment=2,
+        margin_l=_sc(cap.safe_zone_right), margin_r=_sc(cap.safe_zone_right),
+        margin_v=_sc(cap.margin_v),
         primary=SUNG_COLOR,          # sung (M7h: karaoke colors are STYLE colors)
         secondary=HIGHLIGHT_COLOR    # unsung yellow highlight
     )
     hook_style = _style_line(
-        "Hook", cap.font, HOOK_FONT_SIZE, alignment=8,
-        margin_l=cap.safe_zone_right, margin_r=cap.safe_zone_right,
-        margin_v=cap.safe_zone_top
+        "Hook", cap.font, _sc(HOOK_FONT_SIZE), alignment=8,
+        margin_l=_sc(cap.safe_zone_right), margin_r=_sc(cap.safe_zone_right),
+        margin_v=_sc(cap.safe_zone_top)
     )
 
     parts = [
-        _SCRIPT_INFO.format(px=cfg.render.output_width,
-                            py=cfg.render.output_height),
+        _SCRIPT_INFO.format(px=px, py=py),
         "\n",
         "[V4+ Styles]\n",
         _V4_STYLES_FORMAT + "\n",

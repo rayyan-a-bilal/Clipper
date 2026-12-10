@@ -37,7 +37,7 @@ from clipper.stages.select import run_selection_stage
 
 JOB_ID = "job-m5c4"
 
-_N_SENTENCES = 30  # 30 x 5s sentences over [0, 150]
+_N_SENTENCES = 40  # 40 x 5s over [0, 200] (Q1: wider windows need corpus)
 _SENTENCES = [
     Sentence(
         start=5.0 * i,
@@ -73,16 +73,18 @@ def _probe(duration_s: float) -> ProbeResult:
 
 
 def _candidates(n: int) -> list[Candidate]:
-    """n non-overlapping 6-sentence (29s) windows, spaced 35s apart."""
+    """n non-overlapping 7-sentence (34s) windows, spaced 40s apart.
+    (Q1 quickclip card: floor is 30s, so 6-sentence/29s windows no longer
+    refine cleanly.)"""
     out = []
     for k in range(n):
-        i0 = 7 * k
+        i0 = 8 * k
         out.append(
             Candidate(
-                cand_id=f"{JOB_ID}-c{i0:04d}-{i0 + 5:04d}",
+                cand_id=f"{JOB_ID}-c{i0:04d}-{i0 + 6:04d}",
                 start=5.0 * i0,
-                end=5.0 * (i0 + 5) + 4.0,
-                sentence_range=(i0, i0 + 5),
+                end=5.0 * (i0 + 6) + 4.0,
+                sentence_range=(i0, i0 + 6),
                 cheap_score=0.6,
             )
         )

@@ -142,9 +142,9 @@ def _seed(env_env: dict) -> None:  # noqa: ANN001 — fixture glue
     _write(
         job_dir / "candidates.json",
         CandidatesArtifact(schema_version=1, candidates=[
-            Candidate(cand_id=CAND_SELECTED, start=30.0, end=46.0,
+            Candidate(cand_id=CAND_SELECTED, start=30.0, end=62.0,
                       sentence_range=(1, 2), cheap_score=5.0),
-            Candidate(cand_id=CAND_GATED, start=100.0, end=116.0,
+            Candidate(cand_id=CAND_GATED, start=100.0, end=132.0,
                       sentence_range=(3, 4), cheap_score=4.0),
         ]),
     )
@@ -162,14 +162,14 @@ def _seed(env_env: dict) -> None:  # noqa: ANN001 — fixture glue
         SelectionArtifact(schema_version=1, decisions=[
             ClipDecision(cand_id=CAND_SELECTED, weighted=0.78, eligible=True,
                          gate_reasons=[], suppressed_by=None, selected=True,
-                         cut_reject_reason=None, refined_start=30.0, refined_end=46.0),
+                         cut_reject_reason=None, refined_start=30.0, refined_end=62.0),
             ClipDecision(cand_id=CAND_GATED, weighted=0.31, eligible=False,
                          gate_reasons=["weighted < 0.8 (0.31)"],
                          suppressed_by=None, selected=False,
                          cut_reject_reason=None),
         ]),
     )
-    plans = [_plan(C1, 30.0, 46.0, 0.78), _plan(C2, 100.0, 116.0, 0.31)]
+    plans = [_plan(C1, 30.0, 62.0, 0.78), _plan(C2, 100.0, 132.0, 0.31)]
     qc_adapters.write_clip_plans(
         job_dir, ClipPlansArtifact(schema_version=1, plans=plans)
     )
@@ -214,7 +214,7 @@ def _seed(env_env: dict) -> None:  # noqa: ANN001 — fixture glue
             captions_path=str(clip1 / "captions.ass"),
             final_path=str(clip1 / "final.mp4"),
             thumbnail_path=str(clip1 / "thumbnail.jpg"),
-            width=1080, height=1080, fps=30.0, duration_s=16.0,
+            width=1080, height=1080, fps=30.0, duration_s=32.0,
             encoder="libx264", hwaccel="none", render_seconds=12.3,
         ),
     )
@@ -243,12 +243,12 @@ def _seed(env_env: dict) -> None:  # noqa: ANN001 — fixture glue
     )
     for cand, cand_json, score_json in (
         (CAND_SELECTED,
-         Candidate(cand_id=CAND_SELECTED, start=30.0, end=46.0,
+         Candidate(cand_id=CAND_SELECTED, start=30.0, end=62.0,
                    sentence_range=(1, 2), cheap_score=5.0),
          {"weighted_score": 0.78, "score_hook": 0.78,
           "score_self_contained": 0.78}),
         (CAND_GATED,
-         Candidate(cand_id=CAND_GATED, start=100.0, end=116.0,
+         Candidate(cand_id=CAND_GATED, start=100.0, end=132.0,
                    sentence_range=(3, 4), cheap_score=4.0),
          {"weighted_score": 0.31, "score_hook": 0.31,
           "score_self_contained": 0.31}),
@@ -327,11 +327,11 @@ def test_approve_and_reject_round_trip(env, client):
     assert _clip_row(env, C1)["status"] == "rejected"
 
 def test_trim_valid_saves_manual_cut(env, client):
-    r = client.post(f"/clips/{C1}/trim", data={"start": "30", "end": "45.5"})
+    r = client.post(f"/clips/{C1}/trim", data={"start": "30", "end": "62"})
     assert r.status_code == 200
     assert r.headers["HX-Redirect"] == f"/clips/{C1}"
     plan = _plans(env)[C1]
-    assert (plan.manual_start, plan.manual_end) == (30.0, 45.5)
+    assert (plan.manual_start, plan.manual_end) == (30.0, 62.0)
 
 def test_trim_invalid_is_422_with_concrete_text(env, client):
     too_short = client.post(f"/clips/{C1}/trim",
@@ -505,14 +505,20 @@ def test_unknown_job_is_404(env, client):
 
 # == Card item 3 — force-select from the job page ==
 
-def test_force_select_requires_reason(env, client):
+def test_force_select_reason_optional_defaults_manual_pick(env, client):
+    # Q2 (quickclip card): one-click "make clip" — an empty reason is no
+    # longer a 422; the server records "manual pick" for the audit trail.
     r = client.post(
         f"/jobs/{JOB}/force-select/{CAND_GATED}", data={"reason": ""}
     )
-    assert r.status_code == 422
-    assert "reason" in r.text.lower()
-    # no new plan created
-    assert len(_plans(env)) == 2
+    assert r.status_code == 200
+    assert r.headers["HX-Redirect"] == f"/jobs/{JOB}"
+    plans = _plans(env)
+    assert len(plans) == 3
+    new = [p for c, p in plans.items() if c not in (C1, C2)][0]
+    assert new.forced is True
+    assert new.force_reason == "manual pick"
+    assert new.status == "pending_qc"
 
 def test_force_select_creates_pending_clip(env, client):
     r = client.post(
@@ -556,9 +562,12 @@ def test_job_ui_has_batch_and_controls(env, client):
     assert 'name="self_contained"' in gate
     assert "/gate-override" in gate
     assert "/reselect" in gate
-    # force-select form with its reason field, per NON-selected candidate
+    # Q2: one-click "make clip" button per NON-selected candidate, optional
+    # reason tucked behind a details toggle
     assert f"force-select/{CAND_GATED}" in html
+    assert "make clip" in html
     assert 'name="reason"' in html
+    assert "forcesel-why" in html
 
 
 def test_mutation_js_ships_every_control(env, client):
@@ -612,13 +621,13 @@ def test_clip_ui_data_plan_html_safe_on_apostrophes(env, client):
     the whole editor, so the attribute MUST be HTML-quote-safe (escaped via
     `| tojson` — raw `model_dump_json()` broke the attribute and left the
     editor panel unbuilt)."""
-    bad = _plan(C1, 30.0, 46.0, 0.78)
+    bad = _plan(C1, 30.0, 62.0, 0.78)  # Q1: 32s window
     bad.title = "Don't miss it's hook"
     bad.hook_overlay = "It's bold & worth it"
     qc_adapters.write_clip_plans(
         env["data"] / "jobs" / JOB,
         ClipPlansArtifact(
-            schema_version=1, plans=[bad, _plan(C2, 100.0, 116.0, 0.31)]
+            schema_version=1, plans=[bad, _plan(C2, 100.0, 132.0, 0.31)]
         ),
     )
     html = client.get(f"/clips/{C1}").text

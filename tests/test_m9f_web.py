@@ -218,7 +218,7 @@ def env(tmp_path: Path):
             model="fixture-llm",
             scores=[
                 ScoredClip(cand_id=f"{JOB_A}-c01", hook=4, payoff=4, self_contained=3,
-                           emotion=4, clarity=4, suggested_in=32.0, suggested_out=48.0),
+                           emotion=4, clarity=4, suggested_in=32.0, suggested_out=64.0),
                 ScoredClip(
                     cand_id=f"{JOB_A}-c02", hook=2, payoff=2,
                     self_contained=2, emotion=3, clarity=3,
@@ -237,7 +237,7 @@ def env(tmp_path: Path):
                 ClipDecision(
                     cand_id=f"{JOB_A}-c01", weighted=0.78, eligible=True,
                     gate_reasons=[], suppressed_by=None, selected=True,
-                    cut_reject_reason=None, refined_start=32.0, refined_end=48.0,
+                    cut_reject_reason=None, refined_start=32.0, refined_end=64.0,
                 ),
                 ClipDecision(cand_id=f"{JOB_A}-c02", weighted=0.31, eligible=False,
                              gate_reasons=["weighted < 0.8 (0.31)"],
@@ -253,7 +253,7 @@ def env(tmp_path: Path):
     # -- clip plans (source of truth) ---------------------------------------
     plan01 = ClipPlan(
         clip_id=CLIP01, job_id=JOB_A,
-        start=32.0, end=48.0, layout=Layout.center_crop, crop_path=[],
+        start=32.0, end=64.0, layout=Layout.center_crop, crop_path=[],
         weighted_score=0.78,
         title="How a comet forms", hook_overlay="A comet is born",
         description="Narrative clip about comet formation.",
@@ -275,7 +275,7 @@ def env(tmp_path: Path):
         caption_overrides=CaptionOverrides(size=60,
                                            safe_zone_platform="reels"),
         layout_overrides=None,
-        manual_start=50.0, manual_end=70.0,
+        manual_start=50.0, manual_end=82.0,
         forced=True, force_reason="client request (2026-11-28)",
         status="approved",
     )
@@ -325,7 +325,7 @@ def env(tmp_path: Path):
             captions_path=str(clip01_dir / "captions.ass"),
             final_path=final,
             thumbnail_path=thumb,
-            width=1080, height=1080, fps=30.0, duration_s=16.0,
+            width=1080, height=1080, fps=30.0, duration_s=32.0,
             encoder="libx264", hwaccel="none", render_seconds=12.3,
         ),
     )
@@ -521,8 +521,8 @@ def test_clip_detail_provenance_winners(client):
     assert "safe_top" in html and "220" in html      # config layer wins
     assert "layer-config" in html
     assert "Montserrat ExtraBold" in html            # config font
-    # effective cut for the healthy clip (m9-2: 32.0-48.0)
-    assert "32" in html and "48" in html
+    # effective cut for the healthy clip (quickclip Q1: 32.0-64.0, 30s floor)
+    assert "32" in html and "64" in html
     # M9e version history incl. m9-12 plan snapshot marker
     assert "v2" in html and "v1" in html
     assert "caption" in html   # dirty tag on v2
@@ -544,8 +544,8 @@ def test_missing_platform_renders_error_not_500(client):
     # forced flag + reason visible (m9-4)
     assert "FORCED" in html
     assert "client request (2026-11-28)" in html
-    # effective cut with manual override (50-70)
-    assert "50" in html and "70" in html
+    # effective cut with manual override (50-82; Q1 30s floor)
+    assert "50" in html and "82" in html
 
 
 # ---------------------------------------------------------------------------

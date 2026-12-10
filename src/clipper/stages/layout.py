@@ -52,6 +52,7 @@ from ..models import (
     ClipPlan,
     ClipPlansArtifact,
     FaceDetection,
+    FormatPreset,
     Layout,
     ProbeResult,
     ShotsArtifact,
@@ -285,9 +286,14 @@ def _stage_state(conn, job_id: str) -> str | None:
     return row[0] if row else None
 
 
-def _all_layouts_valid(job_dir: Path, clip_ids: list[str]) -> bool:
-    """M6e skip rule: EVERY scoped clip has a valid ``layout.json``."""
-    for clip_id in clip_ids:
+def _all_layouts_valid(
+    job_dir: Path, scoped: list[tuple[str, str]]
+) -> bool:
+    """M6e skip rule: EVERY scoped clip has a valid ``layout.json``
+    built for the clip's CURRENT format (Q4: a stale tiktok artifact
+    for a landscape plan counts as invalid — the crop geometry would be
+    wrong).``scoped`` is a list of (clip_id, format) pairs."""
+    for clip_id, fmt in scoped:
         path = job_dir / "clips" / clip_id / _LAYOUT_FILE
         if not path.is_file():
             return False
@@ -300,6 +306,8 @@ def _all_layouts_valid(job_dir: Path, clip_ids: list[str]) -> bool:
         if artifact.schema_version != _SCHEMA_VERSION:
             return False
         if artifact.clip_id != clip_id:
+            return False
+        if artifact.format != fmt:
             return False
     return True
 
@@ -380,6 +388,20 @@ def _process_clip(
             follow_persistence_min=float(cfg.faces.follow_persistence_min),
         )
 
+    # Q4 (quickclip card): format-aware crop geometry. The multi-region
+    # band layouts (split_screen / facecam) are designed for 9:16 — for
+    # any other format they degrade to the best single-window layout
+    # (the render adapter would otherwise have no role tracks to stack).
+    fmt = getattr(plan, "format", None) or FormatPreset.tiktok
+    if fmt != FormatPreset.tiktok and layout in (
+        Layout.split_screen, Layout.facecam,
+    ):
+        layout = (
+            Layout.face_track
+            if summary.dominant_track_id is not None
+            else Layout.center_crop
+        )
+
     region_tracks = build_tracks(
         layout,
         summary,
@@ -389,6 +411,7 @@ def _process_clip(
         plan.end - plan.start,
         _shot_boundaries_in_window(shots, plan.start, plan.end),
         tracks,
+        aspect=fmt.rational,
     )
     role = _crop_role(layout)
     crop = next((rt for rt in region_tracks if rt.role == role), None)
@@ -412,6 +435,8 @@ def _process_clip(
         face_track_count=len(tracks),
         detector=detector.name(),
         layout_source="manual" if forced_layout is not None else "auto",
+        # Q4: record the format the geometry was built for (skip rule).
+        format=fmt.value,
     )
     _write_artifact(clip_dir / _LAYOUT_FILE, artifact)
 
@@ -509,7 +534,11 @@ def run_layout(
 
         if (
             _stage_state(conn, job_id) == "done"
-            and _all_layouts_valid(job_dir, [p.clip_id for p in scope])
+            and _all_layouts_valid(
+                job_dir,
+                [(p.clip_id, getattr(p, "format", "tiktok") or "tiktok")
+                 for p in scope],
+            )
         ):
             summary["skipped"] = True
             summary["clips"] = [

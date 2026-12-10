@@ -184,6 +184,14 @@ def test_job_detail_head_has_run_control(web):
         q.stop()
 
 
+def _joblist_poll_armed(html: str) -> bool:
+    """Q6 note: the Activity tray carries its own (always-on, tiny)
+    2500 ms poller, so a whole-page substring check no longer proves the
+    JOBLIST is polling. Scope the check to the joblist element's own tag."""
+    tag = html.split('id="joblist"', 1)[1][:500]
+    return "every 2500ms" in tag
+
+
 def test_list_auto_refreshes_while_running_or_queued(web):
     """2026-12-09 freshness fix: the list polled ONLY while a job was
     literally `running` at render time — a page rendered during `queued`
@@ -193,7 +201,7 @@ def test_list_auto_refreshes_while_running_or_queued(web):
     _make_job(web["cfg"], state="running")
     q, _ = web["swap"]()
     try:
-        assert "every 2500ms" in web["client"].get("/").text
+        assert _joblist_poll_armed(web["client"].get("/").text)
     finally:
         q.stop()
 
@@ -205,7 +213,7 @@ def test_list_auto_refreshes_while_running_or_queued(web):
         conn.close()
     q2, _ = web["swap"]()
     try:
-        assert "every 2500ms" in web["client"].get("/").text
+        assert _joblist_poll_armed(web["client"].get("/").text)
     finally:
         q2.stop()
 
@@ -217,7 +225,7 @@ def test_list_auto_refreshes_while_running_or_queued(web):
         conn.close()
     q3, _ = web["swap"]()
     try:
-        assert "every 2500ms" not in web["client"].get("/").text
+        assert not _joblist_poll_armed(web["client"].get("/").text)
     finally:
         q3.stop()
 

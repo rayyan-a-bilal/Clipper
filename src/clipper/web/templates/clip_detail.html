@@ -148,8 +148,15 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
   </div>
 </section>
 
-<section id="provenance">
-  {{ sechead("style provenance · winning layer per knob", "Provenance") }}
+{# Redesign R4 (card §3.4): provenance + versions are AUDIT material
+   (needed twice a month, not per clip) — they collapse into one-click
+   <details> below the editor. Content is untouched at full fidelity;
+   native <details> needs no JS. #}
+<details class="auditgroup" id="provenance">
+  <summary>
+    <span class="agrouptitle">Provenance</span>
+    <span class="dim agroupsub">style provenance · winning layer per knob</span>
+  </summary>
   {% if provenance.resolution_error %}
     <p class="empty errempty">
       Resolution unavailable: <b>{{ provenance.resolution_error }}</b>
@@ -214,10 +221,13 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
   {% else %}
     <p class="empty">No resolved style available (no preset, no safe-zone bundles, or resolution error above).</p>
   {% endif %}
-</section>
+</details>
 
-<section id="versions">
-  {{ sechead("render versions · the latest version is always final.mp4", "Versions") }}
+<details class="auditgroup" id="versions">
+  <summary>
+    <span class="agrouptitle">Versions</span>
+    <span class="dim agroupsub">render versions · the latest is always final.mp4</span>
+  </summary>
   {% if history and history.versions %}
   <div class="tablewrap">
   <table class="data">
@@ -243,5 +253,5 @@ Unfinished outbox posts must be cancelled first.">delete clip</button>
   {% else %}
     <p class="empty">No version history yet (initial render only — rerenders are written by <code>clipper rerender</code>).</p>
   {% endif %}
-</section>
+</details>
 {% endblock %}

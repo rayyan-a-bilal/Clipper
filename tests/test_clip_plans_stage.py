@@ -49,7 +49,7 @@ from clipper.stages.select import (
 
 JOB_ID = "job-m5c5"
 
-_N_SENTENCES = 30  # 30 x 5s sentences over [0, 150]
+_N_SENTENCES = 40  # 40 x 5s over [0, 200] (Q1: wider windows need corpus)
 _SENTENCES = [
     Sentence(
         start=5.0 * i,
@@ -81,16 +81,17 @@ def _probe(duration_s: float) -> ProbeResult:
 
 
 def _candidates(n: int) -> list[Candidate]:
-    """n non-overlapping 6-sentence (29s) windows, spaced 35s apart."""
+    """n non-overlapping 7-sentence (34s) windows, spaced 40s apart.
+    (Q1 quickclip card: 30s floor — 6-sentence/29s windows no longer cut.)"""
     out = []
     for k in range(n):
-        i0 = 7 * k
+        i0 = 8 * k
         out.append(
             Candidate(
-                cand_id=f"{JOB_ID}-c{i0:04d}-{i0 + 5:04d}",
+                cand_id=f"{JOB_ID}-c{i0:04d}-{i0 + 6:04d}",
                 start=5.0 * i0,
-                end=5.0 * (i0 + 5) + 4.0,
-                sentence_range=(i0, i0 + 5),
+                end=5.0 * (i0 + 6) + 4.0,
+                sentence_range=(i0, i0 + 6),
                 cheap_score=0.6,
             )
         )
@@ -544,18 +545,19 @@ def test_metadata_request_contains_only_selected_transcripts(tmp_path):
     for c in payload["clips"]:
         assert set(c) == {"cand_id", "transcript", "niche", "duration_s"}
         assert c["niche"] == "saas"
-        assert c["duration_s"] > 15.0 and c["duration_s"] <= 75.0
+        assert 30.0 <= c["duration_s"] <= 180.0  # Q1 bounds (quickclip card)
 
     # In-window sentences are present...
-    for marker in ("Sentence 0", "Sentence 7", "Sentence 14"):
+    # window starts every 8 sentences now (Q1)
+    for marker in ("Sentence 0", "Sentence 8", "Sentence 16"):
         assert marker in user
     # ...and sentences OUTSIDE every selected clip window are NOT.
     for marker in (
-        "Sentence 6",
-        "Sentence 13",
-        "Sentence 20",
-        "Sentence 25",
-        "Sentence 29",
+        "Sentence 7",
+        "Sentence 15",
+        "Sentence 23",
+        "Sentence 30",
+        "Sentence 39",
     ):
         assert marker not in user
 

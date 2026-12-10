@@ -64,12 +64,13 @@ from .stages import (
     candidates,
     ingest,
     layout,
+    quick_split,
     render,
     score,
     select,
     transcribe,
 )
-from .worker_plan import STAGE_PLAN
+from .worker_plan import ALL_STAGE_SPECS, STAGE_PLAN  # noqa: F401 (STAGE_PLAN re-exported for callers/tests)
 
 __all__ = [
     "CoarseRunner",
@@ -224,7 +225,11 @@ def _clip_plans(job_id: str, cfg: Config, conn: sqlite3.Connection) -> None:
       (M5C-5 — untouched here).
     """
     _require_job(conn, job_id)
-    if _selected_clip_count(cfg, job_id) == 0:
+    # Q3 (quickclip card): quick-mode windows come straight from
+    # quick_split — NEVER spin up the LLM for metadata on those jobs
+    # (deterministic fallback metadata is the quick-mode contract).
+    job = db.get_job(conn, job_id)
+    if (job or {}).get("mode") == "quick" or _selected_clip_count(cfg, job_id) == 0:
         select.run_clip_plans_stage(job_id, cfg, conn, None)
         return
     try:
@@ -240,6 +245,14 @@ def _clip_plans(job_id: str, cfg: Config, conn: sqlite3.Connection) -> None:
             exc,
         )
         select.run_clip_plans_stage(job_id, cfg, conn, None)
+
+
+def _quick_split(job_id: str, cfg: Config, conn: sqlite3.Connection) -> None:
+    """`quick_split` = Q3 deterministic sentence packing (quick-mode
+    jobs only). Writes candidates.json + selection.json so the UNCHANGED
+    clip_plans stage can consume them. NO LLM, no scoring."""
+    _require_job(conn, job_id)
+    quick_split.run_quick_split(job_id, cfg, conn)
 
 
 def _layout(job_id: str, cfg: Config, conn: sqlite3.Connection) -> None:
@@ -266,8 +279,9 @@ def _render(job_id: str, cfg: Config, conn: sqlite3.Connection) -> None:
     )
 
 
-# One runner per coarse stage, keyed by the EXACT `STAGE_PLAN` names
-# and in plan order (validated at M8b by `worker._runners_for`).
+# One runner per coarse stage across BOTH plans (smart + quick, Q3),
+# keyed by the EXACT plan names (validated at M8b by
+# `worker._runners_for`, which checks the ALL_STAGE_SPECS union).
 _RUNNER_FUNCS: dict[str, RunnerFunc] = {
     "prep": _prep,
     "transcribe": _transcribe,
@@ -275,6 +289,7 @@ _RUNNER_FUNCS: dict[str, RunnerFunc] = {
     "candidates": _candidates,
     "scoring": _scoring,
     "selection": _selection,
+    "quick_split": _quick_split,
     "clip_plans": _clip_plans,
     "layout": _layout,
     "render": _render,
@@ -282,5 +297,5 @@ _RUNNER_FUNCS: dict[str, RunnerFunc] = {
 
 STAGE_RUNNERS: dict[str, CoarseRunner] = {
     spec.name: CoarseRunner(spec.name, _RUNNER_FUNCS[spec.name])
-    for spec in STAGE_PLAN
+    for spec in ALL_STAGE_SPECS
 }

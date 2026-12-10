@@ -45,10 +45,22 @@ def run_ingest(
     niche: str,
     cfg: Config,
     conn,
-    media: MediaAdapter
+    media: MediaAdapter,
+    mode: str = "smart",
+    captions: bool = True,
+    format: str = "tiktok",
 ) -> tuple[str, bool, bool]:
     """
     Run the ingest stage with idempotency checks.
+
+    Q3 (quickclip card): ``mode`` is ``"smart"`` (default, unchanged
+    behaviour) or ``"quick"``; ``captions`` records the user's caption
+    choice at creation. Both are stored on the jobs row (migration v6)
+    and default to backward-compatible values.
+
+    Q4 (quickclip card): ``format`` is the job-level output-format
+    preset (``tiktok`` default / ``landscape`` / ``square``, migration
+    v7). New ClipPlans inherit it in the clip_plans stage.
 
     Returns:
         (job_id, is_new_job, should_retry)
@@ -82,6 +94,18 @@ def run_ingest(
 
             # If it's already done or running, return existing job
             if state != 'failed':
+                # Re-submission of known content: honour the NEW request's
+                # mode/captions/format so a quick re-submit still takes
+                # effect.
+                cursor.execute(
+                    "UPDATE jobs SET mode = ?, captions = ?, format = ?, "
+                    "updated_at = ? WHERE job_id = ?",
+                    (
+                        mode, 1 if captions else 0, format,
+                        datetime.now().isoformat(), existing_id,
+                    ),
+                )
+                conn.commit()
                 return existing_id, False, False
 
             # If it failed, re-use the job and re-run the pipeline below
@@ -90,9 +114,13 @@ def run_ingest(
             timestamp = datetime.now().isoformat()
             cursor.execute("DELETE FROM stages WHERE job_id = ?", (job_id,))
             cursor.execute("""
-                UPDATE jobs SET state = 'queued', client = ?, niche = ?, updated_at = ?
+                UPDATE jobs SET state = 'queued', client = ?, niche = ?,
+                    mode = ?, captions = ?, format = ?, updated_at = ?
                 WHERE job_id = ?
-            """, (client, niche, timestamp, job_id))
+            """, (
+                client, niche, mode, 1 if captions else 0, format,
+                timestamp, job_id,
+            ))
             conn.commit()
 
     except Exception as e:
@@ -115,12 +143,13 @@ def run_ingest(
             INSERT OR IGNORE INTO jobs
             (
                 job_id, source_path, client, niche, state,
-                content_hash, created_at, updated_at
+                content_hash, mode, captions, format, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)
+            VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)
         """, (
             job_id, os.path.abspath(source), client, niche,
-            content_hash, timestamp, timestamp
+            content_hash, mode, 1 if captions else 0, format,
+            timestamp, timestamp
         ))
 
         if cursor.rowcount == 0 and not is_retry:

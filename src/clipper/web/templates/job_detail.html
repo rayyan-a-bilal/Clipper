@@ -1,130 +1,31 @@
 {% extends "base.html" %}
-{% from "partials/_ui.html" import crumbs, badge, kv, sechead, metastrip, ovrpanel %}
+{% from "partials/_ui.html" import crumbs %}
 {% block title %}clipper QC — {{ job.job_id }}{% endblock %}
 {% block content %}
 {{ crumbs([("jobs", "/"), (job.job_id, none)]) }}
 
-{# M12: job head + lock banner + pipeline progress live in
-   partials/jobdetail_head.html — the auto-polling region (m12-5). #}
+{# Redesign R2 (docs/spec/cards/redesign-2026-12-09.md): the job page
+   asks ONE question per screen. The head partial (state + run control +
+   lock banner + LIVE pipeline stepper — the polled watch region) stays
+   above, always visible; the three intents that don't need to coexist
+   on screen become tabs (static/jobtabs.js, #hash deep links).
+
+   Every panel stays SERVER-RENDERED and in the DOM at all times: the
+   #clips poller, the mutations.js batch hooks and the data-sig gates
+   work identically whether the panel is visible or not. #}
 {% include "partials/jobdetail_head.html" %}
 
-{% include "partials/jobdetail_clips.html" %}
+{% include "partials/jobtabs_bar.html" %}
 
-<section id="batch" data-styles='{{ styles | tojson }}' data-safe-zones='{{ safe_zone_names | tojson }}'>
-  {% set batch_title %}Batch-apply <span class="dim">— style + knobs → selected clips</span>{% endset %}
-  {{ sechead("phase 1 preview → phase 2 confirm · one-step undo", batch_title) }}
-  <p class="hint batch-intro">
-    Phase&nbsp;1 previews the EXACT per-clip before/after diff (zero state change, no
-    snapshot). The explicit confirm (phase&nbsp;2) applies it and keeps ONE undo step
-    undo step. Select clips with the batch checkboxes above.
-  </p>
-  <form id="batch-form"
-        {% if clips %}hx-post="/jobs/{{ job.job_id }}/batch-apply" hx-target="#batch-diff" hx-swap="innerHTML" hx-include=".batch-sel"{% endif %}>
-    <div id="batch-fields" class="batch-fields"></div>
-    <p class="row">
-      <button type="submit" class="primary" {% if not clips %}disabled{% endif %}>Preview diff</button>
-      <span class="hint" id="batch-hint"></span>
-    </p>
-  </form>
-  <div id="batch-diff"></div>
-  <p class="row">
-    <button type="button" {% if not clips %}disabled{% endif %}
-            hx-post="/jobs/{{ job.job_id }}/undo" hx-swap="none">Undo last batch-apply (one step)</button>
-    <span class="hint" id="batch-pending"></span>
-  </p>
-</section>
+<div class="tabpanel" data-tabpanel="clips">
+  {% include "partials/jobdetail_clips.html" %}
+</div>
 
-{% set gate_aside %}
-{% if gate.overridden %}
-<span class="badge warn" title="gate_override.json — {{ gate.summary }}">override active · {{ gate.summary }}</span>
-{% endif %}
-{% endset %}
-<section id="gate">
-  {{ sechead("adjustable per job · defaults come from the global config", "Quality-gate thresholds", gate_aside) }}
-  {% set gate_hint %}<span class="hint">SAVE writes this job's <code>gate_override.json</code> (never the global config).</span>{% endset %}
-  {% set gate_after %}
-  <form class="ovr-rerun" hx-post="/jobs/{{ job.job_id }}/reselect" hx-include=".gate-fields"
-        hx-target="#flash" hx-swap="innerHTML">
-    <button type="submit">RE-SELECT &amp; RUN (with these values)</button>
-    <span class="hint">Saves the values above, then re-runs selection + clip_plans in the pipeline.</span>
-  </form>
-  {% endset %}
-  {{ ovrpanel("/jobs/" ~ job.job_id ~ "/gate-override",
-      [("weighted ≥", gate.weighted), ("hook ≥", gate.hook),
-       ("self-contained ≥", gate.self_contained), ("target clips", gate.target_count)],
-      "Scoring weights (fixed by code, M5 spec): hook " ~ gate.weights.hook ~ " · payoff " ~ gate.weights.payoff
-        ~ " · self-contained " ~ gate.weights.self_contained ~ " · emotion " ~ gate.weights.emotion
-        ~ " · clarity " ~ gate.weights.clarity ~ ".",
-      [ {"name": "weighted", "label": "weighted ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.weighted},
-        {"name": "hook", "label": "hook ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.hook},
-        {"name": "self_contained", "label": "self-contained ≥", "cls": "gate-fields", "step": "0.1", "min": "0", "max": "10", "value": gate.self_contained},
-        {"name": "target_count", "label": "target clips", "cls": "gate-fields", "step": "1", "min": "0", "max": "20", "value": gate.target_count} ],
-      gate_hint, gate_after) }}
-</section>
+<div class="tabpanel" data-tabpanel="registry">
+  {% include "partials/jobregistry.html" %}
+</div>
 
-{% set asr_aside %}
-{% if asr.overridden %}
-<span class="badge warn" title="asr_override.json — {{ asr.summary }}">override active · {{ asr.summary }}</span>
-{% endif %}
-{% endset %}
-<section id="asr">
-  {{ sechead("m3d · adjustable per job (2026-12-07) · defaults: cfg.asr", "Transcription knobs", asr_aside) }}
-  {% set asr_hint %}<span class="hint">SAVE writes this job's <code>asr_override.json</code> (never the global config).</span>{% endset %}
-  {{ ovrpanel("/jobs/" ~ job.job_id ~ "/asr-override",
-      [("beam size", asr.beam_size), ("vad filter", "on" if asr.vad_filter else "off")],
-      "beam size 1 (greedy) transcribes ≈1.5–2× faster on large-v3-turbo; 5 is the historical default. VAD skips silence-only stretches. Applies to the next transcription run — an already-transcribed job keeps its words until the transcribe stage re-runs.",
-      [ {"name": "beam_size", "label": "beam size (1–10)", "cls": "asr-fields", "step": "1", "min": "1", "max": "10", "value": asr.beam_size},
-        {"name": "vad_filter", "label": "vad filter", "cls": "asr-fields", "type": "select",
-         "options": [("default", "default", not asr.overridden),
-                     ("on", "on", asr.vad_filter),
-                     ("off", "off", not asr.vad_filter)] } ],
-      asr_hint) }}
-</section>
-
-<section id="candidates">
-  {% set cand_aside %}<a href="/candidates/{{ job.job_id }}">full page →</a>{% endset %}
-  {{ sechead("audit trail · why each window was / wasn't picked", "Candidate registry", cand_aside) }}
-  {% if not registry.available %}
-    <p class="empty">{{ registry.note }}</p>
-  {% else %}
-  <div class="tablewrap">
-  <table class="data">
-    <thead>
-      <tr>
-        <th class="col-narrow num">#</th><th>Candidate</th><th>Window</th><th>Weighted</th>
-        <th>Gate / suppression</th><th class="col-wide">Decision / force-select</th>
-      </tr>
-    </thead>
-    <tbody>
-    {% for r in registry.rows %}
-      <tr>
-        <td class="dim tnum num">{{ loop.index }}</td>
-        <td><span class="mono">{{ r.cand_id }}</span></td>
-        <td class="dim tnum nowrap">{{ r.start | round }}s – {{ r.end | round }}s <span class="faint">({{ r.duration | round }}s)</span></td>
-        <td class="tnum">{% if r.weighted is not none %}{{ r.weighted }}{% else %}<span class="dim">—</span>{% endif %}</td>
-        <td>
-          {% if r.gate_reasons %}
-            {% for g in r.gate_reasons %}{{ badge(g, "warn") }}{% endfor %}
-          {% elif r.eligible %}{{ badge("eligible", "ok") }}
-          {% else %}<span class="dim">n/a</span>{% endif %}
-          {% if r.suppressed_by %}<div class="hint subnote">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
-          {% if r.cut_reject_reason %}<div class="err small subnote">cut: {{ r.cut_reject_reason }}</div>{% endif %}
-        </td>
-        <td>
-          {% if r.selected %}{{ badge("selected", "ok") }}
-          {% else %}<span class="dim">not selected</span>{% endif %}
-          <form class="forcesel"
-                hx-post="/jobs/{{ job.job_id }}/force-select/{{ r.cand_id }}" hx-swap="none"
-                hx-encoding="multipart/form-data">
-            <input type="text" name="reason" required placeholder="why, despite the scores? (required)">
-            <button type="submit" class="compact">force-select</button>
-          </form>
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% endif %}
-</section>
+<div class="tabpanel" data-tabpanel="settings">
+  {% include "partials/jobsettings.html" %}
+</div>
 {% endblock %}

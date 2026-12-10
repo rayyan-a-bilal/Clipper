@@ -14,7 +14,7 @@ EXISTING contracts — no M0–M8 stage logic is changed or re-implemented:
   upsert with `plan_json` + `status`, plan in the `clips` table and the
   same-id plan in `clip_plans.json` ALWAYS updated together.
 - **Validate BEFORE the write.** Trim bounds (m9-2, via
-  `overrides.effective_cut` — 15–75 s, concrete `CutError`, NO clamping),
+  `overrides.effective_cut` — duration bounds, concrete `CutError`, NO clamping),
   caption resolution (m9-9: installed platform bundle + installed font),
   installed style, metadata limits — any failure leaves the on-disk state
   byte-identical.
@@ -58,6 +58,7 @@ from clipper.models import (
     ClipMetadata,
     ClipPlan,
     FontInventory,
+    FormatPreset,
     JobOverrides,
     LayoutOverrides,
     MetadataResponse,
@@ -232,7 +233,7 @@ def _check_caption_state(
         cfg.captions, preset, job_ovr, plan.caption_overrides, safe_zones
     )
     try:
-        effective_cut(plan)
+        effective_cut(plan, legacy_ok=True)
     except CutError as exc:
         raise QCEditsError(f"invalid cut for {plan.clip_id}: {exc}") from exc
 
@@ -321,10 +322,43 @@ def set_layout_overrides(
             updated.layout_overrides,
         )
         try:
-            effective_cut(updated)
+            effective_cut(updated, legacy_ok=True)
         except CutError as exc:
             raise QCEditsError(f"invalid cut for {clip_id}: {exc}") from exc
         _replace_plan_in_artifact(job_dir, updated)
+        _upsert_clip_row(conn, job_id, updated)
+    return updated
+
+
+def set_clip_format(
+    clip_id: str,
+    format: FormatPreset | str,
+    cfg: Config,
+    conn,
+) -> ClipPlan:
+    """Set the clip's output-format preset (Q4, quickclip card).
+
+    REPLACES the clip's `format` field. The change dirties the LAYOUT
+    render pass (``overrides.dirty_set``) — the user applies it with the
+    existing rerender flow ("style / layout saved (re-render to apply)"),
+    no new mutation family. Unknown presets raise QCEditsError."""
+    try:
+        fmt = FormatPreset(format)
+    except ValueError as exc:
+        raise QCEditsError(
+            f"unknown format {format!r} — expected one of "
+            + ", ".join(f.value for f in FormatPreset)
+        ) from exc
+    with worker.worker_lock(cfg):
+        job_id, plan = _clip_from_conn(conn, clip_id)
+        if get_job(conn, job_id) is None:
+            raise QCEditsNotFound(
+                f"unknown job {job_id!r} for clip {clip_id!r}"
+            )
+        if plan.format == fmt:
+            return plan
+        updated = plan.model_copy(update={"format": fmt})
+        _replace_plan_in_artifact(_job_dir(cfg, job_id), updated)
         _upsert_clip_row(conn, job_id, updated)
     return updated
 
@@ -383,7 +417,7 @@ def set_manual_cut(
 ) -> ClipPlan:
     """Trim the clip (m9-2): set `manual_start` / `manual_end`.
 
-    Validated through `overrides.effective_cut` (start < end, 15.0s–75.0s,
+    Validated through `overrides.effective_cut` (start < end, duration bounds,
     NO clamping) — the CONCRETE `CutError` text ("too short: 14.880s <
     15.0s" / "too long: ..." / "inverted cut: ...") is surfaced verbatim
     as `QCEditsError`; on failure NOTHING is written (plan byte-identical).
@@ -397,7 +431,7 @@ def set_manual_cut(
             update={"manual_start": manual_start, "manual_end": manual_end}
         )
         try:
-            effective_cut(updated)
+            effective_cut(updated, legacy_ok=True)
         except CutError as exc:
             raise QCEditsError(str(exc)) from exc
         job_dir = _job_dir(cfg, job_id)
@@ -421,7 +455,7 @@ def _clip_window_transcript(
     `[start, end]`) — the M5c-5 / M9d rule, never the full transcript."""
     del conn
     try:
-        cut_start, cut_end = effective_cut(plan)
+        cut_start, cut_end = effective_cut(plan, legacy_ok=True)
     except CutError:
         cut_start, cut_end = plan.start, plan.end
     sentences = qc.read_sentences(_job_dir(cfg, job_id))
@@ -486,7 +520,7 @@ def _duration_s(plan: ClipPlan) -> float:
     """The clip's own duration (effective cut when valid, else the plan
     bounds) — carried in the m9-6 request payload like M5c."""
     try:
-        start, end = effective_cut(plan)
+        start, end = effective_cut(plan, legacy_ok=True)
     except CutError:
         start, end = plan.start, plan.end
     return end - start
@@ -599,7 +633,7 @@ def _validate_batch_clip(
         fonts,
     )
     try:
-        effective_cut(plan)
+        effective_cut(plan, legacy_ok=True)
     except CutError as exc:
         raise QCEditsError(f"invalid cut for {plan.clip_id}: {exc}") from exc
 

@@ -354,6 +354,8 @@ def test_clip_plan_new_fields_round_trip():
         forced=True,
         force_reason="user picked rejected candidate",
         style_id="compact",
+        format="tiktok",  # Q4 additive default; explicit to stay a
+        # faithful round-trip of the base dict
     )
     plan = ClipPlan.model_validate(base)
     assert plan.model_dump() == base
@@ -369,6 +371,7 @@ def test_clip_plan_field_set_preserved_and_schema_version_stays_1():
     added_m9 = {
         "caption_overrides", "layout_overrides", "manual_start",
         "manual_end", "forced", "force_reason", "style_id",
+        "format",  # Q4 (quickclip-2026-12-09): additive, defaults tiktok
     }
     assert set(ClipPlan.model_fields) == pre_m9 | added_m9
     # existing field defaults unchanged

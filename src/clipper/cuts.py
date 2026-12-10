@@ -24,8 +24,9 @@ i.e. each step refines the previous one:
    edge within ``SILENCE_SNAP``.
 5. **shot snap**    — each boundary is moved to the nearest shot boundary
    within ``SHOT_SNAP``.
-6. **validate**     — ``start < end``, ``15.0 <= end - start <= 75.0``, and
-   the clip contains at least one FULL sentence; a violation raises
+6. **validate**     — ``start < end`` and the duration is within
+   ``MIN_CLIP_S..MAX_CLIP_S`` (30-180 since the quickclip card); the clip
+   contains at least one FULL sentence; a violation raises
    :class:`CutError` with a specific reason (the caller drops the candidate
    and backfills — it never crashes the job).
 """
@@ -43,8 +44,15 @@ PAD_START = 0.120      # word-level padding before the first kept word (s)
 PAD_END = 0.250        # word-level padding after the last kept word (s)
 SILENCE_SNAP = 0.300   # snap to nearby silence region edge (s)
 SHOT_SNAP = 0.400      # snap to nearby shot boundary (s)
-MIN_CLIP_S = 15.0
-MAX_CLIP_S = 75.0
+# quickclip card 2026-12-09 (user directive): clips are 30s-180s now.
+# Existing shorter clips remain valid — these bounds fire on NEW cuts only.
+MIN_CLIP_S = 30.0
+MAX_CLIP_S = 180.0
+# Grandfather bound: clips created BEFORE the quickclip change may be
+# 15-75s. They stay valid, editable and rerenderable — for those plans the
+# floor is the OLD 15s bound, never the new 30s one. New cuts always need
+# >= MIN_CLIP_S.
+LEGACY_MIN_CLIP_S = 15.0
 _EPS = 1e-3
 
 

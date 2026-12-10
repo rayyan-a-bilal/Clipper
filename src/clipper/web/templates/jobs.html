@@ -56,9 +56,10 @@
       <label>Niche <span class="faint">(optional)</span>
         <input type="text" name="niche" placeholder="e.g. talks">
       </label>
+      {% include "partials/newjob_mode.html" %}
       <p class="row">
         <button type="submit" class="primary">Download &amp; create job</button>
-        <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then press <b>RUN</b> on it here (or <code>clipper run &lt;job&gt;</code> from the CLI).</span>
+        <span class="hint">Runs in the background — watch the <b>Activity</b> tray below; the job lands here when the download finishes, then press <b>RUN</b>.</span>
       </p>
     </form>
   </section>
@@ -83,9 +84,10 @@
     <label>Niche <span class="faint">(optional)</span>
       <input type="text" name="niche" placeholder="e.g. talks">
     </label>
+    {% include "partials/newjob_mode.html" %}
     <p class="row">
       <button type="submit" class="primary">Download &amp; create job</button>
-      <span class="hint">Runs server-side and can take a few minutes — the new job opens itself when it is ready, then press <b>RUN</b> on it here (or <code>clipper run &lt;job&gt;</code> from the CLI).</span>
+      <span class="hint">Runs in the background — watch the <b>Activity</b> tray below; the job lands here when the download finishes, then press <b>RUN</b>.</span>
     </p>
   </form>
 </details>

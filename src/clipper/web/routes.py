@@ -57,7 +57,7 @@ from clipper.models import (
     SelectionArtifact,
     StylePreset,
 )
-from clipper.worker_plan import STAGE_PLAN, is_coarse_done
+from clipper.worker_plan import is_coarse_done, plan_for
 
 SCHEMA_VERSION = 1
 
@@ -116,16 +116,13 @@ def _job_dir(app: FastAPI, job_id: str) -> Path:
     return app.state.root / "jobs" / job_id
 
 
-def _clip_count(app: FastAPI, job_id: str) -> int:
-    with _conn(app) as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) AS n FROM clips WHERE job_id = ?", (job_id,)
-        ).fetchone()
-    return int(row["n"])
-
-
 def _stage_rows(app: FastAPI, job_id: str) -> list[dict]:
-    """Coarse (m9-2) + fine-grained (m9-3) stage status for ONE job."""
+    """Coarse (m9-2) + fine-grained (m9-3) stage status for ONE job.
+
+    Q3 (quickclip card): the coarse list is MODE-AWARE — quick jobs show
+    the quick_split pipeline (prep/transcribe/analyze/quick_split/
+    clip_plans/layout/render), smart jobs the classic plan unchanged.
+    """
     with _conn(app) as conn:
         fine = {
             r["name"]: r["state"]
@@ -134,8 +131,15 @@ def _stage_rows(app: FastAPI, job_id: str) -> list[dict]:
                 (job_id,),
             )
         }
+        try:
+            row = conn.execute(
+                "SELECT mode FROM jobs WHERE job_id = ?", (job_id,)
+            ).fetchone()
+            mode = row["mode"] if row else None
+        except Exception:
+            mode = None  # pre-v6 column missing — smart plan
         coarse = []
-        for spec in STAGE_PLAN:
+        for spec in plan_for(mode):
             coarse.append(
                 {
                     "name": spec.name,
@@ -231,35 +235,58 @@ def candidate_registry(app: FastAPI, job_id: str) -> dict:
     }
 
 
-def _clip_rail(app: FastAPI, job: dict) -> list[dict]:
-    """One row per DRAFT ClipPlan (source of truth: clip_plans.json)."""
+def _clip_rail(
+    app: FastAPI,
+    job: dict,
+    *,
+    statuses: dict | None = None,
+    with_history: bool = True,
+) -> list[dict]:
+    """One row per DRAFT ClipPlan (source of truth: clip_plans.json).
+
+    Redesign R1 (docs/spec/cards/redesign-2026-12-09.md, B1 fix): the
+    jobs-LIST caller passes precomputed ``statuses`` (one query for ALL
+    jobs instead of one per job) and ``with_history=False`` — the list only
+    renders rendered/not-rendered thumbnails, so reading render_history.json
+    per clip on every 2.5 s poll was pure waste. The job/clip pages keep
+    the full rail (defaults).
+    """
     job_id = job["job_id"]
     job_dir = _job_dir(app, job_id)
     plans = _read_model(job_dir / "clip_plans.json", ClipPlansArtifact)
     rows: list[dict] = []
-    with _conn(app) as conn:
-        statuses = {
-            r["clip_id"]: r["status"]
-            for r in conn.execute(
-                "SELECT clip_id, status FROM clips WHERE job_id = ?", (job_id,)
-            )
-        }
     if plans is None:
         return rows
+    if statuses is None:
+        with _conn(app) as conn:
+            statuses = {
+                r["clip_id"]: r["status"]
+                for r in conn.execute(
+                    "SELECT clip_id, status FROM clips WHERE job_id = ?",
+                    (job_id,),
+                )
+            }
     for plan in plans.plans:
         clip_dir = job_dir / "clips" / plan.clip_id
         render = _read_model(clip_dir / "render.json", RenderArtifact)
-        history = _read_model(clip_dir / "render_history.json", RenderHistory)
+        if with_history:
+            history = _read_model(
+                clip_dir / "render_history.json", RenderHistory
+            )
+            latest_version = (
+                history.versions[0].n if history and history.versions else None
+            )
+            version_count = len(history.versions) if history else 0
+        else:
+            history = None
+            latest_version = None
+            version_count = 0
         try:
-            effective = overrides.effective_cut(plan)
+            effective = overrides.effective_cut(plan, legacy_ok=True)
             effective_error = None
-        except ValueError as exc:
+        except Exception as exc:  # CutError is an Exception, not ValueError
             effective = None
             effective_error = str(exc)
-        if history:
-            latest_version = history.versions[0].n if history.versions else None
-        else:
-            latest_version = None
         rows.append(
             {
                 "plan": plan,
@@ -267,7 +294,7 @@ def _clip_rail(app: FastAPI, job: dict) -> list[dict]:
                 "render": render,
                 "rendered": bool(render and Path(render.final_path).is_file()),
                 "latest_version": latest_version,
-                "version_count": len(history.versions) if history else 0,
+                "version_count": version_count,
                 "effective_cut": effective,
                 "effective_error": effective_error,
                 "forced": bool(plan.forced),
@@ -343,9 +370,9 @@ def _clip_detail(app: FastAPI, clip_id: str) -> dict:
     render_obj = _read_model(clip_dir / "render.json", RenderArtifact)
     provenance = _provenance(app, job, plan)
     try:
-        effective = overrides.effective_cut(plan)
+        effective = overrides.effective_cut(plan, legacy_ok=True)
         effective_error = None
-    except ValueError as exc:
+    except Exception as exc:  # CutError is an Exception, not ValueError
         effective = None
         effective_error = str(exc)
     if history:
@@ -371,6 +398,121 @@ def _clip_detail(app: FastAPI, clip_id: str) -> dict:
         "clip_order": [c["plan"].clip_id for c in _clip_rail(app, job)],
     }
     return detail
+
+
+def _gate_view(app: FastAPI, job_id: str) -> dict:
+    """2026-12-07 (M5c): quality-gate view for the job page.
+
+    Defaults from config + the job-level `gate_override.json`
+    (if any) + the read-only scoring weights. The panel's inputs are
+    prefilled with these values; SAVE writes the override file.
+
+    2026-12-09 (redesign R1): moved to module level so the jobtabs lane
+    (web/tabs.py) can compute the settings-tab slice without the page.
+    """
+    from clipper import scoring
+
+    cfg = app.state.cfg
+    view = {
+        "weighted": cfg.clips.gate.weighted,
+        "hook": cfg.clips.gate.hook,
+        "self_contained": cfg.clips.gate.self_contained,
+        "target_count": cfg.clips.target_count,
+        "weights": {
+            "hook": scoring.W_HOOK,
+            "payoff": scoring.W_PAYOFF,
+            "self_contained": scoring.W_SELF_CONTAINED,
+            "emotion": scoring.W_EMOTION,
+            "clarity": scoring.W_CLARITY,
+        },
+        "overridden": False,
+        "summary": "",
+    }
+    p = _job_dir(app, job_id) / "gate_override.json"
+    if p.is_file():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return view
+        g = data.get("gate") or {}
+        t = data.get("target_count")
+        parts: list[str] = []
+        for k in ("weighted", "hook", "self_contained"):
+            v = g.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                view[k] = v
+                parts.append(f"{k}={v}")
+        if isinstance(t, int) and not isinstance(t, bool):
+            view["target_count"] = t
+            parts.append(f"target={t}")
+        if parts:
+            view["overridden"] = True
+            view["summary"] = ", ".join(parts)
+    return view
+
+
+def _asr_view(app: FastAPI, job_id: str) -> dict:
+    """2026-12-07 audit (M3d): ASR decode-knob view for the job page —
+    defaults from config + the job-level `asr_override.json` (if any).
+    The panel's inputs are prefilled with these values; SAVE writes the
+    override file (transcribe stage honors it on the next run).
+
+    2026-12-09 (redesign R1): moved to module level (same reason as
+    `_gate_view`).
+    """
+    cfg = app.state.cfg
+    view = {
+        "beam_size": cfg.asr.beam_size,
+        "vad_filter": bool(cfg.asr.vad_filter),
+        "overridden": False,
+        "summary": "",
+    }
+    p = _job_dir(app, job_id) / "asr_override.json"
+    if p.is_file():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return view
+        parts: list[str] = []
+        b = data.get("beam_size")
+        if isinstance(b, int) and not isinstance(b, bool) and 1 <= b <= 10:
+            view["beam_size"] = b
+            parts.append(f"beam_size={b}")
+        v = data.get("vad_filter")
+        if isinstance(v, bool):
+            view["vad_filter"] = v
+            parts.append(f"vad_filter={'on' if v else 'off'}")
+        if parts:
+            view["overridden"] = True
+            view["summary"] = ", ".join(parts)
+    return view
+
+
+def _clips_sig(rails: list[dict]) -> str:
+    """Content signature of the polled clip grid (m14 addendum): the
+    card set + per-card state that the grid VISUALLY encodes. Same
+    contract as _head_sig — unchanged → livepoll.js cancels the swap
+    and the QC buttons/checkboxes inside survive idle polls.
+
+    2026-12-09 (redesign R1): moved to module level so the jobtabs
+    lane can stamp the clips-tab fragment with the same signature.
+    """
+    import hashlib
+    import json
+
+    payload = [
+        (
+            r["plan"].clip_id,
+            r["status"],
+            r["rendered"],
+            r["latest_version"],
+            r["forced"],
+        )
+        for r in rails
+    ]
+    return hashlib.sha1(
+        json.dumps(payload, sort_keys=True, default=str).encode()
+    ).hexdigest()[:16]
 
 
 def _relative(path: str, root: Path) -> str:
@@ -454,17 +596,54 @@ def register(app: FastAPI) -> None:
         ).hexdigest()[:16]
 
     def _jobs_rows(app: FastAPI) -> list[dict]:
+        """Redesign R1 (B1 fix): SINGLE PASS — one connection for jobs +
+        clip counts (GROUP BY) + all clip statuses, and the list rail
+        skips render-history reads. Was: per-job `_clip_count` (own conn)
+        + full `_clip_rail` (own conn + render_history.json per clip) on
+        EVERY 2.5 s poll while a run is in flight."""
         with _conn(app) as conn:
-            rows = []
-            for r in conn.execute(
-                "SELECT job_id, state, source_path, client, niche, created_at "
-                "FROM jobs ORDER BY created_at DESC"
-            ):
-                d = dict(r)
-                d["clip_count"] = _clip_count(app, d["job_id"])
-                d["rail"] = _clip_rail(app, d)
-                rows.append(d)
-            return rows
+            jobs = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT job_id, state, source_path, client, niche, created_at, "
+                    # Q3 (quickclip card): the jobs list shows a
+                    # quick/smart mode badge; missing column (pre-v6 DB)
+                    # falls back to the smart default below.
+                    "mode "
+                    "FROM jobs ORDER BY created_at DESC"
+                )
+            ]
+            # Q4 (quickclip card): format badge for non-tiktok jobs
+            # (jobs.format, migration v7 — pre-v7 DBs fall back below).
+            try:
+                fmts = {
+                    r["job_id"]: r["format"]
+                    for r in conn.execute("SELECT job_id, format FROM jobs")
+                }
+            except Exception:
+                fmts = {}
+            for d in jobs:
+                if d.get("mode") not in ("smart", "quick"):
+                    d["mode"] = "smart"
+                d["format"] = fmts.get(d["job_id"]) or "tiktok"
+            counts = {
+                r["job_id"]: int(r["n"])
+                for r in conn.execute(
+                    "SELECT job_id, COUNT(*) AS n FROM clips GROUP BY job_id"
+                )
+            }
+            statuses = {
+                r["clip_id"]: r["status"]
+                for r in conn.execute("SELECT clip_id, status FROM clips")
+            }
+        rows = []
+        for d in jobs:
+            d["clip_count"] = counts.get(d["job_id"], 0)
+            d["rail"] = _clip_rail(
+                app, d, statuses=statuses, with_history=False
+            )
+            rows.append(d)
+        return rows
 
     def _window_sentences(app: FastAPI, job_id: str, plan, cut) -> list[dict]:
         """M9g-J3 — trim helpers: the sentences overlapping the effective
@@ -481,85 +660,6 @@ def register(app: FastAPI) -> None:
             if s.start < end and s.end > start
         ]
         return rows[:200]
-
-    def _gate_view(app: FastAPI, job_id: str) -> dict:
-        """2026-12-07 (M5c): quality-gate view for the job page.
-
-        Defaults from config + the job-level `gate_override.json`
-        (if any) + the read-only scoring weights. The panel's inputs are
-        prefilled with these values; SAVE writes the override file.
-        """
-        from clipper import scoring
-
-        cfg = app.state.cfg
-        view = {
-            "weighted": cfg.clips.gate.weighted,
-            "hook": cfg.clips.gate.hook,
-            "self_contained": cfg.clips.gate.self_contained,
-            "target_count": cfg.clips.target_count,
-            "weights": {
-                "hook": scoring.W_HOOK,
-                "payoff": scoring.W_PAYOFF,
-                "self_contained": scoring.W_SELF_CONTAINED,
-                "emotion": scoring.W_EMOTION,
-                "clarity": scoring.W_CLARITY,
-            },
-            "overridden": False,
-            "summary": "",
-        }
-        p = _job_dir(app, job_id) / "gate_override.json"
-        if p.is_file():
-            try:
-                data = json.loads(p.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                return view
-            g = data.get("gate") or {}
-            t = data.get("target_count")
-            parts: list[str] = []
-            for k in ("weighted", "hook", "self_contained"):
-                v = g.get(k)
-                if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    view[k] = v
-                    parts.append(f"{k}={v}")
-            if isinstance(t, int) and not isinstance(t, bool):
-                view["target_count"] = t
-                parts.append(f"target={t}")
-            if parts:
-                view["overridden"] = True
-                view["summary"] = ", ".join(parts)
-        return view
-
-    def _asr_view(app: FastAPI, job_id: str) -> dict:
-        """2026-12-07 audit (M3d): ASR decode-knob view for the job page —
-        defaults from config + the job-level `asr_override.json` (if any).
-        The panel's inputs are prefilled with these values; SAVE writes the
-        override file (transcribe stage honors it on the next run)."""
-        cfg = app.state.cfg
-        view = {
-            "beam_size": cfg.asr.beam_size,
-            "vad_filter": bool(cfg.asr.vad_filter),
-            "overridden": False,
-            "summary": "",
-        }
-        p = _job_dir(app, job_id) / "asr_override.json"
-        if p.is_file():
-            try:
-                data = json.loads(p.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                return view
-            parts: list[str] = []
-            b = data.get("beam_size")
-            if isinstance(b, int) and not isinstance(b, bool) and 1 <= b <= 10:
-                view["beam_size"] = b
-                parts.append(f"beam_size={b}")
-            v = data.get("vad_filter")
-            if isinstance(v, bool):
-                view["vad_filter"] = v
-                parts.append(f"vad_filter={'on' if v else 'off'}")
-            if parts:
-                view["overridden"] = True
-                view["summary"] = ", ".join(parts)
-        return view
 
     def _head_sig(job: dict, stages: list[dict], report, prog=None) -> str:
         """Content signature of the polled job-detail head (state + stage
@@ -590,27 +690,27 @@ def register(app: FastAPI) -> None:
             json.dumps(payload, sort_keys=True, default=str).encode()
         ).hexdigest()[:16]
 
-    def _clips_sig(rails: list[dict]) -> str:
-        """Content signature of the polled clip grid (m14 addendum): the
-        card set + per-card state that the grid VISUALLY encodes. Same
-        contract as _head_sig — unchanged → livepoll.js cancels the swap
-        and the QC buttons/checkboxes inside survive idle polls."""
-        import hashlib
-        import json
-
-        payload = [
-            (
-                r["plan"].clip_id,
-                r["status"],
-                r["rendered"],
-                r["latest_version"],
-                r["forced"],
-            )
-            for r in rails
-        ]
-        return hashlib.sha1(
-            json.dumps(payload, sort_keys=True, default=str).encode()
-        ).hexdigest()[:16]
+    def _head_context(app: FastAPI, job_id: str) -> dict:
+        """2026-12-09 (redesign R2): LIGHT context for the polled head
+        fragment only — job + report + stage rows + progress + locks.
+        The full ``_job_detail_context`` used to serve this route, which
+        rebuilt the ENTIRE candidate registry (and clip rail, gate and
+        ASR views) on every 2.5 s poll while a run was in flight — the
+        B3 defect was also hiding in the poll path. The head template +
+        its pipeline include use exactly these keys, nothing else."""
+        job = _job_or_404(app, job_id)
+        job_dir = _job_dir(app, job_id)
+        report = _read_model(job_dir / "report.json", JobReport)
+        stages = _stage_rows(app, job_id)
+        prog = progress_mod.read_progress(job_dir)
+        return {
+            "job": job,
+            "report": report,
+            "stages": stages,
+            "head_sig": _head_sig(job, stages, report, prog),
+            "progress": prog,
+            "locks": lock_state(app),
+        }
 
     def _job_detail_context(app: FastAPI, job_id: str) -> dict:
         job = _job_or_404(app, job_id)
@@ -621,15 +721,16 @@ def register(app: FastAPI) -> None:
         # m14-2: intra-stage progress (score/render publish it; the head
         # renders it only while that stage is actually in flight).
         prog = progress_mod.read_progress(job_dir)
+        # 2026-12-09 (redesign R1, B2 fix): compute stage rows ONCE —
+        # `_head_sig` used to re-run `_stage_rows` on every 2.5 s poll.
+        stages = _stage_rows(app, job_id)
         return {
             "job": job,
             "report": report,
-            "stages": _stage_rows(app, job_id),
+            "stages": stages,
             # 2026-12-09: signature-gated polling (see _jobs_sig) — the
             # head fragment's RUN/STOP buttons must survive idle polls.
-            "head_sig": _head_sig(
-                job, _stage_rows(app, job_id), report, prog
-            ),
+            "head_sig": _head_sig(job, stages, report, prog),
             "progress": prog,
             "clips": rails,
             # m14 addendum: the clip grid is a signature-gated polled
@@ -654,8 +755,10 @@ def register(app: FastAPI) -> None:
 
     @app.get("/partials/jobdetail/{job_id}", include_in_schema=False)
     async def job_detail_partial(request: Request, job_id: str):
-        """M12 — the polled head fragment (state + pipeline progress, m12-5)."""
-        ctx = _job_detail_context(app, job_id)
+        """M12 — the polled head fragment (state + pipeline progress, m12-5).
+        2026-12-09 R2: served from the LIGHT context — the poll must not
+        rebuild the registry/rail/gate it never renders."""
+        ctx = _head_context(app, job_id)
         return templates.TemplateResponse(
             request, "partials/jobdetail_head.html", ctx,
         )

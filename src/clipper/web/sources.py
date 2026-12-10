@@ -1,16 +1,22 @@
-"""M11 — new-job-from-URL lane (docs/spec/m11.md m11-6).
+"""M11 — new-job-from-URL lane (docs/spec/m11.md m11-6) + Q6 rewire.
 
-One POST route: `POST /jobs/new` (form: `url`, `client`, `niche`) that
-DELEGATES to `clipper.sources.download_and_ingest` — the service owns
-the lock, the download, and the M1 ingest; this lane only parses the
-form and maps errors. HTMX contract identical to M9g/M10d:
+Q6 (docs/spec/cards/quickclip-2026-12-09.md): `POST /jobs/new` NO LONGER
+runs the minutes-long download inside the request. The URL is validated
+HERE (422 on empty/bad — the old contract, unchanged), then a `download`
+task is enqueued into the durable `tasks` table and the browser is
+redirected to `/jobs`; the Activity tray shows the task, and the new job
+appears in the list the moment the download lands. The old shape blocked
+the event loop for the whole download and 409'd whenever worker.lock was
+held — queued tasks now WAIT for the lock inside the task.
 
-    success      → 200 + `HX-Redirect: /jobs/<id>`
-    validation / download / ingest failure → 422 + `HX-Retarget: #flash`
-    worker lock held → 409 + `HX-Retarget: #flash` (holder text)
+`SourceValidationError` subclasses `SourceError` (one handler covers
+both); the service-level `StageError`/`WorkerError` handlers stay for any
+route that still calls those services inline — a FAILED download now
+surfaces as a failed task row in the tray, not a request error.
 
-Failure fragments are `<p class="flash-err">…</p>` into the global
-`#flash` (base.html) — the page stays, form values preserved.
+HTMX contract identical to M9g/M10d:
+    success           → 200 + `HX-Redirect: /jobs`
+    validation error  → 422 + `HX-Retarget: #flash` (form values kept)
 """
 
 from __future__ import annotations
@@ -49,9 +55,9 @@ def _redirect(path: str) -> HTMLResponse:
 def register(app: FastAPI) -> None:
     """Wire the M11 new-job POST route (M9f GET routes stay intact).
 
-    `SourceValidationError` subclasses `SourceError` (one handler covers
-    both); `StageError` is M1's ingest failure (missing audio, probe
-    failure) — answered 422 with its concrete text.
+    Q6: the route VALIDATES + ENQUEUES only — the download itself runs on
+    the task-queue supervisor thread (the M11 service is unchanged; the
+    runners in web/queue.py call it verbatim).
     """
     app.add_exception_handler(SourceError, _respond(422))
     app.add_exception_handler(StageError, _respond(422))
@@ -60,11 +66,31 @@ def register(app: FastAPI) -> None:
     @app.post("/jobs/new", include_in_schema=False)
     async def new_job_from_url(request: Request):
         data = dict(await request.form())
-        cfg = app.state.cfg
-        job_id = source_svc.download_and_ingest(
-            cfg,
-            (data.get("url") or "").strip(),
-            client=(data.get("client") or "").strip(),
-            niche=(data.get("niche") or "").strip(),
+        # Validate BEFORE enqueueing — a bad URL is answered 422 with the
+        # form preserved, never as a failed task minutes later.
+        url = source_svc.validate_source_url(data.get("url"))
+        # Q3 (quickclip card): mode radio + caption toggle. Defaults are
+        # the pre-Q3 behaviour (smart + captions on) so old forms/clients
+        # keep working unchanged.
+        mode = (data.get("mode") or "smart").strip()
+        if mode not in ("smart", "quick"):
+            mode = "smart"
+        captions = (data.get("captions") or "yes").strip() != "no"
+        # Q4 (quickclip card): output-format preset. Default tiktok so
+        # old forms/clients keep the pre-Q4 behaviour.
+        fmt = (data.get("format") or "tiktok").strip()
+        if fmt not in ("tiktok", "landscape", "square"):
+            fmt = "tiktok"
+        app.state.task_queue.submit(
+            "download",
+            {
+                "url": url,
+                "client": (data.get("client") or "").strip(),
+                "niche": (data.get("niche") or "").strip(),
+                "mode": mode,
+                "captions": captions,
+                "format": fmt,
+            },
+            label=f"download {url[:60]}",
         )
-        return _redirect(f"/jobs/{job_id}")
+        return _redirect("/jobs")

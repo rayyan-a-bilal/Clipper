@@ -104,40 +104,40 @@ def test_constants_match_spec():
 # golden cases
 # ---------------------------------------------------------------------------
 def test_sentence_snap_and_word_padding():
-    """suggestion near sentence 3/14 boundaries -> snaps to s3 start and
-    s14 end, then word padding (first word .start - PAD_START, last word
-    .end + PAD_END)."""
-    start, end = _refine(_cand(5.0, 30.0), _score(5.9, 29.0))
+    """suggestion near sentence 3/21 boundaries -> snaps to s3 start and
+    s21 end, then word padding (first word .start - PAD_START, last word
+    .end + PAD_END). Window rescaled for the Q1 30s floor (quickclip card)."""
+    start, end = _refine(_cand(5.0, 45.0), _score(5.9, 43.0))
     # in 5.9 -> sentence s3 [6.0, 7.6]: word start 6.25 - 0.12 = 6.13
     assert start == pytest.approx(6.25 - PAD_START)
-    # out 29.0 -> sentence s14 [28.0, 29.6]: word end 29.5 + 0.25 = 29.75
-    assert end == pytest.approx(29.5 + PAD_END)
+    # out 43.0 -> sentence s21 [42.0, 43.6]: word end 43.5 + 0.25 = 43.75
+    assert end == pytest.approx(43.5 + PAD_END)
 
 
 def test_silence_snap():
     """start/end are each moved to the nearby silence edge (<=0.3s)."""
     silence = [
         SilenceRegion(start=6.0, end=6.3),
-        SilenceRegion(start=29.6, end=29.9),
+        SilenceRegion(start=43.9, end=44.2),
     ]
-    start, end = _refine(_cand(5.0, 30.0), _score(5.9, 29.0), silence=silence)
+    start, end = _refine(_cand(5.0, 45.0), _score(5.9, 43.0), silence=silence)
     assert start == pytest.approx(6.0)   # 6.13 -> edge 6.0 (d=0.13)
-    assert end == pytest.approx(29.6)    # 29.75 -> edge 29.6 (d=0.15)
+    assert end == pytest.approx(43.9)    # 43.75 -> edge 43.9 (d=0.15)
 
 
 def test_shot_snap():
     """start moves to the nearby shot boundary (<=0.4s); end unaffected."""
     shots = [Shot(start=0.0, end=6.5), Shot(start=6.5, end=60.0)]
-    start, end = _refine(_cand(5.0, 30.0), _score(5.9, 29.0), shots=shots)
+    start, end = _refine(_cand(5.0, 45.0), _score(5.9, 43.0), shots=shots)
     assert start == pytest.approx(6.5)   # 6.13 -> boundary 6.5 (d=0.37)
-    assert end == pytest.approx(29.75)
+    assert end == pytest.approx(43.75)
 
 
 def test_shot_beyond_tolerance_is_ignored():
     shots = [Shot(start=0.0, end=7.0), Shot(start=7.0, end=60.0)]
-    start, end = _refine(_cand(5.0, 30.0), _score(5.9, 29.0), shots=shots)
+    start, end = _refine(_cand(5.0, 45.0), _score(5.9, 43.0), shots=shots)
     assert start == pytest.approx(6.13)  # |7.0 - 6.13| = 0.87 > 0.4 -> no snap
-    assert end == pytest.approx(29.75)
+    assert end == pytest.approx(43.75)
 
 
 def test_clamping_outside_candidate_slack():
@@ -152,28 +152,28 @@ def test_clamping_outside_candidate_slack():
 def test_clamping_below_zero():
     """suggested_in = -10 clamps to 0 -> sentence s0 -> word padding, then
     the default [0, duration] shot boundary snaps it to exactly 0.0."""
-    start, end = _refine(_cand(5.0, 30.0), _score(-10.0, 29.0))
+    start, end = _refine(_cand(5.0, 45.0), _score(-10.0, 43.0))
     assert start == pytest.approx(0.0)
-    assert end == pytest.approx(29.75)
+    assert end == pytest.approx(43.75)
 
 
 def test_clamping_word_padding_when_no_shot_edge():
     """same clamp, with shots starting at 1.0 (no boundary near 0.13): the
     word-padded value survives."""
     start, end = _refine(
-        _cand(5.0, 30.0), _score(-10.0, 29.0),
+        _cand(5.0, 45.0), _score(-10.0, 43.0),
         shots=[Shot(start=1.0, end=60.0)],
     )
     assert start == pytest.approx(0.25 - PAD_START)
-    assert end == pytest.approx(29.75)
+    assert end == pytest.approx(43.75)
 
 
 def test_mid_gap_suggestion_snaps_to_nearest_boundary():
     """suggestion in the gap between s2 [4, 5.6] and s3 [6, 7.6]."""
-    start, end = _refine(_cand(5.0, 30.0), _score(5.8, 29.0))
+    start, end = _refine(_cand(5.0, 45.0), _score(5.8, 43.0))
     # nearest boundary within SENTENCE_SNAP: s3.start (d=0.2) -> word pad
     assert start == pytest.approx(6.25 - PAD_START)
-    assert end == pytest.approx(29.75)
+    assert end == pytest.approx(43.75)
 
 
 def test_too_short_rejected():
@@ -184,16 +184,16 @@ def test_too_short_rejected():
 
 
 def test_too_long_rejected():
-    """suggestion clamp allows up to 75s of a 15s window; a 88s span after
-    sentence snap exceeds MAX_CLIP_S and is dropped."""
-    corpus = _make_corpus(60)  # covers to ~120s
+    """suggestion clamp allows cand window +8s; a ~207s span after sentence
+    snap exceeds MAX_CLIP_S (180s since the quickclip card Q1) and is dropped."""
+    corpus = _make_corpus(120)  # covers to ~240s
     cand = Candidate(
-        cand_id="cut-1", start=2.0, end=80.0, sentence_range=(0, 10),
+        cand_id="cut-1", start=2.0, end=200.0, sentence_range=(0, 10),
         cheap_score=0.5,
     )
-    score = _score(0.3, 100.0)
+    score = _score(0.3, 250.0)
     with pytest.raises(CutError) as exc:
-        _refine(cand, score, corpus=corpus, duration=120.0)
+        _refine(cand, score, corpus=corpus, duration=250.0)
     assert "too long" in str(exc.value)
 
 
@@ -218,11 +218,11 @@ def test_no_silence_no_shots_still_works():
     the word-padded values survive un-snapped."""
     sentences, words = _make_corpus(30)
     start, end = refine_cut(
-        _cand(5.0, 30.0), _score(5.9, 29.0),
+        _cand(5.0, 45.0), _score(5.9, 43.0),
         sentences, words, [], [], 60.0,
     )
     assert start == pytest.approx(6.25 - PAD_START)
-    assert end == pytest.approx(29.5 + PAD_END)
+    assert end == pytest.approx(43.5 + PAD_END)
 
 
 def test_deterministic():
@@ -232,22 +232,22 @@ def test_deterministic():
     sentences, words = _make_corpus(30)
     results = {
         refine_cut(
-            _cand(5.0, 30.0), _score(5.9, 29.0),
+            _cand(5.0, 45.0), _score(5.9, 43.0),
             sentences, words, silence, shots, 60.0,
         )
         for _ in range(5)
     }
     assert len(results) == 1
     start, end = results.pop()
-    assert (start, end) == pytest.approx((6.25 - PAD_START, 29.5 + PAD_END))
+    assert (start, end) == pytest.approx((6.25 - PAD_START, 43.5 + PAD_END))
 
 
 def test_result_bounds_and_full_sentence():
     """sanity invariants of a successful refine."""
-    start, end = _refine(_cand(5.0, 30.0), _score(5.9, 29.0))
+    start, end = _refine(_cand(5.0, 45.0), _score(5.9, 43.0))
     sentences, words = _make_corpus(30)
     assert 0.0 <= start < end <= 60.0
-    assert 15.0 <= end - start <= 75.0
+    assert 30.0 <= end - start <= 180.0  # Q1 bounds (quickclip card)
     assert any(s.start >= start and s.end <= end for s in sentences)
     # start/end land at word edges (padding side), so both are inside
     # plausible word spans expanded by padding

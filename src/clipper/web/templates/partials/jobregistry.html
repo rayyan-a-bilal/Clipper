@@ -1,0 +1,56 @@
+{# Redesign R1: the candidate-registry audit table as its OWN partial —
+   the job page (until R2) and the Registry tab share this markup.
+   Uses: job, registry. #}
+{% from "partials/_ui.html" import sechead, badge %}
+<section id="candidates">
+  {% set cand_aside %}<a href="/candidates/{{ job.job_id }}">full page →</a>{% endset %}
+  {{ sechead("audit trail · why each window was / wasn't picked", "Candidate registry", cand_aside) }}
+  {% if not registry.available %}
+    <p class="empty">{{ registry.note }}</p>
+  {% else %}
+  <div class="tablewrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th class="col-narrow num">#</th><th>Candidate</th><th>Window</th><th>Weighted</th>
+        <th>Gate / suppression</th><th class="col-wide">Decision / force-select</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in registry.rows %}
+      <tr>
+        <td class="dim tnum num">{{ loop.index }}</td>
+        <td><span class="mono">{{ r.cand_id }}</span></td>
+        <td class="dim tnum nowrap">{{ r.start | round }}s – {{ r.end | round }}s <span class="faint">({{ r.duration | round }}s)</span></td>
+        <td class="tnum">{% if r.weighted is not none %}{{ r.weighted }}{% else %}<span class="dim">—</span>{% endif %}</td>
+        <td>
+          {% if r.gate_reasons %}
+            {% for g in r.gate_reasons %}{{ badge(g, "warn") }}{% endfor %}
+          {% elif r.eligible %}{{ badge("eligible", "ok") }}
+          {% else %}<span class="dim">n/a</span>{% endif %}
+          {% if r.suppressed_by %}<div class="hint subnote">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
+          {% if r.cut_reject_reason %}<div class="err small subnote">cut: {{ r.cut_reject_reason }}</div>{% endif %}
+        </td>
+        <td>
+          {% if r.selected %}{{ badge("selected", "ok") }}
+          {% else %}<span class="dim">not selected</span>{% endif %}
+          {# Q2 (quickclip card): one-click "make clip". Reason is optional —
+             tucked behind a details toggle; an empty submit records
+             "manual pick" server-side. No JS required. #}
+          <form class="forcesel"
+                hx-post="/jobs/{{ job.job_id }}/force-select/{{ r.cand_id }}" hx-swap="none"
+                hx-encoding="multipart/form-data">
+            <button type="submit" class="compact">make clip</button>
+            <details class="forcesel-why">
+              <summary class="dim small">reason</summary>
+              <input type="text" name="reason" placeholder="why, despite the scores? (optional)">
+            </details>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>

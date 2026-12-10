@@ -11,15 +11,20 @@ from __future__ import annotations
 
 import os
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
 
 from clipper.config import Config
 from clipper.models import DownloadedSource
 
+#: Progress callback: receives an integer percent 0–100 (100 = finished).
+ProgressFn = Callable[[int], None]
+
 __all__ = [
     "SourceError",
     "SourceDownloadError",
     "Downloader",
+    "ProgressFn",
     "YtDlpDownloader",
     "FixtureDownloader",
     "get_downloader",
@@ -36,8 +41,19 @@ class SourceDownloadError(SourceError):
 
 class Downloader(ABC):
     @abstractmethod
-    def download(self, url: str, dest_dir: str | Path) -> DownloadedSource:
-        """Download `url` into `dest_dir`; return the local file record."""
+    def download(
+        self,
+        url: str,
+        dest_dir: str | Path,
+        progress: ProgressFn | None = None,
+    ) -> DownloadedSource:
+        """Download `url` into `dest_dir`; return the local file record.
+
+        Q6 (quickclip card): `progress`, when given, is called with the
+        integer percent as the download advances (throttled to whole
+        numbers). Implementations MAY ignore it — it is informational
+        only, never part of the contract's success path.
+        """
         raise NotImplementedError
 
 
@@ -74,7 +90,12 @@ class YtDlpDownloader(Downloader):
             ) from exc
         return yt_dlp.YoutubeDL
 
-    def download(self, url: str, dest_dir: str | Path) -> DownloadedSource:
+    def download(
+        self,
+        url: str,
+        dest_dir: str | Path,
+        progress: ProgressFn | None = None,
+    ) -> DownloadedSource:
         dest = Path(dest_dir)
         dest.mkdir(parents=True, exist_ok=True)
         YoutubeDL = self._ydl_cls()
@@ -90,6 +111,29 @@ class YtDlpDownloader(Downloader):
             "retries": 3,
             "outtmpl": {"default": str(dest / "%(title).60s [%(id)s].%(ext)s")},
         }
+        if progress is not None:
+            # Q6: yt-dlp progress hook → integer percent, throttled to
+            # whole numbers (the hook fires many times per second; the
+            # tray only ever shows "42%"-style text). A broken callback
+            # must NEVER sink the download.
+            last = {"pct": -1}
+
+            def _hook(d: dict) -> None:
+                try:
+                    if d.get("status") != "downloading":
+                        return
+                    total = d.get("total_bytes") or d.get("total_bytes_estimate")
+                    got = d.get("downloaded_bytes") or 0
+                    if not total:
+                        return
+                    pct = min(100, int(got * 100 / total))
+                    if pct != last["pct"]:
+                        last["pct"] = pct
+                        progress(pct)
+                except Exception:
+                    pass
+
+            opts["progress_hooks"] = [_hook]
         if self.js_runtimes:
             opts["js_runtimes"] = {name: {} for name in self.js_runtimes}
         if self.remote_components:
@@ -137,10 +181,20 @@ class FixtureDownloader(Downloader):
         self.raise_error = raise_error
         self.calls: list[tuple[str, str]] = []
 
-    def download(self, url: str, dest_dir: str | Path) -> DownloadedSource:
+    def download(
+        self,
+        url: str,
+        dest_dir: str | Path,
+        progress: ProgressFn | None = None,
+    ) -> DownloadedSource:
         self.calls.append((url, str(dest_dir)))
         if self.raise_error is not None:
             raise self.raise_error
+        if progress is not None:
+            # Q6: emulate a two-step advance so tests can prove the
+            # callback is wired (100 = finished, same as the real hook).
+            progress(50)
+            progress(100)
         dest = Path(dest_dir)
         dest.mkdir(parents=True, exist_ok=True)
         out = dest / f"{self.title} [fixture01].mp4"

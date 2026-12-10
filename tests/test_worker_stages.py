@@ -166,11 +166,15 @@ def _mark_coarse_done(cfg, conn, job_id, name) -> None:
     set_stage_state(conn, job_id, name, "done")
 
 # ---------------------------------------------------------------------------
-# Runner map identity (m8.md: exactly the coarse stage names, no extras)
+# Runner map identity (m8.md: exactly the coarse stage names, no extras;
+# Q3 quickclip card: the map covers the UNION of both mode plans — smart
+# STAGE_PLAN plus quick-only quick_split — since one dict serves both)
 # ---------------------------------------------------------------------------
 
 def test_runner_map_covers_stage_plan_exactly():
-    expected = [spec.name for spec in ws.STAGE_PLAN]
+    # Dedup: the union repeats the shared stages; the runner map holds
+    # each coarse name ONCE (dict insertion order = first appearance).
+    expected = list(dict.fromkeys(spec.name for spec in ws.ALL_STAGE_SPECS))
     assert list(ws.STAGE_RUNNERS) == expected
     for name, runner in ws.STAGE_RUNNERS.items():
         assert isinstance(runner, ws.CoarseRunner)
@@ -183,7 +187,11 @@ def test_cli_stage_runners_hook_returns_real_mapping(monkeypatch, tmp_path):
     monkeypatch.setenv("CLIPPER_DATA_DIR", str(tmp_path / "data"))
     cfg = cli.get_config()
     runners = cli._stage_runners(cfg)
-    assert list(runners) == [spec.name for spec in ws.STAGE_PLAN]
+    # Q3: union of both mode plans (smart + quick's quick_split), each
+    # coarse name exactly once.
+    assert list(runners) == list(
+        dict.fromkeys(spec.name for spec in ws.ALL_STAGE_SPECS)
+    )
     for runner in runners.values():
         assert isinstance(runner, ws.CoarseRunner)
 

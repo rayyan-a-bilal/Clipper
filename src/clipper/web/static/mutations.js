@@ -9,10 +9,20 @@
  *    byte-for-byte the same: value "" === inherit.
  *  - trim is a real timeline: draggable start/end handles over sentence
  *    blocks (out-of-window sentences dim), live length readout with the
- *    15–75 s gate warning, and a scrubber over the current render labelled in
- *    source-time — timing changes are finally visible without re-rendering.
+ *    30–180 s gate warning (Q1 bounds), and a scrubber over the current
+ *    render labelled in source-time — timing changes are finally visible
+ *    without re-rendering.
  *  - dirty sections: a dot on the heading + primary-styled save button while
  *    a form has unsaved edits; a successful HTMX response clears it.
+ *
+ * 2026-12-09 Q5 (quickclip card — knob feedback):
+ *  - every knob carries a plain-language "what this changes" line.
+ *  - sections are grouped by intent: Cut / Look / Motion & shape.
+ *  - the tier-1 stage IS the live mock: every caption knob changes the
+ *    sample in place, the output-format knob reshapes the stage (9:16 /
+ *    16:9 / 1:1) — no save needed.
+ *  - a SUCCESSFUL caption/layout save auto-burns one real tier-2 frame
+ *    (one ffmpeg burn per save, never per keystroke) when available.
  *
  * Contract (skill clipper-ui): form/input NAMES are the API; keep
  * .caption-form / .layout-form / .editor classes, #batch-fields,
@@ -23,22 +33,54 @@
   "use strict";
 
   // ---------------------------------------------------------------- spec
+  // Q5: human labels for every knob (the KEY is the API — the label is what
+  // the operator reads). KNOB_WHAT adds the one-line plain description of
+  // what the knob changes; rendered under the knob head as .knob-what.
+  const KNOB_WHAT = {
+    size: "how tall the caption words are",
+    margin_v: "gap between the text and the bottom edge",
+    margin_l: "space kept clear from the left edge",
+    margin_r: "space kept clear from the right edge",
+    safe_top: "space reserved at the top for app UI",
+    safe_right: "space reserved at the right (like/follow buttons)",
+    max_words: "words shown at once before the line flips",
+    max_line_chars: "characters per line before it wraps",
+    max_lines: "tallest a caption block may get",
+    outline: "dark border drawn around every letter",
+    shadow: "softness of the drop shadow behind the text",
+    enabled: "draw captions at all",
+    hook_enabled: "extra bold line for the opening moment",
+    bold: "every caption word rendered bold",
+    karaoke: "colour each word as it is spoken",
+    burn_in: "what gets baked into the video itself",
+    safe_zone_platform: "safe margins preset for one platform",
+    primary: "main caption colour",
+    highlight: "colour of the spoken word (karaoke)",
+    font: "typeface used for captions",
+    style: "a ready-made caption + motion bundle",
+    format: "shape of the finished video",
+    score_threshold: "minimum face score before the crop follows",
+    face_follow_enabled: "pan the crop to keep the face centred",
+    follow_persistence_min: "seconds a face must stay before panning starts",
+  };
+  const what = (k) => KNOB_WHAT[k] || "";
+
   const CAPTION_INT = [
-    ["size", "size (px)", 40, 160],
-    ["margin_v", "margin_v", 0, 900],
-    ["margin_l", "margin_l", 0, 400],
-    ["margin_r", "margin_r", 0, 400],
-    ["safe_top", "safe_top", 0, 600],
-    ["safe_right", "safe_right", 0, 400],
-    ["max_words", "max_words", 1, 8],
-    ["max_line_chars", "max_line_chars", 8, 40],
-    ["max_lines", "max_lines", 1, 3],
+    ["size", "text size", 40, 160],
+    ["margin_v", "bottom margin", 0, 900],
+    ["margin_l", "left margin", 0, 400],
+    ["margin_r", "right margin", 0, 400],
+    ["safe_top", "top safe area", 0, 600],
+    ["safe_right", "right safe area", 0, 400],
+    ["max_words", "max words", 1, 8],
+    ["max_line_chars", "max chars / line", 8, 40],
+    ["max_lines", "max lines", 1, 3],
     ["outline", "outline", 0, 8],
     ["shadow", "shadow", 0, 8],
   ];
   const CAPTION_BOOL = [
-    ["enabled", "enabled"],
-    ["hook_enabled", "hook_enabled"],
+    ["enabled", "captions on"],
+    ["hook_enabled", "hook line"],
     ["bold", "bold"],
     ["karaoke", "karaoke"],
   ];
@@ -47,9 +89,9 @@
     ["safe_zone_platform", "safe_zone_platform", []], // filled from installed
   ];
   const LAYOUT_FIELDS = [
-    ["score_threshold", "score_threshold", "float", 0, 1, 0.05],
-    ["face_follow_enabled", "face_follow_enabled", "bool"],
-    ["follow_persistence_min", "follow_persistence_min", "float", 0, 30, 0.5],
+    ["score_threshold", "face confidence", "float", 0, 1, 0.05],
+    ["face_follow_enabled", "follow face", "bool"],
+    ["follow_persistence_min", "follow delay", "float", 0, 30, 0.5],
   ];
 
   // 2026-12-07 audit fix: quotes ARE escaped — esc() output lands inside
@@ -82,17 +124,19 @@
   };
 
   // ------------------------------------------------------- knob controls
-  // Every knob: head row (label · resolved hint · ×reset) + control + the
-  // hidden input that carries the committed value under the original name.
-  const knobHead = (label, hint, set) =>
+  // Every knob: head row (label · resolved hint · ×reset · Q5 plain
+  // "what this changes" line) + control + the hidden input that carries
+  // the committed value under the original name.
+  const knobHead = (label, hint, set, whatText) =>
     `<div class="knob-head"><span class="knob-label">${esc(label)}</span>
       <span class="knob-hint">${hint || ""}</span>
-      <button type="button" class="knob-reset" title="reset to inherit (empty)"${set ? "" : " hidden"}>×</button></div>`;
+      <button type="button" class="knob-reset" title="reset to inherit (empty)"${set ? "" : " hidden"}>×</button>
+      ${whatText ? `<span class="knob-what">${esc(whatText)}</span>` : ""}</div>`;
 
   const knobNum = (o) => {
     const v = o.value === null || o.value === undefined ? "" : String(o.value);
     return `<div class="knob" data-key="${o.key}">
-      ${knobHead(o.label, o.hint, v !== "")}
+      ${knobHead(o.label, o.hint, v !== "", o.what)}
       <div class="knob-ctl">
         <span class="rangewrap"><span class="ghost" hidden></span><input type="range" class="knob-range" min="${o.min}" max="${o.max}" step="${o.step || 1}" value="${v === "" ? o.min : esc(v)}" aria-label="${esc(o.label)}"></span>
         <input type="number" class="knob-num" min="${o.min}" max="${o.max}" step="${o.step || 1}" value="${esc(v)}" placeholder="inherit" aria-label="${esc(o.label)} value">
@@ -104,7 +148,7 @@
     const v = o.value === null || o.value === undefined ? "" : String(o.value);
     const opts = [{ v: "", label: "inherit" }].concat(o.options.map((x) => ({ v: x, label: x })));
     return `<div class="knob knob-inline" data-key="${o.key}">
-      ${knobHead(o.label, o.hint, v !== "")}
+      ${knobHead(o.label, o.hint, v !== "", o.what)}
       <div class="knob-ctl"><span class="seg" role="group" aria-label="${esc(o.label)}">
         ${opts.map((x) => `<button type="button" data-v="${esc(x.v)}" aria-pressed="${x.v === v}">${esc(x.label)}</button>`).join("")}
       </span>
@@ -114,7 +158,7 @@
   const knobSelect = (o) => {
     const v = o.value === null || o.value === undefined ? "" : String(o.value);
     return `<div class="knob knob-inline" data-key="${o.key}">
-      ${knobHead(o.label, o.hint, v !== "")}
+      ${knobHead(o.label, o.hint, v !== "", o.what)}
       <div class="knob-ctl"><select aria-label="${esc(o.label)}">
         <option value="">inherit</option>
         ${o.options.map((x) => `<option value="${esc(x)}"${x === v ? " selected" : ""}>${esc(x)}</option>`).join("")}
@@ -125,7 +169,7 @@
   const knobColor = (o) => {
     const v = o.value === null || o.value === undefined ? "" : String(o.value);
     return `<div class="knob knob-inline" data-key="${o.key}">
-      ${knobHead(o.label, o.hint, v !== "")}
+      ${knobHead(o.label, o.hint, v !== "", o.what)}
       <div class="knob-ctl"><span class="knob-color">
         <input type="color" value="${assToHex(v) || "#ffffff"}"${v === "" ? " disabled" : ""} aria-label="${esc(o.label)} colour">
         <code class="knob-raw">${v === "" ? "inherit" : esc(v)}</code>
@@ -255,13 +299,13 @@
         style="left:${l.toFixed(2)}%;width:${(r - l).toFixed(2)}%"
         title="${esc(s.text)} (${s.start}s–${s.end}s)">${esc(trunc(s.text, 26))}</span>`;
     }).join("");
-    html.push(`<section class="edsec"><h3>Trim <span class="dim">(m9-2 — hard 15–75 s, no clamping)</span></h3>
+    html.push(`<section class="edsec"><h3>Cut <span class="dim">(drag the handles — 30–180 s gate; sentences outside the cut grey out)</span></h3>
       <div class="trimpanel">
         <div class="trimread">
           <span><span class="trimlab">start</span> <b class="trim-s">—</b></span>
           <span><span class="trimlab">end</span> <b class="trim-e">—</b></span>
           <span class="trimlen">length <b class="trim-len">—</b></span>
-          <span class="trimwarn" hidden>⚠ length outside the 15–75 s gate — the trim service will refuse it</span>
+          <span class="trimwarn" hidden>⚠ length outside the 30–180 s gate — the trim service will refuse it</span>
         </div>
         <div class="trimtrack" aria-label="trim timeline — sentence blocks over the source window">
           ${blocks}
@@ -296,49 +340,60 @@
         </ul></details>` : ""}
       </div></section>`);
 
-    // -- caption knobs (sliders carry a ghost at the resolved value)
-    html.push(`<section class="edsec"><h3>Caption knobs <span class="dim">(empty = inherit from the layer below)</span></h3>
+    // -- Look: caption knobs (sliders carry a ghost at the resolved value)
+    html.push(`<section class="edsec"><h3>Look — captions, font, colours <span class="dim">(empty = inherit from preset/config)</span></h3>
       <form class="editor caption-form" hx-post="/clips/${esc(clip)}/caption" hx-swap="none">
       <div class="knobgrid">`);
     for (const [key, label, lo, hi] of CAPTION_INT)
       html.push(knobNum({
         key, label, min: lo, max: hi, value: caps[key],
-        hint: hint(resolved, key, key),
+        hint: hint(resolved, key, key), what: what(key),
       }));
     for (const [key, label] of CAPTION_BOOL)
-      html.push(knobSeg({ key, label, options: ["true", "false"], value: caps[key], hint: hint(resolved, key, key) }));
+      html.push(knobSeg({ key, label, options: ["true", "false"], value: caps[key], hint: hint(resolved, key, key), what: what(key) }));
     html.push(knobSeg({
-      key: "burn_in", label: "burn_in", options: ["full", "captions_only", "none"],
-      value: caps.burn_in, hint: hint(resolved, "burn_in", "burn_in"),
+      key: "burn_in", label: "burn-in mode", options: ["full", "captions_only", "none"],
+      value: caps.burn_in, hint: hint(resolved, "burn_in", "burn_in"), what: what("burn_in"),
     }));
     html.push(knobSelect({
-      key: "safe_zone_platform", label: "safe_zone_platform", options: safeZones,
+      key: "safe_zone_platform", label: "platform", options: safeZones,
       value: caps.safe_zone_platform, hint: hint(resolved, "safe_zone_platform", "safe_zone_platform"),
+      what: what("safe_zone_platform"),
     }));
     for (const key of ["primary", "highlight"])
-      html.push(knobColor({ key, label: key, value: caps[key], hint: hint(resolved, key, key) }));
+      html.push(knobColor({
+        key, label: key === "primary" ? "text colour" : "highlight colour",
+        value: caps[key], hint: hint(resolved, key, key), what: what(key),
+      }));
     html.push(knobSelect({
       key: "font", label: "font", options: fontOptions,
-      value: caps.font, hint: hint(resolved, "font", "font"),
+      value: caps.font, hint: hint(resolved, "font", "font"), what: what("font"),
     }));
     html.push(`</div><div class="row">
       <button type="submit">save caption knobs</button>
       <button type="button" data-reset-caption>(reset all to inherit)</button>
       </div></form></section>`);
 
-    // -- style / font / platform / m9-8 layout knobs
-    html.push(`<section class="edsec"><h3>Style &amp; layout</h3>
+    // -- Motion & shape: style / format / font / platform / m9-8 layout knobs
+    html.push(`<section class="edsec"><h3>Motion &amp; shape — output format, camera follow</h3>
       <form class="editor layout-form" hx-post="/clips/${esc(clip)}/layout" hx-swap="none">
       <div class="knobgrid">`);
-    html.push(knobSelect({ key: "style", label: "style preset", options: styleIds, value: plan.style_id }));
-    html.push(knobSelect({ key: "font", label: "font family", options: fontOptions, value: caps.font }));
-    html.push(knobSelect({ key: "safe_zone_platform", label: "safe-zone platform", options: safeZones, value: caps.safe_zone_platform }));
+    html.push(knobSelect({ key: "style", label: "style preset", options: styleIds, value: plan.style_id, what: what("style") }));
+    // Q4: output format — change dirties the layout pass (re-render).
+    html.push(knobSelect({
+      key: "format", label: "output format",
+      options: ["tiktok", "landscape", "square"],
+      value: plan.format || "tiktok",
+      hint: "re-renders at the new shape", what: what("format"),
+    }));
+    html.push(knobSelect({ key: "font", label: "font family", options: fontOptions, value: caps.font, what: what("font") }));
+    html.push(knobSelect({ key: "safe_zone_platform", label: "platform", options: safeZones, value: caps.safe_zone_platform, what: what("safe_zone_platform") }));
     for (const [key, label, kind, lo, hi, step] of LAYOUT_FIELDS) {
       const h = key in lays ? "clip layer" : "inherited";
       if (kind === "bool")
-        html.push(knobSeg({ key, label, options: ["true", "false"], value: lays[key], hint: h }));
+        html.push(knobSeg({ key, label, options: ["true", "false"], value: lays[key], hint: h, what: what(key) }));
       else
-        html.push(knobNum({ key, label, min: lo, max: hi, step, value: lays[key], hint: h }));
+        html.push(knobNum({ key, label, min: lo, max: hi, step, value: lays[key], hint: h, what: what(key) }));
     }
     html.push(`</div><div class="row"><button type="submit">save style / layout</button></div></form></section>`);
 
@@ -363,6 +418,14 @@
 
     const target = section.querySelector("#edit-forms");
     target.innerHTML = html.join("\n");
+
+    // 2026-12-09 redesign R4 (card §3.4): the five editor forms become a
+    // one-open-at-a-time disclosure accordion. The HEADING stays visible
+    // always — the dirty dot (.edsec.dirty > h3::before) remains readable
+    // while the form is collapsed, so unsaved edits never hide. Trim (the
+    // primary act form) opens by default; sections without an h3 (the
+    // tier-2 preview stub) stay flat.
+    wireAccordion(target);
 
     // ghost markers at the resolved values (caption sliders only)
     const capForm = target.querySelector(".caption-form");
@@ -396,7 +459,7 @@
       readE.textContent = e.toFixed(1) + "s";
       const len = e - s;
       readLen.textContent = len.toFixed(1) + "s";
-      warn.hidden = !(len < 15 || len > 75);
+      warn.hidden = !(len < 30 || len > 180);
       hS.setAttribute("aria-valuenow", s);
       hE.setAttribute("aria-valuenow", e);
       // 2026-12-07 audit: role="slider" needs a full value range or
@@ -525,6 +588,45 @@
       ? fonts.find((f) => f.family === (caps.font || fonts[0].family))?.file : (fonts[0] && fonts[0].file));
   }
 
+  /* R4 accordion wiring — see buildClipEditor. Exclusive open, instant
+   * toggle (no height animation; the motion pass owns any enter motion),
+   * focus moves into the opened section per the card spec. */
+  function setOpen(sec, open, focus) {
+    sec.classList.toggle("edsec-open", open);
+    const btn = sec.querySelector(":scope > h3 .edtoggle");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && focus) {
+      const first = sec.querySelector(
+        ".edbody input:not([type=hidden]), .edbody select, " +
+          ".edbody textarea, .edbody button[type=submit]",
+      );
+      if (first) first.focus();
+    }
+  }
+
+  function wireAccordion(root) {
+    const secs = root.querySelectorAll(".edsec");
+    for (const sec of secs) {
+      const h = sec.querySelector(":scope > h3");
+      if (!h) continue; // no heading (preview stub) — stays flat
+      const body = document.createElement("div");
+      body.className = "edbody";
+      while (h.nextSibling) body.appendChild(h.nextSibling);
+      sec.appendChild(body);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "edtoggle";
+      while (h.firstChild) btn.appendChild(h.firstChild);
+      h.appendChild(btn);
+      setOpen(sec, !!sec.querySelector(".trim-form"), false);
+      btn.addEventListener("click", () => {
+        const open = !sec.classList.contains("edsec-open");
+        for (const s of secs) if (s !== sec) setOpen(s, false, false);
+        setOpen(sec, open, true);
+      });
+    }
+  }
+
   function hint(resolved, key, alt) {
     if (!resolved) return "inherited";
     const sources = resolved.sources || {};
@@ -533,12 +635,36 @@
     return `${valText} — ${sources[key] || "config"}`;
   }
 
-  // successful HTMX response clears the dirty dot of the owning section
+  // successful HTMX response clears the dirty dot of the owning section;
+  // Q5: a SUCCESSFUL caption/layout save also queues the tier-2 auto-burn.
+  // The save ends with an HX-Redirect (full page refresh), so the request
+  // is handed to the FRESH page via a one-shot sessionStorage flag — the
+  // direct call below covers any non-redirect response.
+  //
+  // 2026-12-09 Q5 FIX: htmx 1.9.12 does NOT put `successful` on the
+  // htmx:afterRequest detail (it is only set on the swap chain, which
+  // HX-Redirect returns before) — the old `detail.successful` check made
+  // this listener dead code, so the dirty dot never cleared on success.
+  // Success is read from the xhr status instead.
   document.addEventListener("htmx:afterRequest", (ev) => {
     const el = ev.detail && ev.detail.elt;
-    if (!ev.detail || !ev.detail.successful || !el || !el.closest) return;
+    if (!ev.detail || !el || !el.closest) return;
+    const xhr = ev.detail.xhr;
+    if (!xhr || xhr.status < 200 || xhr.status >= 400) return;
     const sec = el.closest(".edsec");
     if (sec) sec.classList.remove("dirty");
+    if (el.matches && el.matches(".caption-form, .layout-form")) {
+      const edit = document.getElementById("edit");
+      if (edit && edit.dataset.clip && !edit.dataset.previewReason) {
+        try {
+          sessionStorage.setItem(
+            "clipper.q5preview",
+            JSON.stringify({ clip: edit.dataset.clip }),
+          );
+        } catch (_) { /* private mode — the reload path just skips */ }
+        autoPreview(edit);
+      }
+    }
   });
 
   // -------------------------------------------------------- tier-1 CSS preview
@@ -551,6 +677,16 @@
     return `rgb(${n & 0xff}, ${(n >> 8) & 0xff}, ${(n >> 16) & 0xff})`;
   }
 
+  // Q5: the tier-1 stage IS the live mock. Sample text is a constant
+  // (never media-derived); the highlight word is a real <span>.
+  const SAMPLE_LINE = "this is what your captions look like while you edit";
+
+  // hidden-input value for a knob key inside a form scope ("" = inherit)
+  const readKnob = (scope, key) => {
+    const el = scope && scope.querySelector(`.knob[data-key="${key}"] input[type="hidden"]`);
+    return el ? el.value : "";
+  };
+
   function buildTier1(section, resolved, fonts, defaultFile) {
     const stage = section.querySelector("#css-stage");
     const box = section.querySelector("#css-preview");
@@ -560,21 +696,69 @@
     let fontFile = defaultFile || null;
 
     const apply = (state) => {
-      const el = section.querySelector(".caption-form");
+      state = state || {};
+      const capForm = section.querySelector(".caption-form");
+      const layForm = section.querySelector(".layout-form");
+      // knob value with INHERIT FALLBACK: an emptied knob shows the
+      // resolved value again (the old code kept the last override's style).
       const get = (k) => {
-        const input = el && el.querySelector(`[name="${k}"]`);
-        if (!input) return state[k];
-        const v = input.value;
-        return v === "" ? null : v;
+        const v = readKnob(capForm, k);
+        return v === "" ? (state[k] !== undefined ? state[k] : null) : v;
+      };
+      const lay = (k) => {
+        const v = readKnob(layForm, k);
+        return v === "" ? (state[k] !== undefined ? state[k] : null) : v;
       };
       const s = Object.assign({}, state, {
         size: get("size"), margin_v: get("margin_v"),
+        margin_l: get("margin_l"), margin_r: get("margin_r"),
+        safe_top: get("safe_top"),
         primary: get("primary"), highlight: get("highlight"),
-        font: (section.querySelector(".layout-form [name=font]") &&
-          section.querySelector(".layout-form [name=font]").value) || null,
-        kar: get("karaoke"),
+        outline: get("outline"), shadow: get("shadow"),
+        max_words: get("max_words"), max_line_chars: get("max_line_chars"),
+        max_lines: get("max_lines"),
+        enabled: get("enabled"), burn_in: get("burn_in"),
+        font: lay("font") || get("font"),
+        format: lay("format") || "tiktok",
+        karaoke: get("karaoke"), bold: get("bold"),
       });
-      // font
+
+      // -- shape: the stage takes the OUTPUT aspect — the mini diagram
+      stage.classList.remove("fmt-tiktok", "fmt-landscape", "fmt-square");
+      stage.classList.add(
+        "fmt-" + (["tiktok", "landscape", "square"].includes(s.format) ? s.format : "tiktok"),
+      );
+
+      // -- captions off / burn-in off states
+      if (s.enabled === "false") {
+        box.textContent = "(captions off)";
+        box.classList.add("off");
+        return;
+      }
+      if (s.burn_in === "none") {
+        box.textContent = "(no captions burned in)";
+        box.classList.add("off");
+        return;
+      }
+      box.classList.remove("off");
+
+      // -- sample text follows max_words; karaoke colours one word
+      const n = Math.max(1, parseInt(s.max_words, 10) || 8);
+      const words = SAMPLE_LINE.split(" ").slice(0, n);
+      const hl = assToCss(s.highlight || "");
+      const showHl = s.karaoke === "true" && hl;
+      const hi = Math.min(words.length - 1, showHl ? 2 : -1);
+      box.textContent = "";
+      words.forEach((w, i) => {
+        const sp = document.createElement("span");
+        sp.textContent = w;
+        if (i === hi) sp.style.color = hl;
+        box.appendChild(sp);
+        if (i < words.length - 1)
+          box.appendChild(document.createTextNode(" "));
+      });
+
+      // -- font
       const fam = s.font ? fonts.find((f) => f.family === s.font) : null;
       if (fam && fam.file) {
         if (fontFile !== fam.file) {
@@ -595,17 +779,87 @@
       } else {
         box.style.fontFamily = "sans-serif";
       }
+
+      // -- metrics (CSS approximation of the ASS geometry)
       if (s.size) box.style.fontSize = `${s.size}px`;
-      if (s.margin_v) stage.style.paddingBottom = `${s.margin_v}px`;
-      if (s.primary) box.style.color = assToCss(s.primary) || box.style.color;
-      box.style.textShadow =
-        "0 2px 3px rgba(0,0,0,0.75), 0 0 2px rgba(0,0,0,0.9)";
+      stage.style.paddingBottom = s.margin_v ? `${s.margin_v}px` : "";
+      stage.style.paddingTop = s.safe_top ? `${s.safe_top}px` : "";
+      box.style.paddingLeft = s.margin_l ? `${s.margin_l}px` : "";
+      box.style.paddingRight = s.margin_r ? `${s.margin_r}px` : "";
+      const mc = parseInt(s.max_line_chars, 10);
+      box.style.maxWidth = mc > 0 ? `${mc}ch` : "";
+      const ml = parseInt(s.max_lines, 10);
+      box.style.maxHeight = ml > 0 ? `${ml * 1.35}em` : "";
+
+      // -- colour / outline / shadow / weight
+      if (s.primary) {
+        const c = assToCss(s.primary);
+        if (c) box.style.color = c;
+      }
+      const outline = parseFloat(s.outline);
+      box.style.webkitTextStroke =
+        Number.isFinite(outline) && outline > 0
+          ? `${(outline * 0.5).toFixed(1)}px rgba(0,0,0,0.85)`
+          : "";
+      const shadow = parseFloat(s.shadow);
+      const blur = Number.isFinite(shadow) ? (shadow * 1.5).toFixed(1) : "3";
+      box.style.textShadow = `0 2px ${blur}px rgba(0,0,0,0.75), 0 0 2px rgba(0,0,0,0.9)`;
+      box.style.fontWeight = s.karaoke === "true" || s.bold === "true" ? "800" : "400";
       box.style.outline = "none";
-      box.style.fontWeight = s.kar === "true" || state.bold ? "800" : "400";
     };
     apply(resolved || {});
-    const form = section.querySelector(".caption-form");
-    if (form) form.addEventListener("input", () => apply(resolved || {}));
+    const capForm = section.querySelector(".caption-form");
+    if (capForm) capForm.addEventListener("input", () => apply(resolved || {}));
+    // Q5: the format + font knobs live in the LAYOUT form — they reshape
+    // the stage too (the mini aspect diagram), no save needed.
+    const layForm = section.querySelector(".layout-form");
+    if (layForm) layForm.addEventListener("input", () => apply(resolved || {}));
+  }
+
+  // Q5: after a caption/layout save SUCCEEDS, auto-burn one real tier-2
+  // frame at the current cut midpoint (one ffmpeg burn per SAVE — never
+  // per keystroke — and only when a preview is available at all).
+  function autoPreview(section) {
+    if (!section || section.dataset.previewReason) return;
+    const clip = section.dataset.clip, job = section.dataset.job;
+    if (!clip || !job) return;
+    let mid = "0";
+    const sInp = section.querySelector('.trim-form input[name="start"]');
+    const eInp = section.querySelector('.trim-form input[name="end"]');
+    if (sInp && eInp) {
+      const sv = parseFloat(sInp.value), ev = parseFloat(eInp.value);
+      if (Number.isFinite(sv) && Number.isFinite(ev))
+        mid = ((sv + ev) / 2).toFixed(1);
+    }
+    const body = new URLSearchParams({ at: mid });
+    fetch(`/clips/${encodeURIComponent(clip)}/preview`, {
+      method: "POST",
+      headers: {
+        "HX-Request": "true",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body,
+    })
+      .then((r) => {
+        if (!r.ok) return;
+        const host = section.querySelector("#edit-forms") || section;
+        let fig = host.querySelector(".tier2fig");
+        if (!fig) {
+          fig = document.createElement("figure");
+          fig.className = "tier2fig";
+          const img = document.createElement("img");
+          img.id = "tier2-img";
+          img.alt = "burned preview frame (real ASS, tier 2)";
+          const cap = document.createElement("figcaption");
+          cap.textContent = "burned frame — refreshed automatically after every caption / layout save";
+          fig.appendChild(img);
+          fig.appendChild(cap);
+          host.appendChild(fig);
+        }
+        fig.querySelector("img").src =
+          `/media/jobs/${encodeURIComponent(job)}/clips/${encodeURIComponent(clip)}/preview.png?t=${Date.now()}`;
+      })
+      .catch(() => { /* preview is a bonus — never block the save flow */ });
   }
 
   // ------------------------------------------------------------ batch panel
@@ -616,23 +870,23 @@
     const safeZones = JSON.parse(section.dataset.safeZones || "[]");
     const html = [];
     html.push(`<div class="knobgrid batchgrid">`);
-    html.push(knobSelect({ key: "style", label: "style preset", options: styles.map((s) => s.id), value: null }));
+    html.push(knobSelect({ key: "style", label: "style preset", options: styles.map((s) => s.id), value: null, what: what("style") }));
     for (const [key, label, lo, hi] of CAPTION_INT)
-      html.push(knobNum({ key, label, min: lo, max: hi, value: null }));
+      html.push(knobNum({ key, label, min: lo, max: hi, value: null, what: what(key) }));
     for (const [key, label] of CAPTION_BOOL)
-      html.push(knobSeg({ key, label, options: ["true", "false"], value: null }));
+      html.push(knobSeg({ key, label, options: ["true", "false"], value: null, what: what(key) }));
     for (const [key, label, options] of CAPTION_CHOICE)
       html.push(key === "safe_zone_platform"
-        ? knobSelect({ key, label, options: safeZones, value: null })
-        : knobSeg({ key, label, options, value: null }));
+        ? knobSelect({ key, label, options: safeZones, value: null, what: what(key) })
+        : knobSeg({ key, label, options, value: null, what: what(key) }));
     for (const key of ["primary", "highlight"])
-      html.push(knobColor({ key, label: key, value: null }));
-    html.push(knobSelect({ key: "font", label: "font", options: [], value: null }));
+      html.push(knobColor({ key, label: key === "primary" ? "text colour" : "highlight colour", value: null, what: what(key) }));
+    html.push(knobSelect({ key: "font", label: "font", options: [], value: null, what: what("font") }));
     for (const [key, label, kind, lo, hi, step] of LAYOUT_FIELDS) {
       if (kind === "bool")
-        html.push(knobSeg({ key, label, options: ["true", "false"], value: null }));
+        html.push(knobSeg({ key, label, options: ["true", "false"], value: null, what: what(key) }));
       else
-        html.push(knobNum({ key, label, min: lo, max: hi, step, value: null }));
+        html.push(knobNum({ key, label, min: lo, max: hi, step, value: null, what: what(key) }));
     }
     html.push(`</div>`);
     fields.innerHTML = html.join("\n");
@@ -787,6 +1041,17 @@
     if (batch) buildBatch(batch);
     updateBatchCount();
     setupKeys();
+    // Q5: consume the one-shot tier-2 burn flag left by a caption/layout
+    // save (its HX-Redirect refreshed this page mid-flight).
+    try {
+      const flag = sessionStorage.getItem("clipper.q5preview");
+      if (flag) {
+        sessionStorage.removeItem("clipper.q5preview");
+        const f = JSON.parse(flag);
+        const edit = document.getElementById("edit");
+        if (edit && edit.dataset.clip === f.clip) autoPreview(edit);
+      }
+    } catch (_) { /* preview is a bonus — never break page init */ }
   }
 
   // 2026-12-07 (user: "nothing happens when I press PREVIEW DIFF"): whenever a

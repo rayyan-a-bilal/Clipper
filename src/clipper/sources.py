@@ -123,12 +123,24 @@ def download_and_ingest(
     niche: str = "",
     downloader: download_adapters.Downloader | None = None,
     media: media_adapters.MediaAdapter | None = None,
+    mode: str = "smart",
+    captions: bool = True,
+    format: str = "tiktok",
+    progress=None,
 ) -> str:
     """Download `url`, create the queued M1-ingested job, return the job id.
 
     Order is deliberate: validation BEFORE the lock/I-O (m11-10), download
     BEFORE job creation (a failed download leaves zero rows in `jobs`),
     and job creation is the M1 stage function itself (m11-4).
+
+    Q3 (quickclip card): `mode` is ``smart`` (default) or ``quick``;
+    `captions` records the caption choice at creation. Both flow through
+    to the jobs row (migration v6). Q4: `format` (tiktok default /
+    landscape / square, migration v7) is the job-level output-format
+    preset new ClipPlans inherit. Q6: `progress` (an optional
+    ``Callable[[int], None]`` receiving whole percents) is handed to the
+    downloader so the Activity tray can show live download progress.
     """
     source_url = validate_source_url(url)
     assert_public_target(source_url)  # m13-10 — SSRF guard, before any I/O
@@ -141,7 +153,9 @@ def download_and_ingest(
         else download_adapters.get_downloader(cfg)
     )
         media_adapter = media if media is not None else media_adapters.get_adapter()
-        result = dl.download(source_url, dest)  # SourceDownloadError on failure
+        result = dl.download(  # SourceDownloadError on failure
+            source_url, dest, progress=progress
+        )
 
         db = Database(cfg)
         conn = db.get_connection()
@@ -153,6 +167,12 @@ def download_and_ingest(
                 cfg=cfg,
                 conn=conn,
                 media=media_adapter,
+                mode=mode if mode in ("smart", "quick") else "smart",
+                captions=captions,
+                format=(
+                    format if format in ("tiktok", "landscape", "square")
+                    else "tiktok"
+                ),
             )
         finally:
             conn.close()

@@ -16,13 +16,13 @@ import re
 import statistics
 from collections.abc import Sequence
 
+from .cuts import MAX_CLIP_S, MIN_CLIP_S  # duration bounds: cuts.py owns them
 from .models import Candidate, EnergyWindow, Sentence, SilenceRegion
 
 # ---------------------------------------------------------------------------
-# Constants (fixed by docs/spec/m4.md)
+# Constants (duration bounds re-exported from cuts.py — single source of
+# truth since the quickclip card 2026-12-09)
 # ---------------------------------------------------------------------------
-MIN_CLIP_S = 15.0
-MAX_CLIP_S = 75.0
 MIN_SENTENCES = 3
 MAX_SENTENCES = 8
 STRIDE = 1
@@ -218,7 +218,7 @@ def _build_windows(
     """Enumerate all valid (start_idx, end_idx, start, end) windows.
 
     For each start index ``i`` (stride STRIDE) and length L in 3..8 inclusive,
-    end_idx = i + L - 1; keep only if 15.0 <= duration <= 75.0.
+    end_idx = i + L - 1; keep only if MIN_CLIP_S <= duration <= MAX_CLIP_S.
     """
     n = len(sentences)
     windows: list[tuple[int, int, float, float]] = []

@@ -70,6 +70,7 @@ from ..models import (
     ClipAudioInfo,
     ClipPlan,
     CropKey,
+    FormatPreset,
     Layout,
     MezzanineInfo,
     RegionTrack,
@@ -481,6 +482,23 @@ class FFmpegRenderAdapter:
         width = int(cfg.render.output_width)
         height = int(cfg.render.output_height)
 
+        # Q4 (quickclip card): per-clip FORMAT preset. `tiktok` keeps the
+        # configured dims exactly (byte-identical pre-Q4 commands); other
+        # presets render at their own dims. The band layouts are a 9:16
+        # design — for other formats they degrade to a centered fit+pad
+        # (the layout stage already remaps auto decisions, so this is a
+        # safety net for manually forced layouts).
+        fmt = getattr(plan, "format", None) or FormatPreset.tiktok
+        if fmt != FormatPreset.tiktok:
+            width, height = fmt.dims
+            if resolved in (Layout.split_screen, Layout.facecam):
+                logger.warning(
+                    "layout %s is a 9:16 band design — rendering clip %s "
+                    "as centered fit+pad at %dx%d (%s)",
+                    resolved.value, plan.clip_id, width, height, fmt.value,
+                )
+                resolved = Layout.center_crop
+
         graph: str | None = None
         if resolved is Layout.split_screen:
             graph = split_screen_graph(
@@ -496,8 +514,17 @@ class FFmpegRenderAdapter:
             )
 
         vf: str | None = None
+        fit_pad: str | None = None
         if graph is None:
-            if resolved is Layout.center_crop:
+            if resolved is Layout.center_crop and fmt != FormatPreset.tiktok:
+                # Q4: no portrait crop — fit the WHOLE source into the
+                # preset frame, centered on black (landscape/square).
+                fit_pad = (
+                    f"scale={width}:{height}:"
+                    "force_original_aspect_ratio=decrease,"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black"
+                )
+            elif resolved is Layout.center_crop:
                 crop_vf = _CENTER_CROP_VF
             elif resolved in DYNAMIC_CROP_LAYOUTS:
                 first = self._face_track_first_key(plan)
@@ -513,16 +540,19 @@ class FFmpegRenderAdapter:
                     "expected one of center_crop/face_track/face_follow/"
                     "split_screen/facecam"
                 )
-            vf = crop_vf
-            if self.cpu_render:
-                vf = f"{vf},scale={width}:{height}:flags=lanczos"
-            elif gpu_scale:
-                vf = (
-                    f"{vf},"
-                    f"hwupload_cuda,scale_cuda={width}:{height}"
-                )
+            if fit_pad is not None:
+                vf = fit_pad  # already at the exact output dims
             else:
-                vf = f"{vf},scale={width}:{height}:flags=lanczos"
+                vf = crop_vf
+                if self.cpu_render:
+                    vf = f"{vf},scale={width}:{height}:flags=lanczos"
+                elif gpu_scale:
+                    vf = (
+                        f"{vf},"
+                        f"hwupload_cuda,scale_cuda={width}:{height}"
+                    )
+                else:
+                    vf = f"{vf},scale={width}:{height}:flags=lanczos"
 
         cmd: list[str] = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
         if not self.cpu_render and gpu_scale:
@@ -850,13 +880,22 @@ class FFmpegRenderAdapter:
     def preview_command(
         self, mezzanine: str, ass_path: str, at_s: float, dst: str
     ) -> list[str]:
-        """Exact m9-10 Tier-2 preview command (docs/spec/m9.md m9-10):
+        """Canonical m9-10 Tier-2 preview command (docs/spec/m9.md m9-10):
 
-        `ffmpeg -ss {at_s} -i {mezzanine} -vf
+        `ffmpeg -y -ss {at_s} -i {mezzanine} -vf
         ass={ass_path}:fontsdir={assets/fonts} -frames:v 1 {dst}`
+
+        2026-12-09 Q5 FIX: `-y` added — preview.png is overwritten on every
+        call (rerender.preview_frame promises "overwritten each call"), but
+        without `-y` ffmpeg stopped at the interactive "Overwrite? [y/N]"
+        prompt, so EVERY burn after the first failed (the Q5 auto-preview
+        surfaced this on real data). `-hide_banner -loglevel error` also
+        keeps the failure messages readable.
         """
         return [
             "ffmpeg",
+            "-hide_banner", "-loglevel", "error",
+            "-y",
             "-ss", f"{float(at_s):.3f}",
             "-i", mezzanine,
             "-vf", f"ass={ass_path}:fontsdir={_fonts_dir()}",

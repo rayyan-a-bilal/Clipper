@@ -203,11 +203,15 @@ class TestDownloadAndIngest:
 
 # ----------------------------------------------------------------------- web
 class TestWeb:
-    """M11 web lane (m11-6): POST /jobs/new + the new-job panel on `.
+    """M11 web lane (m11-6) + Q6 rewire: POST /jobs/new ENQUEUES a
+    `download` task (docs/spec/cards/quickclip-2026-12-09.md) instead of
+    downloading inside the request.
 
-    The REAL service runs end-to-end; only the two adapters are fixtures
-    (downloader = `FixtureDownloader`, media = `FixtureMediaAdapter`) —
-    the same contract mapping as M9g/M10d.
+    The queue supervisor thread is STOPPED in the fixture so tests drive
+    `run_pending()` deterministically; the REAL service then runs
+    end-to-end (downloader = `FixtureDownloader`, media =
+    `FixtureMediaAdapter`) — the same end-to-end coverage as before, now
+    split across "enqueue" (request) and "execute" (task).
     """
 
     @pytest.fixture()
@@ -231,11 +235,24 @@ class TestWeb:
             adapters.media, "get_adapter",
             lambda *a, **kw: FixtureMediaAdapter())
 
+        app = create_app(cfg)
+        # Q6: the supervisor thread would race the tests for the task —
+        # stop it; each test drains deterministically via run_pending().
+        app.state.task_queue.stop()
         return {
-            "client": TestClient(create_app(cfg)),
+            "client": TestClient(app),
+            "app": app,
             "cfg": cfg,
             "box": box,
         }
+
+    def _tasks(self, web):
+        conn = Database(web["cfg"]).get_connection()
+        try:
+            return conn.execute(
+                "SELECT * FROM tasks ORDER BY created_at, id").fetchall()
+        finally:
+            conn.close()
 
     def test_jobs_page_renders_new_job_panel(self, web):
         r = web["client"].get("/")
@@ -245,50 +262,74 @@ class TestWeb:
         assert 'name="client"' in r.text
         assert 'name="niche"' in r.text
 
-    def test_new_job_success_redirects_to_created_job(self, web):
+    def test_new_job_enqueues_download_task_and_redirects(self, web):
         r = web["client"].post(
             "/jobs/new",
             data={"url": "  https://x/v ", "client": "Acme", "niche": "talks"})
         assert r.status_code == 200
-        loc = r.headers["HX-Redirect"]
-        assert loc.startswith("/jobs/")
-        job_id = loc.rsplit("/", 1)[1]
+        # Q6: instant redirect to the list — the job does not exist yet.
+        assert r.headers["HX-Redirect"] == "/jobs"
+        # Nothing ran inside the request (that was the whole point).
+        assert web["box"]["dl"].calls == []
+        tasks = self._tasks(web)
+        assert len(tasks) == 1
+        t = dict(tasks[0])
+        assert t["kind"] == "download" and t["status"] == "queued"
+        import json
+        payload = json.loads(t["payload"])
+        assert payload["url"] == "https://x/v"  # stripped before enqueue
+        assert payload["client"] == "Acme" and payload["niche"] == "talks"
+        assert payload["mode"] == "smart" and payload["format"] == "tiktok"
+
+    def test_new_job_task_runs_end_to_end(self, web):
+        web["client"].post(
+            "/jobs/new",
+            data={"url": "  https://x/v ", "client": "Acme", "niche": "talks"})
+        assert web["app"].state.task_queue.run_pending() is True
         assert web["box"]["dl"].calls == [
             ("https://x/v", str(Path(str(web["cfg"].sources.dir)).resolve()))
         ]
+        t = dict(self._tasks(web)[0])
+        assert t["status"] == "done"
         conn = Database(web["cfg"]).get_connection()
-        row = conn.execute(
-            "SELECT client, niche FROM jobs WHERE job_id=?", (job_id,)).fetchone()
-        assert row is not None and row[0] == "Acme" and row[1] == "talks"
+        rows = conn.execute(
+            "SELECT client, niche FROM jobs").fetchall()
         conn.close()
+        assert len(rows) == 1 and rows[0][0] == "Acme" and rows[0][1] == "talks"
 
-    def test_new_job_missing_url_is_422_flash_and_no_download(self, web):
+    def test_new_job_missing_url_is_422_flash_and_no_task(self, web):
         r = web["client"].post("/jobs/new", data={"client": "Acme"})
         assert r.status_code == 422
         assert r.headers.get("HX-Retarget") == "#flash"
         assert "flash-err" in r.text and "url is empty" in r.text
         assert web["box"]["dl"].calls == []
+        assert self._tasks(web) == []  # bad URLs are NEVER tasks
         conn = Database(web["cfg"]).get_connection()
         assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0
         conn.close()
 
-    def test_new_job_download_failure_is_422_and_no_job(self, web):
+    def test_new_job_download_failure_fails_the_task(self, web):
         web["box"]["dl"] = dl.FixtureDownloader(
             raise_error=dl.SourceDownloadError(
                 "download failed for https://x/v: HTTP 403"))
         r = web["client"].post("/jobs/new", data={"url": "https://x/v"})
-        assert r.status_code == 422
-        assert r.headers.get("HX-Retarget") == "#flash"
-        assert "HTTP 403" in r.text
+        assert r.status_code == 200  # enqueue always succeeds…
+        web["app"].state.task_queue.run_pending()  # …execution may not
+        t = dict(self._tasks(web)[0])
+        assert t["status"] == "failed"
+        assert "HTTP 403" in (t["error"] or "")
         conn = Database(web["cfg"]).get_connection()
         assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0
         conn.close()
 
-    def test_new_job_lock_contended_is_409_with_holder(self, web):
-        from clipper.worker import worker_lock
+    def test_new_job_lock_contended_still_enqueues(self, web):
+        """Q6 behavior change (was: 409): a held worker.lock no longer
+        refuses the request — the task simply WAITS for the lock inside
+        the task instead. The route answers 200 + redirect either way."""
         with worker_lock(web["cfg"]):
             r = web["client"].post("/jobs/new", data={"url": "https://x/v"})
-        assert r.status_code == 409
-        assert r.headers.get("HX-Retarget") == "#flash"
-        assert "worker lock held" in r.text
+        assert r.status_code == 200
+        assert r.headers["HX-Redirect"] == "/jobs"
+        t = dict(self._tasks(web)[0])
+        assert t["kind"] == "download" and t["status"] == "queued"
         assert web["box"]["dl"].calls == []  # refused BEFORE any download

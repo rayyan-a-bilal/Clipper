@@ -18,7 +18,7 @@ from .db import list_jobs as list_jobs_db
 from .devices import DeviceManager
 from .sources import download_and_ingest
 from .stages.ingest import run_ingest
-from .worker_plan import STAGE_PLAN, is_coarse_done
+from .worker_plan import is_coarse_done, plan_for
 
 app = typer.Typer()
 
@@ -322,9 +322,14 @@ def status(
                 raise typer.Exit(1)
             typer.echo(f"Job: {job_id}")
             typer.echo(f"State: {job['state']}")
+            typer.echo(f"Mode: {job.get('mode') or 'smart'}")
+            # Q4 (quickclip card): the job's output-format preset.
+            typer.echo(f"Format: {job.get('format') or 'tiktok'}")
             typer.echo("Coarse stages:")
             cursor = conn.cursor()
-            for spec in STAGE_PLAN:
+            # Q3 (quickclip card): mode-aware coarse list — quick jobs
+            # show the quick_split pipeline.
+            for spec in plan_for(job.get("mode")):
                 done = is_coarse_done(conn, job_id, spec)
                 fine_bits = []
                 for name in spec.required:

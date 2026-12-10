@@ -52,7 +52,9 @@ _GATED_PREFIXES = (
     "/clips/",
     "/partials/jobdetail/",
     "/partials/jobdetail_clips/",
+    "/partials/jobtabs/",  # redesign R1 — job-tab partials (id + tab segment)
     "/candidates/",
+    "/tasks/",  # Q6 — task-queue ids (cancel route)
 )
 
 #: H3. See module docstring for the trade-offs.

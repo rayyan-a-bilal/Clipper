@@ -80,3 +80,7 @@ class ClipLayoutArtifact(BaseModel):
     face_track_count: int
     detector: str
     layout_source: Literal["auto", "manual"]
+    # Q4 (quickclip card): the output-format preset the crop geometry was
+    # built for. Additive default (tiktok) — pre-Q4 artifacts validate
+    # and the skip rule treats a mismatch as stale (rebuild).
+    format: Literal["tiktok", "landscape", "square"] = "tiktok"

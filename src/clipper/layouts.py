@@ -78,29 +78,50 @@ def _check_dims(
         raise ValueError(f"duration_s must be >= 0, got {duration_s}")
 
 
-def _center_window(source_w: int, source_h: int) -> tuple[int, int, int, int]:
-    """Largest EXACT 9:16 integer window fitting inside the source, centered.
+def _center_window(
+    source_w: int,
+    source_h: int,
+    aw: int = 9,
+    ah: int = 16,
+) -> tuple[int, int, int, int]:
+    """Largest EXACT aw:ah integer window fitting inside the source, centered.
 
-    w = 9k, h = 16k, k = min(source_w // 9, source_h // 16) (9/16 reduced),
-    so w/h == ASPECT exactly. Centering uses integer floors; the window
-    always fits: 0 <= (sw - w) // 2 and 0 <= (sh - h) // 2 (w <= sw, h <= sh).
+    w = aw*k, h = ah*k, k = min(source_w // aw, source_h // ah) (Q4:
+    the cell generalises the M6d exact 9:16 rule; defaults keep tiktok
+    byte-identical). Centering uses integer floors; the window always
+    fits: 0 <= (sw - w) // 2 and 0 <= (sh - h) // 2 (w <= sw, h <= sh).
     """
-    k = min(source_w // 9, source_h // 16)
+    k = min(source_w // aw, source_h // ah)
     if k < 1:
-        raise ValueError(f"source {source_w}x{source_h} too small for one 9x16 cell")
-    w, h = 9 * k, 16 * k
+        raise ValueError(
+            f"source {source_w}x{source_h} too small for one {aw}x{ah} cell"
+        )
+    w, h = aw * k, ah * k
     x = (source_w - w) // 2
     y = (source_h - h) // 2
     return x, y, w, h
 
 
-def _track_window(source_w: int, source_h: int) -> tuple[int, int]:
-    """Full-height 9:16 window: h = source_h, w = round(h * ASPECT).
+def _track_window(
+    source_w: int,
+    source_h: int,
+    aw: int = 9,
+    ah: int = 16,
+) -> tuple[int, int]:
+    """Full-length window at aw:ah (Q4: aspect-aware).
 
-    Safety clamp: w cannot exceed source_w (very portrait sources).
+    tiktok default preserved: a source at least as wide as the window
+    aspect keeps full height (w = round(h * aspect), clamped to
+    source_w); a source NARROWER than the aspect keeps full width and
+    derives the height (new in Q4 — a 9:16 window over a 16:9 source
+    would be taller than the source).
     """
-    h = source_h
-    w = min(int(round(source_h * ASPECT)), source_w)
+    if source_w * ah >= source_h * aw:
+        h = source_h
+        w = min(int(round(source_h * (aw / ah))), source_w)
+    else:
+        w = source_w
+        h = min(int(round(source_w * (ah / aw))), source_h)
     return w, h
 
 
@@ -177,11 +198,18 @@ def _build_face_track(
     ema_tau_s: float = EMA_TAU_S,
     dead_zone: float = DEAD_ZONE,
     max_pan_frac_per_s: float = MAX_PAN_FRAC_PER_S,
+    aw: int = 9,
+    ah: int = 16,
 ) -> RegionTrack:
-    """Single full-height 9:16 window following the dominant face centroid.
+    """Single aw:ah window following the dominant face centroid (Q4-aware).
 
-    x follows the per-detection target (window centered on the centroid,
-    clamped to [0, source_w - w]) with:
+    Pan axis (Q4): a height-limited window (source at least as wide as
+    the aspect — the tiktok case) pans on x exactly as M6d; a width-
+    limited window (e.g. a 9:16 crop over a 16:9 source) pans on y with
+    the identical law.
+
+    The window follows the per-detection target (centered on the
+    centroid, clamped to the source) with:
       - EMA smoothing: alpha = 1 - exp(-dt / ema_tau_s)
       - dead zone: no motion while the centroid is within the central
         `dead_zone` fraction of the crop window
@@ -192,13 +220,21 @@ def _build_face_track(
     native-fps grid. Defaults are the M6d face_track law; M6f face_follow
     passes the FOLLOW_* (more responsive) constants.
     """
-    w, h = _track_window(source_w, source_h)
-    lo, hi = 0, source_w - w
+    w, h = _track_window(source_w, source_h, aw, ah)
+    # Pan axis: a full-width window (Q4 landscape over portrait source)
+    # pans vertically; otherwise the M6d horizontal pan.
+    pan_x = w < source_w
+    along = float(source_w) if pan_x else float(source_h)
+    win = float(w) if pan_x else float(h)
+    lo, hi = 0.0, along - win
 
-    # Per-detection centroids in SOURCE pixels, in time order
+    # Per-detection centroids in SOURCE pixels, on the pan axis
     dets = sorted(
-        ((b[0], (b[1] + b[3] / 2.0) * source_w) for b in track.boxes),
-        key=lambda e: e[0],
+        (
+            (b[0], ((b[1] + b[3] / 2.0) * source_w) if pan_x
+             else ((b[2] + b[4] / 2.0) * source_h))
+        )
+        for b in track.boxes
     )
     bounds = sorted(b for b in shot_boundaries if b > 0 and b < duration_s)
 
@@ -206,7 +242,7 @@ def _build_face_track(
     state: float | None = None
     prev_t: float | None = None
     for t, cx in dets:
-        target = _clamp(cx - w / 2.0, float(lo), float(hi))
+        target = _clamp(cx - win / 2.0, float(lo), float(hi))
         crossed = [
             b
             for b in bounds
@@ -221,10 +257,10 @@ def _build_face_track(
                 events.append((b, state))
         else:
             dt = t - (prev_t or 0.0)
-            if dt > 0 and abs(cx - (state + w / 2.0)) > dead_zone * w / 2.0:
+            if dt > 0 and abs(cx - (state + win / 2.0)) > dead_zone * win / 2.0:
                 alpha = 1.0 - math.exp(-dt / ema_tau_s)
                 step = alpha * (target - state)
-                max_step = max_pan_frac_per_s * w * dt
+                max_step = max_pan_frac_per_s * win * dt
                 if step > max_step:
                     step = max_step
                 elif step < -max_step:
@@ -236,7 +272,7 @@ def _build_face_track(
     if not events:
         # Defensive: a face_track always comes from a non-empty track;
         # fall back to a static centered window.
-        events = [(0.0, float(_clamp((source_w - w) / 2.0, float(lo), float(hi))))]
+        events = [(0.0, float(_clamp((along - win) / 2.0, float(lo), float(hi))))]
 
     keys: list[CropKey] = []
     i = 0
@@ -244,8 +280,10 @@ def _build_face_track(
         while i < len(events) - 1 and events[i + 1][0] < t:
             i += 1
         v = _sample(events, i, t)
-        x = int(round(_clamp(v, float(lo), float(hi))))
-        keys.append(CropKey(t=t, x=x, y=0, w=w, h=h))
+        p = int(round(_clamp(v, float(lo), float(hi))))
+        keys.append(
+            CropKey(t=t, x=p if pan_x else 0, y=0 if pan_x else p, w=w, h=h)
+        )
     return RegionTrack(role="main", keys=keys)
 
 
@@ -256,12 +294,14 @@ def _static_follow_window(
     duration_s: float,
 ) -> RegionTrack:
     """M6f faceless fallback (judgment note M6f-J1): a STATIC centered
-    full-height 9:16 window (same geometry as the face_track window, x
-    centered) so a forced `face_follow` layout on a faceless clip still
-    yields a valid crop path."""
+    aw:ah window (same geometry as the face_track window, centered on
+    both axes — y is 0 for the tiktok full-height case) so a forced
+    `face_follow` layout on a faceless clip still yields a valid crop
+    path."""
     w, h = _track_window(source_w, source_h)
     x = (source_w - w) // 2
-    return _static_track("main", x, 0, w, h, native_fps, duration_s)
+    y = (source_h - h) // 2
+    return _static_track("main", x, y, w, h, native_fps, duration_s)
 
 
 def _build_split_screen(
@@ -330,8 +370,14 @@ def build_tracks(
     duration_s: float,
     shot_boundaries: list[float],
     tracks: list[FaceTrack],
+    aspect: tuple[int, int] = (9, 16),
 ) -> list[RegionTrack]:
     """Build the per-layout crop tracks for one clip (pure math).
+
+    Q4: `aspect` (an integer (aw, ah) cell, default the tiktok 9:16)
+    sizes the SINGLE-window layouts (center_crop / face_track /
+    face_follow). The multi-region layouts (split_screen / facecam) keep
+    their 9:16 region design — the stages remap them for other formats.
 
     Judgment note (docs/spec/m6.md M6d): the card's signature carries only
     `summary`, but `TrackSummary` holds track IDS, not the per-frame boxes
@@ -345,7 +391,7 @@ def build_tracks(
     """
     _check_dims(source_w, source_h, native_fps, duration_s)
     if layout == Layout.center_crop:
-        x, y, w, h = _center_window(source_w, source_h)
+        x, y, w, h = _center_window(source_w, source_h, aspect[0], aspect[1])
         return [_static_track("main", x, y, w, h, native_fps, duration_s)]
     if layout == Layout.face_track:
         tid = summary.dominant_track_id
@@ -354,6 +400,7 @@ def build_tracks(
         return [_build_face_track(
             _find_track(tracks, tid, Layout.face_track),
             source_w, source_h, native_fps, duration_s, shot_boundaries,
+            aw=aspect[0], ah=aspect[1],
         )]
     if layout == Layout.face_follow:
         # M6f: same full-height window as face_track but the MORE
@@ -375,6 +422,7 @@ def build_tracks(
             ema_tau_s=FOLLOW_EMA_TAU_S,
             dead_zone=FOLLOW_DEAD_ZONE,
             max_pan_frac_per_s=FOLLOW_MAX_PAN_FRAC_PER_S,
+            aw=aspect[0], ah=aspect[1],
         )]
     if layout == Layout.split_screen:
         return _build_split_screen(

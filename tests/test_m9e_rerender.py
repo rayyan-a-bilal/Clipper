@@ -52,7 +52,7 @@ def _base_plan(**overrides) -> ClipPlan:
         "clip_id": CLIP01,
         "job_id": JOB_ID,
         "start": 100.0,
-        "end": 115.0,
+        "end": 135.0,  # Q1: 35s window (30s floor)
         "layout": Layout.center_crop,
         "crop_path": [],
         "weighted_score": 8.0,
@@ -259,7 +259,7 @@ class TestBeforePlan:
             caption_overrides=CaptionOverrides(font="F"),
             style_id="compact",
             manual_start=101.0,
-            manual_end=114.0,
+            manual_end=134.0,  # Q1: 33s
         )
         before = rer._before_plan(plan, None)
         assert before.caption_overrides is None
@@ -431,7 +431,7 @@ class TestRerenderClip:
         _write_probe(job_dir)
         _write_layout(clip_dir)
         plan = _base_plan(
-            manual_start=101.0, manual_end=116.0,
+            manual_start=101.0, manual_end=136.0,  # Q1: 35s
             caption_overrides=CaptionOverrides(font="X"),
         )
         _set_clip_row(conn, plan)
@@ -442,7 +442,7 @@ class TestRerenderClip:
             "mezzanine", "audio", "compose", "thumbnail",
         ]
         audio_call = fake_adapter.calls[1]
-        assert (audio_call[1], audio_call[2]) == (101.0, 116.0)
+        assert (audio_call[1], audio_call[2]) == (101.0, 136.0)
         assert result["dirty"] == ["caption", "trim"]
         # the clip row is untouched (status/plan) — QC state is orthogonal
         row = conn.execute(
@@ -469,7 +469,8 @@ class TestRerenderClip:
         r1 = rer.rerender_clip(CLIP01, cfg, conn)
         assert r1["version"] == 1 and r1["dirty"] == ["caption"]
         # v2: only the TRIM changes vs the v1 snapshot → dirty == {trim}
-        plan2 = plan1.model_copy(update={"manual_start": 101.0, "manual_end": 116.0})
+        # Q1: 35s trim
+        plan2 = plan1.model_copy(update={"manual_start": 101.0, "manual_end": 136.0})
         _set_clip_row(conn, plan2)
         r2 = rer.rerender_clip(CLIP01, cfg, conn)
         assert r2["version"] == 2
@@ -629,7 +630,7 @@ class TestPreviewFrame:
         mezz, ass, t, dst = preview_calls[0]
         assert mezz.endswith("mezzanine.mp4")
         assert ass.endswith("captions.ass")
-        assert t == pytest.approx(3.0)  # 103 clamped into [100,115] → 100+3
+        assert t == pytest.approx(3.0)  # 103 clamped into [100,135] → 100+3
         assert dst == str(clip_dir / "preview.png")
 
     def test_out_of_range_t_clamped(self, tmp_path, monkeypatch):
@@ -651,8 +652,8 @@ class TestPreviewFrame:
         monkeypatch.setattr(rer, "get_render_adapter", lambda c: PrevAdapter())
         rer.preview_frame(CLIP01, 90.0, cfg, conn)   # before start  → 0
         assert seen[0] == pytest.approx(0.0)
-        rer.preview_frame(CLIP01, 500.0, cfg, conn)  # past end      → 15
-        assert seen[-1] == pytest.approx(15.0)
+        rer.preview_frame(CLIP01, 500.0, cfg, conn)  # past end      → 35
+        assert seen[-1] == pytest.approx(35.0)
 
     def test_missing_mezzanine_is_concrete_error(self, tmp_path):
         cfg, dbobj, conn, job_dir, clip_dir = _setup(tmp_path)

@@ -163,8 +163,13 @@ def worker_lock_held(cfg: Config) -> bool:
     return held
 
 
-def _runners_for(runners: dict[str, object]) -> dict[str, StageRunner]:
-    missing = [spec.name for spec in worker_plan.STAGE_PLAN if spec.name not in runners]
+def _runners_for(
+    runners: dict[str, object],
+    specs: tuple = worker_plan.STAGE_PLAN,
+) -> dict[str, StageRunner]:
+    """Validate the runners dict covers `specs` (Q3: the job's MODE plan,
+    not always the classic STAGE_PLAN — quick jobs need quick_split)."""
+    missing = [spec.name for spec in specs if spec.name not in runners]
     if missing:
         raise WorkerError(f"no runner registered for coarse stage(s): {missing}")
     return runners  # type: ignore[return-value]
@@ -242,7 +247,8 @@ def run_job(
 
     Steps: acquire the worker lock; load the job (clean `WorkerError`
     when missing); `reset_failed_stages` when `retry`; job ->
-    `running`; iterate `worker_plan.STAGE_PLAN` — skip a coarse stage
+    `running`; iterate the job's mode plan (`worker_plan.plan_for`,
+    Q3) — skip a coarse stage
     only when `worker_plan.is_coarse_done`, else run its runner; on
     failure mark the current fine stage + job `failed`, write the
     report, and raise a clean `WorkerError` (later stages never start);
@@ -261,10 +267,16 @@ def run_job(
     # missing library still fails loudly at the stage that needs it.
     cuda_env.apply_runtime_cuda_env()
     with worker_lock(cfg):
-        if db.get_job(conn, job_id) is None:
+        job_row = db.get_job(conn, job_id)
+        if job_row is None:
             raise WorkerError(
                 f"unknown job {job_id!r} (no jobs row in the database)"
             )
+        # Q3 (quickclip card): the coarse pipeline is mode-aware. Smart
+        # jobs keep STAGE_PLAN untouched; quick jobs swap candidates →
+        # scoring → selection for the single deterministic quick_split.
+        plan = worker_plan.plan_for(job_row.get("mode"))
+        resolved = _runners_for(runners, plan)
         if retry:
             db.reset_failed_stages(conn, job_id)
         db.set_job_state(conn, job_id, "running")
@@ -275,7 +287,7 @@ def run_job(
         started_at = _now_iso()
         stage_reports: list[StageReport] = []
         try:
-            for spec in worker_plan.STAGE_PLAN:
+            for spec in plan:
                 if worker_plan.is_coarse_done(conn, job_id, spec):
                     stage_reports.append(
                         StageReport(
@@ -306,9 +318,7 @@ def run_job(
         except Exception as exc:
             for entry in reversed(stage_reports):
                 if entry.state == "running":
-                    spec = next(
-                        s for s in worker_plan.STAGE_PLAN if s.name == entry.name
-                    )
+                    spec = next(s for s in plan if s.name == entry.name)
                     entry.state = "failed"
                     entry.finished_at = _now_iso()
                     entry.error = str(exc)

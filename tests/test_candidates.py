@@ -148,14 +148,15 @@ def test_window_invariants_on_fixture():
 
 
 def test_no_candidates_when_sentences_too_short():
-    # 10 one-second sentences: even 8 contiguous sentences = 8s < 15s.
+    # 10 one-second sentences: even 8 contiguous sentences = 8s < 30s (Q1).
     sents = [_s(i, i + 1) for i in range(10)]
     assert generate_candidates(sents) == []
 
 
 def test_no_candidates_when_sentences_too_long():
-    # six 40s sentences: every valid window has >=3 sentences -> >=120s > 75s.
-    sents = [_s(i * 40.0, (i + 1) * 40.0) for i in range(6)]
+    # six 70s sentences: every valid window has >=3 sentences -> >=210s >
+    # 180s MAX_CLIP_S (quickclip card Q1 raised the ceiling from 75s).
+    sents = [_s(i * 70.0, (i + 1) * 70.0) for i in range(6)]
     assert generate_candidates(sents) == []
 
 

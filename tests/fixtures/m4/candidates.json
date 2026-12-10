@@ -2,26 +2,6 @@
   "schema_version": 1,
   "candidates": [
     {
-      "cand_id": "job-m4-fixture-c0014-0016",
-      "start": 127.5,
-      "end": 153.0,
-      "sentence_range": [
-        14,
-        16
-      ],
-      "cheap_score": 0.817892
-    },
-    {
-      "cand_id": "job-m4-fixture-c0022-0024",
-      "start": 199.5,
-      "end": 225.0,
-      "sentence_range": [
-        22,
-        24
-      ],
-      "cheap_score": 0.817892
-    },
-    {
       "cand_id": "job-m4-fixture-c0018-0021",
       "start": 163.5,
       "end": 198.0,
@@ -32,14 +12,24 @@
       "cheap_score": 0.81721
     },
     {
-      "cand_id": "job-m4-fixture-c0022-0027",
+      "cand_id": "job-m4-fixture-c0022-0025",
       "start": 199.5,
-      "end": 252.0,
+      "end": 234.0,
       "sentence_range": [
         22,
-        27
+        25
       ],
-      "cheap_score": 0.814643
+      "cheap_score": 0.81721
+    },
+    {
+      "cand_id": "job-m4-fixture-c0022-0029",
+      "start": 199.5,
+      "end": 271.0,
+      "sentence_range": [
+        22,
+        29
+      ],
+      "cheap_score": 0.813724
     },
     {
       "cand_id": "job-m4-fixture-c0018-0025",
@@ -62,34 +52,34 @@
       "cheap_score": 0.796365
     },
     {
-      "cand_id": "job-m4-fixture-c0004-0006",
+      "cand_id": "job-m4-fixture-c0014-0017",
+      "start": 127.5,
+      "end": 162.0,
+      "sentence_range": [
+        14,
+        17
+      ],
+      "cheap_score": 0.794022
+    },
+    {
+      "cand_id": "job-m4-fixture-c0004-0007",
       "start": 36.5,
-      "end": 63.0,
+      "end": 72.0,
       "sentence_range": [
         4,
-        6
+        7
       ],
-      "cheap_score": 0.731132
+      "cheap_score": 0.730282
     },
     {
-      "cand_id": "job-m4-fixture-c0021-0023",
-      "start": 190.0,
-      "end": 216.0,
-      "sentence_range": [
-        21,
-        23
-      ],
-      "cheap_score": 0.730769
-    },
-    {
-      "cand_id": "job-m4-fixture-c0026-0028",
+      "cand_id": "job-m4-fixture-c0026-0029",
       "start": 235.5,
-      "end": 261.0,
+      "end": 271.0,
       "sentence_range": [
         26,
-        28
+        29
       ],
-      "cheap_score": 0.730392
+      "cheap_score": 0.730282
     },
     {
       "cand_id": "job-m4-fixture-c0006-0009",
@@ -100,36 +90,6 @@
         9
       ],
       "cheap_score": 0.72971
-    },
-    {
-      "cand_id": "job-m4-fixture-c0005-0007",
-      "start": 46.0,
-      "end": 72.0,
-      "sentence_range": [
-        5,
-        7
-      ],
-      "cheap_score": 0.72582
-    },
-    {
-      "cand_id": "job-m4-fixture-c0025-0027",
-      "start": 226.0,
-      "end": 252.0,
-      "sentence_range": [
-        25,
-        27
-      ],
-      "cheap_score": 0.722908
-    },
-    {
-      "cand_id": "job-m4-fixture-c0000-0002",
-      "start": 0.0,
-      "end": 27.0,
-      "sentence_range": [
-        0,
-        2
-      ],
-      "cheap_score": 0.72037
     },
     {
       "cand_id": "job-m4-fixture-c0000-0007",
@@ -162,44 +122,84 @@
       "cheap_score": 0.714151
     },
     {
-      "cand_id": "job-m4-fixture-c0011-0013",
-      "start": 100.0,
+      "cand_id": "job-m4-fixture-c0000-0003",
+      "start": 0.0,
+      "end": 35.5,
+      "sentence_range": [
+        0,
+        3
+      ],
+      "cheap_score": 0.710563
+    },
+    {
+      "cand_id": "job-m4-fixture-c0010-0013",
+      "start": 91.5,
       "end": 126.0,
       "sentence_range": [
-        11,
+        10,
         13
       ],
-      "cheap_score": 0.707692
+      "cheap_score": 0.706522
     },
     {
-      "cand_id": "job-m4-fixture-c0010-0012",
-      "start": 91.5,
-      "end": 117.0,
+      "cand_id": "job-m4-fixture-c0020-0023",
+      "start": 181.5,
+      "end": 216.0,
       "sentence_range": [
-        10,
-        12
+        20,
+        23
       ],
-      "cheap_score": 0.69902
+      "cheap_score": 0.64221
     },
     {
-      "cand_id": "job-m4-fixture-c0017-0019",
-      "start": 154.0,
+      "cand_id": "job-m4-fixture-c0024-0027",
+      "start": 217.5,
+      "end": 252.0,
+      "sentence_range": [
+        24,
+        27
+      ],
+      "cheap_score": 0.64221
+    },
+    {
+      "cand_id": "job-m4-fixture-c0007-0014",
+      "start": 64.0,
+      "end": 135.0,
+      "sentence_range": [
+        7,
+        14
+      ],
+      "cheap_score": 0.62588
+    },
+    {
+      "cand_id": "job-m4-fixture-c0002-0005",
+      "start": 19.0,
+      "end": 54.0,
+      "sentence_range": [
+        2,
+        5
+      ],
+      "cheap_score": 0.6225
+    },
+    {
+      "cand_id": "job-m4-fixture-c0008-0011",
+      "start": 73.5,
+      "end": 108.0,
+      "sentence_range": [
+        8,
+        11
+      ],
+      "cheap_score": 0.619022
+    },
+    {
+      "cand_id": "job-m4-fixture-c0016-0019",
+      "start": 145.5,
       "end": 180.0,
       "sentence_range": [
-        17,
+        16,
         19
       ],
-      "cheap_score": 0.684615
-    },
-    {
-      "cand_id": "job-m4-fixture-c0027-0029",
-      "start": 244.0,
-      "end": 271.0,
-      "sentence_range": [
-        27,
-        29
-      ],
-      "cheap_score": 0.643981
+      "cheap_score": 0.607428
     }
   ]
 }

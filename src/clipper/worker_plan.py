@@ -85,13 +85,63 @@ STAGE_PLAN: tuple[StageSpec, ...] = (
 )
 
 
+#: Quick-mode coarse pipeline (Q3, quickclip card 2026-12-09). Same
+#: prep/transcribe/analyze foundation, then ONE ``quick_split`` stage
+#: replaces candidates → scoring → selection entirely (deterministic,
+#: no LLM). Order is exact and tested, same discipline as STAGE_PLAN.
+QUICK_STAGE_PLAN: tuple[StageSpec, ...] = (
+    StageSpec(
+        name="prep",
+        required=("ingest", "probe", "proxy", "audio"),
+        artifacts=("ingest.json", "probe.json", "proxy.mp4", "audio.wav"),
+    ),
+    StageSpec(
+        name="transcribe",
+        required=("transcribe", "sentences"),
+        artifacts=("words.json", "sentences.json"),
+    ),
+    StageSpec(
+        name="analyze",
+        required=("shots", "silence", "energy"),
+        artifacts=("shots.json", "silence.json", "energy.json"),
+    ),
+    StageSpec(
+        name="quick_split",
+        required=("quick_split",),
+        artifacts=("candidates.json", "selection.json"),
+    ),
+    StageSpec(
+        name="clip_plans",
+        required=("clip_plans",),
+        artifacts=("clip_plans.json",),
+    ),
+    StageSpec(name="layout", required=("layout",), artifacts=("clips",)),
+    StageSpec(name="render", required=("render",), artifacts=("clips",)),
+)
+
+#: Every coarse stage across BOTH plans — runner registration and name
+#: lookup validate against this union; the per-job loop iterates the
+#: mode-selected plan from :func:`plan_for`.
+ALL_STAGE_SPECS: tuple[StageSpec, ...] = STAGE_PLAN + QUICK_STAGE_PLAN
+
+
+def plan_for(mode: str | None) -> tuple[StageSpec, ...]:
+    """The coarse pipeline for a job mode (Q3).
+
+    ``"quick"`` selects :data:`QUICK_STAGE_PLAN`; anything else
+    (``"smart"``, ``None``, unknown) falls back to :data:`STAGE_PLAN`
+    — backward compatible with pre-Q3 jobs and rows without the column.
+    """
+    return QUICK_STAGE_PLAN if mode == "quick" else STAGE_PLAN
+
+
 def _spec_by_name(stage_name: str) -> StageSpec:
-    for spec in STAGE_PLAN:
+    for spec in ALL_STAGE_SPECS:
         if spec.name == stage_name:
             return spec
     raise ValueError(
         f"unknown coarse stage {stage_name!r}; "
-        f"expected one of {[s.name for s in STAGE_PLAN]}"
+        f"expected one of {[s.name for s in ALL_STAGE_SPECS]}"
     )
 
 
@@ -105,9 +155,9 @@ def required_artifacts(stage_name: str) -> tuple[str, ...]:
 
 
 def _fine_stage_names() -> tuple[str, ...]:
-    """All fine-grained stage names, in pipeline order."""
+    """All fine-grained stage names, in pipeline order (union of plans)."""
     names: list[str] = []
-    for spec in STAGE_PLAN:
+    for spec in ALL_STAGE_SPECS:
         for name in spec.required:
             if name not in names:
                 names.append(name)
@@ -151,14 +201,14 @@ def is_coarse_done(
 
 
 def next_coarse_stage(
-    conn: sqlite3.Connection, job_id: str
+    conn: sqlite3.Connection, job_id: str, mode: str | None = None
 ) -> StageSpec | None:
-    """The first coarse stage in `STAGE_PLAN` that is not yet done.
+    """The first coarse stage (for the job's mode) that is not yet done.
 
     Returns `None` when every coarse stage of the job is done — the
     job's pipeline work is complete.
     """
-    for spec in STAGE_PLAN:
+    for spec in plan_for(mode):
         if not is_coarse_done(conn, job_id, spec):
             return spec
     return None

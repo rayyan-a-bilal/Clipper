@@ -83,6 +83,7 @@ from ..models import (
     ClipDecision,
     ClipPlan,
     ClipPlansArtifact,
+    FormatPreset,
     Layout,
     MetadataResponse,
     ProbeResult,
@@ -618,10 +619,14 @@ def _metadata_for_selected(
 
 
 def _build_plans(
-    job_id: str, ranked: list, metadata: list
+    job_id: str, ranked: list, metadata: list,
+    fmt: FormatPreset = FormatPreset.tiktok,
 ) -> list[ClipPlan]:
     """DRAFT ClipPlans in RANK order: center_crop / empty crop_path /
-    pending_qc (M6 fills layout/crop_path later)."""
+    pending_qc (M6 fills layout/crop_path later).
+
+    Q4 (quickclip card): every plan inherits the job's output-format
+    preset (``tiktok`` default — byte-identical pre-Q4 plans)."""
     meta_by_id = {m.cand_id: m for m in metadata}
     plans: list[ClipPlan] = []
     for n, d in enumerate(ranked, start=1):
@@ -641,6 +646,7 @@ def _build_plans(
                 description=meta.description,
                 hashtags=list(meta.hashtags),
                 status="pending_qc",
+                format=fmt,
             )
         )
     return plans
@@ -692,12 +698,25 @@ def run_clip_plans_stage(
             inputs, schema mismatch, write failure). The stage and job are
             marked failed. A metadata failure NEVER raises — it falls back.
     """
-    row = conn.execute(
-        "SELECT niche FROM jobs WHERE job_id = ?", (job_id,)
-    ).fetchone()
+    fmt = FormatPreset.tiktok
+    try:
+        row = conn.execute(
+            "SELECT niche, format FROM jobs WHERE job_id = ?", (job_id,)
+        ).fetchone()
+    except Exception:
+        # Pre-v7 DB (no `format` column) — tiktok everywhere.
+        row = conn.execute(
+            "SELECT niche FROM jobs WHERE job_id = ?", (job_id,)
+        ).fetchone()
     if row is None:
         raise StageError(f"Job {job_id} not found in database")
     niche = (row[0] or "").strip()
+    # Q4: job-level format preset (migration v7).
+    if len(row) > 1:
+        try:
+            fmt = FormatPreset(row[1] or "tiktok")
+        except ValueError:
+            fmt = FormatPreset.tiktok
 
     job_dir = cfg.resolved_data_dir / "jobs" / job_id
     artifact_path = job_dir / _PLANS_ARTIFACT_NAME
@@ -749,7 +768,7 @@ def run_clip_plans_stage(
         if summary.get("metadata_source") != "llm":
             summary["metadata_source"] = "fallback"
 
-        plans = _build_plans(job_id, ranked, metadata)
+        plans = _build_plans(job_id, ranked, metadata, fmt)
         artifact = ClipPlansArtifact(
             schema_version=_SCHEMA_VERSION, plans=plans
         )

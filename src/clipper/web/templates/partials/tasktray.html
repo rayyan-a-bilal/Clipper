@@ -1,0 +1,38 @@
+{# Q6 — the Activity tray (docs/spec/cards/quickclip-2026-12-09.md).
+   Rendered standalone at GET /partials/tasks and polled from base.html
+   (`hx-trigger="load, every 2500ms"`). The root carries data-sig so
+   livepoll's signature gate cancels no-op swaps — an idle queue causes
+   zero DOM churn and the cancel button is never destroyed mid-click.
+   No JS at all: cancel is a plain htmx form. #}
+<div id="tasktray" data-sig="{{ sig }}"
+     hx-get="/partials/tasks" hx-target="#tasktray" hx-swap="outerHTML"
+     hx-trigger="load, every 2500ms">
+  {% if tasks %}
+  <section class="card tasktray" aria-label="background tasks">
+    <header class="sechead">
+      <div>
+        <div class="klabel">background tasks{% if not has_active %} — queue idle{% endif %}</div>
+        <h2>Activity</h2>
+      </div>
+    </header>
+    <ul class="tasklist">
+      {% for t in tasks %}
+      <li class="task st-{{ t.status }}" data-k="task:{{ t.id }}">
+        <span class="task-state" aria-hidden="true"></span>
+        <span class="task-label">{{ t.label or t.kind }}</span>
+        <span class="task-status">{{ t.status }}{% if t.progress and t.status == "running" %} · {{ t.progress }}{% endif %}</span>
+        {% if t.job_id %}<a class="task-link" href="/jobs/{{ t.job_id }}">job</a>{% endif %}
+        {% if t.clip_id %}<a class="task-link" href="/clips/{{ t.clip_id }}">clip</a>{% endif %}
+        {% if t.status == "queued" %}
+        <form class="task-cancel" hx-post="/tasks/{{ t.id }}/cancel"
+              hx-target="#flash" hx-swap="innerHTML">
+          <button type="submit" class="ghost">cancel</button>
+        </form>
+        {% endif %}
+        {% if t.error %}<span class="task-err">{{ t.error }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>

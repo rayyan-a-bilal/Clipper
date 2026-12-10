@@ -166,8 +166,11 @@ class ClipsConfig(BaseSettings):
 
     target_count: int = 3
     max_count: int = 5
-    min_duration: float = 15.0
-    max_duration: float = 75.0
+    # quickclip card 2026-12-09: 30s min / 3min max (user directive).
+    # NOTE: cuts.py MIN_CLIP_S/MAX_CLIP_S own the actual enforcement —
+    # these mirror the documented contract.
+    min_duration: float = 30.0
+    max_duration: float = 180.0
     overlap_threshold: float = 0.3
     hook_overlay_duration: float = 2.5
     # M4a — niche -> keywords; empty by default (niche score falls back to

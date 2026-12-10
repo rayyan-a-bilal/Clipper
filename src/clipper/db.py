@@ -209,6 +209,75 @@ class Database:
             # Record on THIS connection (M0 db-init fix pattern).
             self._record_schema_version(cursor, 5)
 
+        # Migration v6: Q3 quick mode (docs/spec/cards/quickclip-
+        # 2026-12-09.md). Additive ONLY: two columns on `jobs` with
+        # backward-compatible defaults — every pre-Q3 job reads back as
+        # mode='smart', captions=1. Migrations v1–v5 are never edited.
+        if version < 6:
+            for ddl in (
+                "ALTER TABLE jobs ADD COLUMN mode TEXT NOT NULL DEFAULT 'smart'",
+                "ALTER TABLE jobs ADD COLUMN captions INTEGER NOT NULL DEFAULT 1",
+            ):
+                try:
+                    cursor.execute(ddl)
+                except Exception:
+                    # Column already present (e.g. DB built by a newer
+                    # init) — the v6 change for this column is
+                    # effectively applied (same discipline as v2).
+                    pass
+            # Record on THIS connection (M0 db-init fix pattern).
+            self._record_schema_version(cursor, 6)
+
+        # Migration v7: Q4 format presets (docs/spec/cards/
+        # quickclip-2026-12-09.md). Additive ONLY: one column on
+        # `jobs` with a backward-compatible default — every pre-Q4 job
+        # reads back as format='tiktok'. Migrations v1–v6 are never
+        # edited. Clips carry the format on the ClipPlan itself
+        # (clip_plans.json + plan JSON), so no `clips` DDL is needed.
+        if version < 7:
+            try:
+                cursor.execute(
+                    "ALTER TABLE jobs ADD COLUMN format TEXT"
+                    " NOT NULL DEFAULT 'tiktok'"
+                )
+            except Exception:
+                # Column already present (e.g. DB built by a newer
+                # init) — the v7 change for this column is effectively
+                # applied (same discipline as v2).
+                pass
+            # Record on THIS connection (M0 db-init fix pattern).
+            self._record_schema_version(cursor, 7)
+
+        # Migration v8: Q6 task queue (docs/spec/cards/quickclip-
+        # 2026-12-09.md). Additive ONLY: one new table (`tasks`) backing
+        # the durable background-task queue — heavy operations (yt-dlp
+        # downloads, ffmpeg re-renders) are ENQUEUED here instead of
+        # running inside the web request. Migrations v1–v7 are never
+        # edited. A brand-new table breaks nothing for pre-Q6 readers.
+        if version < 8:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS tasks ("
+                "id TEXT PRIMARY KEY, "
+                "kind TEXT NOT NULL, "
+                "status TEXT NOT NULL DEFAULT 'queued', "
+                "payload TEXT NOT NULL, "
+                "label TEXT, "
+                "job_id TEXT, "
+                "clip_id TEXT, "
+                "error TEXT, "
+                "progress TEXT, "
+                "created_at TEXT NOT NULL, "
+                "started_at TEXT, "
+                "finished_at TEXT"
+                ")"
+            )
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_tasks_status "
+                "ON tasks(status)"
+            )
+            # Record on THIS connection (M0 db-init fix pattern).
+            self._record_schema_version(cursor, 8)
+
     def _record_schema_version(self, cursor, version: int) -> None:
         """Record a migration on the caller's open cursor/connection.
 
@@ -254,6 +323,209 @@ class Database:
         finally:
             conn.close()
 
+    # ------------------------------------------------------------ tasks (Q6)
+    # Durable background-task queue (docs/spec/cards/quickclip-2026-12-
+    # 09.md). Every helper opens its OWN connection and commits — the
+    # queue supervisor thread must never share a request's connection.
+
+    def create_task(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        *,
+        label: str = "",
+        job_id: str | None = None,
+        clip_id: str | None = None,
+    ) -> str:
+        """Insert a queued task; returns the new task id ("t<hex16>")."""
+        import json
+        import uuid
+        from datetime import datetime
+
+        task_id = "t" + uuid.uuid4().hex[:16]
+        conn = self.get_connection()
+        try:
+            conn.execute(
+                "INSERT INTO tasks (id, kind, status, payload, label,"
+                " job_id, clip_id, created_at) "
+                "VALUES (?, ?, 'queued', ?, ?, ?, ?, ?)",
+                (
+                    task_id, kind, json.dumps(payload), label,
+                    job_id, clip_id, datetime.now().isoformat(),
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return task_id
+
+    def claim_next_task(self) -> dict[str, Any] | None:
+        """Atomically claim the oldest QUEUED task (→ 'running').
+
+        Returns the full task row as a dict, or None when the queue is
+        empty. The status is re-checked in the UPDATE's WHERE clause so
+        two claimers can never run the same task.
+        """
+        from datetime import datetime
+
+        conn = self.get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT id FROM tasks WHERE status = 'queued'"
+                " ORDER BY created_at, id LIMIT 1"
+            )
+            row = cur.fetchone()
+            if row is None:
+                return None
+            task_id = row[0]
+            cur.execute(
+                "UPDATE tasks SET status = 'running', started_at = ?"
+                " WHERE id = ? AND status = 'queued'",
+                (datetime.now().isoformat(), task_id),
+            )
+            if cur.rowcount != 1:
+                conn.rollback()
+                return None
+            conn.commit()
+            cur.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
+            return dict(cur.fetchone())
+        finally:
+            conn.close()
+
+    def finish_task(
+        self, task_id: str, status: str, *, error: str | None = None
+    ) -> None:
+        """Mark a task done/failed (or cancelled) with its timestamp."""
+        from datetime import datetime
+
+        conn = self.get_connection()
+        try:
+            conn.execute(
+                "UPDATE tasks SET status = ?, error = ?, finished_at = ?"
+                " WHERE id = ?",
+                (status, error, datetime.now().isoformat(), task_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def cancel_task(self, task_id: str) -> bool:
+        """Cancel a task ONLY while it is still queued.
+
+        Returns True when the row flipped to 'cancelled', False when the
+        task is unknown or already running/finished (the route answers a
+        409 — a running task is never killed mid-ffmpeg by a click).
+        """
+        conn = self.get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE tasks SET status = 'cancelled', finished_at = ?"
+                " WHERE id = ? AND status = 'queued'",
+                (datetime.now().isoformat(), task_id),
+            )
+            flipped = cur.rowcount == 1
+            conn.commit()
+            return flipped
+        finally:
+            conn.close()
+
+    def has_queued_task(self, kind: str, *, clip_id: str | None = None) -> bool:
+        """Q6 dedupe: is a task of this kind already queued for this clip?"""
+        conn = self.get_connection()
+        try:
+            cur = conn.cursor()
+            if clip_id is None:
+                cur.execute(
+                    "SELECT 1 FROM tasks WHERE status = 'queued' AND kind = ?"
+                    " LIMIT 1",
+                    (kind,),
+                )
+            else:
+                cur.execute(
+                    "SELECT 1 FROM tasks WHERE status = 'queued' AND kind = ?"
+                    " AND clip_id = ? LIMIT 1",
+                    (kind, clip_id),
+                )
+            return cur.fetchone() is not None
+        finally:
+            conn.close()
+
+    def list_tasks(
+        self, *, statuses: tuple[str, ...] | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        """Tasks for the Activity tray — newest first.
+
+        `statuses=None` returns everything; the tray calls it with an
+        (active, recent) pair and merges client-side in the route.
+        """
+        conn = self.get_connection()
+        try:
+            cur = conn.cursor()
+            if statuses:
+                marks = ",".join("?" * len(statuses))
+                cur.execute(
+                    f"SELECT * FROM tasks WHERE status IN ({marks})"
+                    " ORDER BY created_at DESC, id DESC LIMIT ?",
+                    (*statuses, limit),
+                )
+            else:
+                cur.execute(
+                    "SELECT * FROM tasks ORDER BY created_at DESC, id DESC"
+                    " LIMIT ?",
+                    (limit,),
+                )
+            return [dict(r) for r in cur.fetchall()]
+        finally:
+            conn.close()
+
+    def update_task_progress(self, task_id: str, text: str) -> None:
+        """Q6: live progress text for the Activity tray (e.g. "42%").
+
+        Written by the download runner from yt-dlp's throttled progress
+        hook — small, rare (whole percents), same-connection-free.
+        """
+        conn = self.get_connection()
+        try:
+            conn.execute(
+                "UPDATE tasks SET progress = ? WHERE id = ?", (text, task_id)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def get_task(self, task_id: str) -> dict[str, Any] | None:
+        conn = self.get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
+            row = cur.fetchone()
+            return dict(row) if row is not None else None
+        finally:
+            conn.close()
+
+    def reconcile_orphaned_tasks(self) -> int:
+        """Startup reconcile: a task left 'running' by a dead server can
+        never finish — mark it failed with a concrete reason (mirrors
+        runsvc.reconcile_orphaned_runs). QUEUED tasks SURVIVE the restart
+        and run once the new supervisor thread is up. Returns the count."""
+        from datetime import datetime
+
+        conn = self.get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE tasks SET status = 'failed', error = ?,"
+                " finished_at = ? WHERE status = 'running'",
+                ("server restarted mid-task", datetime.now().isoformat()),
+            )
+            count = cur.rowcount
+            conn.commit()
+            return count
+        finally:
+            conn.close()
+
     def get_all_jobs(self) -> list[dict[str, Any]]:
         """Get all jobs."""
         conn = self.get_connection()
@@ -276,23 +548,49 @@ class Database:
             conn.close()
 
     def create_job(
-        self, job_id: str, source_path: str, client: str, niche: str
+        self,
+        job_id: str,
+        source_path: str,
+        client: str,
+        niche: str,
+        mode: str = "smart",
+        captions: bool = True,
+        format: str = "tiktok",
     ) -> bool:
-        """Create a new job."""
+        """Create a new job (Q3: mode/captions; Q4: format — all additive,
+        defaulted)."""
         conn = self.get_connection()
         cursor = conn.cursor()
         try:
             timestamp = datetime.now().isoformat()
             cursor.execute("""
                 INSERT OR IGNORE INTO jobs
-                (job_id, source_path, client, niche, state, created_at, updated_at)
-                VALUES (?, ?, ?, ?, 'queued', ?, ?)
-            """, (job_id, source_path, client, niche, timestamp, timestamp))
+                (job_id, source_path, client, niche, state, mode, captions,
+                 format, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)
+            """, (
+                job_id, source_path, client, niche, mode,
+                1 if captions else 0, format, timestamp, timestamp,
+            ))
             conn.commit()
             return cursor.rowcount > 0
         except Exception:
             conn.rollback()
             return False
+        finally:
+            conn.close()
+
+    def update_job_format(self, job_id: str, format: str) -> bool:
+        """Set a job's output-format preset (Q4)."""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "UPDATE jobs SET format = ?, updated_at = ? WHERE job_id = ?",
+                (format, datetime.now().isoformat(), job_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
         finally:
             conn.close()
 

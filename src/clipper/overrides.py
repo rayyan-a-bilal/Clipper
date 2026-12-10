@@ -14,7 +14,9 @@ Implements the M9 pure-resolution surface from ``docs/spec/m9.md``:
 - ``effective_cut`` (m9-2): ``manual_start``/``manual_end`` when set,
   else the plan's own ``start``/``end``; validated against the EXISTING
   cuts validation surface (``CutError``, ``MIN_CLIP_S``, ``MAX_CLIP_S``
-  from ``clipper.cuts``) — duration MUST stay 15–75 s, NO clamping.
+  from ``clipper.cuts``) — duration MUST stay within MIN_CLIP_S–MAX_CLIP_S
+  (30–180 s since the quickclip card; legacy plans keep the 15 s floor),
+  NO clamping.
 - ``dirty_set`` (m9-5): rerender invalidation tokens ``"caption"`` /
   ``"trim"`` / ``"layout"`` (``forced``/``force_reason`` alone are
   metadata-only and produce an EMPTY set).
@@ -61,7 +63,7 @@ from typing import Any
 
 from .captions import HIGHLIGHT_COLOR, SUNG_COLOR
 from .config import CaptionsConfig, FacesConfig
-from .cuts import MAX_CLIP_S, MIN_CLIP_S, CutError
+from .cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S, CutError
 from .models import (
     CaptionOverrides,
     ClipPlan,
@@ -235,7 +237,7 @@ def resolve_layout(
 # m9-2 — effective cut (manual trims, validated, no clamping)
 # ---------------------------------------------------------------------------
 
-def effective_cut(plan: ClipPlan) -> tuple[float, float]:
+def effective_cut(plan: ClipPlan, *, legacy_ok: bool = False) -> tuple[float, float]:
     """The cut that will actually be rendered (m9-2).
 
     ``manual_start`` / ``manual_end`` when set, else the plan's own
@@ -250,8 +252,15 @@ def effective_cut(plan: ClipPlan) -> tuple[float, float]:
     if not start < end:
         raise CutError(f"inverted cut: start ({start}) >= end ({end})")
     duration = end - start
-    if duration < MIN_CLIP_S:
-        raise CutError(f"too short: {duration:.3f}s < {MIN_CLIP_S:.1f}s")
+    # Grandfathering (quickclip card): a plan whose ORIGINAL window was
+    # already shorter than MIN_CLIP_S predates the 30s floor — it keeps the
+    # old 15s bound so existing clips stay valid/editable/rerenderable.
+    # NEW cuts (force-select, generation) never pass legacy_ok.
+    floor = MIN_CLIP_S
+    if legacy_ok and (plan.end - plan.start) < MIN_CLIP_S:
+        floor = LEGACY_MIN_CLIP_S
+    if duration < floor:
+        raise CutError(f"too short: {duration:.3f}s < {floor:.1f}s")
     if duration > MAX_CLIP_S:
         raise CutError(f"too long: {duration:.3f}s > {MAX_CLIP_S:.1f}s")
     return (start, end)
@@ -267,8 +276,10 @@ def dirty_set(before: ClipPlan, after: ClipPlan) -> set[str]:
     - ``"caption"`` -> ``caption_overrides`` or ``style_id`` changed
     - ``"trim"``   -> ``manual_start`` or ``manual_end`` changed
       (=> mezzanine -> audio -> ASS -> compose -> thumbnail)
-    - ``"layout"`` -> ``layout_overrides`` or ``layout`` changed
-      (=> layout -> mezzanine -> ASS -> compose -> thumbnail)
+    - ``"layout"`` -> ``layout_overrides``, ``layout`` or ``format``
+      changed (=> layout -> mezzanine -> ASS -> compose -> thumbnail);
+      Q4 added ``format`` here — a format change re-cuts the mezzanine
+      and rebuilds the caption PlayRes, exactly like a layout change.
 
     ``forced`` / ``force_reason`` changes alone are metadata-only: EMPTY
     set.  No change -> empty set.
@@ -287,6 +298,7 @@ def dirty_set(before: ClipPlan, after: ClipPlan) -> set[str]:
     if (
         before.layout_overrides != after.layout_overrides
         or before.layout != after.layout
+        or before.format != after.format  # Q4: format = layout pass
     ):
         dirty.add("layout")
     return dirty

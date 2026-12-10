@@ -70,6 +70,44 @@ class Layout(StrEnum):
     split_screen = "split_screen"
     facecam = "facecam"
 
+class FormatPreset(StrEnum):
+    """Output format preset (Q4, quickclip card 2026-12-09).
+
+    Additive contract: every pre-Q4 clip/job reads back ``tiktok`` —
+    the exact pre-Q4 behaviour (1080x1920, 9:16 crop geometry).
+    """
+
+    tiktok = "tiktok"          # 9:16 portrait — 1080x1920 (the default)
+    landscape = "landscape"    # 16:9 — 1920x1080
+    square = "square"          # 1:1 — 1080x1080
+
+    @property
+    def dims(self) -> tuple[int, int]:
+        """(width, height) of the mezzanine/final output."""
+        return _FORMAT_DIMS[self]
+
+    @property
+    def rational(self) -> tuple[int, int]:
+        """Exact integer (w, h) aspect cell for crop-window math."""
+        return _FORMAT_RATIONAL[self]
+
+    @property
+    def aspect(self) -> float:
+        """w/h as a float (math helpers that need a ratio)."""
+        w, h = self.rational
+        return w / h
+
+_FORMAT_DIMS: dict[FormatPreset, tuple[int, int]] = {
+    FormatPreset.tiktok: (1080, 1920),
+    FormatPreset.landscape: (1920, 1080),
+    FormatPreset.square: (1080, 1080),
+}
+_FORMAT_RATIONAL: dict[FormatPreset, tuple[int, int]] = {
+    FormatPreset.tiktok: (9, 16),
+    FormatPreset.landscape: (16, 9),
+    FormatPreset.square: (1, 1),
+}
+
 class CropKey(BaseModel):
     t: float
     x: int
@@ -155,6 +193,10 @@ class ClipPlan(BaseModel):
     forced: bool = False
     force_reason: str | None = None
     style_id: str | None = None
+    # Q4 (quickclip card 2026-12-09): output format. Additive WITH
+    # DEFAULT — pre-Q4 clips read back tiktok (the old behaviour).
+    # A format change dirties the LAYOUT render pass (dirty_set).
+    format: FormatPreset = FormatPreset.tiktok
 
 class Job(BaseModel):
     job_id: str
@@ -163,6 +205,16 @@ class Job(BaseModel):
     niche: str
     state: Literal["queued", "running", "awaiting_qc", "done", "failed"]
     stages: dict[str, str]
+    # Q3 (quickclip card 2026-12-09): pipeline mode. Additive WITH
+    # DEFAULT — every pre-Q3 job/contract consumer reads back "smart",
+    # so this is backward compatible by construction.
+    mode: Literal["smart", "quick"] = "smart"
+    # Caption choice recorded at creation (Q3). True = burn in (the
+    # pre-Q3 behaviour); the render stage strips captions when False.
+    captions: bool = True
+    # Q4 (quickclip card): job-level output-format default. New plans
+    # inherit it; the settings tab can change it per job.
+    format: FormatPreset = FormatPreset.tiktok
 
 
 # Re-export artifacts (defined in *_artifacts.py, which import the base

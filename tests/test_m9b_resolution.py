@@ -376,8 +376,9 @@ def test_effective_cut_manual_when_set():
 
 
 def test_effective_cut_partial_manual_independently():
-    assert effective_cut(_plan(manual_start=12.0)) == (12.0, 40.0)
-    assert effective_cut(_plan(manual_end=30.0)) == (10.0, 30.0)
+    # Q1 (quickclip card): floor is 30s, so partial-manual cases widened
+    assert effective_cut(_plan(manual_start=5.0)) == (5.0, 40.0)
+    assert effective_cut(_plan(manual_end=55.0)) == (10.0, 55.0)
 
 
 def test_effective_cut_manual_can_widen_beyond_original_end():
@@ -387,13 +388,13 @@ def test_effective_cut_manual_can_widen_beyond_original_end():
 def test_effective_cut_rejects_short_with_actual_duration():
     err = pytest.raises(CutError, effective_cut,
                         _plan(manual_start=20.0, manual_end=30.0))
-    assert "too short: 10.000s < 15" in str(err.value)
+    assert "too short: 10.000s < 30" in str(err.value)  # Q1 floor
 
 
 def test_effective_cut_rejects_long_with_actual_duration():
     err = pytest.raises(CutError, effective_cut,
-                        _plan(manual_start=5.0, manual_end=88.0))
-    assert "too long: 83.000s > 75" in str(err.value)
+                        _plan(manual_start=5.0, manual_end=200.0))
+    assert "too long: 195.000s > 180" in str(err.value)  # Q1 ceiling
 
 
 def test_effective_cut_rejects_inverted():
@@ -405,11 +406,11 @@ def test_effective_cut_uses_existing_cuts_validation_surface():
     from clipper import cuts
     err = pytest.raises(CutError, effective_cut,
                         _plan(manual_start=20.0, manual_end=30.0))
-    assert "15" in str(err.value)  # bound names the real constant value
+    assert "30" in str(err.value)  # bound names the real constant value
     assert f"{cuts.MIN_CLIP_S:.1f}s" in str(err.value)
     assert f"{cuts.MAX_CLIP_S:.1f}s" in str(
         pytest.raises(CutError, effective_cut,
-                      _plan(manual_start=0.0, manual_end=100.0)).value)
+                      _plan(manual_start=0.0, manual_end=200.0)).value)
 
 
 # ---------------------------------------------------------------------------
@@ -487,3 +488,38 @@ def test_overrides_module_imports_no_filesystem_or_network_modules():
     assert not any(
         isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
         and n.func.id == "open" for n in ast.walk(tree))
+
+# ---------------------------------------------------------------------------
+# Q1 quickclip card (2026-12-09): 30s floor / 180s ceiling + grandfathering.
+# Clips created under the old 15-75s bounds stay valid for display, editing
+# and rerender (legacy_ok=True keeps the 15s floor for them); NEW cuts are
+# always held to the 30s floor.
+# ---------------------------------------------------------------------------
+
+def test_legacy_plan_under_30s_passes_with_legacy_ok():
+    plan = _plan(start=10.0, end=32.0)  # born 22s — predates the 30s floor
+    assert effective_cut(plan, legacy_ok=True) == (10.0, 32.0)
+    with pytest.raises(CutError, match=r"too short: 22\.000s < 30\.0s"):
+        effective_cut(plan)  # strict (new-cut) validation still rejects
+
+
+def test_legacy_plan_manual_trim_keeps_15s_floor():
+    plan = _plan(start=10.0, end=32.0, manual_start=10.0, manual_end=26.0)
+    assert effective_cut(plan, legacy_ok=True) == (10.0, 26.0)
+    with pytest.raises(CutError, match=r"too short: 14\.000s < 15\.0s"):
+        bad = plan.model_copy(update={"manual_end": 24.0})
+        effective_cut(bad, legacy_ok=True)
+
+
+def test_new_plan_trim_below_30s_rejected_even_with_legacy_ok():
+    plan = _plan(start=10.0, end=100.0, manual_start=10.0, manual_end=45.0)
+    assert effective_cut(plan, legacy_ok=True) == (10.0, 45.0)
+    bad = plan.model_copy(update={"manual_end": 39.0})  # 29s < 30s floor
+    with pytest.raises(CutError, match=r"too short: 29\.000s < 30\.0s"):
+        effective_cut(bad, legacy_ok=True)
+
+
+def test_legacy_plan_still_capped_at_180s():
+    plan = _plan(start=10.0, end=32.0, manual_start=0.0, manual_end=200.0)
+    with pytest.raises(CutError, match=r"too long: 200\.000s > 180\.0s"):
+        effective_cut(plan, legacy_ok=True)

@@ -185,7 +185,7 @@ def force_select(
     - cut = candidate bounds + the EXISTING padding constants
       (`cuts.PAD_START`/`cuts.PAD_END`, outward, start clamped at 0),
       validated on the existing cuts surface via
-      `overrides.effective_cut` (start < end; 15.0s–75.0s)
+      `overrides.effective_cut` (start < end; MIN_CLIP_S–MAX_CLIP_S)
       — `too short`/`too long` raise the concrete `CutError`; NO clamping
       (M9b-J1, M9d-J1)
     - metadata = the existing deterministic `metadata.fallback_metadata`
@@ -207,7 +207,7 @@ def force_select(
         job_dir = _job_dir(cfg, job_id)
 
         # Cut: candidate bounds + existing padding constants (outward;
-        # start never negative). 15–75s is enforced, concrete error.
+        # start never negative). Duration bounds enforced, concrete error.
         start = max(0.0, candidate.start - PAD_START)
         end = candidate.end + PAD_END
 
@@ -238,7 +238,11 @@ def force_select(
             force_reason=reason,
         )
         try:
-            effective_cut(plan)  # start < end + 15–75s, concrete CutError
+            # legacy_ok: a forced clip INHERITS the candidate's window — for
+            # pre-Q1 jobs whose candidates are 15-30s, the old floor applies
+            # (Q2 quickclip card: "make clip" must work on legacy jobs too).
+            # New-pipeline candidates are >= 30s, so they keep the new floor.
+            effective_cut(plan, legacy_ok=True)  # concrete CutError on violation
         except CutError as exc:
             raise QCActionsError(f"force-select {cand_id}: {exc}") from exc
 

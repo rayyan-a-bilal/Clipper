@@ -11,6 +11,10 @@
   <script>
     (function () {
       try {
+        // Redesign R2: flag "JS is alive" BEFORE first paint so the
+        // job-page tab panels can start hidden (html.js .tabpanel).
+        // Without this class every panel renders stacked (no-JS layout).
+        document.documentElement.classList.add("js");
         var p = localStorage.getItem("clipper.view");
         var m = (p === "phone" || p === "desktop") ? p
           : (matchMedia("(max-width: 760px), (pointer: coarse)").matches ? "phone" : "desktop");
@@ -35,6 +39,11 @@
   <script src="/static/viewmode.js" defer></script>
   {# 2026-12-09: wake live pollers when the tab becomes visible again #}
   <script src="/static/livepoll.js" defer></script>
+  {# 2026-12-09 redesign R2: job-page tabs (no-op off the job page) #}
+  <script src="/static/jobtabs.js" defer></script>
+  {# 2026-12-09 redesign R3: Done-group open state persists across
+     loads + poll swaps (no-op off the jobs page) #}
+  <script src="/static/jobgroups.js" defer></script>
   {%- if web_auth %}
   {# M13b: CSRF double-submit + 401→/login redirect (inert when auth is off) #}
   <script src="/static/auth.js" defer></script>
@@ -110,6 +119,11 @@
 
   {# M9g-J2: error fragments retarget here (the page stays) #}
   <div id="flash"></div>
+
+  {# Q6 (quickclip card): the Activity tray — polled background-task
+     status (downloads / re-renders) on EVERY page. Renders empty when
+     the queue is idle; the partial carries its own poll trigger. #}
+  {% include "partials/tasktray.html" %}
 
   <main>
     {% block content %}{% endblock %}

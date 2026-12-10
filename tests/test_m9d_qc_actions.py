@@ -317,6 +317,9 @@ def test_force_select_too_short_rejects_and_writes_nothing(tmp_path):
     _insert_candidate(conn, _candidate(100.0, 105.0))  # span + 0.37s pad
     _sentences_env(job_dir)
 
+    # Q1/Q2 (quickclip card): force-select now inherits legacy tolerance —
+    # a sub-15s candidate is rejected against the OLD 15s floor (a 15-30s
+    # legacy candidate would now be accepted, which is the point of Q2).
     with pytest.raises(
         QCActionsError, match="too short: 5\\.370s < 15\\.0s"
     ) as exc:
@@ -329,11 +332,11 @@ def test_force_select_too_short_rejects_and_writes_nothing(tmp_path):
 
 def test_force_select_too_long_rejects_and_writes_nothing(tmp_path):
     cfg, dbobj, conn, job_dir = _setup(tmp_path)
-    _insert_candidate(conn, _candidate(100.0, 180.0))  # 80s + 0.37s pad
+    _insert_candidate(conn, _candidate(100.0, 280.0))  # 180s + 0.37s pad (Q1 ceiling)
     _sentences_env(job_dir)
 
     with pytest.raises(
-        QCActionsError, match="too long: 80\\.370s > 75\\.0s"
+        QCActionsError, match="too long: 180\\.370s > 180\\.0s"
     ) as exc:
         qc_actions.force_select(CAND_ID, None, cfg, conn)
     assert CAND_ID in str(exc.value)
@@ -722,7 +725,7 @@ def test_cli_force_select_invalid_cut_exit_1(cli_env, tmp_path):
     assert result.exit_code == 1
     assert "Error:" in result.output
     assert "too short" in result.output
-    assert "15.0s" in result.output
+    assert "15.0s" in result.output  # Q2: legacy floor for sub-30s candidates
     conn.close()
 
 

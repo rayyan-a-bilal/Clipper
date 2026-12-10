@@ -294,6 +294,11 @@ section { margin: 0 0 72px; }  /* cinema-grade vertical rhythm: 48–78px */
 .badge.warn { color: var(--warn); border-color: rgba(220, 174, 87, 0.4); }
 .badge.err { color: var(--err); border-color: rgba(225, 123, 112, 0.4); }
 
+/* Q3 (quickclip card): quick-mode badge on the jobs list. */
+.badge.mode-quick {
+  color: var(--accent); border-color: rgba(69, 192, 204, 0.4);
+}
+
 /* state — job: queued/running/awaiting_qc/done/failed */
 .badge.state-queued, .badge.state-pending { color: var(--dim); }
 .badge.state-running { color: var(--warn); border-color: rgba(220, 174, 87, 0.4); }
@@ -546,6 +551,17 @@ fieldset { border: 0; padding: 0; margin: 0; }
 fieldset[disabled] { opacity: 0.45; }
 fieldset[disabled] * { pointer-events: none; }
 
+/* Q3 (quickclip card 2026-12-09) — new-job mode + caption options.
+   Two compact radio groups; plain HTML, zero JS, works everywhere. */
+.q3opts { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 10px 0 4px; }
+.q3mode legend {
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--faint); padding: 0; margin-bottom: 2px;
+}
+.q3mode label { margin: 4px 0; cursor: pointer; }
+.q3mode label span b { color: var(--text); font-weight: 550; }
+.q3mode input[type="radio"] { width: auto; flex: none; margin: 0; accent-color: var(--accent); }
+
 /* -------------------------------------------------------- tables */
 
 .tablewrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
@@ -581,6 +597,32 @@ table.data tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 /* ------------------------------------------------------- job list */
 
 .joblist { display: grid; gap: 12px; }
+
+/* 2026-12-09 redesign R3 — attention grouping on the jobs list.
+   Group heads are quiet uppercase labels (the .klabel voice), never
+   chrome-heavy section cards: the CELLS are the content. The Done group
+   is a native <details> that must keep the list's own grid rhythm when
+   open (its cells are no longer direct .joblist children). */
+.grouphead {
+  display: flex; align-items: baseline; gap: 8px; margin: 14px 0 2px;
+  font: 600 11px/1.2 var(--font); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--faint);
+}
+.joblist > .grouphead:first-child { margin-top: 0; }
+details.donegroup {
+  display: grid; gap: 12px; align-content: start; margin-top: 2px;
+}
+details.donegroup > summary.grouphead {
+  cursor: pointer; list-style: none; user-select: none; width: fit-content;
+  padding: 6px 10px; margin-left: -10px; border-radius: var(--r);
+}
+details.donegroup > summary.grouphead::-webkit-details-marker { display: none; }
+details.donegroup > summary.grouphead:hover { color: var(--text); background: var(--panel-2); }
+details.donegroup > summary.grouphead:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+details.donegroup > summary.grouphead::before {
+  content: "\25B8"; /* ▸ closed */ font-size: 10px; color: var(--faint);
+}
+details.donegroup[open] > summary.grouphead::before { content: "\25BE"; /* ▾ */ }
 
 .jobcard {
   display: grid;
@@ -1022,10 +1064,15 @@ details[open] > summary { margin-bottom: 8px; }
 .fld input[type="number"] { width: 110px; flex: none; }
 .fld select { width: 130px; flex: none; min-width: 0; }
 
-/* force-select inline form (candidate registry) */
+/* force-select inline form (candidate registry) — Q2 quickclip card:
+   one-click "make clip"; the optional reason lives in a details toggle */
 .forcesel { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .forcesel input[type="text"] { flex: 1; min-width: 140px; }
 .forcesel button { flex: none; }
+.forcesel-why summary { cursor: pointer; }
+.forcesel-why[open] { display: flex; gap: 8px; align-items: center; width: 100%; }
+.forcesel-why summary { flex: none; }
+.forcesel-why input[type="text"] { flex: 1; min-width: 120px; }
 
 /* empty-state variants (were inline styles in templates) */
 .empty.lockwarn {
@@ -1148,6 +1195,7 @@ details.newjob form { padding: 6px 24px 20px; }
 @media (max-width: 560px) {
   main { padding: 20px 14px 72px; }
   #flash { padding: 0 14px; }
+  #tasktray { padding: 0 14px; }
   .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .topbar { flex-wrap: wrap; row-gap: 4px; }
   .topbar .lockzone { margin-left: 0; width: 100%; justify-content: flex-start; }
@@ -1203,13 +1251,51 @@ details.newjob form { padding: 6px 24px 20px; }
   background: var(--text); border-color: var(--text); color: #000; font-weight: 600;
 }
 
+/* 2026-12-09 redesign R4 (card §3.4) — editor accordion. The h3 stays
+   (it carries the dirty dot even while collapsed); the toggle button
+   inside it inherits the heading's typography so the rail reads as one
+   voice. Exclusive open is enforced by mutations.js (wireAccordion);
+   CSS only draws state. Collapsed sections tighten their bottom margin
+   so the rail compacts instead of leaving 30px holes. */
+.edtoggle {
+  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  padding: 6px 0; border: 0; background: transparent; color: inherit;
+  font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer;
+}
+.edtoggle::after {
+  content: "\25B8"; margin-left: auto; font-size: 10px; color: var(--faint);
+}
+.edsec-open > h3 .edtoggle::after { content: "\25BE"; }
+.edtoggle:hover { color: var(--text); }
+.edtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.edsec:not(.edsec-open) { margin-bottom: 8px; }
+.edsec:not(.edsec-open) > .edbody { display: none; }
+
+/* 2026-12-09 redesign R4 — audit disclosures (provenance / versions).
+   Native <details>: no JS, full fidelity one click away. The summary
+   speaks the old sechead voice, compressed to one line. */
+.auditgroup { margin-top: 26px; border-top: 1px solid var(--line); }
+.auditgroup > summary {
+  display: flex; align-items: baseline; gap: 10px; padding: 13px 2px;
+  cursor: pointer; list-style: none; user-select: none; border-radius: var(--r);
+}
+.auditgroup > summary::-webkit-details-marker { display: none; }
+.auditgroup > summary::before {
+  content: "\25B8"; font-size: 10px; color: var(--faint);
+}
+.auditgroup[open] > summary::before { content: "\25BE"; }
+.auditgroup > summary:hover { background: var(--panel-2); }
+.auditgroup > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.agrouptitle { font-weight: 600; font-size: 15px; color: var(--text); }
+.agroupsub { font-size: 12px; }
+
 /* knob grid + rows */
 .knobgrid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 2px 36px; margin: 14px 0 6px;
 }
 .knob { padding: 7px 0; min-width: 0; }
-.knob-head { display: flex; align-items: baseline; gap: 10px; }
+.knob-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .knob-label { font: 500 13px/1.3 var(--font); color: var(--body); }
 .knob.set .knob-label { color: var(--text); }
 .knob-hint {
@@ -1217,6 +1303,27 @@ details.newjob form { padding: 6px 24px 20px; }
   text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .knob.set .knob-hint { color: var(--dim); }
+
+/* Q5 — knob feedback: the plain-language "what this changes" line under
+   each knob head (dim, full-width, wraps below label · hint · ×) */
+.knob-what {
+  flex-basis: 100%; font: 400 11px/1.35 var(--font);
+  color: var(--faint); margin-top: -2px;
+}
+
+/* Q5 — the tier-1 stage takes the OUTPUT format (the mini aspect
+   diagram): instant shape feedback, no save, no animation */
+#css-stage.fmt-landscape { aspect-ratio: 16 / 9; max-height: 320px; }
+#css-stage.fmt-square { aspect-ratio: 1 / 1; max-height: 460px; }
+#css-preview.off { color: var(--faint); font-style: italic; }
+
+/* Q5 — the auto-burned tier-2 frame after a caption/layout save */
+.tier2fig { margin: 14px 0 0; }
+.tier2fig img {
+  display: block; width: 100%; max-width: 320px;
+  border-radius: var(--r3); border: 1px solid var(--line);
+}
+.tier2fig figcaption { font-size: 11px; color: var(--faint); margin-top: 6px; }
 .knob-reset {
   min-height: 20px; padding: 0 6px; font-size: 13px; line-height: 1;
   background: transparent; border-color: transparent; color: var(--faint);
@@ -1272,6 +1379,33 @@ input[type="range"].scrub:focus-visible { outline: 2px solid var(--accent); outl
 .seg > button:hover { color: var(--text); background: var(--panel-2); }
 .seg > button[aria-pressed="true"] { background: var(--text); color: #000; }
 .seg > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 2026-12-09 redesign R2 — job-page tabs (static/jobtabs.js).
+   Underline-indicator pattern (not a filled pill): the active tab marks
+   ONE place with --accent, exactly like every other "this is here" mark
+   on the dashboard. Panels are toggled with .on; the hidden-by-default
+   rule is scoped to html.js so a no-JS browser renders the old stacked
+   layout with every section visible. No transitions in R2 — the motion
+   pass (R5, M1) owns any enter animation and the reduced-motion guard. */
+.jobtabs {
+  display: flex; gap: 4px; margin: 22px 0 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+.jobtabs > button {
+  position: relative; min-height: 34px; padding: 0 14px;
+  border: 0; background: transparent; color: var(--dim);
+  font: 500 13px/1 var(--font); letter-spacing: -0.1px; cursor: pointer;
+}
+.jobtabs > button:hover { color: var(--text); }
+.jobtabs > button[aria-selected="true"] { color: var(--text); }
+.jobtabs > button[aria-selected="true"]::after {
+  content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px;
+  height: 2px; background: var(--accent);
+}
+.jobtabs > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+html.js .tabpanel { display: none; }
+html.js .tabpanel.on { display: block; }
 
 /* colour knob (ASS BGR ↔ swatch) */
 .knob-color { display: inline-flex; align-items: center; gap: 10px; }
@@ -1582,3 +1716,88 @@ html[data-view="phone"] #pipewrap[open] .pipe-panel { animation-name: sheetin; }
   from { background-position: 160% 0; }
   to { background-position: -60% 0; }
 }
+
+/* =====================================================================
+   R5 — motion pass (redesign card 2026-12-09, §3.5). Every rule here
+   communicates a state change, runs ≤150 ms, uses no bounce/spring, and
+   is killed wholesale by the global prefers-reduced-motion rule above.
+   M6 (thumbnail fade-in) already exists as .fadein/.rd — reused, not
+   duplicated; no stagger anywhere (page-load staggers were rejected).
+   ===================================================================== */
+
+/* M1 — tab-panel enter: answers "where did my click land?" — a 2px
+   settle + fade, not a page-load animation. Runs when jobtabs.js adds
+   .on, so panel switches and deep-link landings both get it. */
+.tabpanel.on { animation: tabenter 120ms ease-out; }
+@keyframes tabenter { from { opacity: 0; transform: translateY(2px); } }
+
+/* M2 — stage ✓: one-shot scale pulse on the step glyph when a polled
+   swap changes a step (livepoll.js adds .state-flash to data-k nodes;
+   steps carry data-k="step:<name>"). The glyph moves, the ring on the
+   card is the existing m14 flash — pulse + ring together read as
+   "this one just changed". */
+.step.state-flash .stepst { animation: steppulse 150ms ease-out; }
+@keyframes steppulse { 50% { transform: scale(1.18); } }
+
+/* M3 — in-flight step: a 2px accent underline sweeps in once under the
+   in-flight card (ongoing progress stays the pulsing dot + counter —
+   this only marks "this step is the live one"). */
+.step.inflight { position: relative; overflow: hidden; }
+.step.inflight::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: var(--accent); transform-origin: left;
+  animation: sweepin 150ms ease-out;
+}
+@keyframes sweepin { from { transform: scaleX(0); } }
+
+/* M4 — group counts: no new keyframes. The count spans on the jobs-list
+   group heads carry data-k keys so the EXISTING keyed change-flash
+   (livepoll diff → .state-flash ring) fires when a job moves groups. */
+
+/* M5 — accordion open: the open editor section wears a 2px accent tick
+   (negative margin keeps content pixel-stable) and its body fades in
+   over 120 ms. Close stays instant — native semantics, zero user value
+   in animating a collapse you just asked for. */
+.edsec.edsec-open { border-left: 2px solid var(--accent); margin-left: -12px; padding-left: 10px; }
+.edsec.edsec-open > .edbody { animation: edopen 120ms ease-out; }
+@keyframes edopen { from { opacity: 0; } }
+
+/* =====================================================================
+   Q6 — Activity tray (quickclip card 2026-12-09). The background-task
+   strip under the global flash: durable downloads / re-renders with
+   per-status dots. NO new animations — the polled swap + the existing
+   keyed change-flash (.state-flash on data-k nodes) already announce
+   state changes; a spinner would violate the R5 motion budget and the
+   reduced-motion discipline anyway.
+   ===================================================================== */
+
+/* Aligned with main/#flash (the tray lives OUTSIDE <main> in base.html):
+   same max-width + horizontal padding, or its edge-to-edge card pushes
+   the cancel button past the viewport (found by the Q6 CDP check). */
+#tasktray { max-width: 1440px; margin: 0 auto; padding: 0 40px; }
+#tasktray:empty { display: none; }
+.tasktray { margin: 0 0 16px; }
+.tasklist { list-style: none; margin: 0; padding: 0; }
+.tasklist .task {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 0; border-top: 1px solid var(--line);
+}
+.tasklist .task:first-child { border-top: 0; }
+.task-state {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--faint);
+}
+.st-running .task-state { background: var(--accent); }
+.st-done .task-state { background: var(--ok); }
+.st-failed .task-state { background: var(--err); }
+.st-cancelled .task-state { background: var(--faint); }
+.task-label { color: var(--body); font-size: 14px; }
+.task-status {
+  color: var(--faint); font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.st-failed .task-status { color: var(--err); }
+.task-err { color: var(--err); font-size: 12px; }
+.task-link { color: var(--accent); font-size: 12px; }
+.task-cancel { margin-left: auto; }
+.task-cancel .ghost { font-size: 12px; padding: 3px 10px; }

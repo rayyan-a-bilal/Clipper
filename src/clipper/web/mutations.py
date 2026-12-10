@@ -36,6 +36,7 @@ from clipper import qc_actions, qc_edits, rerender
 from clipper.models import CaptionOverrides, ClipPlan, LayoutOverrides
 from clipper.worker import WorkerError
 
+from . import queue as queue_lane
 from . import routes as ro
 
 __all__ = ["register"]
@@ -210,6 +211,11 @@ def register(app: FastAPI) -> None:
     app.add_exception_handler(qc_actions.QCActionsError, _qc_actions_handler)
     app.add_exception_handler(qc_edits.QCEditsError, _respond(422))
     app.add_exception_handler(rerender.RerenderError, _respond(422))
+    # Q6: duplicate rerender enqueue → 409 (the clip already has one
+    # queued; two rerenders of the same clip would just serialize anyway).
+    app.add_exception_handler(
+        queue_lane.TaskAlreadyQueued, _respond(409)
+    )
 
     def _state():
         return (
@@ -294,6 +300,12 @@ def register(app: FastAPI) -> None:
             qc_edits.set_layout_overrides(
                 clip_id, _layout_from_data(data), cfg, conn, styles=styles
             )
+            # 4) Q4 output-format preset (optional field — absent in old
+            #    cached forms; tiktok keeps the pre-Q4 behaviour). A
+            #    change dirties the layout pass via overrides.dirty_set.
+            fmt = (data.get("format") or "").strip()
+            if fmt and fmt in ("tiktok", "landscape", "square"):
+                qc_edits.set_clip_format(clip_id, fmt, cfg, conn)
         return _redirect(
             f"/clips/{clip_id}", "style / layout saved (re-render to apply)"
         )
@@ -310,16 +322,37 @@ def register(app: FastAPI) -> None:
 
     @app.post("/clips/{clip_id}/rerender", include_in_schema=False)
     async def rerender_route(request: Request, clip_id: str):
+        """Q6 (quickclip card): re-render is ENQUEUED, not run in-request.
+
+        The old shape blocked the event loop for the whole ffmpeg run and
+        409'd whenever worker.lock was held. Now: 404 for unknown clips,
+        409 when a rerender of this clip is ALREADY queued (dedupe),
+        otherwise a durable task + instant redirect. The tray shows
+        progress; failures land as failed task rows.
+        """
         data = dict(await request.form())
         cfg, *_ = _state()
         relayout = _bool(data, "relayout") is True
         cpu_render = _bool(data, "cpu_render") is True
         with ro._conn(app) as conn:
-            rerender.rerender_clip(
-                clip_id, cfg, conn,
-                relayout=relayout, cpu_render=cpu_render,
+            row = conn.execute(
+                "SELECT job_id FROM clips WHERE clip_id = ?", (clip_id,)
+            ).fetchone()
+        if row is None:
+            raise qc_edits.QCEditsNotFound(
+                f"unknown clip {clip_id!r}: no row in the clips table"
             )
-        return _redirect(f"/clips/{clip_id}", "re-rendered")
+        app.state.task_queue.submit(
+            "rerender",
+            {"relayout": relayout, "cpu_render": cpu_render},
+            label=f"re-render {clip_id.rsplit('-', 1)[-1]} · {clip_id[:8]}",
+            job_id=str(row[0]),
+            clip_id=clip_id,
+        )
+        return _redirect(
+            f"/clips/{clip_id}",
+            "re-render queued — watch the Activity tray",
+        )
 
     @app.post("/clips/{clip_id}/delete", include_in_schema=False)
     def delete_clip_route(request: Request, clip_id: str):
@@ -356,15 +389,60 @@ def register(app: FastAPI) -> None:
         return _redirect(f"/clips/{clip_id}", "preview frame written")
 
     # -------------------------------------------------------------- job page
+    @app.post("/jobs/{job_id}/format", include_in_schema=False)
+    async def job_format(request: Request, job_id: str):
+        """Q4 (quickclip card): the JOB-level output-format preset.
+
+        Writes jobs.format (new plans inherit it from clip_plans) and,
+        when the restamp checkbox is set, re-stamps every existing clip's
+        plan (dirties the layout pass — applied by the existing rerender
+        flow, no new machinery).
+        """
+        data = dict(await request.form())
+        cfg, *_ = _state()
+        fmt = (data.get("format") or "tiktok").strip()
+        if fmt not in ("tiktok", "landscape", "square"):
+            raise qc_edits.QCEditsError(
+                f"unknown format {fmt!r} — expected tiktok / landscape / square"
+            )
+        restamp = (data.get("restamp") or "").strip().lower() in (
+            "true", "on", "1", "yes",
+        )
+        from datetime import datetime as _dt
+        with ro._conn(app) as conn:
+            row = conn.execute(
+                "SELECT job_id FROM jobs WHERE job_id = ?", (job_id,)
+            ).fetchone()
+            if row is None:
+                raise qc_edits.QCEditsNotFound(
+                    f"unknown job {job_id!r}: no row in the jobs table"
+                )
+            conn.execute(
+                "UPDATE jobs SET format = ?, updated_at = ? WHERE job_id = ?",
+                (fmt, _dt.now().isoformat(), job_id),
+            )
+            conn.commit()  # ro._conn never commits — J3 per-request conn
+            restamped = 0
+            if restamp:
+                for crow in conn.execute(
+                    "SELECT clip_id FROM clips WHERE job_id = ?", (job_id,)
+                ).fetchall():
+                    qc_edits.set_clip_format(str(crow[0]), fmt, cfg, conn)
+                    restamped += 1
+        message = f"format saved ({fmt})"
+        message += (
+            f" — {restamped} existing clip(s) restamped, re-render to apply"
+            if restamp else " — new clips only"
+        )
+        return _redirect(f"/jobs/{job_id}", message)
+
     @app.post("/jobs/{job_id}/force-select/{cand_id}", include_in_schema=False)
     async def force_select(request: Request, job_id: str, cand_id: str):
         data = dict(await request.form())
-        reason = (data.get("reason") or "").strip()
-        if not reason:
-            raise qc_edits.QCEditsError(
-                "force-select requires a reason (why is this candidate "
-                "worth a clip despite the scores?)"
-            )
+        # Q2 (quickclip card): one-click "make clip". The reason is OPTIONAL
+        # now — an empty submit defaults to "manual pick" so the audit trail
+        # still records that a human forced it. (Was: 422 on empty reason.)
+        reason = (data.get("reason") or "").strip() or "manual pick"
         cfg, *_ = _state()
         with ro._conn(app) as conn:
             row = conn.execute(

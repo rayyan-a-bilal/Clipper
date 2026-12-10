@@ -1102,13 +1102,17 @@ def test_protocol_conformance():
 
 
 def test_preview_command_exact():
-    """The canonical m9-10 command, verbatim (fontsdir = assets/fonts)."""
+    """The canonical m9-10 command + the 2026-12-09 Q5 fix (`-y`: preview.png
+    is overwritten on every call — without it ffmpeg stalled at the
+    interactive Overwrite prompt and every burn after the first failed)."""
     from clipper.adapters.render import _fonts_dir
     cmd = FFmpegRenderAdapter().preview_command(
         "mezzanine.mp4", "captions.ass", 3.0, "preview.png"
     )
     assert cmd == [
         "ffmpeg",
+        "-hide_banner", "-loglevel", "error",
+        "-y",
         "-ss", "3.000",
         "-i", "mezzanine.mp4",
         "-vf", f"ass=captions.ass:fontsdir={_fonts_dir()}",
