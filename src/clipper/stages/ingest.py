@@ -2,6 +2,7 @@
 Ingestion pipeline for clipper.
 """
 
+import fcntl
 import hashlib
 import json
 import os
@@ -78,6 +79,36 @@ def run_ingest(
     except Exception as e:
         raise StageError(f"Failed to compute content hash: {e}") from e
 
+    data_dir = cfg.resolved_data_dir
+
+    def _ingest_ready(jid: str) -> bool:
+        """2026-12-10 race fix: are this job's ingest artifacts REALLY
+        ready? All four fine stages completed AND the files on disk.
+
+        Prod incident (jobs 5b7d2e6b/b3dca00c): the M11 download lane
+        creates the jobs row first and extracts proxy/audio over the
+        next ~minute; a RUN pressed inside that window hit the
+        content-hash early return below and `prep` "completed" with no
+        artifacts — transcribe then failed with "Audio file not found".
+        A row-level check alone is not enough (a crashed run can leave
+        rows completed with the files gone); the files are the truth.
+        """
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) FROM stages WHERE job_id = ? "
+            "AND state = 'completed' AND name IN"
+            " ('ingest', 'probe', 'proxy', 'audio')",
+            (jid,),
+        )
+        if int(cursor.fetchone()[0]) < 4:
+            return False
+        job_dir = data_dir / "jobs" / jid
+        return all(
+            (job_dir / name).is_file()
+            for name in ("ingest.json", "probe.json",
+                         "proxy.mp4", "audio.wav")
+        )
+
     # Check if we have a job with this content hash and state != failed
     job_id = str(uuid.uuid4().hex)
     is_retry = False
@@ -92,8 +123,11 @@ def run_ingest(
         if result:
             existing_id, state = result
 
-            # If it's already done or running, return existing job
-            if state != 'failed':
+            # If it's already done or running AND its artifacts verify,
+            # return existing job (2026-12-10: the readiness check is
+            # what makes this safe — "row exists" alone lied during the
+            # download lane's extraction window).
+            if state != 'failed' and _ingest_ready(existing_id):
                 # Re-submission of known content: honour the NEW request's
                 # mode/captions/format so a quick re-submit still takes
                 # effect.
@@ -108,26 +142,16 @@ def run_ingest(
                 conn.commit()
                 return existing_id, False, False
 
-            # If it failed, re-use the job and re-run the pipeline below
+            # If it failed (or its artifacts don't verify — 2026-12-10
+            # race fix), re-use the job and re-run the pipeline below.
+            # NOTE: the destructive reset (DELETE stages + queued) happens
+            # AFTER the per-job ingest.lock is taken further down — a
+            # refused second executor must never touch the holder's rows.
             job_id = existing_id
             is_retry = True
-            timestamp = datetime.now().isoformat()
-            cursor.execute("DELETE FROM stages WHERE job_id = ?", (job_id,))
-            cursor.execute("""
-                UPDATE jobs SET state = 'queued', client = ?, niche = ?,
-                    mode = ?, captions = ?, format = ?, updated_at = ?
-                WHERE job_id = ?
-            """, (
-                client, niche, mode, 1 if captions else 0, format,
-                timestamp, job_id,
-            ))
-            conn.commit()
 
     except Exception as e:
         raise StageError(f"Database query failed: {e}") from e
-
-    # Get data directory
-    data_dir = cfg.resolved_data_dir
 
     # Create job directory
     job_dir = data_dir / "jobs" / job_id
@@ -206,6 +230,36 @@ def run_ingest(
             raise StageError(
                 f"Failed to mark stage {stage_name} as completed: {e}"
             ) from e
+
+    # 2026-12-10 race fix (part 2): ONE ingest at a time per job. The M11
+    # download lane and a pipeline `prep` can otherwise double-write
+    # proxy.mp4/audio.wav (P5b removed the accidental global-lock
+    # exclusion). Non-blocking: the second executor refuses CLEANLY
+    # without touching job/stage state (the holder owns the bookkeeping).
+    ingest_lock = (job_dir / "ingest.lock").open("a+")
+    try:
+        fcntl.flock(ingest_lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        ingest_lock.close()
+        raise StageError(
+            f"ingest already in progress for job {job_id} ({exc}) — "
+            "the download/ingest is still running; wait for it to "
+            "finish, then RE-RUN"
+        ) from exc
+
+    # Lock held: NOW the retry reset is safe (see note above).
+    if is_retry:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM stages WHERE job_id = ?", (job_id,))
+        cursor.execute("""
+            UPDATE jobs SET state = 'queued', client = ?, niche = ?,
+                mode = ?, captions = ?, format = ?, updated_at = ?
+            WHERE job_id = ?
+        """, (
+            client, niche, mode, 1 if captions else 0, format,
+            datetime.now().isoformat(), job_id,
+        ))
+        conn.commit()
 
     # Run stages in order
     # 2026-12-07 audit fix: track the stage actually in flight so a failure
@@ -329,3 +383,8 @@ def run_ingest(
         conn.commit()
 
         raise StageError(f"Ingest pipeline failed: {e}") from e
+    finally:
+        try:
+            fcntl.flock(ingest_lock.fileno(), fcntl.LOCK_UN)
+        finally:
+            ingest_lock.close()
