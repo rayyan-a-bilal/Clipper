@@ -835,6 +835,14 @@ def post(
         False, "--live",
         help="LIVE posting (real adapter calls). Default is DRY-RUN.",
     ),
+    title: str | None = typer.Option(
+        None, "--title",
+        help="Override the posting title (else ClipPlan metadata)",
+    ),
+    description: str | None = typer.Option(
+        None, "--description",
+        help="Override the posting description (else ClipPlan metadata)",
+    ),
 ):
     """
     Enqueue ONE clip for posting (M10c). Default is dry-run; --live is
@@ -859,7 +867,8 @@ def post(
         conn = database.get_connection()
         try:
             record = post_worker.enqueue(
-                clip_id, platform, config, conn, at=at, live=live
+                clip_id, platform, config, conn, at=at, live=live,
+                title=title, description=description,
             )
         finally:
             conn.close()

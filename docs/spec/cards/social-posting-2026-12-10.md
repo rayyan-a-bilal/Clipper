@@ -133,16 +133,36 @@ the existing retryable/blocked vocabulary.
       `/mnt/rai-storage/clips/credentials/youtube.json` (config.yaml
       `posting.credentials_file`). 15 CPU tests,
       `tests/test_m10x_y1_post_auth.py`.
-- [ ] **Y2 — live proof: PREPARED, ON HOLD — user directive 2026-12-10
-      "don't post anything".** Preflight done: export + dry-run enqueue
-      + post-run exercised end-to-end (row cancelled after; outbox
-      clean). Found + fixed a REAL bug: the payload `media_path` was the
-      stale pre-2026-12-08 relative `data/exports/...` (spec decision
-      **m10-12**, `3edadcc`) — every live post would have blocked on
-      "media file missing". Candidate clip identified: smallest export
-      `3119a203…-clip01` (approved, 6.7s). Remaining when user lifts
-      the hold: re-enqueue `--live` (privacy hard-defaults `private`) +
-      `post-run` + evidence (platform_post_id, `published` row).
+- [x] **Y2 — live proof: LIVE 2026-12-10 (hold lifted by user).** Two
+      REAL uploads to the dedicated **SnipSync** channel
+      (`@snipsync-v8x`, account clipperqc@gmail.com), both verified
+      **private** via `videos.list` (m10-10 hard default held):
+      - `20617b0e…-clip01` → `published`, platform_post_id
+        `https://www.youtube.com/shorts/sV-3LFXfXKk` (194 MB)
+      - `20617b0e…-clip02` → `published`, platform_post_id
+        `https://www.youtube.com/shorts/hsTI6ItL9U0` (101 MB, real title
+        via the new per-post override — see below)
+      LIVE-RUN LESSONS (all now encoded):
+      1. **Upload timeout**: `posting.timeout_s` 30→**600** in
+         config.yaml — 100–200 MB multipart PUTs starved the 30 s
+         default (`WriteTimeout`, retryable, auto-backoff recovered).
+      2. **`401 youtubeSignupRequired`**: the signing-in Google account
+         must have a YouTube CHANNEL before any API upload; no API to
+         create one — 1-minute browser step at youtube.com. Channel now
+         exists (SnipSync).
+      3. **Trash titles are REAL**: M4 candidate metadata copies the
+         first transcript line ASR-junk-and-all (clip01 shipped titled
+         "from our codex what do you think hmm" — rename in Studio or
+         re-post). Fix shipped same session: `clipper post --title/
+         --description` per-enqueue overrides riding the existing pure
+         `PostingOverrides` precedence channel (m10-13,
+         `post_worker.enqueue(title=, description=)`; 3 tests
+         `tests/test_m10x_post_overrides.py`; suite 1816 passed).
+         Backlog: title/description fields on the dashboard post form
+         (O2 surface), and an M4 metadata-quality card.
+      Preflight history: export + dry-run enqueue exercised end-to-end;
+      found + fixed the stale relative `media_path` (**m10-12**,
+      `3edadcc`).
 - [x] **T1 — TikTokAdapter live: CODE SHIPPED 2026-12-10** — LIVE PROOF
       PENDING the user's TikTok developer app. Commits `c74d1a2`
       (additive credentials channel: `PlatformSecrets` +

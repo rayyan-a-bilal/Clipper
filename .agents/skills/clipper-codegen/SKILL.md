@@ -57,6 +57,7 @@ Test hygiene (landmines already paid for):
 - **Stage:** `stages/layout.py` (adapters injected, artifact write, `StageError` naming the missing artifact + producer).
 - **Adapter with factory + mock:** `adapters/faces.py` / `adapters/llm.py` (fail loudly on wrong backend; lazy heavy imports inside functions — `adapters/scenes.py` pattern keeps package import light).
 - **Service under a lock with typed errors + 409/PID:** `qc_edits.py` (`worker_lock`) and `post_worker.py` (`post.lock`).
+- **Override a payload field per-post WITHOUT new pure surface (m10-13 precedent):** `post_worker.enqueue(title=, description=)` packs overrides into the existing `PostingOverrides` model and hands it to `posting.build_payload` as the job-override slot — precedence (override > cfg > plan > hard default) is untouched. When a live-run gap needs a per-item correction, look for an EXISTING override channel first; add pure surface only when none fits.
 - **Pure resolver with layer precedence:** `overrides.py`.
 - **Dirty-set rerender + versioned outputs:** `rerender.py`.
 - **CLI command:** `cli.py` (typer group; flags not positional for services like `web`).

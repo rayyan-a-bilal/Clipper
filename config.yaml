@@ -133,7 +133,9 @@ render:
 posting:
   adapter: "staging"
   outbox_dir: "/mnt/rai-storage/clips/outbox"
-  timeout_s: 30.0
+  # 600 s: live video uploads are 100-200 MB multipart PUTs — the 30 s
+  # default starved the first live proof (WriteTimeout, 2026-12-10).
+  timeout_s: 600.0
   credentials_file: "/mnt/rai-storage/clips/credentials/youtube.json"
   # M10x (T1/I1): additive per-platform 0600 secret files (the secrets
   # themselves live ONLY in those files, never here). A missing file is

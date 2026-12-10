@@ -53,7 +53,7 @@ from pathlib import Path
 
 from . import db, posting
 from .config import Config
-from .models import ClipPlan, Job, PostRecord, PostResult
+from .models import ClipPlan, Job, PostingOverrides, PostRecord, PostResult
 
 __all__ = [
     "PostWorkerError",
@@ -201,6 +201,8 @@ def enqueue(
     conn: sqlite3.Connection,
     at: str | None = None,
     live: bool = False,
+    title: str | None = None,
+    description: str | None = None,
 ) -> PostRecord:
     """Enqueue ONE (clip, platform) post (M10c card; m10-1/m10-5/m10-7,
     m10-11 scheduling + dry-run-default).
@@ -217,6 +219,9 @@ def enqueue(
     - the payload resolves from the ClipPlan metadata via the pure
       `posting.build_payload` (m10-1: the export's metadata is the
       posting metadata; `privacy` hard-defaults `"private"`).
+      Per-enqueue `title`/`description` overrides (2026-12-10 live-proof
+      gap: M4 metadata can be transcript junk) ride the EXISTING
+      pure `PostingOverrides` precedence channel — nothing else changes.
     """
     job_id, plan = _clip_plan_row(conn, clip_id)
     job = _job_model(conn, job_id)
@@ -257,8 +262,14 @@ def enqueue(
                 "(e.g. 2026-12-03T18:00:00)"
             ) from exc
 
+    ovr_fields = {
+        k: v
+        for k, v in (("title", title), ("description", description))
+        if v is not None
+    }
+    job_ovr = PostingOverrides(**ovr_fields) if ovr_fields else None
     payload = posting.build_payload(
-        plan, platform, None, None, exports_root=cfg.resolved_data_dir
+        plan, platform, job_ovr, None, exports_root=cfg.resolved_data_dir
     )
     now = _now_iso()
     record = PostRecord(
