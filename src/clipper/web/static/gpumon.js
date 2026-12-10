@@ -35,6 +35,14 @@
     return v + (unit || "");
   }
 
+  /* Human-scale memory: MiB is driver-speak; GiB with one decimal is what
+     an operator reads (8192 MiB → "8.0 GiB"). */
+  function gib(mib) {
+    if (mib === null || mib === undefined) return null;
+    if (mib >= 1024) return (mib / 1024).toFixed(1) + " GiB";
+    return Math.round(mib) + " MiB";
+  }
+
   /* --- sparkline: hand-rolled SVG polyline (no library) ---------------- */
   function spark(gpu, key, max) {
     var s = state[gpu.uuid];
@@ -107,15 +115,16 @@
     card.appendChild(head);
 
     state[gpu.uuid] = {
-      rings: { util: [], mem: [], temp: [], power: [] },
+      rings: { util: [], mem: [], temp: [], power: [], fan: [] },
       metrics: {},
       procsBody: null,
       limit: null,
     };
-    metricRow(card, "util", "gpu util", "%");
-    metricRow(card, "mem", "mem used", " MiB");
-    metricRow(card, "power", "power", " W");
-    metricRow(card, "temp", "temp", "°C");
+    metricRow(card, "util", "utilization");
+    metricRow(card, "mem", "memory");
+    metricRow(card, "power", "power");
+    metricRow(card, "temp", "temp");
+    metricRow(card, "fan", "fan");
 
     /* processes table (S5: pid/name/mem via textContent) */
     var tbl = document.createElement("table");
@@ -158,12 +167,18 @@
     wi.max = "1000";
     wi.placeholder = "watts";
     wi.setAttribute("aria-label", "power limit in watts for GPU " + gpu.index);
+    /* Envelope hint (filled from telemetry): the driver's own min–max for
+       THIS card — an operator should never have to guess the legal range. */
+    var hint = document.createElement("div");
+    hint.className = "gpu-envelope mono";
+    hint.textContent = "envelope …";
     var btn = document.createElement("button");
     btn.type = "submit";
     btn.className = "btn";
     btn.textContent = "set power limit";
     form.appendChild(gi);
     form.appendChild(wi);
+    form.appendChild(hint);
     form.appendChild(btn);
     card.appendChild(form);
 
@@ -181,16 +196,32 @@
     push(gpu, "mem", gpu.mem_used_mib, gpu.mem_total_mib || 1);
     push(gpu, "power", gpu.power_draw_w, gpu.power_max_limit_w || 400);
     push(gpu, "temp", gpu.temp_c, 100);
+    /* fan can be [N/A] (Tesla P100s) — skip the ring rather than plot a
+       fake zero; the value cell says n/a and the sparkline stays empty. */
+    if (gpu.fan_pct !== null && gpu.fan_pct !== undefined) {
+      push(gpu, "fan", gpu.fan_pct, 100);
+    }
 
     var memPct = gpu.mem_total_mib
       ? Math.round((gpu.mem_used_mib / gpu.mem_total_mib) * 100)
       : null;
+    /* compact "6.7/8.0 GiB · 84%" — the full "6.7 GiB / 8.0 GiB" form
+       overflowed the 320px minimum card width */
+    var memStr = "—";
+    if (gpu.mem_used_mib !== null && gpu.mem_used_mib !== undefined && gpu.mem_total_mib) {
+      memStr = (gpu.mem_used_mib / 1024).toFixed(1) + "/" +
+        (gpu.mem_total_mib / 1024).toFixed(1) + " GiB";
+    }
     var vals = {
       util: fmt(gpu.util_gpu_pct, "%"),
-      mem: fmt(gpu.mem_used_mib, " MiB") + (memPct === null ? "" : " · " + memPct + "%"),
-      power: fmt(gpu.power_draw_w, " W") +
-        (gpu.power_limit_w ? " / " + fmt(gpu.power_limit_w) + " W" : ""),
-      temp: fmt(gpu.temp_c, "°C"),
+      mem: memStr + (memPct === null ? "" : " · " + memPct + "%"),
+      power: (gpu.power_draw_w === null || gpu.power_draw_w === undefined)
+        ? "—" : gpu.power_draw_w.toFixed(1) + " W"
+        + (gpu.power_limit_w ? " · cap " + gpu.power_limit_w + " W" : ""),
+      temp: gpu.temp_c === null || gpu.temp_c === undefined
+        ? "—" : gpu.temp_c + " °C",
+      fan: (gpu.fan_pct === null || gpu.fan_pct === undefined)
+        ? "n/a" : gpu.fan_pct + "%",
     };
     Object.keys(s.metrics).forEach(function (key) {
       var m = s.metrics[key];
@@ -215,20 +246,24 @@
       td2.title = p.name;
       var td3 = document.createElement("td");
       td3.className = "mono";
-      td3.textContent = fmt(p.used_mib, " MiB");
+      td3.textContent = gib(p.used_mib) || "—";
       tr.appendChild(td1);
       tr.appendChild(td2);
       tr.appendChild(td3);
       body.appendChild(tr);
     });
 
-    /* prefetch the power-limit envelope into the watts input placeholder */
-    var wi = cardsEl
-      .querySelector('[data-uuid="' + gpu.uuid + '"] input[name="watts"]');
+    /* prefetch the power-limit envelope into the watts input + hint */
+    var card = cardsEl.querySelector('[data-uuid="' + gpu.uuid + '"]');
+    var wi = card && card.querySelector('input[name="watts"]');
+    var hint = card && card.querySelector(".gpu-envelope");
     if (wi && gpu.power_min_limit_w !== null && gpu.power_min_limit_w !== undefined) {
-      wi.placeholder = gpu.power_min_limit_w + "–" + gpu.power_max_limit_w + " W";
+      wi.placeholder = String(gpu.power_min_limit_w);
       wi.min = String(gpu.power_min_limit_w);
       wi.max = String(gpu.power_max_limit_w);
+      if (hint) {
+        hint.textContent = "allowed " + gpu.power_min_limit_w + "–" + gpu.power_max_limit_w + " W";
+      }
     }
   }
 

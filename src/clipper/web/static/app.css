@@ -2065,6 +2065,12 @@ html[data-view="phone"] #pipewrap[open] .pipe-panel { animation-name: sheetin; }
     color: var(--accent);
   }
   .sblab, .sbrec, .sbstatus .klabel, .sbstatrow .sbtxt { display: none; }
+  /* rail identity: monogram only (name/pill overflowed the 64px rail).
+     `.sbuser .sbmono` beats the base `.sbmono { display: none }` which sits
+     LATER in this file — same-specificity order would re-hide it. */
+  .sbuser { justify-content: center; padding: 8px 0 0; }
+  .sbuname, .sburule { display: none; }
+  .sbuser .sbmono { display: inline-flex; }
   .sbnav { padding: 10px 8px 4px; align-items: stretch; }
   .sbitem { justify-content: center; padding: 10px 0; }
   .sbbadge {
@@ -2114,6 +2120,13 @@ html[data-view="phone"] .sbnav {
 }
 html[data-view="phone"] .sbitem { padding: 8px 10px; }
 html[data-view="phone"] .sbrec { display: none; }
+/* phone strip: identity collapses to the monogram like the rail */
+html[data-view="phone"] .sbuser {
+  align-items: center; padding: 0 10px;
+  border-right: 1px solid var(--line);
+}
+html[data-view="phone"] .sbuname, html[data-view="phone"] .sburule { display: none; }
+html[data-view="phone"] .sbmono { display: inline-flex; }
 html[data-view="phone"] .sbstatus {
   margin: 0 0 0 auto;
   margin-left: auto;
@@ -2470,7 +2483,13 @@ html.js #tabpanel-clips:not(.on) ~ .inspector { display: none; }
 .gpu-spark { color: var(--accent); display: flex; min-width: 0; }
 .gpu-spark .spark { width: 100%; height: 24px; display: block; }
 
-.gpu-procs { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.gpu-procs { width: 100%; border-collapse: collapse; margin-top: 10px;
+  /* fixed layout is what makes the process-path ellipsis actually clamp —
+     with auto layout a long path forced the column wider and overflowed
+     into the mem column (the 2026-12-10 overlap bug). */
+  table-layout: fixed; }
+.gpu-procs th:nth-child(1) { width: 58px; }
+.gpu-procs th:nth-child(3) { width: 74px; }
 .gpu-procs th {
   font-size: 10px; font-weight: 500; color: var(--faint);
   text-align: left; padding: 2px 6px 2px 0; border-bottom: 1px solid var(--line);
@@ -2480,8 +2499,13 @@ html.js #tabpanel-clips:not(.on) ~ .inspector { display: none; }
   border-bottom: 1px solid var(--line);
 }
 .gpu-procname {
-  max-width: 1px; overflow: hidden;
+  overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
+  display: block;
+}
+
+.gpu-envelope {
+  font-size: 10px; color: var(--faint); flex: none;
 }
 
 .gpu-powerform {
@@ -2539,14 +2563,27 @@ html.js #tabpanel-clips:not(.on) ~ .inspector { display: none; }
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
 
-/* sidebar identity chip (base.html — rendered per request, S1) */
+/* sidebar identity chip (base.html — rendered per request, S1).
+   Desktop: monogram hidden, name + role pill. Rail (≤1100px) and phone
+   strip: name + pill hidden, monogram only — the pill used to overflow
+   the 64px rail and collide with the system-status rows (2026-12-10 bug). */
 .sbuser {
   display: flex; align-items: center; gap: 6px;
-  padding: 8px 14px 0; min-width: 0;
+  padding: 8px 14px; min-width: 0; flex: none;
 }
+.sbmono {
+  display: none; /* desktop: monogram is rail-only */
+  width: 22px; height: 22px; flex: none;
+  align-items: center; justify-content: center;
+  font: 700 11px/1 var(--mono);
+  border: 1px solid var(--line-2); border-radius: 6px;
+  color: var(--dim);
+}
+.sbuser.admin .sbmono { border-color: var(--accent); color: var(--accent); }
 .sbuname {
   font-size: 11px; color: var(--body); min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  order: -1; /* name first, then pill — DOM order keeps the monogram first */
 }
 .sburule {
   font-size: 10px; letter-spacing: 0.04em; padding: 0 6px;

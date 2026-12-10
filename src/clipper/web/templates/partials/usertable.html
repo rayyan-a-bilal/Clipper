@@ -10,7 +10,7 @@
   <tbody>
   {% for u in users %}
     <tr>
-      <td class="mono">{{ u.username }}</td>
+      <td class="mono">{{ u.username }}{% if u.username == current %} <span class="dim" title="this is you">· you</span>{% endif %}</td>
       <td><span class="rolerule {{ u.role }}">{{ u.role }}</span></td>
       <td class="dim">{{ u.created_at[:10] if u.created_at else "—" }}</td>
       <td class="col-actions">

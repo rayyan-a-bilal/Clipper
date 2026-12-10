@@ -153,13 +153,18 @@
          (request.state.clipper_user + a fresh DB role read — S1: nothing
          is cached in the session, a demotion shows on the next paint). #}
       {% if web_auth %}
-      <div class="sbuser">
-        <span class="sbuname" title="signed in as">{{ request.state.clipper_user }}</span>
+      <div class="sbuser{% if is_admin(request) %} admin{% endif %}"
+           title="signed in as {{ request.state.clipper_user }}">
+        {# Rail/phone modes show ONLY this monogram (the name + pill would
+           overflow the 64px rail and collide with the status rows — the
+           2026-12-10 overlap bug). Desktop shows monogram-hidden name+pill. #}
+        <span class="sbmono" aria-hidden="true">{{ request.state.clipper_user[:1]|upper }}</span>
         {% if is_admin(request) %}
         <span class="sburule admin" title="admin — full access incl. GPU power limits">admin</span>
         {% else %}
         <span class="sburule" title="user — QC access only">user</span>
         {% endif %}
+        <span class="sbuname">{{ request.state.clipper_user }}</span>
       </div>
       {% endif %}
       <div class="sbstatus">

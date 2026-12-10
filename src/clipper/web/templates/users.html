@@ -29,11 +29,12 @@
     <label>password
       <input type="password" name="password" required minlength="8"
              autocomplete="new-password">
+      <span class="hint">min 8 characters</span>
     </label>
     <label>role
       <select name="role">
-        <option value="user" selected>user</option>
-        <option value="admin">admin</option>
+        <option value="user" selected>user — QC access only</option>
+        <option value="admin">admin — users + GPU power</option>
       </select>
     </label>
     <button type="submit" class="primary">create account</button>
