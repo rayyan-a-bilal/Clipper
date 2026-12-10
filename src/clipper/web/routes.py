@@ -83,6 +83,55 @@ def _media_url(job_id: str, rel: str) -> str:
     return f"/media/jobs/{job_id}/{rel}"
 
 
+# Downloads (downloads-gpuhist card D1): `?download=1` on the EXISTING
+# /media route adds Content-Disposition: attachment. No new route, no new
+# file access (safe_join + is_file unchanged), and the FILENAME IS ALWAYS
+# SERVER-DERIVED — there is no user-supplied-name parameter anywhere.
+_CTRL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _download_filename_safe(name: str) -> str:
+    """Scrub control characters (CRLF-injection defense in depth — Starlette
+    also percent-encodes the header value) and cap the length."""
+    clean = _CTRL_CHARS.sub("", name).strip()
+    return (clean[:120] or "download")
+
+
+def _job_title_for_download(app: FastAPI, job_id: str) -> str:
+    """Best-effort clean title for a download filename; '' on any miss."""
+    try:
+        with _conn(app) as conn:
+            row = conn.execute(
+                "SELECT source_path FROM jobs WHERE job_id = ?", (job_id,)
+            ).fetchone()
+        return pretty_title(row["source_path"]) if row else ""
+    except Exception:
+        return ""
+
+
+def _download_filename(app: FastAPI, target: Path) -> str:
+    """Server-derived download name for a resolved /media target:
+    jobs/<jid>/clips/<cid>/final.mp4 → "<title>-<cid-tail>.mp4"
+    jobs/<jid>/proxy.mp4            → "<title>-source.mp4"
+    anything else                   → sanitized basename."""
+    fallback = _download_filename_safe(target.name)
+    try:
+        parts = target.relative_to(app.state.root.resolve()).parts
+    except (ValueError, AttributeError):
+        return fallback
+    if len(parts) < 2 or parts[0] != "jobs":
+        return fallback
+    title = _job_title_for_download(app, parts[1])
+    if not title:
+        return fallback
+    if len(parts) == 5 and parts[2] == "clips" and parts[4] == "final.mp4":
+        tail = parts[3].rsplit("-", 1)[-1] or parts[3]
+        return _download_filename_safe(f"{title}-{tail}.mp4")
+    if len(parts) == 3 and parts[2] == "proxy.mp4":
+        return _download_filename_safe(f"{title}-source.mp4")
+    return fallback
+
+
 def _read_model(path: Path, model: type[BaseModel]):
     """Read + validate one artifact; None when absent or unusable (J4)."""
     if not path.is_file():
@@ -648,11 +697,18 @@ def register(app: FastAPI) -> None:
     # -- media: read-only, data-dir-only, Range-capable (J1/J2) -------------
 
     @app.get("/media/{path:path}")
-    async def media_file(path: str) -> FileResponse:
+    async def media_file(path: str, request: Request) -> FileResponse:
         target = safe_join(app.state.root, path)
         if not target.is_file():
             raise HTTPException(status_code=404, detail="not found")
         media_type = guess_type(target.name)[0] or "application/octet-stream"
+        # D1: ?download=1 → attachment with a server-derived filename; the
+        # param is a boolean flag ONLY (truthiness) — never interpolated.
+        if request.query_params.get("download"):
+            return FileResponse(
+                target, media_type=media_type,
+                filename=_download_filename(app, target),
+            )
         return FileResponse(target, media_type=media_type)
 
     templates = app.state.templates
