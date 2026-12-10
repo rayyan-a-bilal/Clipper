@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import deque
 from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, Request
@@ -33,6 +34,35 @@ __all__ = ["register"]
 
 _CACHE_TTL_S = 1.0  # S3: driver polls cost real time — never per-request
 
+# G1 (downloads-gpuhist card): SERVER-side sparkline history. The old
+# client-side ring buffer reset on every refresh/tab-switch — the user
+# reported charts "restarting". History now lives here: per-uuid
+# deque(maxlen=30) of [ts, util, mem_used, power_draw, temp, fan],
+# appended ONLY when the driver was actually queried (the cache-miss path
+# below — zero extra nvidia-smi calls, no background task).
+# Semantics: "last 30 OBSERVED samples", not wall-clock — gaps while no
+# one polls are accepted; history dies with the process, by design.
+_HISTORY_MAX = 30
+
+
+def _history(app: FastAPI) -> dict:
+    if not hasattr(app.state, "gpu_history"):
+        app.state.gpu_history = {}
+    return app.state.gpu_history
+
+
+def _record_history(app: FastAPI, payload: dict) -> None:
+    """Append one sample per GPU — called ONLY right after a real driver
+    read, so cache hits never duplicate samples."""
+    hist = _history(app)
+    for gpu in payload.get("gpus", []):
+        dq = hist.setdefault(gpu["uuid"], deque(maxlen=_HISTORY_MAX))
+        dq.append([
+            round(time.time(), 3),
+            gpu.get("util_gpu_pct"), gpu.get("mem_used_mib"),
+            gpu.get("power_draw_w"), gpu.get("temp_c"), gpu.get("fan_pct"),
+        ])
+
 
 def _snapshot_cached(app: FastAPI) -> dict:
     """Snapshot with a <1 s per-process cache (S3). Raises GpuError."""
@@ -42,6 +72,7 @@ def _snapshot_cached(app: FastAPI) -> dict:
         return cache["payload"]
     payload = app.state.gpu_adapter.snapshot().model_dump()
     app.state.gpu_cache = {"at": now, "payload": payload}
+    _record_history(app, payload)
     return payload
 
 
@@ -94,7 +125,12 @@ def register(app: FastAPI) -> None:
                 else "nvidia-smi not available on this host"
             )
             return JSONResponse({"error": text}, status_code=503)
-        return JSONResponse(payload)
+        # G1: history rides the envelope (web-layer concern — the models and
+        # schema_version are untouched). Copied, never mutated in place.
+        return JSONResponse({
+            **payload,
+            "history": {u: list(dq) for u, dq in _history(app).items()},
+        })
 
     @app.get("/gpu", response_class=HTMLResponse, include_in_schema=False)
     async def gpu_page(request: Request) -> HTMLResponse:
