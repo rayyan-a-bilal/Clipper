@@ -50,6 +50,8 @@
   {# 2026-12-09 redesign R3: Done-group open state persists across
      loads + poll swaps (no-op off the jobs page) #}
   <script src="/static/jobgroups.js" defer></script>
+  {# Studio overhaul V3: registry filter chips (no-op off registry pages) #}
+  <script src="/static/registry.js" defer></script>
   {%- if web_auth %}
   {# M13b: CSRF double-submit + 401→/login redirect (inert when auth is off) #}
   <script src="/static/auth.js" defer></script>

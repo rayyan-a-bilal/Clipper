@@ -1,15 +1,27 @@
-{# Redesign R1: the candidate-registry audit table as its OWN partial —
-   the job page (until R2) and the Registry tab share this markup.
-   Uses: job, registry. #}
-{% from "partials/_ui.html" import sechead, badge %}
+{# Redesign R1: the candidate-registry audit table — the job page's
+   Registry tab (R2) shares this markup. Uses: job, registry.
+   Studio overhaul V3 (docs/spec/cards/studio-overhaul-2026-12-10.md §3):
+   - candidate ids are single-line `#c0117-0119` mono badges (full id on
+     hover — no more 6-line wrapped hashes),
+   - windows are MM:SS timecodes (22:06 – 22:38 · 32s),
+   - weighted scores are colour-coded pills (≥7.2 / 5.5–7.1 / <5.5),
+   - a filter bar (All / Selected / Near misses > 6.0) sits on top —
+     static/registry.js enhancement; without JS every row shows. #}
+{% from "partials/_ui.html" import sechead, badge, ts, candbadge, scorepill %}
 <section id="candidates">
   {% set cand_aside %}<a href="/candidates/{{ job.job_id }}">full page →</a>{% endset %}
   {{ sechead("audit trail · why each window was / wasn't picked", "Candidate registry", cand_aside) }}
   {% if not registry.available %}
     <p class="empty">{{ registry.note }}</p>
   {% else %}
+  {# filter chips — enhancement only (html.js gate); no-JS shows all rows #}
+  <div class="regfilter" role="group" aria-label="filter candidates">
+    <button type="button" class="fchipbtn on" data-f="all">All candidates <b>{{ registry.rows | length }}</b></button>
+    <button type="button" class="fchipbtn" data-f="selected">Selected <b>{{ registry.rows | selectattr("selected") | list | length }}</b></button>
+    <button type="button" class="fchipbtn" data-f="near">Near misses &gt; 6.0</button>
+  </div>
   <div class="tablewrap">
-  <table class="data">
+  <table class="data regtable" data-registry="{{ job.job_id }}">
     <thead>
       <tr>
         <th class="col-narrow num">#</th><th>Candidate</th><th>Window</th><th>Weighted</th>
@@ -18,17 +30,21 @@
     </thead>
     <tbody>
     {% for r in registry.rows %}
-      <tr>
+      <tr data-selected="{{ 1 if r.selected else 0 }}"
+          data-score="{{ r.weighted if r.weighted is not none else '' }}">
         <td class="dim tnum num">{{ loop.index }}</td>
-        <td><span class="mono">{{ r.cand_id }}</span></td>
-        <td class="dim tnum nowrap">{{ r.start | round }}s – {{ r.end | round }}s <span class="faint">({{ r.duration | round }}s)</span></td>
-        <td class="tnum">{% if r.weighted is not none %}{{ r.weighted }}{% else %}<span class="dim">—</span>{% endif %}</td>
+        <td class="nowrap">{{ candbadge(job.job_id, r.cand_id) }}</td>
+        <td class="tnum nowrap" title="{{ r.start | round(1) }}s – {{ r.end | round(1) }}s">
+          <span class="mono">{{ ts(r.start) }} – {{ ts(r.end) }}</span>
+          <span class="faint">· {{ r.duration | round }}s</span>
+        </td>
+        <td class="tnum">{{ scorepill(r.weighted) }}</td>
         <td>
           {% if r.gate_reasons %}
             {% for g in r.gate_reasons %}{{ badge(g, "warn") }}{% endfor %}
           {% elif r.eligible %}{{ badge("eligible", "ok") }}
           {% else %}<span class="dim">n/a</span>{% endif %}
-          {% if r.suppressed_by %}<div class="hint subnote">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
+          {% if r.suppressed_by %}<div class="hint subnote">suppressed by <span class="mono">{{ candbadge(job.job_id, r.suppressed_by) }}</span></div>{% endif %}
           {% if r.cut_reject_reason %}<div class="err small subnote">cut: {{ r.cut_reject_reason }}</div>{% endif %}
         </td>
         <td>

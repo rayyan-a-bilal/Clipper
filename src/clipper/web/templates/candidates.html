@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/_ui.html" import crumbs, badge %}
+{% from "partials/_ui.html" import crumbs, badge, ts, candbadge, scorepill %}
 {% block title %}clipper QC — candidates {{ job.job_id }}{% endblock %}
 {% block crumbbar %}{{ crumbs([("jobs", "/"), (job.job_id, "/jobs/" ~ job.job_id), ("candidates", none)]) }}{% endblock %}
 {% block content %}
@@ -20,7 +20,7 @@
   <p class="empty">{{ registry.note }}</p>
 {% else %}
   <div class="tablewrap">
-  <table class="data">
+  <table class="data regtable" data-registry="{{ job.job_id }}">
     <thead>
       <tr>
         <th class="col-narrow num">#</th><th>Candidate</th><th>Window</th><th>Weights</th>
@@ -31,15 +31,15 @@
     {% for r in registry.rows %}
       <tr>
         <td class="faint tnum num">{{ loop.index }}</td>
-        <td><span class="mono">{{ r.cand_id }}</span></td>
-        <td class="tnum">
-          <span class="dim">{{ r.start | round }}s – {{ r.end | round }}s</span>
-          <span class="faint"> ({{ r.duration | round }}s)</span>
+        <td class="nowrap">{{ candbadge(job.job_id, r.cand_id) }}</td>
+        <td class="tnum nowrap" title="{{ r.start | round(1) }}s – {{ r.end | round(1) }}s">
+          <span class="mono">{{ ts(r.start) }} – {{ ts(r.end) }}</span>
+          <span class="faint">· {{ r.duration | round }}s</span>
         </td>
         <td>
           <span class="hint">cheap</span> <span class="tnum">{{ r.cheap_score }}</span>
           {% if r.weighted is not none %}
-            <span class="faint">/</span> <span class="klabel">w</span> <b class="tnum strongnum">{{ r.weighted }}</b>
+            <span class="faint">/</span> <span class="klabel">w</span> {{ scorepill(r.weighted) }}
             {% if r.scoring %}
               <span class="stack">
                 {% for name, value in r.scoring.items() %}<span class="fchip" title="{{ name }} = {{ value }}">{{ name }} <b>{{ value }}</b></span>{% endfor %}
@@ -57,7 +57,7 @@
             {% elif r.eligible is false %}{{ badge("ineligible", "warn") }}
             {% else %}<span class="dim">n/a</span>{% endif %}
           {% endif %}
-          {% if r.suppressed_by %}<div class="hint subnote">suppressed by <span class="mono">{{ r.suppressed_by }}</span></div>{% endif %}
+          {% if r.suppressed_by %}<div class="hint subnote">suppressed by {{ candbadge(job.job_id, r.suppressed_by) }}</div>{% endif %}
           {% if r.cut_reject_reason %}<div class="err small subnote">cut rejected: {{ r.cut_reject_reason }}</div>{% endif %}
         </td>
         <td>

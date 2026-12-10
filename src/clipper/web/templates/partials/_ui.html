@@ -27,6 +27,33 @@
 </nav>
 {% endmacro %}
 
+{# Studio V3 (studio-overhaul card §3): seconds → MM:SS timecode. Raw
+   seconds are a developer dump; an editor reads 22:06. Values >= 1h roll
+   into H:MM:SS. #}
+{% macro ts(sec) -%}
+{%- set s = sec | float -%}
+{%- if s >= 3600 -%}{{ "%d:%02d:%02d"|format((s // 3600) | int, ((s % 3600) // 60) | int, (s % 60) | int) }}
+{%- else -%}{{ "%02d:%02d"|format((s // 60) | int, (s % 60) | int) }}
+{%- endif -%}
+{%- endmacro %}
+
+{# Studio V3: the candidate id as a single-line badge — the job-id prefix
+   is noise inside a job's own registry, so show the `#c0117-0119` suffix;
+   the FULL id stays on hover (title). #}
+{% macro candbadge(job_id, cand_id) -%}
+<span class="candbadge mono" title="{{ cand_id }}">#{{ cand_id.split(job_id ~ "-")[-1] }}</span>
+{%- endmacro %}
+
+{# Studio V3: weighted score as a colour-coded pill — emerald ≥ 7.2,
+   amber 5.5–7.1, muted gray < 5.5 (card §3 thresholds). #}
+{% macro scorepill(weighted) -%}
+{%- if weighted is none -%}<span class="dim">—</span>
+{%- else -%}
+{%- set cls = "score-hi" if weighted >= 7.2 else ("score-mid" if weighted >= 5.5 else "score-lo") -%}
+<span class="score {{ cls }} tnum" title="weighted score">{{ weighted }}</span>
+{%- endif -%}
+{%- endmacro %}
+
 {# Badge — the single status/metadata chip. cls carries state-/mode-/
    layer- modifiers (badge vocabulary lives in app.css). #}
 {% macro badge(text, cls="", title=none, k=none) %}
