@@ -124,11 +124,25 @@ render 288.6 = 96%. Audio-heavy job `269d71c4` (608 s wall): transcribe
   ffmpeg processes; each writes its own clip dir — no shared state);
   captions `.ass` generation stays serial (cheap); `write_progress`
   moves to a completion counter.
-- Config: `cfg.render.render_workers` (default 2).
+- Config: `cfg.render.render_workers` (default 2, env
+  `CLIPPER_RENDER_WORKERS`).
 - Acceptance: render wall ≤ 50% of serial on a /tmp copy; final.mp4 for
   one clip re-rendered byte-comparable (same encoder params; ffprobe
   duration/streams equal — NOT byte-identical, NVENC is not
   byte-deterministic; pin structure + duration + size sanity).
+- **RESULT (measured 2026-12-10, /tmp copy of dc8a, real NVENC): 286.2 s
+  → 269.9 s = 1.06×. Acceptance ≤50% NOT met — HARDWARE CEILING, proven
+  by sampling: two ffmpegs run truly concurrently (~300% CPU combined)
+  but GPU sits at 22% and the box has only 6 cores (i5-9600KF) shared
+  with the foreign workload (load avg ~2.4). Render is CPU-core-bound
+  (1080p60 decode + crop + ass burn between two NVENC passes), so
+  clip-parallelism has no spare cores to eat. Output identical
+  (final.mp4 sizes byte-equal across serial/parallel runs). Default 2
+  kept: measured positive (+6%), never negative, artifacts identical —
+  but the real render lever on THIS box is freeing CPU (the foreign
+  workload) or NVENC preset/quality choices (user decision), not threads.
+  6 tests (tests/test_render_parallel_p3.py): barrier proof, serial
+  knob, parallel==serial determinism, clean failure.
 
 ### P4 — ASR: batched inference + LOUD fallback
 - `adapters/asr.py`: try ct2 `batched_inference`/`num_workers` on the

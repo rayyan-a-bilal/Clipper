@@ -43,6 +43,7 @@ injected, mirroring the M6e layout stage):
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ..adapters.render import CPU_RENDER_WARNING
@@ -429,18 +430,46 @@ def run_render(
         updates: dict[str, ClipPlan] = {}
         records: list[dict] = []
         drop_captions = not _job_captions_enabled(conn, job_id)
-        for i, plan in enumerate(scope, 1):
-            updated_plan, record = _process_clip(
-                plan, job_dir, cfg, words_artifact.words, probe,
-                source_path, render, drop_captions=drop_captions,
-            )
-            updates[plan.clip_id] = updated_plan
-            records.append(record)
-            # m14-2: "clip02 2/5" under the stepper — best-effort.
-            write_progress(
-                job_dir, _STAGE_NAME, i, len(scope),
-                plan.clip_id.rsplit("-", 1)[-1],
-            )
+        # P3 (pipeline-speed-2026-12-10): clips are independent (each
+        # writes only its own clip dir; the render adapter shells out to
+        # ffmpeg per call), so render them concurrently when more than
+        # one worker is configured. Records/progress stay in SCOPE order.
+        workers = max(1, int(getattr(cfg.render, "render_workers", 1)))
+        if workers == 1 or len(scope) <= 1:
+            for i, plan in enumerate(scope, 1):
+                updated_plan, record = _process_clip(
+                    plan, job_dir, cfg, words_artifact.words, probe,
+                    source_path, render, drop_captions=drop_captions,
+                )
+                updates[plan.clip_id] = updated_plan
+                records.append(record)
+                # m14-2: "clip02 2/5" under the stepper — best-effort.
+                write_progress(
+                    job_dir, _STAGE_NAME, i, len(scope),
+                    plan.clip_id.rsplit("-", 1)[-1],
+                )
+        else:
+            with ThreadPoolExecutor(
+                max_workers=min(workers, len(scope))
+            ) as pool:
+                futures = [
+                    (plan, pool.submit(
+                        _process_clip,
+                        plan, job_dir, cfg, words_artifact.words, probe,
+                        source_path, render, drop_captions=drop_captions,
+                    ))
+                    for plan in scope
+                ]
+                # Collect in submission order: the FIRST failure (in scope
+                # order) propagates; `with` still joins the rest.
+                for i, (plan, fut) in enumerate(futures, 1):
+                    updated_plan, record = fut.result()
+                    updates[plan.clip_id] = updated_plan
+                    records.append(record)
+                    write_progress(
+                        job_dir, _STAGE_NAME, i, len(scope),
+                        plan.clip_id.rsplit("-", 1)[-1],
+                    )
         logger.info(
             "render: %d clip(s) processed: %s",
             len(records),

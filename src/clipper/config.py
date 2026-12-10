@@ -238,6 +238,11 @@ class RenderConfig(BaseSettings):
     nvenc_preset: str = "p5"
     hwaccel: str = "cuda"
     cpu_render: bool = False
+    # P3 (pipeline-speed-2026-12-10): clips render CONCURRENTLY by this
+    # many worker threads (each clip writes its own dir; ffmpeg is a
+    # subprocess per call). NVENC sessions share the encoder — 2 is the
+    # measured sweet spot on the 2080S; 1 = strictly serial.
+    render_workers: int = 2
 
 class PostingConfig(BaseSettings):
     """M10a — posting surface (docs/spec/m10.md m10-4; M10-0 record m10-10).
