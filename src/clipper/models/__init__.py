@@ -225,6 +225,9 @@ from .analysis_artifacts import ShotsArtifact as ShotsArtifact  # noqa: E402
 from .analysis_artifacts import SilenceArtifact as SilenceArtifact  # noqa: E402
 from .analysis_artifacts import SilenceRegion as SilenceRegion  # noqa: E402
 from .candidate_artifacts import CandidatesArtifact as CandidatesArtifact  # noqa: E402
+from .gpu import GpuInfo as GpuInfo  # noqa: E402
+from .gpu import GpuProcess as GpuProcess  # noqa: E402
+from .gpu import GpuSnapshot as GpuSnapshot  # noqa: E402
 from .posting_artifacts import PostingOverrides as PostingOverrides  # noqa: E402
 
 # M10a (docs/spec/m10.md m10-10): posting contracts — `posting_artifacts`

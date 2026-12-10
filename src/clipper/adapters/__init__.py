@@ -62,4 +62,12 @@ __all__ = [
     "Credentials",
     "CredentialError",
     "load_youtube",
+    "FixtureGpuAdapter",
+    "GpuError",
+    "NvidiaSmiGpuAdapter",
 ]
+from .gpu import (
+    FixtureGpuAdapter,
+    GpuError,
+    NvidiaSmiGpuAdapter,
+)
