@@ -114,11 +114,16 @@ def test_resolve_explicit_worker_count_ignores_the_probe(monkeypatch):
         cfg2, gpu_snapshot=_snap(free_mib=100.0)) == 4
 
 
-def test_resolve_default_config_is_two(monkeypatch):
-    # Default (no knob set) must stay 2 — P3's measured value.
+def test_resolve_default_config_is_auto(monkeypatch):
+    # P5b (multigpu-2026-12-10): the DEFAULT config flipped to
+    # render_workers=0 (AUTO) — the probe decides; 6 cores + 8000 MiB
+    # free → min(8000//450, 6//2, 4) = 3. Unknown telemetry still falls
+    # back to 2 (the P3 measured safe value).
     monkeypatch.setattr(render_mod.os, "cpu_count", lambda: 6)
     assert resolve_render_workers(Config(),
-                                  gpu_snapshot=_snap(free_mib=8000.0)) == 2
+                                  gpu_snapshot=_snap(free_mib=8000.0)) == 3
+    assert resolve_render_workers(Config(),
+                                  gpu_snapshot=_snap(error="nvidia-smi gone")) == 2
 
 
 def test_resolve_auto_probes_when_no_snapshot_injected(monkeypatch):

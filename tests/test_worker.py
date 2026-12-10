@@ -18,7 +18,7 @@ from typer.testing import CliRunner
 import clipper.cli as cli
 from clipper import db as db_helpers
 from clipper import worker
-from clipper.config import Config, PathsConfig
+from clipper.config import Config, PathsConfig, WorkerConfig
 from clipper.db import Database
 from clipper.worker import FakeStageRunner, WorkerError
 from clipper.worker_plan import STAGE_PLAN
@@ -237,6 +237,10 @@ def test_zero_clips_done_and_clips_present_awaiting_qc(tmp_path):
 
 def test_worker_lock_prevents_concurrent_run_job(tmp_path):
     dbobj, conn, cfg, job_dir = _setup(tmp_path)
+    # P5b (multigpu-2026-12-10): the GLOBAL worker.lock is the gate only
+    # in single-job mode; the default cfg now runs 2 jobs concurrently
+    # via per-job locks (see tests/test_multijob_p5b.py). Pin mode 1.
+    cfg.worker = WorkerConfig(max_concurrent_jobs=1)
     lock_file = worker.lock_path(cfg)
     lock_file.parent.mkdir(parents=True, exist_ok=True)
     held = lock_file.open("a+")

@@ -1,4 +1,10 @@
-"""M8b — worker loop: one job at a time, coarse stages from the M8a plan.
+"""M8b — worker loop: coarse stages from the M8a plan.
+
+2026-12-10 (P5b, multigpu card): "one job at a time" is now the
+SINGLE-JOB MODE (`cfg.worker.max_concurrent_jobs == 1`, the default
+here historically); with >1, `run_job` takes a PER-JOB lock instead of
+the global one and a shared GPU0-compute flock serializes the
+ASR/layout stages across concurrent jobs.
 
 See `docs/spec/m8.md` (fixed M8 decisions). The worker orchestrates the
 EXISTING M1–M7 stage functions via `StageRunner` objects — it never
@@ -40,10 +46,17 @@ from .worker_plan import StageSpec
 
 __all__ = [
     "FakeStageRunner",
+    "GPU0_COMPUTE_STAGES",
     "RunStopped",
     "StageRunner",
     "WorkerError",
+    "gpu0_lock",
+    "gpu0_lock_path",
+    "job_lock",
+    "job_lock_held",
+    "job_lock_path",
     "lock_path",
+    "multi_job_enabled",
     "run_job",
     "run_next",
     "worker_lock",
@@ -105,6 +118,113 @@ def _now_iso() -> str:
 
 def lock_path(cfg: Config) -> Path:
     """The worker file lock: `<data_dir>/run/worker.lock`."""
+    return cfg.resolved_data_dir / "run" / "worker.lock"
+
+
+def multi_job_enabled(cfg: Config) -> bool:
+    """P5b (multigpu-2026-12-10 §3): may TWO DIFFERENT jobs run at once?
+
+    `cfg.worker.max_concurrent_jobs > 1` swaps the global worker.lock for
+    a PER-JOB lock (see `job_lock`); `== 1` keeps the M8b/M12 one-at-a-
+    time contract exactly. The GPU0-compute lock (`gpu0_lock`) applies
+    in BOTH modes — it is the ASR/layout serialization the multi-GPU card
+    proved is the only hard cross-pipeline constraint on this box.
+    """
+    return int(getattr(cfg.worker, "max_concurrent_jobs", 1)) > 1
+
+
+def job_lock_path(cfg: Config, job_id: str) -> Path:
+    """Per-job run lock: `<data_dir>/run/jobs/<job_id>.lock` (P5b)."""
+    return cfg.resolved_data_dir / "run" / "jobs" / f"{job_id}.lock"
+
+
+@contextmanager
+def job_lock(cfg: Config, job_id: str) -> Iterator[object]:
+    """Exclusive, non-blocking flock on ONE job's lock file (P5b).
+
+    The multi-job replacement for the global `worker_lock`: two DIFFERENT
+    jobs may run concurrently, but a job that is already running can
+    never be double-scheduled (the dashboard queue AND a CLI `clipper
+    run` can collide — the flock is the shared truth across processes).
+    """
+    path = job_lock_path(cfg, job_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a+", encoding="utf-8")
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        raise WorkerError(
+            f"job {job_id!r} already running: {path} ({exc})"
+        ) from exc
+    try:
+        yield handle
+    finally:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            handle.close()
+
+
+def job_lock_held(cfg: Config, job_id: str) -> bool:
+    """Non-blocking probe: is a run of THIS job in flight (P5b)?
+
+    Same discipline as `worker_lock_held` — flock state is the only
+    truth — but per job. Used by the dashboard startup reconcile so a
+    restart never marks a legitimately-running CLI job `failed` when
+    multi-job mode means no GLOBAL worker.lock is held.
+    """
+    path = job_lock_path(cfg, job_id)
+    if not path.exists():
+        return False
+    handle = path.open("a+", encoding="utf-8")
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        held = True
+    else:
+        held = False
+    finally:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            handle.close()
+    return held
+
+
+# P5b: the coarse stages whose work is pinned to GPU0 (ASR via
+# faster-whisper/ct2 and face layout via ORT — both reject the P100s,
+# see multigpu card §1). Render/prep/candidates/etc. may overlap freely.
+GPU0_COMPUTE_STAGES = frozenset({"transcribe", "layout"})
+
+
+def gpu0_lock_path(cfg: Config) -> Path:
+    """Shared GPU0-compute lock: `<data_dir>/run/gpu0.lock` (P5b)."""
+    return cfg.resolved_data_dir / "run" / "gpu0.lock"
+
+
+@contextmanager
+def gpu0_lock(cfg: Config) -> Iterator[object]:
+    """BLOCKING flock serializing the GPU0 compute stages (P5b).
+
+    Two concurrent jobs must never run ASR/layout at the same time: they
+    share one ORT/ct2 stack and GPU0 is the only GPU they fit on. Unlike
+    `worker_lock`/`job_lock` (non-blocking, refuse) this one WAITS — the
+    second pipeline simply pauses at its transcribe/layout boundary until
+    the first releases, which is exactly the intended schedule.
+    """
+    path = gpu0_lock_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a+", encoding="utf-8")
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    finally:
+        try:
+            yield handle
+        finally:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            finally:
+                handle.close()
     return cfg.resolved_data_dir / "run" / "worker.lock"
 
 
@@ -266,7 +386,11 @@ def run_job(
     # memoised (see `clipper.cuda_env`). Best-effort by design: a genuinely
     # missing library still fails loudly at the stage that needs it.
     cuda_env.apply_runtime_cuda_env()
-    with worker_lock(cfg):
+    # P5b (multigpu-2026-12-10 §3): >1 concurrent job → per-job lock only
+    # (the global worker.lock would serialize every pipeline); ==1 keeps
+    # the M8b global-lock contract byte-for-byte.
+    run_lock = job_lock(cfg, job_id) if multi_job_enabled(cfg) else worker_lock(cfg)
+    with run_lock:
         job_row = db.get_job(conn, job_id)
         if job_row is None:
             raise WorkerError(
@@ -311,7 +435,14 @@ def run_job(
                     started_at=_now_iso(),
                 )
                 stage_reports.append(entry)
-                resolved[spec.name].run(job_id, cfg, conn)
+                if spec.name in GPU0_COMPUTE_STAGES:
+                    # P5b: ASR + layout are GPU0-only (ORT/ct2 reject the
+                    # P100s) — serialize them ACROSS concurrent jobs; the
+                    # rest of the pipeline overlaps freely.
+                    with gpu0_lock(cfg):
+                        resolved[spec.name].run(job_id, cfg, conn)
+                else:
+                    resolved[spec.name].run(job_id, cfg, conn)
                 entry.state = "done"
                 entry.finished_at = _now_iso()
                 entry.artifact_paths = _staged_artifacts(conn, job_id, spec)

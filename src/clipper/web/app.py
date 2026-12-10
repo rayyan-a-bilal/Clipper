@@ -213,7 +213,12 @@ def create_app(
     # `running` by a previous restart (only when worker.lock is free) so
     # the dashboard never claims a stage is running when nothing is.
     runsvc.reconcile_orphaned_runs(cfg)
-    app.state.run_queue = runsvc.RunQueue(cfg)
+    # P5b (multigpu-2026-12-10 §3): the queue runs cfg.worker.
+    # max_concurrent_jobs (default 2) DIFFERENT jobs concurrently; the
+    # GPU0-compute serialization lives in worker.run_job (gpu0.lock).
+    app.state.run_queue = runsvc.RunQueue(
+        cfg, max_concurrent=cfg.worker.max_concurrent_jobs
+    )
     runs_lane.register(app)
     # Q6 (quickclip card): durable background-task queue — heavy
     # operations (yt-dlp download, clip re-render) are enqueued into the

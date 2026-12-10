@@ -244,13 +244,36 @@ class RenderConfig(BaseSettings):
     # measured sweet spot on the 2080S; 1 = strictly serial.
     # P6 (post-deploy 2026-12-10): 0 = AUTO — probe GPU0 free VRAM at
     # stage start and scale min(VRAM/450MiB, cores/2, 4); unknown
-    # telemetry falls back to 2 (the P3 measured value).
-    render_workers: int = 2
+    # telemetry falls back to 2 (the P3 measured value). DEFAULT is 0
+    # (auto) as of P5b (2026-12-10, user directive: the box must work
+    # well with NO env management — the measured-safe behaviour is the
+    # baked-in default).
+    render_workers: int = 0
     # P5a (post-deploy 2026-12-10): comma-separated GPU indices the render
     # pool spreads clips across ("0,1,2"). NVENC/NVDEC proven working on
     # all three GPUs incl. the P100s; layout/ASR stay GPU0 (ORT/ct2
-    # reject cc 6.0). Default "0" = today's behaviour exactly.
-    gpu_indices: str = "0"
+    # reject cc 6.0). Default "0,1,2" as of P5b (2026-12-10): the render
+    # pool uses every GPU the box has out of the box; set "0" (env or
+    # .env) to pin everything to GPU0 exactly as before P5a.
+    gpu_indices: str = "0,1,2"
+
+
+class WorkerConfig(BaseSettings):
+    """P5b (multigpu-2026-12-10 §3) — multi-job orchestration knobs.
+
+    max_concurrent_jobs: how many DIFFERENT jobs the worker/dashboard may
+    run at once. 1 = the M8b/M12 contract (one global worker.lock, one
+    job at a time). >1 swaps the global lock for a PER-JOB lock (a job
+    that is already running still refuses a second run) and a shared
+    GPU0-compute flock serializes the ASR/layout sections while the rest
+    of the pipelines overlap. Default 2: on this box (6 cores) two
+    pipelines overlap render (NVENC) with compute (ASR/layout) for the
+    projected ~1.5-2x throughput (multigpu card §3).
+    """
+
+    model_config = SettingsConfigDict(env_prefix="CLIPPER_")
+
+    max_concurrent_jobs: int = Field(default=2, ge=1)
 
 class PostingConfig(BaseSettings):
     """M10a — posting surface (docs/spec/m10.md m10-4; M10-0 record m10-10).
@@ -346,6 +369,7 @@ class Config(BaseSettings):
     posting: PostingConfig = PostingConfig()  # M10a (m10-4) — new section
     sources: SourcesConfig = SourcesConfig()  # M11 (m11-9) — new section
     web: WebConfig = WebConfig()  # M13 (m13-3 amended) — new section
+    worker: WorkerConfig = WorkerConfig()  # P5b (multigpu) — new section
 
     @property
     def data_dir(self) -> Path:

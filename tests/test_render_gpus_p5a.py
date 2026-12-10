@@ -31,9 +31,12 @@ from clipper.config import Config, PathsConfig
 # ------------------------------------------------------------- config knob ---
 
 
-def test_default_gpu_indices_is_gpu0():
+def test_default_gpu_indices_uses_every_gpu():
+    # P5b (multigpu-2026-12-10): default flipped "0" → "0,1,2" — NVENC/
+    # NVDEC proven on all three GPUs (card §1), and the box must spread
+    # renders without any env management.
     cfg = Config()
-    assert cfg.render.gpu_indices == "0"
+    assert cfg.render.gpu_indices == "0,1,2"
 
 
 def test_gpu_indices_env_knob():

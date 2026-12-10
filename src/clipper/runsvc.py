@@ -123,6 +123,12 @@ def reconcile_orphaned_runs(cfg: Config) -> list[str]:
         ).fetchall()
         for row in rows:
             job_id = str(row[0])
+            # P5b: in multi-job mode the GLOBAL worker.lock is free even
+            # while a CLI/dashboard run is in flight — each live run holds
+            # its PER-JOB lock instead. Never reconcile a job whose lock
+            # is held: it is legitimately running right now.
+            if worker.job_lock_held(cfg, job_id):
+                continue
             stranded.append(job_id)
             conn.execute(
                 "UPDATE stages SET state = 'failed', "
@@ -152,29 +158,49 @@ def _job_exists(cfg: Config, job_id: str) -> bool:
 
 
 class RunQueue:
-    """One daemon consumer thread over a bounded FIFO (m12-2).
+    """Daemon consumer threads over a bounded FIFO (m12-2, P5b).
 
     `run_fn(job_id, retry)` executes the job; the default is
-    `default_run_fn(cfg)` (the CLI pipeline path). While a run is in flight
-    OR the queue is non-empty, `enqueue` raises `RunBusy` — no silent
-    stacking (m12-2). `wait_done`/`stop` are for tests and clean shutdown.
+    `default_run_fn(cfg)` (the CLI pipeline path).
+
+    max_concurrent=1 (the M12 contract, and the DEFAULT here): while a
+    run is in flight OR pending, `enqueue` raises `RunBusy` — no silent
+    stacking (m12-2).
+
+    max_concurrent=N>1 (P5b, multigpu-2026-12-10 §3): N worker threads
+    pull jobs off the queue; `enqueue` is rejected only when the pending
+    queue is FULL or the job is already in flight/pending. The GPU0
+    compute serialization lives in `worker.run_job` (gpu0.lock), not here —
+    the queue happily overlaps two pipelines; run_job schedules them.
+    `wait_done`/`stop` are for tests and clean shutdown.
     """
 
     def __init__(
         self,
         cfg: Config,
         run_fn: Callable[[str, bool], None] | None = None,
+        max_concurrent: int = 1,
     ) -> None:
         self.cfg = cfg
         self.run_fn = run_fn if run_fn is not None else default_run_fn(cfg)
-        self._q: _queue.Queue[tuple[str, bool]] = _queue.Queue(maxsize=1)
+        self._max = max(1, int(max_concurrent))
+        self._q: _queue.Queue[tuple[str, bool]] = _queue.Queue(
+            maxsize=max(1, self._max)
+        )
         self._state_lock = threading.Lock()
-        self._active = False
+        self._active = False  # kept for the max==1 contract/tests
+        self._active_count = 0
+        self._inflight: set[str] = set()
         self._stop = threading.Event()
         self._thread = threading.Thread(
             target=self._loop, name="clipper-runq", daemon=True
         )
         self._thread.start()
+        for slot in range(1, self._max):
+            w = threading.Thread(
+                target=self._loop, name=f"clipper-runq-{slot}", daemon=True
+            )
+            w.start()
 
     # -- API ---------------------------------------------------------------
 
@@ -185,15 +211,25 @@ class RunQueue:
                 f"unknown job {job_id!r} (no jobs row in the database)"
             )
         with self._state_lock:
-            if self._active or not self._q.empty():
+            if self._max == 1:
+                if self._active_count or not self._q.empty():
+                    raise RunBusy(
+                        "a pipeline run is already in progress — one job "
+                        "at a time"
+                    )
+            elif job_id in self._inflight or self._q.full():
                 raise RunBusy(
-                    "a pipeline run is already in progress — one job at a time"
+                    f"the run queue is full ({self._max} concurrent runs + "
+                    f"{self._q.maxsize} pending) — wait for a slot"
+                    if job_id not in self._inflight
+                    else f"job {job_id!r} is already running or pending"
                 )
+            self._inflight.add(job_id)
             self._q.put_nowait((job_id, retry))
 
     def is_busy(self) -> bool:
         with self._state_lock:
-            return self._active or not self._q.empty()
+            return self._active_count > 0 or not self._q.empty()
 
     def wait_done(self, timeout: float = 10.0) -> bool:
         """True when the queue is empty and no run is in flight."""
@@ -235,6 +271,7 @@ class RunQueue:
                 continue
             with self._state_lock:
                 self._active = True
+                self._active_count += 1
             try:
                 log.info("runq: starting job %s (retry=%s)", job_id, retry)
                 self.run_fn(job_id, retry)
@@ -243,6 +280,13 @@ class RunQueue:
                 log.warning("runq: job %s failed: %s", job_id, e)
             finally:
                 with self._state_lock:
-                    self._active = False
+                    self._active_count -= 1
+                    if self._active_count <= 0:
+                        self._active = False
+                    self._inflight.discard(job_id)
+                    idle = self._active_count <= 0 and self._q.empty()
                 self._q.task_done()
-                _reset_stop()  # next enqueue starts with a clean stop event
+                if idle:
+                    # only the LAST run clears the shared stop event —
+                    # a concurrent run must still see the STOP request.
+                    _reset_stop()

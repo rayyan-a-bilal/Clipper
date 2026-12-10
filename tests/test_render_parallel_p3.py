@@ -184,8 +184,11 @@ def _two_plans():
 
 # --- the knob ---------------------------------------------------------------
 
-def test_render_workers_defaults_to_2():
-    assert RenderConfig().render_workers == 2
+def test_render_workers_defaults_to_auto_0():
+    # P5b (multigpu-2026-12-10): the DEFAULT flipped 2 → 0 (AUTO) so the
+    # box needs no env management; 0 resolves through P6's probe and
+    # falls back to 2 (the P3 measured value) without telemetry.
+    assert RenderConfig().render_workers == 0
 
 
 def test_render_workers_env_override(monkeypatch):
