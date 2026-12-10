@@ -283,10 +283,14 @@ def register(app: FastAPI) -> None:
                 / "final.mp4"
             )
             eligible, reasons = posting.is_eligible(
-                plan, job, final_path.is_file()
+                plan, job, final_path.is_file(),
+                exports_root=cfg.resolved_data_dir,
             )
             records = db.list_posts(conn, clip_id=clip_id)
-        payload = posting.build_payload(plan, "youtube_shorts", None, None)
+        payload = posting.build_payload(
+            plan, "youtube_shorts", None, None,
+            exports_root=cfg.resolved_data_dir,
+        )
         context = {
             "clip_id": clip_id,
             "job_id": job_id_raw,

@@ -1,8 +1,10 @@
 """M10a — PURE posting logic (docs/spec/m10.md: m10-1, m10-5, m10-7,
 m10-10). Zero I/O by contract: this module imports ONLY `typing` and the
 data contracts in `clipper.models` — no filesystem, no network, no
-sqlite, no clock reads. "The clock" arrives as the explicit `now`
-argument everywhere (tests pass a frozen string).
+sqlite, no clock reads (the m10-12 export-root join is pure STRING
+math — no `pathlib` import, the hygiene pin stays intact). "The clock"
+arrives as the explicit `now` argument everywhere (tests pass a frozen
+string).
 
 Scope guard (M10a card): NO adapters, NO credentials, NO network calls,
 NO worker, NO CLI, NO web, NO M0–M9 edits.
@@ -85,7 +87,10 @@ TRANSITIONS: dict[PostState, frozenset[PostState]] = {
 
 
 def is_eligible(
-    plan: ClipPlan, job: Job, final_exists: bool
+    plan: ClipPlan,
+    job: Job,
+    final_exists: bool,
+    exports_root: object = None,
 ) -> tuple[bool, list[str]]:
     """Eligibility truth table (m10-1 trigger + m10-7 discipline).
 
@@ -108,15 +113,25 @@ def is_eligible(
     if not final_exists:
         reasons.append(
             f"export final missing — expected "
-            f"'{export_final_path(job.job_id, plan.clip_id)}' (m10-1: "
-            f"M10 never re-renders or reads clips/ directly)"
+            f"'{export_final_path(job.job_id, plan.clip_id, exports_root)}' "
+            "(m10-1: M10 never re-renders or reads clips/ directly)"
         )
     return (not reasons), reasons
 
 
-def export_final_path(job_id: str, clip_id: str) -> str:
-    """Canonical export final path (m10-1) — pure string construction."""
-    return EXPORT_FINAL_PATH_FMT.format(job_id=job_id, clip_id=clip_id)
+def export_final_path(
+    job_id: str, clip_id: str, exports_root: object = None
+) -> str:
+    """Canonical export final path (m10-1) — pure string construction.
+
+    m10-12: `exports_root` (the config data dir; any path-like —
+    stringified, no pathlib import per the purity pin) yields the
+    ABSOLUTE `<root>/exports/<job>/<clip>/final.mp4`; None keeps the
+    legacy CWD-relative form for contract compatibility."""
+    if exports_root is None:
+        return EXPORT_FINAL_PATH_FMT.format(job_id=job_id, clip_id=clip_id)
+    root = str(exports_root).rstrip("/")
+    return f"{root}/exports/{job_id}/{clip_id}/final.mp4"
 
 
 def build_payload(
@@ -124,6 +139,7 @@ def build_payload(
     platform: PostPlatform,
     job_ovr: PostingOverrides | None,
     cfg_posting: Mapping[str, Any] | None,
+    exports_root: object = None,
 ) -> PostPayload:
     """Resolve one PostPayload from ClipPlan + override channel + cfg.
 
@@ -153,7 +169,9 @@ def build_payload(
         hashtags=list(pick("hashtags", plan.hashtags)),
         privacy=privacy,
         category_id=pick("category_id", None),  # no v1 source — adapter concern
-        media_path=export_final_path(plan.job_id, plan.clip_id),
+        media_path=export_final_path(
+            plan.job_id, plan.clip_id, exports_root
+        ),
     )
 
 

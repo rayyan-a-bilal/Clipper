@@ -257,7 +257,9 @@ def enqueue(
                 "(e.g. 2026-12-03T18:00:00)"
             ) from exc
 
-    payload = posting.build_payload(plan, platform, None, None)
+    payload = posting.build_payload(
+        plan, platform, None, None, exports_root=cfg.resolved_data_dir
+    )
     now = _now_iso()
     record = PostRecord(
         id=f"{clip_id}:{platform}",
