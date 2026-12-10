@@ -264,6 +264,19 @@ def test_cli_post_auth_youtube_happy_path(tmp_path, monkeypatch):
     assert REFRESH not in result.output
 
 
+def test_cli_print_url_flag_emits_only_the_url():
+    from typer.testing import CliRunner
+
+    from clipper import cli
+
+    result = CliRunner().invoke(
+        cli.app, ["post-auth", "youtube", "--client-id", CID, "--print-url"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "response_type=code" in result.output
+    assert CSEC not in result.output
+
+
 def test_cli_post_auth_youtube_error_exits_1(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 

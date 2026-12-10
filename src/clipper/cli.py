@@ -1055,6 +1055,11 @@ def post_auth_youtube(
         False, "--force",
         help="Replace an existing credentials file (refused by default).",
     ),
+    print_url: bool = typer.Option(
+        False, "--print-url",
+        help="Print ONLY the consent URL and exit (no prompts — for "
+        "copy-pasting or piping to a file).",
+    ),
 ):
     """
     Mint the YouTube OAuth refresh token and write the 0600 credentials
@@ -1065,6 +1070,15 @@ def post_auth_youtube(
     import getpass
 
     from .adapters import youtube_auth
+
+    if print_url:
+        # Diagnostic/UX lane: just the URL — no secret prompt, no flow.
+        cid_only = (client_id or os.environ.get("CLIPPER_YT_CLIENT_ID") or "").strip()
+        if not cid_only:
+            typer.echo("Error: --client-id (or $CLIPPER_YT_CLIENT_ID) required")
+            raise typer.Exit(1)
+        typer.echo(youtube_auth.build_auth_url(cid_only))
+        raise typer.Exit(0)
 
     cid = (
         client_id
