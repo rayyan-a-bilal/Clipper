@@ -9,12 +9,14 @@
 <div id="rundetail" data-sig="{{ head_sig }}"{% if job.state in ("running", "queued") %} hx-get="/partials/jobdetail/{{ job.job_id }}" hx-target="#rundetail" hx-swap="outerHTML" hx-trigger="load, every 2500ms"{% endif %}>
 <section class="pagehead" id="report">
   <div class="klabel">Job</div>
-  <div class="pagetitle">
+  {# Audit 2026-12-10 U3 (F3): the id row IS the page heading — h1 so the
+     document outline exists (was: page started at h2). Same classes/strings. #}
+  <h1 class="pagetitle">
     <span class="hdid">{{ job.job_id }}</span>
     {{ badge(job.state, "state-" ~ job.state, k="state:" ~ job.job_id) }}
     <button type="button" class="copybtn" data-copy="{{ job.job_id }}"
             title="copy the job id (for clipper run/rerun/status &lt;job&gt;)">copy id</button>
-  </div>
+  </h1>
 
   {# Structured metadata tiles (redesign: was a prose "·"-separated line) #}
   {{ metastrip([

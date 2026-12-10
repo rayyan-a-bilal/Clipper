@@ -1,0 +1,65 @@
+"""Audit 2026-12-10 lane U3 — a11y + chrome contracts (F3/F4/F12/F13).
+
+Pins the things a future restyle must not silently undo:
+- exactly one <h1> per detail page (the .pagetitle id row);
+- the job tabs are a REAL tab pattern (panels have id/role/aria-labelledby);
+- the primary links live in a labelled <nav> landmark + skip-to-content;
+- chrome identity: favicon + theme-color + the "clipper QC —" title prefix.
+
+CPU-only: temp data dir + fixture job row.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from clipper.config import Config, PathsConfig
+from clipper.db import Database
+from clipper.web.app import create_app
+
+JOB = "job-u3-a"
+
+
+@pytest.fixture
+def client(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    cfg = Config(paths=PathsConfig(data_dir=str(data)))
+    app = create_app(cfg, assets_dir=tmp_path / "no-assets")
+    db = Database(cfg)
+    assert db.create_job(JOB, "/tmp/u3.mp4", "client", "science")
+    return TestClient(app)
+
+
+def test_detail_pages_have_exactly_one_h1(client):
+    for path in (f"/jobs/{JOB}",):
+        html = client.get(path).text
+        assert html.count("<h1") == 1
+        assert 'class="pagetitle"' in html.split("<h1", 1)[1][:40]
+
+
+def test_topbar_nav_is_a_labelled_landmark_with_skip_link(client):
+    html = client.get("/").text
+    assert '<nav class="navgroup" aria-label="primary">' in html
+    assert 'class="skip" href="#main"' in html
+    assert '<main id="main">' in html
+
+
+def test_job_tabs_wire_controls_to_panels(client):
+    html = client.get(f"/jobs/{JOB}").text
+    for tab in ("clips", "registry", "settings"):
+        assert f'id="tabpanel-{tab}" role="tabpanel"' in html
+        assert f'aria-labelledby="jobtab-{tab}"' in html
+        # the tab button's aria-controls now resolves to a real element
+        assert f'aria-controls="tabpanel-{tab}"' in html
+
+
+def test_chrome_identity_favicon_theme_color_title(client):
+    html = client.get("/").text
+    assert '<meta name="theme-color" content="#000000">' in html
+    assert 'rel="icon"' in html and "image/svg+xml" in html
+    assert "<title>clipper QC — jobs</title>" in html
+
+
+def test_titles_share_the_brand_prefix(client):
+    html = client.get(f"/jobs/{JOB}").text
+    assert "<title>clipper QC — " in html

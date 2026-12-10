@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}clipper QC{% endblock %}</title>
+  {# Audit 2026-12-10 U3 (F13): chrome identity — brand favicon (verdigris
+     tile + the 9:16 clip frame) and the browser-chrome colour matching
+     the Runway Black page. #}
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2345c0cc'/%3E%3Crect%20x='12'%20y='7'%20width='8'%20height='18'%20rx='1.5'%20fill='%23000'/%3E%3C/svg%3E">
   {# View mode (desktop/phone layout) — resolved BEFORE first paint so the
      wrong layout never flashes. data-view on <html> is the EFFECTIVE mode;
      the user preference (clipper.view: phone|desktop|absent=auto) persists
@@ -50,15 +55,23 @@
   {%- endif %}
 </head>
 <body>
+  {# Audit 2026-12-10 U3 (F12): skip-to-content for keyboard users — the
+     topbar carries 5+ controls before the page content starts. #}
+  <a class="skip" href="#main">skip to content</a>
   <header class="topbar">
     <a class="brand" href="/">clipper<span class="brandsub">QC</span></a>
-    {# audit 2026-12-07: the jobs list lives at "/" — "/jobs" is a parameterized
-       detail route only (/jobs/{job_id}); the old href here 404'd. #}
-    <a class="navlink" href="/">jobs</a>
-    <a class="navlink" href="/posts">outbox</a>
-    {%- if web_auth %}
-    <a class="navlink" href="/logout" title="Sign out">sign out</a>
-    {%- endif %}
+    {# Audit 2026-12-10 U3 (F12): the primary links live in a labelled
+       landmark. The navgroup re-creates the topbar's 36px rhythm so the
+       layout is pixel-identical to the flat flex row it replaces. #}
+    <nav class="navgroup" aria-label="primary">
+      {# audit 2026-12-07: the jobs list lives at "/" — "/jobs" is a parameterized
+         detail route only (/jobs/{job_id}); the old href here 404'd. #}
+      <a class="navlink" href="/">jobs</a>
+      <a class="navlink" href="/posts">outbox</a>
+      {%- if web_auth %}
+      <a class="navlink" href="/logout" title="Sign out">sign out</a>
+      {%- endif %}
+    </nav>
     {# 2026-12-07: pipeline activity (populated by static/pipewrap.js —
        poll /api/status, status icons: ongoing / pending / failed / passed).
        Audit 2026-12-07: moved to the RIGHT cluster (before lockzone) — the
@@ -125,7 +138,7 @@
      the queue is idle; the partial carries its own poll trigger. #}
   {% include "partials/tasktray.html" %}
 
-  <main>
+  <main id="main">
     {% block content %}{% endblock %}
   </main>
 </body>

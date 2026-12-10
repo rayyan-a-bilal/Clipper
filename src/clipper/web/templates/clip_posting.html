@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% from "partials/_ui.html" import crumbs, badge, sechead, posttable %}
-{% block title %}clipper — posting — {{ clip_id }}{% endblock %}
+{% block title %}clipper QC — posting — {{ clip_id }}{% endblock %}
 {% block content %}
 {{ crumbs([("jobs", "/"), (job_id, "/jobs/" ~ job_id ~ "#clips"), (clip_id, "/clips/" ~ clip_id), ("posting", none)]) }}
 
 <section class="pagehead">
   <div class="klabel">Publish</div>
-  <div class="pagetitle">
+  {# Audit 2026-12-10 U3 (F3): id row = the page heading. #}
+  <h1 class="pagetitle">
     <span class="hdid">{{ clip_id }}</span>
     {{ badge(plan.status, "state-" ~ plan.status) }}
     {{ badge(platforms | first if platforms else "youtube_shorts") }}
-  </div>
+  </h1>
   <p class="page-meta">
     The payload IS the approved plan — the export final is the only
     media source, never re-rendered by the posting lane. Default action is

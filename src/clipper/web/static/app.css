@@ -198,6 +198,26 @@ main {
 
 .topbar .lockzone { margin-left: auto; display: flex; gap: 28px; }
 
+/* Audit 2026-12-10 U3 (F12): the primary nav links live in a labelled
+   <nav> landmark now — re-create the topbar's 36px rhythm so the row is
+   pixel-identical to the flat flex layout it replaced. */
+.navgroup { display: flex; align-items: center; gap: 36px; }
+
+/* skip-to-content — visually hidden until focused (first Tab stop). */
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--r);
+  color: var(--text);
+  font: 600 13px var(--font);
+}
+.skip:focus { left: 8px; }
+
 .lock {
   display: inline-flex;
   align-items: center;
@@ -968,6 +988,13 @@ details[open] > summary { margin-bottom: 8px; }
   gap: 14px;
   flex-wrap: wrap;
   margin-top: 12px;
+  /* Audit 2026-12-10 U3 (F3): the row is an <h1> now — neutralise the
+     global h1 display sizes. color matters: the h1 rule paints --text
+     (#fff) but the old div inherited --body (#e2e4e8) — proven by the
+     full-page pixel diff (7k lighter AA px in the id text). */
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--body);
 }
 
 /* copy-id button (job/clip heads) — ids get pasted into the CLI often */

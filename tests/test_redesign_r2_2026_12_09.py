@@ -74,10 +74,17 @@ def test_job_page_stays_fully_server_rendered(client):
 def test_no_hidden_attribute_on_panels_nojs_resilient(client):
     # a no-JS browser must still see every section: the hide rule is
     # `html.js .tabpanel { display:none }` + .on — never a markup `hidden`
+    # (2026-12-10 U3: pin updated from the exact-tag literal to the
+    # attribute CONTRACT — the audit's F4 fix added id/role/aria-*/tabindex
+    # to these panels; `hidden` must stay absent and the ARIA wiring valid.)
     c = client
     html = c.get(f"/jobs/{JOB_A}").text
     for tab in ("clips", "registry", "settings"):
-        assert f'<div class="tabpanel" data-tabpanel="{tab}">' in html
+        assert f'data-tabpanel="{tab}"' in html
+        assert "hidden" not in html.split(f'data-tabpanel="{tab}"')[0][-80:]
+        # F4 (audit 2026-12-10): the tablist's aria-controls now resolves.
+        assert f'id="tabpanel-{tab}"' in html
+        assert f'aria-labelledby="jobtab-{tab}"' in html
 
 
 def test_pipeline_stepper_stays_in_the_polled_head(client):

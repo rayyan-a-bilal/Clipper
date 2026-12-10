@@ -6,13 +6,14 @@
 
 <section class="pagehead">
   <div class="klabel">Clip</div>
-  <div class="pagetitle">
+  {# Audit 2026-12-10 U3 (F3): id row = the page heading (was: started at h2). #}
+  <h1 class="pagetitle">
     <span class="hdid">{{ clip.clip_id }}</span>
     {{ badge(clip.status, "state-" ~ clip.status) }}
     {% if plan.forced %}{{ badge("FORCED", "warn", title=plan.force_reason) }}{% endif %}
     <button type="button" class="copybtn" data-copy="{{ clip.clip_id }}"
             title="copy the clip id (for clipper post/rerender &lt;clip&gt;)">copy id</button>
-  </div>
+  </h1>
   <p class="page-meta">
     {% if plan.title %}<b class="plantitle">{{ plan.title }}</b>{% endif %}
     {% if plan.hook_overlay %} — {{ plan.hook_overlay }}{% endif %}

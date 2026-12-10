@@ -4,7 +4,7 @@
    base chrome (nav, activity tray) + the concrete reason + a way back.
    Context: status (int), message (plain text — escaped by Jinja). #}
 {% from "partials/_ui.html" import crumbs %}
-{% block title %}clipper — {{ status }}{% endblock %}
+{% block title %}clipper QC — {{ status }}{% endblock %}
 {% block content %}
 {{ crumbs([("jobs", "/"), (status ~ "", none)]) }}
 

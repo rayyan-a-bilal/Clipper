@@ -17,15 +17,18 @@
 
 {% include "partials/jobtabs_bar.html" %}
 
-<div class="tabpanel" data-tabpanel="clips">
+<div class="tabpanel" id="tabpanel-clips" role="tabpanel" tabindex="0"
+     aria-labelledby="jobtab-clips" data-tabpanel="clips">
   {% include "partials/jobdetail_clips.html" %}
 </div>
 
-<div class="tabpanel" data-tabpanel="registry">
+<div class="tabpanel" id="tabpanel-registry" role="tabpanel" tabindex="0"
+     aria-labelledby="jobtab-registry" data-tabpanel="registry">
   {% include "partials/jobregistry.html" %}
 </div>
 
-<div class="tabpanel" data-tabpanel="settings">
+<div class="tabpanel" id="tabpanel-settings" role="tabpanel" tabindex="0"
+     aria-labelledby="jobtab-settings" data-tabpanel="settings">
   {% include "partials/jobsettings.html" %}
 </div>
 {% endblock %}
