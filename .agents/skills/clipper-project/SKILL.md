@@ -247,6 +247,22 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - **Shell gotchas burned into muscle memory:** `pkill -f <pattern>` kills the calling bash tool call (exit 143) — use `kill $(pgrep -f "name" | head -1)` from a SEPARATE call. `sqlite3` CLI is NOT installed — query via `.venv/bin/python -c "import sqlite3…"`. No `load_config` in `clipper.config` — use `from clipper.cli import get_config`. Web DB connections are per-request READ-ONLY (`ro._conn`, never commit) — direct SQL in routes must `conn.commit()` explicitly. Jobs list is served at `/`, NOT `/jobs` (`/jobs` 404s).
 - **Dashboard defect fixes (2026-12-08)** — four user-reported defects fixed, suite **1233 passed / 1 deselected**, ruff clean, tests in `tests/test_dashboard_fixes_2026_12_08.py`; full entry in AGENTS.md 2026-12-08. Long-lived facts: (1) `RunQueue` owns ONE persistent stop `threading.Event` (lazy per-signal creation was the STOP no-op bug — never regress to per-click events); (2) `runsvc.reconcile_orphaned_runs(cfg)` runs at `create_app` startup and marks stranded `running` jobs/stages `failed` when `worker.worker_lock_held(cfg)` is False — m12-7's "restart kills in-flight runs" wart now leaves an honest `failed` row instead of a lying `running` one; (3) `worker.worker_lock_held()` is the only honest lock check (`lock_path` file is always 0 bytes — size checks are a lie); (4) NEW mutation `POST /clips/{clip_id}/delete` → `qc_edits.delete_clip` (row + clip dir, 409 if outbox posts pending/scheduled/posting, `hx-confirm` in UI, files unrecoverable by design); (5) CSS: `<details>` in the nav inherits the generic `details` card/summary rules (padding+border+uppercase+"+" marker) — `#pipewrap` must keep its ID-specificity resets or the sticky topbar inflates 56→100px and squishes the page head.
 
+## Status addendum (2026-12-11 session 3l)
+**React R4 SHIPPED — the last page lane** (`9d51ea4`+`67128e8`+`65d6a3c`, branch
+`ui-react-r4-2026-12-11`, **STACKED on the unmerged R3 branch** — merge R2→R3→R4 in order):
+JSON mirrors for everything R1–R3 left — `/api/ui/me`; outbox (`/api/ui/posts`, clip posting
+sheet, post/retry/cancel via `posts.enqueue_post` shared half, `POST_STATES` vocabulary);
+job gate/ASR/re-select via shared `runs` halves (mirror ENFORCES the min/max the classic form
+only declared); users admin + `/api/ui/gpu/power` (`gpu.apply_power_limit` — one copy of the
+security path; admin re-checked server-side everywhere). SPA: `#/posts`,
+`#/clip/{id}/posting` (LIVE two-step), `#/gpu` (**Recharts 3.11** over the server-side G1
+window), `#/users`, JobSettingsPanel on the job page, `/me`-gated nav. **Ban-guard permanently
+fixed**: tailwind `source(none)` + explicit `@source` — v4 was re-scanning committed `dist/`
+and re-extracting minifier-folded strings. Suite **1874 passed / 1 skipped**; ruff + ban-guard
+clean; CDP browser check (25 probes). **Jinja templates + fragment tests NOT deleted — user
+validates the SPA first; the deprecation sweep is its own lane.** Next: user validation →
+merge lanes → Jinja-deprecation lane.
+
 ## Status addendum (2026-12-11 session 3k)
 **React R3 SHIPPED — the crown jewel** (`60cb7b8`+`ed46056`+`c0b8390`+`54e073a`, branch
 `ui-react-r3-2026-12-11`, **STACKED on the unmerged R2 branch** off `c1fc5e2`): pure

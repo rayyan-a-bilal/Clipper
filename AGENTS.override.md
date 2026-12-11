@@ -82,7 +82,31 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3k — React R3: player-first clip editor SHIPPED)
+## Current status (2026-12-11 session 3l — React R4: remaining pages SHIPPED)
+**Branch `ui-react-r4-2026-12-11`, STACKED on R3** (merge R2 → R3 → R4 in order — NOT merged;
+user validates the SPA first): R4 = the last page lane of the redesign. **Backend `9d51ea4`** —
+JSON mirrors for everything R1–R3 left: `/api/ui/me`; outbox lane (`/api/ui/posts`,
+`/api/ui/clips/{id}/posting`, post/retry/cancel — enqueue rule half extracted to
+`posts.enqueue_post`, one copy for Jinja + mirror; `POST_STATES` single vocabulary; retry
+reports `dry_run` honestly); job settings mirrors (gate/ASR/re-select via the shared `runs`
+halves — mirror ENFORCES the min/max the classic form only declared); users admin +
+`/api/ui/gpu/power` (admin re-checked server-side everywhere — S1; self-delete 403; creds
+never rendered); `PostWorkerError` → JSON only under `/api/ui/*`. **Frontend `67128e8`** —
+`#/posts` (5 s poll only while non-terminal rows exist), `#/clip/{id}/posting` (eligibility,
+payload preview, LIVE disabled until the exact clip id is typed), `#/gpu` (**Recharts 3.11**
+over the server-side G1 window + admin power form), `#/users`, JobSettingsPanel on the job
+page, `/me`-gated sidebar nav. **`65d6a3c`** review fix: `gpu.apply_power_limit` — one copy
+of the security path. **Ban-guard permanently fixed:** tailwind v4 was re-scanning committed
+`dist/` (`"sha"+"dow"` re-extracted after minifier folding) — `index.css` now pins the
+scanner (`source(none)` + `@source "../src"`, paths RELATIVE TO THE STYLESHEET). Evidence:
+suite **1874 passed / 1 skipped**, ruff + ban-guard clean, tsc + build clean, **CDP
+browser check** (25 probes: cancel end-to-end, LIVE gate, recharts + metric switch, power
+form, users table, editor route intact, 390px no-overflow, one benign 404). **Jinja
+templates + fragment tests NOT deleted — user validates first; deprecation sweep is its own
+lane.** Card lane flipped. **NEXT: user validation → Jinja-deprecation lane.** Viewing needs
+the usual `clipper-web` restart (user-managed).
+
+(prior, session 3k — React R3: player-first clip editor SHIPPED)
 **Branch `ui-react-r3-2026-12-11`, STACKED on the R2 branch** (off `c1fc5e2`; merge R2 first or
 merge this with it — NOT merged): R3 = the crown jewel. **Backend `60cb7b8`** — pure
 `captions.ass_to_events` parser (the clip's already-rendered `captions.ass` → JSON overlay
