@@ -3,6 +3,7 @@ import { ActivityDock } from "./components/ActivityDock";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { NotifyProvider } from "./lib/notify";
+import { ClipEditorPage } from "./pages/ClipEditorPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobsPage } from "./pages/JobsPage";
 
@@ -31,6 +32,8 @@ function Shell() {
   const known = route === "#/" || route === "" || route === "#";
   const jobMatch = /^#\/job\/([^/]+)$/.exec(route);
   const jobId = jobMatch ? decodeURIComponent(jobMatch[1]) : null;
+  const clipMatch = /^#\/clip\/([^/]+)$/.exec(route);
+  const clipId = clipMatch ? decodeURIComponent(clipMatch[1]) : null;
   return (
     <div className="flex min-h-screen bg-paper font-sans text-ink">
       <Sidebar route={route} />
@@ -38,6 +41,8 @@ function Shell() {
         <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
           {jobId ? (
             <JobDetailPage key={jobId} jobId={jobId} />
+          ) : clipId ? (
+            <ClipEditorPage key={clipId} clipId={clipId} />
           ) : known ? (
             <JobsPage />
           ) : (
@@ -46,8 +51,8 @@ function Shell() {
                 This page arrives in a later lane.
               </p>
               <p>
-                The React build covers the jobs list and job detail so far —
-                the rest of the dashboard is still on the{" "}
+                The React build covers the jobs list, job detail and the clip
+                editor so far — the rest of the dashboard is still on the{" "}
                 <a href="/" className="underline decoration-line hover:text-ink">
                   classic UI
                 </a>
