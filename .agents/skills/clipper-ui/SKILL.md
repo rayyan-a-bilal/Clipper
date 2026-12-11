@@ -333,7 +333,10 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   in `tests/test_studio_s2b_2026_12_11.py` (ambient-a ≥0.08, ambient-b ≥0.10,
   glass-1 max-channel ≥15, rim ≤0.30) — dark glass reads as glass only when
   the washes give `backdrop-filter` something to blur; do not "calm" those
-  alphas back down. Suite 1925/1; CDP phone probes 7/7. (3) `StudioPage`'s route
+  alphas back down. Suite 1925/1; CDP phone probes 7/7. (2c) **The `html` element paints
+  `var(--color-env)`** (S2c pin) — never remove it: zoomed-out/overscroll
+  margins render the browser canvas, and a transparent canvas is WHITE beside
+  the dark theme. Suite 1928/1. (3) `StudioPage`'s route
   `key` = JOB ID ONLY — stage switches must never remount the page or the
   player unmounts (playback dies; CDP-probed). (4) Stage ids are the card's
   six: `source|discover|candidates|reframe|captions|export`; unknown stage →
