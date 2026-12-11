@@ -42,10 +42,8 @@ from clipper import posting as posting_lane
 from clipper import progress as progress_mod
 from clipper.adapters import qc as qc_adapters
 from clipper.adapters.credentials import REDACTED
-from clipper.adapters.gpu import GpuError
 from clipper.captions import ass_to_events
 from clipper.cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S
-from clipper.gpumon import validate_power_watts
 from clipper.models import ClipPlan, JobReport, ShotsArtifact
 from clipper.worker import WorkerError
 
@@ -723,29 +721,12 @@ def register(app: FastAPI) -> None:
             raise HTTPException(403, "Admin only")
         form = await request.form()
         user = authsec.current_username(request)
-        raw_index = str(form.get("gpu_index", ""))
-        raw_watts = str(form.get("watts", ""))
-        try:
-            gpu_index = int(raw_index)
-        except ValueError:
-            gpu_lane._detail_audit(
-                app, user, 422, f"gpu={raw_index!r} watts={raw_watts!r}"
-            )
-            raise HTTPException(422, "unknown GPU") from None
-        try:
-            lo, hi = gpu_lane._envelope(app, gpu_index)
-            watts = validate_power_watts(raw_watts, lo, hi)
-        except ValueError as exc:
-            gpu_lane._detail_audit(app, user, 422, f"gpu={gpu_index} refused: {exc}")
-            raise HTTPException(422, str(exc)) from None
-        try:
-            app.state.gpu_adapter.set_power_limit(gpu_index, watts)
-        except GpuError as exc:
-            gpu_lane._detail_audit(
-                app, user, 503, f"gpu={gpu_index} watts={watts} failed: {exc}"
-            )
-            raise HTTPException(503, str(exc)) from None
-        gpu_lane._detail_audit(app, user, 200, f"gpu={gpu_index} watts={watts} ok")
+        # The shared `gpu.apply_power_limit` half does the S2
+        # parse/validate/apply and the S4 detail audit — the SAME copy the
+        # classic form route uses (one copy of a security path).
+        gpu_index, watts = gpu_lane.apply_power_limit(
+            app, str(form.get("gpu_index", "")), str(form.get("watts", "")), user
+        )
         return JSONResponse(
             {"ok": True, "message": f"power limit set — GPU {gpu_index} → {watts} W"}
         )

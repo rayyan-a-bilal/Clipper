@@ -110,6 +110,39 @@ def _envelope(app: FastAPI, gpu_index: int) -> tuple[float | None, float | None]
     return (None, None)
 
 
+def apply_power_limit(
+    app: FastAPI, raw_index: str, raw_watts: str, user: str | None
+) -> tuple[int, float]:
+    """The shared rule half (card R4): parse → validate → apply → audit.
+
+    Both the classic ``/api/gpu/power`` route and the ``/api/ui/gpu/power``
+    JSON mirror call THIS — one copy of the S2 order (validated ints
+    before ANY subprocess) and the S4 detail audit (success AND failure).
+    Raises HTTPException with the real status (422 refusal / 503 driver
+    failure); returns (gpu_index, watts) on success."""
+    try:
+        gpu_index = int(raw_index)
+    except ValueError:
+        _detail_audit(app, user, 422, f"gpu={raw_index!r} watts={raw_watts!r}")
+        raise HTTPException(422, "unknown GPU") from None
+    try:
+        lo, hi = _envelope(app, gpu_index)
+        watts = validate_power_watts(raw_watts, lo, hi)
+    except ValueError as exc:
+        _detail_audit(app, user, 422, f"gpu={gpu_index} refused: {exc}")
+        raise HTTPException(422, str(exc)) from None
+    try:
+        app.state.gpu_adapter.set_power_limit(gpu_index, watts)
+    except GpuError as exc:
+        # S4: failures are audited too, with the driver's own text.
+        _detail_audit(
+            app, user, 503, f"gpu={gpu_index} watts={watts} failed: {exc}"
+        )
+        raise HTTPException(503, str(exc)) from None
+    _detail_audit(app, user, 200, f"gpu={gpu_index} watts={watts} ok")
+    return gpu_index, watts
+
+
 def register(app: FastAPI) -> None:
     @app.get("/api/gpu", include_in_schema=False)
     async def api_gpu(request: Request) -> JSONResponse:
@@ -162,32 +195,11 @@ def register(app: FastAPI) -> None:
 
         form = await request.form()
         user = authsec.current_username(request)
-        raw_index = str(form.get("gpu_index", ""))
-        raw_watts = str(form.get("watts", ""))
-
-        # S2: parse to ints HERE — nothing user-supplied reaches argv, and
-        # only as a validated int, via the adapter's own re-validation.
-        try:
-            gpu_index = int(raw_index)
-        except ValueError:
-            _detail_audit(app, user, 422, f"gpu={raw_index!r} watts={raw_watts!r}")
-            raise HTTPException(422, "unknown GPU") from None
-        try:
-            lo, hi = _envelope(app, gpu_index)
-            watts = validate_power_watts(raw_watts, lo, hi)
-        except ValueError as exc:
-            _detail_audit(app, user, 422, f"gpu={gpu_index} refused: {exc}")
-            raise HTTPException(422, str(exc)) from None
-
-        try:
-            app.state.gpu_adapter.set_power_limit(gpu_index, watts)
-        except GpuError as exc:
-            # S4: failures are audited too, with the driver's own text.
-            _detail_audit(
-                app, user, 503, f"gpu={gpu_index} watts={watts} failed: {exc}"
-            )
-            raise HTTPException(503, str(exc)) from None
-        _detail_audit(app, user, 200, f"gpu={gpu_index} watts={watts} ok")
+        # S2: the shared half parses to ints and validates BEFORE any
+        # subprocess — nothing user-supplied reaches argv.
+        gpu_index, watts = apply_power_limit(
+            app, str(form.get("gpu_index", "")), str(form.get("watts", "")), user
+        )
         msg = f"power limit set — GPU {gpu_index} → {watts} W"
         return HTMLResponse(
             f'<p class="flash-ok">{msg}</p>', headers={"HX-Retarget": "#flash"}
