@@ -18,6 +18,7 @@ import {
   Clapperboard,
   RefreshCw,
   Send,
+  Sparkles,
   Square,
   Trash2,
   X,
@@ -34,6 +35,7 @@ import { useNotify } from "../lib/notify";
 import { ago, fmtTime, prettyTitle } from "../lib/util";
 import { QuietBadge, StateBadge, TONE_DOT } from "../components/bits";
 import { JobSettingsPanel } from "../components/JobSettingsPanel";
+import { BatchApplyPanel } from "../components/BatchApplyPanel";
 
 const POLL_MS = 2500;
 const IN_FLIGHT = new Set(["queued", "running"]);
@@ -52,6 +54,9 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
   const [data, setData] = useState<UiJobDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /* R5: the batch selection (checkboxes on the clip cards feed the
+     BatchApplyPanel below the grid — the classic workflow's shape). */
+  const [batchSel, setBatchSel] = useState<Set<string>>(new Set());
   /* the last in-flight state we polled under — when it flips to a
      terminal state we refetch the FULL envelope once (the light poll
      never carried clips/registry). */
@@ -354,10 +359,30 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
                 styles={data.styles ?? []}
                 fonts={data.fonts ?? []}
                 safeZones={data.safe_zone_names ?? []}
+                batchSelected={batchSel.has(clip.clip_id)}
+                onToggleBatch={(id) =>
+                  setBatchSel((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  })
+                }
                 onMutate={mutate}
               />
             ))}
           </ul>
+        )}
+        {clips.length > 0 && (
+          <div className="mt-3">
+            <BatchApplyPanel
+              jobId={jobId}
+              clipIds={[...batchSel].filter((id) => clips.some((c) => c.clip_id === id))}
+              styles={data.styles ?? []}
+              fonts={data.fonts ?? []}
+              onDone={() => void load(false)}
+            />
+          </div>
         )}
       </section>
 
@@ -506,6 +531,8 @@ function ClipCard({
   styles,
   fonts,
   safeZones,
+  batchSelected,
+  onToggleBatch,
   onMutate,
 }: {
   clip: UiClipCard;
@@ -513,6 +540,8 @@ function ClipCard({
   styles: Array<{ id: string; label: string }>;
   fonts: Array<{ family: string; file: string }>;
   safeZones: string[];
+  batchSelected: boolean;
+  onToggleBatch: (clipId: string) => void;
   onMutate: (
     key: string,
     url: string,
@@ -659,6 +688,30 @@ function ClipCard({
         >
           <Send size={13} aria-hidden /> post
         </a>
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() =>
+            void onMutate(
+              `${clip.clip_id}:meta`,
+              `${base}/metadata/regen`,
+              {},
+            )
+          }
+          title="regenerate the title/description (LLM with deterministic fallback — m9-6)"
+          className={btnCls}
+        >
+          <Sparkles size={13} aria-hidden /> Regen metadata
+        </button>
+        <label className="ml-1 inline-flex cursor-pointer select-none items-center gap-1.5 text-xs font-medium text-ink-soft" title="select for batch apply">
+          <input
+            type="checkbox"
+            checked={batchSelected}
+            onChange={() => onToggleBatch(clip.clip_id)}
+            aria-label={`select ${clip.clip_id} for batch apply`}
+          />
+          batch
+        </label>
         <button
           type="button"
           disabled={busy !== null}

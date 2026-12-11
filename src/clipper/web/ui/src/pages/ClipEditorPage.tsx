@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Camera,
   Check,
   ExternalLink,
   PlaySquare,
@@ -34,6 +35,7 @@ import {
   ApiError,
   getJson,
   postApi,
+  postJson,
   type UiEditorEnvelope,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
@@ -86,6 +88,8 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
   const [pvMargin, setPvMargin] = useState<number | null>(null);
   const [vTime, setVTime] = useState(0);
   const [vDur, setVDur] = useState(0);
+  /* R5: cache-buster for the burned tier-2 frame (null = none yet) */
+  const [previewAt, setPreviewAt] = useState<number | null>(null);
 
   const base = `/api/ui/clips/${encodeURIComponent(clipId)}`;
 
@@ -119,6 +123,24 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
       toast(text, "err");
       note(text, "err");
       return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function burnPreview() {
+    setBusy(`${clipId}:preview`);
+    try {
+      const r = await postJson<{ ok: boolean; message: string }>(
+        `${base}/preview`,
+        { at: vTime },
+      );
+      setPreviewAt(Date.now());
+      toast(r.message || "preview frame written", "ok");
+    } catch (e) {
+      const text = e instanceof ApiError ? e.message : String(e);
+      toast(text, "err");
+      note(text, "err");
     } finally {
       setBusy(null);
     }
@@ -289,6 +311,18 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
         >
           <RefreshCw size={13} aria-hidden /> re-layout
         </button>
+        {/* R5: burn ONE real tier-2 frame at the playhead — the classic
+            surface auto-burned after every save; here it is explicit, at
+            the time you are looking at (parity: same /preview core). */}
+        <button
+          type="button"
+          disabled={busy !== null}
+          title="burn a real caption frame at the current playhead position"
+          onClick={() => void burnPreview()}
+          className={btnCls}
+        >
+          <Camera size={13} aria-hidden /> preview frame @ {fmtTime(vTime)}
+        </button>
         <button
           type="button"
           disabled={busy !== null}
@@ -308,6 +342,21 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
           <Trash2 size={13} aria-hidden /> delete
         </button>
       </div>
+
+      {/* R5: the burned tier-2 frame (real ASS — what the render will
+          show), refreshed by the preview-frame button above */}
+      {previewAt !== null && (
+        <figure className="min-w-0">
+          <img
+            src={`/media/jobs/${encodeURIComponent(clip.job_id)}/clips/${encodeURIComponent(clipId)}/preview.png?t=${previewAt}`}
+            alt="burned preview frame (real ASS)"
+            className="w-full max-w-md rounded border border-line bg-panel"
+          />
+          <figcaption className="text-[11px] text-ink-soft">
+            burned frame — real ASS, tier 2
+          </figcaption>
+        </figure>
+      )}
 
       {/* trim track — playhead: rendered-clip time mapped back to the
           source window (the render spans cut[0]..cut[1]) */}

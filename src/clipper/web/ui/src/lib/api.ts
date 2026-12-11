@@ -436,3 +436,126 @@ export async function postApi(
   }
   return { message, redirect };
 }
+
+/* ------------------------------- R5: JSON-body mirrors ------------------------------- */
+
+/** R5: the batch mirrors take a JSON body (nested knob groups) — the
+ * server flattens it INTO the classic form coercion, one copy of every
+ * validation. Success bodies carry {ok, message, redirect} (+ lane-
+ * specific keys); failures are {"error": text} via the R2 dispatcher. */
+export async function postJson<T extends object>(
+  url: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const csrf = cookie("clipper_csrf");
+  if (csrf) headers["X-CSRF-Token"] = csrf;
+  const r = await fetch(url, {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers,
+    credentials: "same-origin",
+  });
+  // guard() CONSUMES the body (text() is one-shot) — use what it returns.
+  const text = await guard(r);
+  return JSON.parse(text) as T;
+}
+
+/** One resolved key of the batch diff (m9-9 provenance: value + the
+ * layer that WINS it, for both states). */
+export interface UiBatchKeyDiff {
+  before: unknown;
+  after: unknown;
+  before_source: string | null;
+  after_source: string | null;
+  changed: boolean;
+}
+
+export interface UiBatchClipDiff {
+  clip_id: string;
+  style: { changed: boolean; before: string | null; after: string | null };
+  caption: Record<string, UiBatchKeyDiff>;
+  layout: Record<string, UiBatchKeyDiff>;
+}
+
+export interface UiBatchDiff {
+  job_id: string;
+  clips: UiBatchClipDiff[];
+}
+
+export interface UiBatchDiffResult {
+  ok: boolean;
+  diff: UiBatchDiff;
+}
+
+export interface UiBatchResult {
+  ok: boolean;
+  message: string;
+  redirect: string | null;
+}
+
+/** The batch knob vocabulary — the SAME groups the classic style
+ * inspector builds (mutations.js buildBatch): empty = inherit. `layout`
+ * groups post into the JSON body's `layout` object, the rest into
+ * `caption` (plus `style` for the preset key). */
+export type BatchKnob =
+  | { key: string; label: string; kind: "num"; min: number; max: number; step?: number }
+  | { key: string; label: string; kind: "bool" }
+  | { key: string; label: string; kind: "text" }
+  | { key: string; label: string; kind: "choice"; options: string[] };
+
+export interface BatchGroup {
+  title: string;
+  /** knobs in this group belong to the layout object, not caption */
+  layout?: boolean;
+  knobs: BatchKnob[];
+}
+
+export const BATCH_GROUPS: BatchGroup[] = [
+  {
+    title: "Preset & typography",
+    knobs: [
+      { key: "style", label: "style preset", kind: "choice", options: [] },
+      { key: "font", label: "font", kind: "choice", options: [] },
+      { key: "size", label: "size", kind: "num", min: 40, max: 160, step: 1 },
+      { key: "max_words", label: "max words", kind: "num", min: 1, max: 8, step: 1 },
+      { key: "max_line_chars", label: "max line chars", kind: "num", min: 8, max: 40, step: 1 },
+      { key: "max_lines", label: "max lines", kind: "num", min: 1, max: 3, step: 1 },
+      { key: "outline", label: "outline", kind: "num", min: 0, max: 8, step: 1 },
+      { key: "bold", label: "bold", kind: "bool" },
+      { key: "karaoke", label: "karaoke", kind: "bool" },
+      { key: "primary", label: "text colour", kind: "text" },
+      { key: "highlight", label: "highlight colour", kind: "text" },
+    ],
+  },
+  {
+    title: "Position & margins",
+    knobs: [
+      { key: "margin_v", label: "margin bottom", kind: "num", min: 0, max: 900, step: 1 },
+      { key: "margin_l", label: "margin left", kind: "num", min: 0, max: 400, step: 1 },
+      { key: "margin_r", label: "margin right", kind: "num", min: 0, max: 400, step: 1 },
+      { key: "safe_top", label: "safe top", kind: "num", min: 0, max: 600, step: 1 },
+      { key: "safe_right", label: "safe right", kind: "num", min: 0, max: 400, step: 1 },
+    ],
+  },
+  {
+    title: "Platform safe areas",
+    knobs: [
+      {
+        key: "safe_zone_platform",
+        label: "platform",
+        kind: "choice",
+        options: ["tiktok", "shorts", "reels", "none"],
+      },
+    ],
+  },
+  {
+    title: "Camera & follow",
+    layout: true,
+    knobs: [
+      { key: "score_threshold", label: "score threshold", kind: "num", min: 0.1, max: 0.95, step: 0.05 },
+      { key: "face_follow_enabled", label: "face follow", kind: "bool" },
+      { key: "follow_persistence_min", label: "follow persistence", kind: "num", min: 0, max: 1, step: 0.05 },
+    ],
+  },
+];
