@@ -44,7 +44,7 @@ from clipper.adapters import qc as qc_adapters
 from clipper.adapters.credentials import REDACTED
 from clipper.captions import ass_to_events
 from clipper.cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S
-from clipper.models import ClipPlan, JobReport, ShotsArtifact
+from clipper.models import ClipPlan, JobReport, ProbeResult, ShotsArtifact
 from clipper.worker import WorkerError
 
 from . import authsec
@@ -244,6 +244,65 @@ def register(app: FastAPI) -> None:
         return JSONResponse(body)
 
     # ------------------------------------------------- clip mutation mirrors
+
+    # ------------------------------------------------ studio workspace (S2)
+
+    @app.get("/api/ui/jobs/{job_id}/studio", include_in_schema=False)
+    async def api_ui_job_studio(request: Request, job_id: str):
+        """The studio workspace envelope (studio-redesign S2): job head +
+        pipeline stages + the SOURCE-stage data — proxy media path, source
+        duration (probe.json, null when absent), shot markers on the
+        SOURCE timeline (absolute seconds) and a clip-regions summary
+        (one row per draft plan). Built from the SAME routes.py helpers
+        as the job-detail envelope (R2 discipline — one artifact reader);
+        zero-is-valid throughout (missing artifacts → honest nulls).
+        Read-only: no new mutation family."""
+        job = ro._job_or_404(app, job_id)
+        ro._decorate_job(job)
+        job_dir = ro._job_dir(app, job_id)
+        stages = ro._stage_rows(app, job_id)
+        has_proxy = (job_dir / "proxy.mp4").is_file()
+        probe = ro._read_model(job_dir / "probe.json", ProbeResult)
+        shots = ro._read_model(job_dir / "shots.json", ShotsArtifact)
+        markers = (
+            [{"start": s.start, "end": s.end} for s in shots.shots]
+            if shots is not None
+            else []
+        )
+        # clip regions — the SAME rail rows the job page renders (plan
+        # windows + effective cuts + rendered verdicts). Full window→clip
+        # INTERACTIONS belong to the video-editor V0/S4a lane; this is
+        # the summary the source stage lays over the timeline.
+        regions = [
+            {
+                "clip_id": r["plan"].clip_id,
+                "title": r["plan"].title,
+                "status": r["status"],
+                "rendered": r["rendered"],
+                "start": r["plan"].start,
+                "end": r["plan"].end,
+                "effective_cut": (
+                    [float(r["effective_cut"][0]), float(r["effective_cut"][1])]
+                    if r["effective_cut"]
+                    else None
+                ),
+            }
+            for r in ro._clip_rail(app, job)
+        ]
+        return JSONResponse(
+            {
+                "schema_version": 1,
+                "job": job,
+                "stages": stages,
+                "has_proxy": has_proxy,
+                "proxy_url": (
+                    f"/media/jobs/{job_id}/proxy.mp4" if has_proxy else None
+                ),
+                "duration_s": probe.duration_s if probe else None,
+                "markers": markers,
+                "clips": regions,
+            }
+        )
 
     # ------------------------------------------------- clip editor (R3)
 
