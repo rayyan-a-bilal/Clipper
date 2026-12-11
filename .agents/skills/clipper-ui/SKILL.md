@@ -316,3 +316,19 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   own instance on a free port. Pins: `tests/test_studio_s1_2026_12_11.py`;
   CDP 13/13 + busy-content dock contrast 5.91:1 (the card's glass-over-busy-
   content risk, measured over a seeded job list).
+- **Studio-redesign S2 SHIPPED (2026-12-11, branch `studio-redesign-s2`; S1
+  merged to `main` first):** the studio workspace IA is live at
+  `#/job/<id>/studio[/<stage>]` (entry: "Open studio →" on the job page).
+  Long-lived facts: (1) the envelope `GET /api/ui/jobs/{id}/studio` lives in
+  **uimutate.py** and is READ-ONLY — a studio lane that needs a mutation must
+  add a mirror + gate entry, never mutate inside the GET; same-helper pins in
+  `tests/test_studio_s2_2026_12_11.py` enforce that it keeps calling
+  `ro._clip_rail`/`_stage_rows`/`_decorate_job` (R2 drift guard). (2) The
+  shared player shell is **`components/VideoPreview.tsx`** — the clip editor
+  has NO `<video>` of its own anymore; new stage panels consume VideoPreview,
+  never re-open a `<video>` (dist pin enforces). (3) `StudioPage`'s route
+  `key` = JOB ID ONLY — stage switches must never remount the page or the
+  player unmounts (playback dies; CDP-probed). (4) Stage ids are the card's
+  six: `source|discover|candidates|reframe|captions|export`; unknown stage →
+  source. (5) The workspace player plays the PROXY via the `/media` route —
+  never the data API. Suite 1919/1; CDP 13/13.

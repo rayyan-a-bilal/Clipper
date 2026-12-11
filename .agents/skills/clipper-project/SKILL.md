@@ -370,6 +370,22 @@ card's named risk). Pins `tests/test_studio_s1_2026_12_11.py`. Viewing needs
 merge + `clipper-web` restart (user-managed). NEXT lane: **S2** (studio shell
 IA + source stage) via `/next-lane studio-redesign-2026-12-11 s2`.
 
+## Status addendum (2026-12-11 session 3q)
+**Studio-redesign lane S2 SHIPPED** (branch `studio-redesign-s2`, off `main` @
+`70bf340` — **S1 was FF-merged to `main`** by then, NOT merged itself yet):
+the studio workspace IA is live at `#/job/<id>/studio[/<stage>]` —
+`GET /api/ui/jobs/{id}/studio` (read-only uimutate envelope, same routes.py
+helpers, source-text provenance pins), shared `VideoPreview` extracted from the
+R3 editor FIRST (behaviour-identical), `StudioPage` = head + six-stage rail +
+persistent proxy player (node survives stage switches; `key` = job id only) +
+source timeline (shot-marker bands, clip regions, click-to-seek), honest stubs
+for S3+ stages, "Open studio" entry on the job page. Suite **1919/1**, ruff/
+ban-guard/tsc/build green, CDP **13/13**. Pins
+`tests/test_studio_s2_2026_12_11.py`. Viewing needs merge + `clipper-web`
+restart (user-managed). NEXT lane: **S3** (Experience C: ingestion + clip
+generation studio; S3U upload backend rides with it) via
+`/next-lane studio-redesign-2026-12-11 s3`.
+
 Long-lived facts the plan relies on: no upload endpoint (URL-only
 intake); no prompt-conditioned discovery (Exp. A = real new stage, investigate →
 evaluate → build); FormatPreset = tiktok/landscape/square only; tracking-overlay

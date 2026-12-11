@@ -82,27 +82,36 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3p — **studio-redesign lane S1 SHIPPED**; branch `studio-redesign-s1`, NOT merged)
-**S0 was FF-merged to `main`** (main @ `da0f71f` when this session branched). **S1 (shell
-reskin) SHIPPED** (`246ce9d` on `studio-redesign-s1`): three-level Liquid Glass
-hierarchy on the standing SPA shell, **class-level reskin only, zero behaviour
-change** — (1) Level-1 environment: `--color-env` token (light `#eaeff5` /
-`.dark` `#05070b`, both scopes pinned) replaces `bg-paper` as the page
-backdrop + the two ambient washes ship as FIXED aria-hidden solid layers
-blurred via `filter: blur(90/110px)` (D1-amendment form — no gradient syntax,
-`-z-10`, static); (2) Sidebar = glass-1 + `glass-surface` + `border-glass-edge`;
-(3) ActivityDock/handle/Toaster = glass-2 + `glass-surface-strong`, PILL toasts.
-Collapse persistence / theme toggle / poll cadence / routes untouched (pins
-assert the behaviour keys). Evidence: suite **1909 passed / 1 skipped**, ruff +
-ban-guard + tsc + build clean, **CDP 13/13** both themes (computed env/wash/
-sidebar/dock, collapse survives reload at the 80px 125%-scale rail, 390px
-sw==cw, zero console errors) + busy-content contrast probe **4/4** (dock label
-**5.91:1** over glass — the card's named risk, ≥4.5 floor). 5 pins in
-`tests/test_studio_s1_2026_12_11.py`. Honest gap: toast float verified at class
-level only (CDP has no toast trigger; R1 behaviour unchanged). Viewing needs
-merge + `clipper-web` restart (user-managed).
-**NEXT lane: S2** (studio shell IA + source stage) — start with
-`/next-lane studio-redesign-2026-12-11 s2`. Merge is the user's call.
+## Current status (2026-12-11 session 3q — **studio-redesign lane S2 SHIPPED**; branch `studio-redesign-s2`, NOT merged)
+**S1 was FF-merged to `main`** (main @ `70bf340` when this session branched). **S2 (studio
+shell IA + source stage) SHIPPED** (3 commits `ba0b725` → `98d022b` → `43b4e50`):
+the four experiences are now STAGES of one `#/job/<id>/studio` workspace (audit §4
+IA). (1) **Backend** `GET /api/ui/jobs/{id}/studio` — read-only, in uimutate.py,
+NO new mutation family; job head + stages + `proxy_url` + `duration_s` + shot
+`markers` (absolute seconds) + clip `regions`, ALL via the same routes.py
+helpers (`_job_or_404`/`_decorate_job`/`_stage_rows`/`_clip_rail` — source-text
+pins enforce the provenance); zero-is-valid (missing probe/shots → honest
+nulls, frontend says "unknown length", never a fake timeline). (2)
+**`VideoPreview.tsx` extracted from the R3 editor FIRST as its own commit**
+(the card's named risk) — behaviour-identical, R3 pins green before the
+studio page. (3) **`StudioPage.tsx`**: GlassPanel head + six-tab GlassTabs
+rail (`source|discover|candidates|reframe|captions|export`, unknown → source)
++ persistent proxy player + source timeline (full-length track, shot-marker
+bands, clip-region track + list, click = seek); other stages are honest
+COMING-LATER stubs. Route wired BEFORE the bare-job branch; `key` = job id
+ONLY — stage switches never remount the player (CDP: `<video>` node identical
+across switches, playhead retained). "Open studio →" entry on the job page
+(navigation-only; the deep link needs a surface). Evidence: suite **1919
+passed / 1 skipped**, ruff + ban-guard + tsc + build clean, **CDP 13/13**
+(seeded throwaway server on :8471 — entry → workspace → tabs → 3 marker bands
++ 4 region links → node-identity + playhead probes → 390px sw==cw, dark
+default + env flip, zero unexpected console errors). 10 pins in
+`tests/test_studio_s2_2026_12_11.py`. Pre-landing review: Standards 0 hard /
+1 judgement (accepted), Spec 0 missing / 1 flagged addition (the entry
+button). Viewing needs merge + `clipper-web` restart (user-managed).
+**NEXT lane: S3** (Experience C: ingestion + clip generation studio; S3U
+upload backend ships with/before it) — start with
+`/next-lane studio-redesign-2026-12-11 s3`. Merge is the user's call.
 
 (prior, session 3o — studio-redesign lanes S0 + S0-amendment SHIPPED; S0 now
 on `main`)
