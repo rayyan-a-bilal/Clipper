@@ -82,7 +82,30 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3o — **studio-redesign lane S0 SHIPPED**; branch `studio-redesign-s0`, NOT merged)
+## Current status (2026-12-11 session 3p — **studio-redesign lane S1 SHIPPED**; branch `studio-redesign-s1`, NOT merged)
+**S0 was FF-merged to `main`** (main @ `da0f71f` when this session branched). **S1 (shell
+reskin) SHIPPED** (`246ce9d` on `studio-redesign-s1`): three-level Liquid Glass
+hierarchy on the standing SPA shell, **class-level reskin only, zero behaviour
+change** — (1) Level-1 environment: `--color-env` token (light `#eaeff5` /
+`.dark` `#05070b`, both scopes pinned) replaces `bg-paper` as the page
+backdrop + the two ambient washes ship as FIXED aria-hidden solid layers
+blurred via `filter: blur(90/110px)` (D1-amendment form — no gradient syntax,
+`-z-10`, static); (2) Sidebar = glass-1 + `glass-surface` + `border-glass-edge`;
+(3) ActivityDock/handle/Toaster = glass-2 + `glass-surface-strong`, PILL toasts.
+Collapse persistence / theme toggle / poll cadence / routes untouched (pins
+assert the behaviour keys). Evidence: suite **1909 passed / 1 skipped**, ruff +
+ban-guard + tsc + build clean, **CDP 13/13** both themes (computed env/wash/
+sidebar/dock, collapse survives reload at the 80px 125%-scale rail, 390px
+sw==cw, zero console errors) + busy-content contrast probe **4/4** (dock label
+**5.91:1** over glass — the card's named risk, ≥4.5 floor). 5 pins in
+`tests/test_studio_s1_2026_12_11.py`. Honest gap: toast float verified at class
+level only (CDP has no toast trigger; R1 behaviour unchanged). Viewing needs
+merge + `clipper-web` restart (user-managed).
+**NEXT lane: S2** (studio shell IA + source stage) — start with
+`/next-lane studio-redesign-2026-12-11 s2`. Merge is the user's call.
+
+(prior, session 3o — studio-redesign lanes S0 + S0-amendment SHIPPED; S0 now
+on `main`)
 User answered D1–D6 (recorded in card §0): D1 glass ALLOWED (backdrop-filter on
 glass tokens; ONE whitelisted `.glass-sheen` gradient, white ≤8% alpha; shadows
 hairline-only); D2 studio-redesign is the UMBRELLA (video-editor V-lanes feed it);

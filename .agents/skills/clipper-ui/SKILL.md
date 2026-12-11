@@ -300,3 +300,19 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   tab strip blew the viewport to 421px at 390px) — always spell out
   `grid-cols-1 sm:grid-cols-2`. Pins: `tests/test_studio_s0_2026_12_11.py`;
   CDP 12/12 both themes. Audit/gap evidence: `docs/spec/studio-audit-2026-12-11.md`.
+- **Studio-redesign S1 SHIPPED (2026-12-11, branch `studio-redesign-s1`; S0
+  merged to `main` first):** the three-level hierarchy is now on the standing
+  shell, **class-level only — zero behaviour change**. Long-lived facts: the
+  page backdrop is `--color-env` (light `#eaeff5` / `.dark` `#05070b` —
+  NEVER revert the shell root to `bg-paper`); the Level-1 washes are
+  FIXED aria-hidden solid layers (`bg-ambient-a/b` + `filter: blur(90/110px)`
+  utilities, `-z-10`, static — the D1-amendment form, gradient syntax stays
+  banned); sidebar = `bg-glass-1 glass-surface border-glass-edge`; dock +
+  handle + toasts = `bg-glass-2 glass-surface-strong border-glass-edge` with
+  PILL toasts. Two probe lessons: (1) at the 125% root scale Tailwind width
+  utilities mean 20px/rem — `w-80`=400px, `w-16`=80px (CDP assertions must
+  use the scaled values); (2) `clipper web` REFUSES a held port and exits —
+  a probe can silently run against an older server on that port; seed your
+  own instance on a free port. Pins: `tests/test_studio_s1_2026_12_11.py`;
+  CDP 13/13 + busy-content dock contrast 5.91:1 (the card's glass-over-busy-
+  content risk, measured over a seeded job list).

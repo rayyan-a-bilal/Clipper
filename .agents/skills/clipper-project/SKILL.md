@@ -357,6 +357,19 @@ card §0. **S0 (design foundation) done:** ban-guard amendment + glass tokens +
 classes + dark re-tune + `#/studio-preview` dev gallery; suite **1902/1**,
 ruff/ban-guard/tsc green, CDP 12/12. NEXT lane: **S1** (app shell reskin).
 
+## Status addendum (2026-12-11 session 3p)
+**Studio-redesign lane S1 SHIPPED** (branch `studio-redesign-s1`, off `main` @
+`da0f71f` — **S0 was FF-merged to `main`** by then, NOT merged itself yet):
+three-level Liquid Glass hierarchy on the standing SPA shell, class-level only
+(zero behaviour change): `--color-env` token (light `#eaeff5` / dark `#05070b`,
+both scopes pinned) as the page backdrop + two fixed blurred solid ambient
+washes (D1-amendment form, no gradient syntax); sidebar = glass-1; dock/handle/
+toasts = glass-2 + pill toasts. Suite **1909/1**, ruff/ban-guard/tsc/build
+green, CDP **13/13** both themes + busy-content dock contrast **5.91:1** (the
+card's named risk). Pins `tests/test_studio_s1_2026_12_11.py`. Viewing needs
+merge + `clipper-web` restart (user-managed). NEXT lane: **S2** (studio shell
+IA + source stage) via `/next-lane studio-redesign-2026-12-11 s2`.
+
 Long-lived facts the plan relies on: no upload endpoint (URL-only
 intake); no prompt-conditioned discovery (Exp. A = real new stage, investigate →
 evaluate → build); FormatPreset = tiktok/landscape/square only; tracking-overlay

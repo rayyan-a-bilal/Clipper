@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED 2026-12-11 (branch `studio-redesign-s0`, not merged). NEXT: S1.**
+Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED 2026-12-11 (branch `studio-redesign-s1`, not merged). NEXT: S2.**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -591,7 +591,7 @@ this card, override status, both SKILL.md) before the lane ends; merge = user GO
       no code touched)
 - [x] D1–D6 user decisions (see §0 — all APPROVED 2026-12-11; D3 adds lane S3U)
 - [x] S0 — design foundation (SHIPPED 2026-12-11, branch `studio-redesign-s0`: D1 amendment + `check_ui_bans` sheen whitelist pinned both directions + latent hairline-regex comma bug fixed; glass tokens + `GlassPanel/GlassCard/GlassTabs/PillInput` + `.glass-ctl` states; dark re-tune; `#/studio-preview` gallery; 10 pins in `tests/test_studio_s0_2026_12_11.py`; suite 1902/1, ruff/ban-guard/tsc green, CDP 12/12 both themes, 390px no-overflow after the implicit-grid fix. AMENDED same session (D1 amendment 2, user reference review): concentric radius law (calc(outer−pad), panel publishes the vars) + saturate leg in the glass backdrop + inset-only rim highlights (ban-guard whitelist, α≤0.30) + extension map recorded — drop shadows/SVG refraction explicitly OUT; suite 1904/1, CDP 8/8 radii 24/12/4 computed)
-- [ ] S1 — shell reskin
+- [x] S1 — shell reskin (SHIPPED 2026-12-11, branch `studio-redesign-s1`, off `main` @ `da0f71f` — S0 already merged by then): three-level hierarchy on the standing shell, class-level only. `--color-env` token (light `#eaeff5` / dark `#05070b`, both scopes pinned) + two fixed blurred solid ambient washes (`filter: blur`, D1-amendment form, no gradient syntax, `-z-10`, static); sidebar = glass-1 + `glass-surface`; ActivityDock/handle/Toaster = glass-2 + `glass-surface-strong`, pill toasts, `rounded-r1` task rows. Behaviour untouched (collapse/theme/poll/routes; behaviour-key pins). 5 pins in `tests/test_studio_s1_2026_12_11.py`; suite 1909/1; ruff/ban-guard/tsc/build green; **CDP 13/13 both themes** (env/wash/sidebar/dock computed, collapse persists across reload at the 80px 125%-scale rail, 390px sw==cw, zero console errors) + busy-content contrast probe 4/4 (dock label 5.91:1 over glass — the card's named risk). Honest gap: toast float class-level only (no CDP toast trigger; R1 behaviour unchanged). Not merged — user merge call.)
 - [ ] S2 — studio shell + source stage
 - [ ] S3 — Experience C (intake + gallery)
 - [ ] S4a — reframe backend
