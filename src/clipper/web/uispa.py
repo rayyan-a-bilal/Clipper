@@ -9,6 +9,9 @@ Node). This module is the FastAPI half:
 - ``GET /api/ui/jobs``   — the FIRST JSON endpoint the SPA consumes:
   the jobs list with the fields the R1 jobs page needs (single-pass,
   GROUP BY clip counts — same discipline as ``routes._jobs_rows``).
+- ``GET /api/ui/tasks``  — R1: the JSON twin of ``GET /partials/tasks``
+  for the SPA Activity dock (same active-then-recent ordering as the
+  tray; ``payload`` is internal plumbing and never shipped).
 
 Auth posture (pinned by tests): the AuthMiddleware gates EVERYTHING —
 unauthenticated ``/api/*`` calls get 401, unsafe methods get the Origin +
@@ -89,3 +92,29 @@ def register(app: FastAPI) -> None:
             d["format"] = d.get("format") or "tiktok"
             d["clip_count"] = counts.get(d["job_id"], 0)
         return JSONResponse({"schema_version": 1, "jobs": jobs})
+
+    # The tray renders exactly these fields (partials/tasktray.html); the
+    # ordering matches web/queue.py (active first, recent history last).
+    _TASK_FIELDS = (
+        "id", "kind", "status", "label", "job_id", "clip_id",
+        "error", "progress", "created_at", "started_at", "finished_at",
+    )
+
+    @app.get("/api/ui/tasks", include_in_schema=False)
+    async def api_ui_tasks(request: Request) -> JSONResponse:
+        """JSON twin of ``GET /partials/tasks`` (card R1) — the Activity
+        dock polls this on the 2.5 s cadence. Same DB source and ordering
+        as the tray lane; no HTML, no signature gate (React diffs its own
+        render). ``payload`` stays server-side: the tray never showed it
+        and the SPA has no use for it."""
+        db = request.app.state.db
+        active = db.list_tasks(statuses=("queued", "running"), limit=20)
+        recent = db.list_tasks(
+            statuses=("done", "failed", "cancelled"), limit=5
+        )
+        rows = [
+            {k: t.get(k) for k in _TASK_FIELDS} for t in (active + recent)
+        ]
+        return JSONResponse(
+            {"schema_version": 1, "tasks": rows, "has_active": bool(active)}
+        )
