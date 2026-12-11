@@ -200,6 +200,19 @@ def test_editor_captions_and_markers_from_real_artifacts(env, client):  # noqa: 
     assert body["shots_total"] == 3
 
 
+def test_dist_contains_r3_editor():
+    """The committed bundle must carry the R3 editor (dist-freshness
+    discipline: prod runs no Node — a stale dist ships no editor)."""
+    assets = list(
+        (REPO / "src" / "clipper" / "web" / "ui" / "dist" / "assets").glob("*.js")
+    )
+    assert assets, "dist/ missing — run npm run build in src/clipper/web/ui"
+    blob = "\n".join(
+        p.read_text(encoding="utf-8", errors="replace") for p in assets
+    )
+    assert "player editor" in blob, "R3 editor missing from dist — rebuild"
+
+
 def test_editor_unknown_clip_404(env, client):  # noqa: ANN001
     assert client.get("/api/ui/clips/does-not-exist/editor").status_code == 404
 

@@ -15,6 +15,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   RefreshCw,
   Square,
   Trash2,
@@ -631,6 +632,13 @@ function ClipCard({
         >
           <RefreshCw size={13} aria-hidden /> re-layout
         </button>
+        <a
+          href={`#/clip/${encodeURIComponent(clip.clip_id)}`}
+          title="open the player-first clip editor"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-accent/50 bg-accent-deep/10 px-3 py-1.5 text-xs font-semibold text-accent-deep hover:opacity-90"
+        >
+          <Clapperboard size={13} aria-hidden /> player editor
+        </a>
         <button
           type="button"
           disabled={busy !== null}

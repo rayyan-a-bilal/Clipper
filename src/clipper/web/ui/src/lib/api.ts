@@ -134,6 +134,67 @@ export interface UiJobDetail {
   worker_busy?: boolean;
 }
 
+/* -- R3: clip-editor envelope (GET /api/ui/clips/{id}/editor) ------- */
+
+export interface UiEditorStyle {
+  font: string;
+  size: number;
+  alignment: number;
+  margin_v: number;
+  primary: string;
+  secondary: string;
+}
+
+export interface UiEditorWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface UiEditorEvent {
+  style: string;
+  start: number;
+  end: number;
+  lines: UiEditorWord[][];
+}
+
+export interface UiEditorCaptions {
+  play_res: [number, number];
+  styles: Record<string, UiEditorStyle>;
+  events: UiEditorEvent[];
+}
+
+export interface UiEditorEnvelope {
+  schema_version: number;
+  clip: {
+    clip_id: string;
+    job_id: string;
+    status: string;
+    rendered: boolean;
+    start: number;
+    end: number;
+    manual_start: number | null;
+    manual_end: number | null;
+    effective_cut: [number, number] | null;
+    effective_error: string | null;
+    style_id: string | null;
+    title: string | null;
+    hook_overlay: string | null;
+    caption_overrides: Record<string, unknown> | null;
+    layout_overrides: Record<string, unknown> | null;
+  };
+  window: { start: number; end: number };
+  gate: { min_s: number; max_s: number };
+  /** null when captions.ass is absent (nothing was burned in). */
+  captions: UiEditorCaptions | null;
+  markers: Array<{ start: number; end: number }>;
+  shots_total: number;
+  video_url: string;
+  thumbnail_url: string;
+  fonts: Array<{ family: string; file: string }>;
+  styles: Array<{ id: string; label: string }>;
+}
+
 export class ApiError extends Error {
   status: number;
 

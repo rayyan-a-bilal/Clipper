@@ -11,9 +11,10 @@ import { JobsPage } from "./pages/JobsPage";
  *
  * Router: deliberately hand-rolled — the card approved React/Vite/
  * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
- * in a real router only if a lane ever needs nested routes. R2 routes:
+ * in a real router only if a lane ever needs nested routes. Routes:
  *   #/            jobs list
  *   #/job/<id>    job detail (mutation parity, lane R2)
+ *   #/clip/<id>   player-first clip editor (lane R3)
  * anything else falls back to the classic UI notice. */
 function useHashRoute(): string {
   const [hash, setHash] = useState(() => window.location.hash || "#/");
