@@ -34,17 +34,27 @@ from fastapi.testclient import TestClient
 from clipper.config import Config
 from clipper.web import create_app
 from clipper.worker import worker_lock
-from tests.test_m9g_mutations import (
-    C1,
-    C2,
-    CAND_GATED,
-    JOB,
-    _clip_row,
-    client,  # noqa: F401 — pytest fixture (re-exported into this module)
-    env,  # noqa: F401 — pytest fixture (re-exported into this module)
-)
+from tests import test_m9g_mutations as m9g
+from tests.test_m9g_mutations import C1, C2, CAND_GATED, JOB, _clip_row
 
 REPO = Path(__file__).resolve().parent.parent
+
+
+# The m9g fixtures, re-hosted under local names (importing them would
+# shadow the fixture names in every test signature — ruff F811).
+@pytest.fixture
+def env(tmp_path: Path, monkeypatch):
+    # m9g's env is a plain-return fixture; delegate rather than import
+    # (an import would shadow the fixture name in test signatures).
+    return m9g.env.__wrapped__(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def client(env):
+    # m9g's client is a generator fixture — drive it ourselves instead
+    # of importing it (same shadowing reason).
+    with TestClient(env["app"]) as c:
+        yield c
 
 
 # ---------------------------------------------------------------------------
@@ -72,6 +82,9 @@ def test_job_detail_envelope(env, client):  # noqa: ANN001
     assert clips[C1]["rendered"] is True
     assert clips[C1]["video_url"] == f"/media/jobs/{JOB}/clips/{C1}/final.mp4"
     assert clips[C2]["rendered"] is False
+    # current override layers ride along (edit-form prefill parity)
+    assert clips[C1]["caption_overrides"]["size"] == 70
+    assert clips[C1]["style_id"] == "compact"
     # registry available (candidates+selection on disk in the seed)
     assert body["registry"]["available"] is True
     assert {row["cand_id"] for row in body["registry"]["rows"]} == {
@@ -110,8 +123,8 @@ def test_job_detail_unknown_is_404(env, client):  # noqa: ANN001
 def _fragment_text(html: str) -> str:
     """The toast text the SPA's postApi extracts from a JSON error body
     must equal what hxflash.js shows for the legacy fragment."""
-    from html import unescape
     import re
+    from html import unescape
 
     m = re.search(r"<p[^>]*>(.*?)</p>", html, re.S)
     return unescape(m.group(1)).strip() if m else ""

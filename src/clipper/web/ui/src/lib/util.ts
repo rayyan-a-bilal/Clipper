@@ -12,6 +12,13 @@ export function prettyTitle(sourcePath: string | null): string {
   return stem.replace(YT_TAIL, "").trim();
 }
 
+/** MM:SS timecode (partials/_ui.html `ts()` parity — registry vocabulary). */
+export function fmtTime(sec: number | null | undefined): string {
+  if (sec === null || sec === undefined || !Number.isFinite(sec)) return "-";
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** routes.py `_ago` — compact relative time ('14h ago'). Server writes
  * naive LOCAL timestamps (datetime.now().isoformat()), so Date parses
  * them as local too. Unparseable → the raw value, never an exception. */

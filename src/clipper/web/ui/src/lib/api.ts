@@ -62,6 +62,78 @@ export interface TasksEnvelope {
   has_active: boolean;
 }
 
+/* -- R2: job-detail envelope (GET /api/ui/jobs/{id}) --------------- */
+
+export interface UiCaptionOverrides {
+  size?: number | null;
+  margin_v?: number | null;
+  font?: string | null;
+  enabled?: boolean | null;
+  max_lines?: number | null;
+  safe_zone_platform?: string | null;
+  [key: string]: unknown;
+}
+
+export interface UiClipCard {
+  clip_id: string;
+  title: string | null;
+  status: string;
+  rendered: boolean;
+  forced: boolean;
+  force_reason: string | null;
+  start: number;
+  end: number;
+  effective_cut: [number, number] | null;
+  effective_error: string | null;
+  latest_version: number | null;
+  version_count: number;
+  style_id: string | null;
+  caption_overrides: UiCaptionOverrides | null;
+  layout_overrides: Record<string, unknown> | null;
+  video_url: string;
+  thumbnail_url: string;
+}
+
+export interface UiStageRow {
+  name: string;
+  done: boolean;
+  fines: Array<{ name: string; state: string }>;
+  artifacts: string[];
+}
+
+export interface UiRegistryRow {
+  cand_id: string;
+  start: number;
+  end: number;
+  duration: number;
+  weighted: number | null;
+  eligible: boolean | null;
+  selected: boolean;
+  gate_reasons: string[];
+  suppressed_by: string | null;
+  cut_reject_reason: string | null;
+}
+
+export interface UiJobDetail {
+  schema_version: number;
+  light: boolean;
+  job: UiJob & { title: string; yt_id: string | null; ago: string };
+  stages: UiStageRow[];
+  progress: Record<string, unknown> | null;
+  has_proxy: boolean;
+  asr_note: string | null;
+  /* full payload only: */
+  report?: { state?: string; error?: string | null } | null;
+  clips?: UiClipCard[];
+  registry?: { available: boolean; note: string | null; rows: UiRegistryRow[] };
+  gate?: Record<string, unknown>;
+  asr?: Record<string, unknown>;
+  styles?: Array<{ id: string; label: string }>;
+  fonts?: Array<{ family: string; file: string }>;
+  safe_zone_names?: string[];
+  worker_busy?: boolean;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -92,6 +164,21 @@ function fragmentText(html: string): string {
   return (doc.body?.textContent ?? "").trim();
 }
 
+/** Error-body text: the /api/ui JSON lanes answer {"error": text}
+ * (the legacy routes answer a flash fragment; the app's generic JSON
+ * errors use {"detail": text}). Try JSON first, fall back to the
+ * fragment text — the toast always shows human text, never markup. */
+function errorText(text: string): string {
+  try {
+    const body = JSON.parse(text) as { error?: unknown; detail?: unknown };
+    if (typeof body.error === "string" && body.error) return body.error;
+    if (typeof body.detail === "string" && body.detail) return body.detail;
+  } catch {
+    /* not JSON — legacy fragment path below */
+  }
+  return fragmentText(text);
+}
+
 async function guard(r: Response): Promise<string> {
   const text = await r.text();
   if (r.status === 401) {
@@ -100,7 +187,7 @@ async function guard(r: Response): Promise<string> {
   }
   if (!r.ok) {
     throw new ApiError(
-      fragmentText(text) || `Request failed (HTTP ${r.status}).`,
+      errorText(text) || `Request failed (HTTP ${r.status}).`,
       r.status,
     );
   }
@@ -120,19 +207,53 @@ export interface MutationResult {
   message: string;
 }
 
-export async function postForm(
+async function postRaw(
   url: string,
-  data: Record<string, string> = {},
-): Promise<MutationResult> {
+  data: Record<string, string>,
+): Promise<Response> {
   const headers: Record<string, string> = {};
   const csrf = cookie("clipper_csrf");
   if (csrf) headers["X-CSRF-Token"] = csrf;
-  const r = await fetch(url, {
+  return fetch(url, {
     method: "POST",
     body: new URLSearchParams(data),
     headers,
     credentials: "same-origin",
   });
+}
+
+export async function postForm(
+  url: string,
+  data: Record<string, string> = {},
+): Promise<MutationResult> {
+  const r = await postRaw(url, data);
   const text = await guard(r);
   return { redirect: r.headers.get("HX-Redirect"), message: fragmentText(text) };
+}
+
+/** R2: the JSON mutation mirrors under /api/ui/* — same form-encoded
+ * bodies and validation as the HTMX routes, JSON in/out:
+ * success {"ok": true, "message", "redirect"}; failure {"error": text}
+ * at the same status codes (404/409/422). */
+export interface UiMutationResult {
+  message: string;
+  redirect: string | null;
+}
+
+export async function postApi(
+  url: string,
+  data: Record<string, string> = {},
+): Promise<UiMutationResult> {
+  const r = await postRaw(url, data);
+  const text = await guard(r);
+  let message = "";
+  let redirect: string | null = null;
+  try {
+    const body = JSON.parse(text) as { message?: string; redirect?: string };
+    message = body.message ?? "";
+    redirect = body.redirect ?? null;
+  } catch {
+    message = fragmentText(text);
+  }
+  return { message, redirect };
 }

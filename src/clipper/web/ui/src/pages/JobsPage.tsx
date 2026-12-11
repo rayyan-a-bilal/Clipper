@@ -235,8 +235,8 @@ function JobRow({
     >
       <div className="flex min-w-0 items-start gap-3 p-3">
         <a
-          href={`/jobs/${job.job_id}`}
-          title="open in the classic UI (job detail lands in the SPA in R2)"
+          href={`#/job/${job.job_id}`}
+          title="open the job in the React UI"
           className="flex min-w-0 flex-1 items-start gap-3"
         >
           <span className="flex w-14 shrink-0 flex-col items-center rounded bg-paper py-1.5">

@@ -36,9 +36,9 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from clipper import progress as progress_mod, qc_actions, qc_edits, rerender
+from clipper import progress as progress_mod
+from clipper import qc_actions, qc_edits, rerender, worker
 from clipper.models import JobReport
-from clipper import worker
 from clipper.worker import WorkerError
 
 from . import mutations as mut
@@ -112,6 +112,20 @@ def _clip_row_json(rail: dict, job_id: str) -> dict:
         "latest_version": rail["latest_version"],
         "version_count": rail["version_count"],
         "style_id": plan.style_id,
+        # Current override layers — the SPA's edit forms prefill from
+        # THESE (the layout route merges font/platform onto the existing
+        # caption layer, so a form that doesn't carry the current font
+        # would silently clear it — mutations.js has the same rule).
+        "caption_overrides": (
+            plan.caption_overrides.model_dump(mode="json")
+            if plan.caption_overrides
+            else None
+        ),
+        "layout_overrides": (
+            plan.layout_overrides.model_dump(mode="json")
+            if plan.layout_overrides
+            else None
+        ),
         "video_url": f"/media/jobs/{job_id}/clips/{plan.clip_id}/final.mp4",
         "thumbnail_url": (
             f"/media/jobs/{job_id}/clips/{plan.clip_id}/thumbnail.jpg"

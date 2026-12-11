@@ -3,14 +3,18 @@ import { ActivityDock } from "./components/ActivityDock";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { NotifyProvider } from "./lib/notify";
+import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobsPage } from "./pages/JobsPage";
 
-/** App shell (card R1): sidebar (R-c collapse) + content + Activity
+/** App shell (card R1 + R2): sidebar (R-c collapse) + content + Activity
  * dock (R-b) + toasts (hxflash parity).
  *
  * Router: deliberately hand-rolled — the card approved React/Vite/
  * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
- * in a real router only if a lane ever needs nested routes. */
+ * in a real router only if a lane ever needs nested routes. R2 routes:
+ *   #/            jobs list
+ *   #/job/<id>    job detail (mutation parity, lane R2)
+ * anything else falls back to the classic UI notice. */
 function useHashRoute(): string {
   const [hash, setHash] = useState(() => window.location.hash || "#/");
   useEffect(() => {
@@ -24,12 +28,16 @@ function useHashRoute(): string {
 function Shell() {
   const route = useHashRoute();
   const known = route === "#/" || route === "" || route === "#";
+  const jobMatch = /^#\/job\/([^/]+)$/.exec(route);
+  const jobId = jobMatch ? decodeURIComponent(jobMatch[1]) : null;
   return (
     <div className="flex min-h-screen bg-paper font-sans text-ink">
       <Sidebar route={route} />
       <div className="min-w-0 flex-1">
         <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-          {known ? (
+          {jobId ? (
+            <JobDetailPage key={jobId} jobId={jobId} />
+          ) : known ? (
             <JobsPage />
           ) : (
             <div className="rounded border border-line bg-white p-6 text-sm text-ink-soft">
@@ -37,8 +45,8 @@ function Shell() {
                 This page arrives in a later lane.
               </p>
               <p>
-                The React build covers the jobs list so far — the rest of
-                the dashboard is still on the{" "}
+                The React build covers the jobs list and job detail so far —
+                the rest of the dashboard is still on the{" "}
                 <a href="/" className="underline decoration-line hover:text-ink">
                   classic UI
                 </a>
