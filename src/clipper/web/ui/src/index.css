@@ -102,13 +102,13 @@ html {
   /* S0: glass re-tune — translucency reads DOWN on near-black, so the
    * alphas go UP (liquid-glass.md §2: "more opacity, not less") and the
    * edge flips to the white side (an ink edge is invisible on dark). */
-  --color-glass-1: rgb(11 14 20 / 0.78);
-  --color-glass-2: rgb(23 30 43 / 0.85);
+  --color-glass-1: rgb(17 22 33 / 0.8); /* dark: lifted OFF the env so the panel reads as a layer, not a hole */
+  --color-glass-2: rgb(30 39 56 / 0.88);
   --color-glass-edge: rgb(255 255 255 / 0.13);
   --color-glass-edge-hi: rgb(255 255 255 / 0.24);
-  --color-ambient-a: rgb(34 211 197 / 0.05);
-  --color-ambient-b: rgb(139 152 165 / 0.06);
-  --color-glass-rim: rgb(255 255 255 / 0.22);
+  --color-ambient-a: rgb(34 211 197 / 0.12); /* dark: strong enough that backdrop blur has SOMETHING to blur — glass over a flat backdrop reads as a flat card */
+  --color-ambient-b: rgb(122 141 168 / 0.14);
+  --color-glass-rim: rgb(255 255 255 / 0.26);
   /* S1: near-black environment (spec: "#05070b-class deep tone derived
    * from --color-panel") — the glass sidebar/dock read against it. */
   --color-env: #05070b;

@@ -155,7 +155,7 @@ export function GlassTabs({
     <div
       role="tablist"
       aria-label={label}
-      className={`glass-ctl inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong p-1 ${className}`}
+      className={`glass-ctl inline-flex max-w-full flex-wrap items-center gap-1 rounded-r2 border border-glass-edge bg-glass-2 glass-surface-strong p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-pill ${className}`}
     >
       {tabs.map((t) => (
         <button
@@ -164,7 +164,7 @@ export function GlassTabs({
           role="tab"
           aria-selected={t.id === active}
           onClick={() => onSelect(t.id)}
-          className={`glass-ctl whitespace-nowrap rounded-pill border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
+          className={`glass-ctl whitespace-nowrap rounded-pill border px-2.5 py-1 text-[0.8125rem] font-medium transition-colors duration-150 sm:px-3 sm:py-1.5 sm:text-sm ${
             t.id === active
               ? "border-transparent bg-card text-ink"
               : "border-transparent text-ink-soft hover:text-ink"
