@@ -82,7 +82,23 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3l — React R4: remaining pages SHIPPED)
+## Current status (2026-12-11 session 3l cont. — React R5: FULL PORT COMPLETE)
+**Branch `ui-react-r5-2026-12-11`, STACKED on R4** (merge R2→R3→R4→R5 — NOT merged; user validates
+first): R5 closed the last functional delta — the SPA now covers **every** surface. **Backend
+`62c2450`**: metadata regen + burned preview frame + batch-apply (two-phase, m9-13) + one-step
+undo JSON mirrors — the JSON body FLATTENS INTO the classic coercion helpers (one copy of every
+knob validation; `confirm: true` = classic `_confirm=1`; core errors verbatim). **Frontend
+`cd1a3e9`**: `BatchApplyPanel` (classic knob groups, Preview diff → resolved before/after +
+winning-layer table, explicit APPLY TO N CLIP(S), one-step undo) + batch checkboxes + "Regen
+metadata" on clip cards + "preview frame @ t" on the editor. CDP caught a real bug (postJson
+double-read — fixed) and confirmed the pre-existing core rule that style "inherit" CLEARS the
+preset (shown in the diff before confirm — honest, both surfaces identical). Evidence: 14 pins,
+suite **1888 passed / 1 skipped**, ruff + ban-guard clean, **CDP browser check** end-to-end
+(diff → confirm → undo toasts). Login stays classic by design; error pages server-rendered.
+Card lane flipped. **NEXT: user validation → merge lanes → Jinja-deprecation lane.** Viewing
+needs the usual `clipper-web` restart (user-managed).
+
+(prior, session 3l — React R4: remaining pages SHIPPED)
 **Branch `ui-react-r4-2026-12-11`, STACKED on R3** (merge R2 → R3 → R4 in order — NOT merged;
 user validates the SPA first): R4 = the last page lane of the redesign. **Backend `9d51ea4`** —
 JSON mirrors for everything R1–R3 left: `/api/ui/me`; outbox lane (`/api/ui/posts`,

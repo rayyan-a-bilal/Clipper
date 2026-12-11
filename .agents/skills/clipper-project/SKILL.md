@@ -263,6 +263,16 @@ clean; CDP browser check (25 probes). **Jinja templates + fragment tests NOT del
 validates the SPA first; the deprecation sweep is its own lane.** Next: user validation →
 merge lanes → Jinja-deprecation lane.
 
+## Status addendum (2026-12-11 session 3l cont.)
+**React R5 SHIPPED — FULL PORT COMPLETE** (`62c2450`+`cd1a3e9`, branch
+`ui-react-r5-2026-12-11`, STACKED on R4 — merge R2→R3→R4→R5): the last three mutation families
+mirrored (metadata regen, burned preview frame, batch-apply two-phase + one-step undo) +
+BatchApplyPanel/batch checkboxes/Regen metadata/preview-frame UI. JSON bodies FLATTEN INTO the
+classic coercion helpers — one copy of every knob validation. 14 pins; suite **1888 passed /
+1 skipped**; CDP browser-verified end-to-end (caught a postJson double-read the build couldn't).
+**The SPA now covers every functional surface** (login stays classic by design). Next: user
+validation → merge → Jinja-deprecation lane.
+
 ## Status addendum (2026-12-11 session 3k)
 **React R3 SHIPPED — the crown jewel** (`60cb7b8`+`ed46056`+`c0b8390`+`54e073a`, branch
 `ui-react-r3-2026-12-11`, **STACKED on the unmerged R2 branch** off `c1fc5e2`): pure
