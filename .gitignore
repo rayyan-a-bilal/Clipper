@@ -13,6 +13,9 @@ __pycache__/
 build/
 develop-eggs/
 dist/
+# ui-react card R0: the SPA bundle IS committed (prod runs no Node) —
+# exception scoped to the web UI dist only.
+!src/clipper/web/ui/dist/
 downloads/
 eggs/
 .eggs/

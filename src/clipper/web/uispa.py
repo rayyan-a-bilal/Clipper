@@ -1,0 +1,91 @@
+"""ui-react lane R0 (docs/spec/cards/ui-react-2026-12-10.md, 2026-12-10).
+
+The React SPA lives under ``src/clipper/web/ui/`` (Vite + React + TS +
+Tailwind, built on the dev box, ``dist/`` COMMITTED — prod never runs
+Node). This module is the FastAPI half:
+
+- ``GET /ui``            — the SPA shell (``dist/index.html``).
+- ``/ui/assets/*``       — the built bundle (StaticFiles mount).
+- ``GET /api/ui/jobs``   — the FIRST JSON endpoint the SPA consumes:
+  the jobs list with the fields the R1 jobs page needs (single-pass,
+  GROUP BY clip counts — same discipline as ``routes._jobs_rows``).
+
+Auth posture (pinned by tests): the AuthMiddleware gates EVERYTHING —
+unauthenticated ``/api/*`` calls get 401, unsafe methods get the Origin +
+CSRF checks, so future SPA mutation endpoints inherit the M13 contract
+for free. No new auth code here, ever.
+
+Design bans (no heavy drop shadows / no neon gradients) are enforced on
+the BUILT css by ``scripts/check_ui_bans.py``, not in this module.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import routes as ro
+
+UI_DIR = Path(__file__).resolve().parent / "ui"
+DIST_DIR = UI_DIR / "dist"
+ASSETS_DIR = DIST_DIR / "assets"
+
+
+def _dist_ready() -> bool:
+    return (DIST_DIR / "index.html").is_file() and ASSETS_DIR.is_dir()
+
+
+def register(app: FastAPI) -> None:
+    if ASSETS_DIR.is_dir():
+        app.mount(
+            "/ui/assets", StaticFiles(directory=str(ASSETS_DIR)), name="ui_assets"
+        )
+
+    @app.get("/ui", include_in_schema=False)
+    async def ui_shell():
+        """The SPA shell. 503 (not a Jinja fallback) when dist/ is absent
+        — a missing bundle is a DEPLOY problem, and saying so beats
+        silently serving the old UI with a broken mount."""
+        if not _dist_ready():
+            return JSONResponse(
+                {
+                    "error": (
+                        "ui bundle not built — run npm run build "
+                        "in src/clipper/web/ui"
+                    )
+                },
+                status_code=503,
+            )
+        return FileResponse(DIST_DIR / "index.html", media_type="text/html")
+
+    @app.get("/api/ui/jobs", include_in_schema=False)
+    async def api_ui_jobs(request: Request) -> JSONResponse:
+        """Jobs list for the SPA. Single pass: jobs + clip counts via
+        GROUP BY (no per-job queries, no render-history reads — the R1
+        polling contract learned the hard way in the B1 fix)."""
+        with ro._conn(app) as conn:
+            jobs = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT job_id, source_path, niche, state, mode, format, "
+                    "created_at, updated_at FROM jobs ORDER BY created_at DESC"
+                )
+            ]
+            counts = {
+                r["job_id"]: int(r["n"])
+                for r in conn.execute(
+                    "SELECT job_id, COUNT(*) AS n FROM clips GROUP BY job_id"
+                )
+            }
+        for d in jobs:
+            # Same normalisation as routes._jobs_rows: pre-v6 rows have no
+            # mode; pre-v7 rows have no format. The CURRENT schema always
+            # has both columns; the fallbacks keep old fixtures honest.
+            if d.get("mode") not in ("smart", "quick"):
+                d["mode"] = "smart"
+            d["format"] = d.get("format") or "tiktok"
+            d["clip_count"] = counts.get(d["job_id"], 0)
+        return JSONResponse({"schema_version": 1, "jobs": jobs})

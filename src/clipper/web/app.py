@@ -245,6 +245,12 @@ def create_app(
     # gpu-roles W4: users admin lane (admin-gated routes over the SAME M13
     # accounts table the CLI manages — no new store, no signup, ever).
     users_lane.register(app)
+    # ui-react card R0 (2026-12-10): the React SPA shell + its first JSON
+    # endpoint. Jinja pages stay the live UI until R4 parity — this is
+    # additive only.
+    from . import uispa
+
+    uispa.register(app)
     app.state.templates.env.globals["is_admin"] = (
         lambda request: authsec.is_admin(app, request)
     )
