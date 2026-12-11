@@ -31,6 +31,7 @@ from fastapi.testclient import TestClient
 from clipper.captions import ass_to_events, words_to_ass
 from clipper.config import Config
 from clipper.models import ClipPlan, Layout, ShotsArtifact, Word
+from clipper.web import create_app
 from tests import test_m9g_mutations as m9g
 from tests.test_m9g_mutations import C1, C2, JOB
 
@@ -215,6 +216,17 @@ def test_dist_contains_r3_editor():
 
 def test_editor_unknown_clip_404(env, client):  # noqa: ANN001
     assert client.get("/api/ui/clips/does-not-exist/editor").status_code == 404
+
+
+def test_editor_requires_auth(tmp_path, monkeypatch):  # noqa: ANN001
+    monkeypatch.delenv("CLIPPER_DATA_DIR", raising=False)
+    monkeypatch.delenv("CLIPPER_WEB_AUTH", raising=False)
+    monkeypatch.setenv("CLIPPER_WEB_AUTH", "1")
+    cfg = Config()
+    cfg.web.auth = True
+    with TestClient(create_app(cfg)) as c:
+        r = c.get(f"/api/ui/clips/{C1}/editor")
+        assert r.status_code == 401
 
 
 def test_editor_gate_floor_grandfathers_legacy_windows(env, client):  # noqa: ANN001
