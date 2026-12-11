@@ -33,20 +33,30 @@ consumed by the SPA as-is since R1), metadata regen, preview, batch
 
 from __future__ import annotations
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from clipper import overrides, qc_actions, qc_edits, rerender, worker
+from clipper import auth as auth_mod
+from clipper import db, overrides, post_worker, qc_actions, qc_edits, rerender, worker
+from clipper import posting as posting_lane
 from clipper import progress as progress_mod
 from clipper.adapters import qc as qc_adapters
+from clipper.adapters.credentials import REDACTED
+from clipper.adapters.gpu import GpuError
 from clipper.captions import ass_to_events
 from clipper.cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S
-from clipper.models import JobReport, ShotsArtifact
+from clipper.gpumon import validate_power_watts
+from clipper.models import ClipPlan, JobReport, ShotsArtifact
 from clipper.worker import WorkerError
 
+from . import authsec
+from . import gpu as gpu_lane
 from . import mutations as mut
+from . import posts as posts_lane
 from . import queue as queue_lane
 from . import routes as ro
+from . import runs as runs_lane
+from . import users as users_lane
 
 __all__ = ["register"]
 
@@ -94,6 +104,19 @@ def _register_error_dispatch(app: FastAPI) -> None:
     ):
         app.add_exception_handler(exc_type, _dispatch(status))
     app.add_exception_handler(qc_actions.QCActionsError, _qc_actions_handler)
+
+    def _post_worker_handler(request: Request, exc: post_worker.PostWorkerError):
+        """The posting lane's error map, JSON on /api/ui/* (R4) — the
+        classic branch delegates to posts._post_worker_error VERBATIM
+        (same statuses, same redacted text)."""
+        if request.url.path.startswith(_API_PREFIX):
+            msg = posts_lane.redact(str(exc))
+            return JSONResponse(
+                {"error": msg}, status_code=posts_lane.post_error_status(msg)
+            )
+        return posts_lane._post_worker_error(request, exc)
+
+    app.add_exception_handler(post_worker.PostWorkerError, _post_worker_handler)
 
 
 def _clip_row_json(rail: dict, job_id: str) -> dict:
@@ -387,3 +410,342 @@ def register(app: FastAPI) -> None:
         data = dict(await request.form())
         message = mut.apply_force_select(app, job_id, cand_id, data)
         return _ok(message, f"/jobs/{job_id}")
+
+    # ------------------------------------------------- R4: identity chip
+
+    @app.get("/api/ui/me", include_in_schema=False)
+    def api_me(request: Request):
+        """Who is signed in + is the session an admin (the nav gating is
+        COSMETIC — every admin surface below re-checks server-side)."""
+        username = authsec.current_username(request)
+        admin = authsec.is_admin(app, request)
+        role = ""
+        if username:
+            conn = app.state.db.get_connection()
+            try:
+                role = auth_mod.get_user_role(conn, username)
+            finally:
+                conn.close()
+        return JSONResponse(
+            {"username": username or "", "role": role, "admin": admin}
+        )
+
+    # ------------------------------------------------- R4: job settings
+
+    #: Mirror-side bounds — the SAME ranges the classic form declares in
+    #: min/max attributes (the classic server never range-checked; the
+    #: SPA's hint must not lie, so the mirror enforces what it shows).
+    _GATE_BOUNDS = {
+        "weighted": (0.0, 10.0),
+        "hook": (0.0, 10.0),
+        "self_contained": (0.0, 10.0),
+    }
+
+    def _check_gate_bounds(data: dict) -> None:
+        for key, (lo, hi) in _GATE_BOUNDS.items():
+            raw = (data.get(key) or "").strip()
+            if not raw:
+                continue
+            try:
+                v = float(raw)
+            except ValueError:
+                return  # the shared parse raises the exact message
+            if not lo <= v <= hi:
+                raise ValueError(f"{key} must be {lo:g}–{hi:g}, got {raw}")
+        raw_t = (data.get("target_count") or "").strip()
+        if raw_t:
+            try:
+                t = int(raw_t)
+            except ValueError:
+                return
+            if not 0 <= t <= 20:
+                raise ValueError(f"target_count must be 0–20, got {raw_t}")
+
+    @app.post("/api/ui/jobs/{job_id}/gate-override", include_in_schema=False)
+    async def api_gate_override(request: Request, job_id: str):
+        """The settings tab's gate SAVE — same shared parse/persist half
+        as the classic route (runs._parse_and_save_gate); the mirror
+        ADDS the form's declared bounds (the classic hint lied)."""
+        ro._job_or_404(app, job_id)
+        data = dict(await request.form())
+        try:
+            _check_gate_bounds(data)
+            changed = runs_lane._parse_and_save_gate(
+                app.state.cfg, job_id, data, required=True
+            )
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return _ok(
+            "Gate override saved: " + (", ".join(changed) or "(defaults)")
+            + " — press RE-SELECT & RUN to re-select with these gates.",
+            f"/jobs/{job_id}",
+        )
+
+    @app.post("/api/ui/jobs/{job_id}/asr-override", include_in_schema=False)
+    async def api_asr_override(request: Request, job_id: str):
+        ro._job_or_404(app, job_id)
+        data = dict(await request.form())
+        try:
+            changed = runs_lane._parse_and_save_asr(
+                app.state.cfg, job_id, data, required=True
+            )
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return _ok(
+            "ASR override saved: " + (", ".join(changed) or "(defaults)")
+            + " — applies to the next transcription run of this job.",
+            f"/jobs/{job_id}",
+        )
+
+    @app.post("/api/ui/jobs/{job_id}/reselect", include_in_schema=False)
+    async def api_reselect(request: Request, job_id: str):
+        """Classic reselect semantics verbatim: save the gate values
+        (optional), reset selection + clip_plans, enqueue a run."""
+        ro._job_or_404(app, job_id)
+        data = dict(await request.form())
+        try:
+            _check_gate_bounds(data)
+            runs_lane._parse_and_save_gate(
+                app.state.cfg, job_id, data, required=False
+            )
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        runs_lane._reset_stages(app.state.cfg, job_id, ("selection", "clip_plans"))
+        app.state.run_queue.enqueue(job_id, retry=True)
+        return _ok(
+            "selection reset — re-run queued with the new gates", f"/jobs/{job_id}"
+        )
+
+    # ------------------------------------------------- R4: outbox
+
+    @app.get("/api/ui/posts", include_in_schema=False)
+    def api_posts():
+        """Outbox envelope — the SAME _post_row dicts (redacted) the
+        classic table renders, plus the lock state banner's data."""
+        with ro._conn(app) as conn:
+            records = db.list_posts(conn)
+        return JSONResponse(
+            {
+                "schema_version": 1,
+                "states": list(posts_lane.POST_STATES),
+                "redacted_marker": REDACTED,
+                "locks": posts_lane.post_lock_state(app.state.cfg),
+                "records": [posts_lane._post_row(r) for r in records],
+            }
+        )
+
+    @app.get("/api/ui/clips/{clip_id}/posting", include_in_schema=False)
+    def api_clip_posting(request: Request, clip_id: str):
+        """Clip-posting sheet: eligibility reasons (concrete), existing
+        rows, payload preview (payload only — no credentials)."""
+        cfg = app.state.cfg
+        with ro._conn(app) as conn:
+            row = conn.execute(
+                "SELECT job_id, plan_json FROM clips WHERE clip_id = ?",
+                (clip_id,),
+            ).fetchone()
+            if row is None:
+                raise qc_edits.QCEditsNotFound(
+                    f"unknown clip '{clip_id}': no row in the clips table"
+                )
+            job_id_raw = str(row[0])
+            try:
+                plan = ClipPlan.model_validate_json(row[1])
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"invalid clip row for '{clip_id}': {exc}",
+                ) from exc
+            job = post_worker._job_model(conn, job_id_raw)
+            final_path = (
+                cfg.resolved_data_dir / "exports" / job_id_raw / clip_id
+                / "final.mp4"
+            )
+            eligible, reasons = posting_lane.is_eligible(
+                plan, job, final_path.is_file(),
+                exports_root=cfg.resolved_data_dir,
+            )
+            records = db.list_posts(conn, clip_id=clip_id)
+        payload = posting_lane.build_payload(
+            plan, "youtube_shorts", None, None,
+            exports_root=cfg.resolved_data_dir,
+        )
+        return JSONResponse(
+            {
+                "schema_version": 1,
+                "clip_id": clip_id,
+                "job_id": job_id_raw,
+                "job_state": job.state,
+                "eligible": eligible,
+                "reasons": list(reasons),
+                "posts": [posts_lane._post_row(r) for r in records],
+                "payload": payload.model_dump(mode="json"),
+                "payload_media_path": str(final_path),
+                "platforms": list(posts_lane.POST_PLATFORMS),
+                "unimplemented_now": list(posts_lane.UNIMPLEMENTED_NOW),
+                "redacted_marker": REDACTED,
+                "locks": posts_lane.post_lock_state(cfg),
+            }
+        )
+
+    @app.post("/api/ui/clips/{clip_id}/post", include_in_schema=False)
+    async def api_post(request: Request, clip_id: str):
+        """JSON mirror of the enqueue route — SAME shared rule half
+        (posts.enqueue_post): dry-run default, live two-step, fail-closed."""
+        data = dict(await request.form())
+        record = posts_lane.enqueue_post(app, clip_id, data)
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": posts_lane._outcome_message(record),
+                "record": posts_lane._post_row(record),
+            }
+        )
+
+    @app.post("/api/ui/posts/{post_id}/retry", include_in_schema=False)
+    def api_post_retry(post_id: str):
+        cfg = app.state.cfg
+        with ro._conn(app) as conn:
+            record = post_worker.retry_post(conn, post_id)
+            post_worker.process_due(
+                cfg, conn, posts_lane._adapters(cfg), posts_lane._now_iso()
+            )
+            fresh = db.get_post_by_id(conn, record.id) or record
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": posts_lane._outcome_message(fresh),
+                "record": posts_lane._post_row(fresh),
+            }
+        )
+
+    @app.post("/api/ui/posts/{post_id}/cancel", include_in_schema=False)
+    def api_post_cancel(post_id: str):
+        with ro._conn(app) as conn:
+            record = post_worker.cancel_post(conn, post_id)
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": "cancelled (terminal — re-enqueue to post again)",
+                "record": posts_lane._post_row(record),
+            }
+        )
+
+    # ------------------------------------------------- R4: users admin
+
+    def _users_envelope() -> dict:
+        conn = users_lane._conn(app)
+        try:
+            return {"users": auth_mod.list_users_full(conn)}
+        finally:
+            conn.close()
+
+    @app.get("/api/ui/users", include_in_schema=False)
+    def api_users_list(request: Request):
+        users_lane._guard(app, request, "GET", "/api/ui/users")
+        return JSONResponse(
+            {
+                "schema_version": 1,
+                **_users_envelope(),
+                "current": authsec.current_username(request) or "",
+            }
+        )
+
+    @app.post("/api/ui/users/add", include_in_schema=False)
+    async def api_users_add(request: Request):
+        users_lane._guard(app, request, "POST", "/api/ui/users/add")
+        form = await request.form()
+        conn = users_lane._conn(app)
+        try:
+            try:
+                auth_mod.create_user(
+                    conn,
+                    str(form.get("username", "")),
+                    str(form.get("password", "")),
+                    role=str(form.get("role", "user")),
+                )
+            except auth_mod.AuthError as exc:
+                raise HTTPException(422, str(exc)) from None
+        finally:
+            conn.close()
+        return JSONResponse(
+            {"ok": True, "message": "user created", **_users_envelope()}
+        )
+
+    @app.post("/api/ui/users/{username}/role", include_in_schema=False)
+    async def api_users_role(request: Request, username: str):
+        users_lane._guard(app, request, "POST", f"/users/{username}/role")
+        form = await request.form()
+        conn = users_lane._conn(app)
+        try:
+            try:
+                auth_mod.set_user_role(conn, username, str(form.get("role", "")))
+            except auth_mod.AuthError as exc:
+                raise HTTPException(422, str(exc)) from None
+        finally:
+            conn.close()
+        return JSONResponse(
+            {"ok": True, "message": f"role updated — {username}", **_users_envelope()}
+        )
+
+    @app.post("/api/ui/users/{username}/remove", include_in_schema=False)
+    def api_users_remove(request: Request, username: str):
+        users_lane._guard(app, request, "POST", f"/users/{username}/remove")
+        # S1: no self-deletion through the web (same rule as the classic).
+        if authsec.current_username(request) == username:
+            raise HTTPException(403, "you cannot delete your own account")
+        conn = users_lane._conn(app)
+        try:
+            try:
+                auth_mod.remove_user(conn, username)
+            except auth_mod.AuthError as exc:
+                raise HTTPException(422, str(exc)) from None
+        finally:
+            conn.close()
+        return JSONResponse(
+            {"ok": True, "message": f"user removed — {username}", **_users_envelope()}
+        )
+
+    # ------------------------------------------------- R4: GPU power
+
+    @app.post("/api/ui/gpu/power", include_in_schema=False)
+    async def api_gpu_power(request: Request):
+        """JSON mirror of /api/gpu/power — same admin gate, same
+        validate-before-subprocess order, same detail audit (S2/S4)."""
+        if not authsec.is_admin(app, request):
+            authsec._audit(
+                app.state.cfg,
+                authsec.current_username(request),
+                "POST",
+                "/api/ui/gpu/power",
+                403,
+            )
+            raise HTTPException(403, "Admin only")
+        form = await request.form()
+        user = authsec.current_username(request)
+        raw_index = str(form.get("gpu_index", ""))
+        raw_watts = str(form.get("watts", ""))
+        try:
+            gpu_index = int(raw_index)
+        except ValueError:
+            gpu_lane._detail_audit(
+                app, user, 422, f"gpu={raw_index!r} watts={raw_watts!r}"
+            )
+            raise HTTPException(422, "unknown GPU") from None
+        try:
+            lo, hi = gpu_lane._envelope(app, gpu_index)
+            watts = validate_power_watts(raw_watts, lo, hi)
+        except ValueError as exc:
+            gpu_lane._detail_audit(app, user, 422, f"gpu={gpu_index} refused: {exc}")
+            raise HTTPException(422, str(exc)) from None
+        try:
+            app.state.gpu_adapter.set_power_limit(gpu_index, watts)
+        except GpuError as exc:
+            gpu_lane._detail_audit(
+                app, user, 503, f"gpu={gpu_index} watts={watts} failed: {exc}"
+            )
+            raise HTTPException(503, str(exc)) from None
+        gpu_lane._detail_audit(app, user, 200, f"gpu={gpu_index} watts={watts} ok")
+        return JSONResponse(
+            {"ok": True, "message": f"power limit set — GPU {gpu_index} → {watts} W"}
+        )

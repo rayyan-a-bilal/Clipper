@@ -71,6 +71,13 @@ __all__ = ["POST_PLATFORMS", "register", "redact"]
 POST_PLATFORMS = ("youtube_shorts", "manual", "tiktok", "instagram")
 UNIMPLEMENTED_NOW: tuple[str, ...] = ()
 
+#: The state vocabulary the outbox renders (M10d page + R4 JSON mirror
+#: read the SAME list — one source of truth).
+POST_STATES = (
+    "pending", "scheduled", "posting", "dry_run",
+    "published", "failed", "blocked", "cancelled",
+)
+
 
 # ---------------------------------------------------------------------------
 # redaction — second deterministic pass over any error text we render
@@ -156,6 +163,16 @@ def _redirect(path: str, message: str = "ok") -> HTMLResponse:
     return HTMLResponse(message, status_code=200, headers={"HX-Redirect": path})
 
 
+def post_error_status(msg: str) -> int:
+    """The error→status map for every PostWorkerError failure (shared by
+    the HTML handler below and the R4 /api/ui JSON mirror)."""
+    if "post lock held" in msg:
+        return 409
+    if msg.startswith(("unknown clip", "unknown post", "unknown job")):
+        return 404
+    return 422
+
+
 def _post_worker_error(request: Request, exc: post_worker.PostWorkerError):
     """Error → HTTP map for every post_worker failure (concrete text in).
 
@@ -164,11 +181,43 @@ def _post_worker_error(request: Request, exc: post_worker.PostWorkerError):
     - everything else (ineligible, duplicate slot, live without
       confirmation, invalid platform, illegal retry/cancel) → 422."""
     msg = redact(str(exc))
-    if "post lock held" in msg:
-        return _err(msg, 409)
-    if msg.startswith(("unknown clip", "unknown post", "unknown job")):
-        return _err(msg, 404)
-    return _err(msg, 422)
+    return _err(msg, post_error_status(msg))
+
+
+def enqueue_post(app: FastAPI, clip_id: str, data: dict):
+    """ONE (clip, platform) enqueue — the shared rule half (R4): the Jinja
+    route and the /api/ui JSON mirror call THIS, never a copy.
+
+    DRY-RUN by default (m10-3). LIVE requires the explicit two-step
+    confirmation (the separate `Post LIVE` button submits `live=1`, AND
+    the clip id typed into `live_confirm`) — a live request without the
+    confirmation fails CLOSED (PostWorkerError → 422, no row): never
+    silently downgraded, never live. Raises PostWorkerError on any
+    refusal (ineligible, duplicate slot, unknown ids)."""
+    cfg = app.state.cfg
+
+    platform = (data.get("platform") or "").strip() or "youtube_shorts"
+    if platform not in POST_PLATFORMS:
+        raise post_worker.PostWorkerError(
+            f"unknown platform '{platform}' — expected one of: "
+            + ", ".join(POST_PLATFORMS)
+        )
+    live = _truthy(data.get("live"))
+    if live and (data.get("live_confirm") or "").strip() != clip_id:
+        raise post_worker.PostWorkerError(
+            "LIVE posting requires the explicit two-step "
+            "confirmation: the `Post LIVE` button AND the clip id "
+            f"`{clip_id}` typed into the confirmation field (platform "
+            f"`{platform}`). The default action is DRY-RUN (m10-3)."
+        )
+
+    with ro._conn(app) as conn:
+        # Delegate: enqueue (eligibility + identity + payload), then
+        # process_due (acquires post.lock NON-BLOCKING; contention
+        # → PostWorkerError → 409 with the holder).
+        record = post_worker.enqueue(clip_id, platform, cfg, conn, live=live)
+        post_worker.process_due(cfg, conn, _adapters(cfg), _now_iso())
+        return db.get_post_by_id(conn, record.id) or record
 
 
 # ---------------------------------------------------------------------------
@@ -235,10 +284,7 @@ def register(app: FastAPI) -> None:
             records = db.list_posts(conn)
         context = {
             "records": [_post_row(r) for r in records],
-            "states": [
-                "pending", "scheduled", "posting", "dry_run",
-                "published", "failed", "blocked", "cancelled",
-            ],
+            "states": list(POST_STATES),
             "redacted_marker": REDACTED,
             "postlocks": post_lock_state(app.state.cfg),
         }
@@ -317,38 +363,8 @@ def register(app: FastAPI) -> None:
     # ------------------------------------------------------------ mutations
     @app.post("/clips/{clip_id}/post", include_in_schema=False)
     async def post_clip(request: Request, clip_id: str):
-        """Enqueue ONE (clip, platform) post — DRY-RUN by default (m10-3).
-
-        LIVE requires the explicit two-step confirmation (the separate
-        `Post LIVE` button submits `live=1`, AND the clip id typed into
-        `live_confirm`) — a live request without the confirmation fails
-        CLOSED (422, no row): never silently downgraded, never live."""
         data = dict(await request.form())
-        cfg = app.state.cfg
-
-        platform = (data.get("platform") or "").strip() or "youtube_shorts"
-        if platform not in POST_PLATFORMS:
-            raise post_worker.PostWorkerError(
-                f"unknown platform '{platform}' — expected one of: "
-                + ", ".join(POST_PLATFORMS)
-            )
-        live = _truthy(data.get("live"))
-        if live and (data.get("live_confirm") or "").strip() != clip_id:
-            raise post_worker.PostWorkerError(
-                "LIVE posting requires the explicit two-step "
-                "confirmation: the `Post LIVE` button AND the clip id "
-                f"`{clip_id}` typed into the confirmation field (platform "
-                f"`{platform}`). The default action is DRY-RUN (m10-3)."
-            )
-
-        with ro._conn(app) as conn:
-            # Delegate: enqueue (eligibility + identity + payload), then
-            # process_due (acquires post.lock NON-BLOCKING; contention
-            # → PostWorkerError → 409 with the holder).
-            record = post_worker.enqueue(clip_id, platform, cfg, conn, live=live)
-            post_worker.process_due(cfg, conn, _adapters(cfg), _now_iso())
-            fresh = db.get_post_by_id(conn, record.id) or record
-
+        fresh = enqueue_post(app, clip_id, data)
         return _redirect("/posts", _outcome_message(fresh))
 
     @app.post("/posts/{post_id}/retry", include_in_schema=False)
