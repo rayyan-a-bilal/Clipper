@@ -1,7 +1,12 @@
 /** App shell sidebar (card R1 + requirement R-c: desktop collapse,
  * persisted). Icon rail on phones (≤768px) and when collapsed; full
- * 240px width on desktop when expanded. Depth = hairline border only —
- * the design bans (no shadows/gradients) hold here. */
+ * 240px width on desktop when expanded.
+ *
+ * S1 (studio-redesign): the sidebar is a LEVEL-2 glass surface — glass-1
+ * fill, the codified backdrop (blur + saturate), a fine translucent edge.
+ * Behaviour is untouched: collapse persistence, theme toggle, admin gating
+ * and the ≤768px rail are exactly the R1/R4 logic; only the material
+ * classes changed. */
 import {
   Clapperboard,
   Cpu,
@@ -68,7 +73,7 @@ export function Sidebar({ route }: { route: string }) {
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col gap-1 border-r border-line bg-card p-2 transition-[width] duration-150 ${
+      className={`sticky top-0 flex h-screen shrink-0 flex-col gap-1 border-r border-glass-edge bg-glass-1 glass-surface p-2 transition-[width] duration-150 ${
         collapsed ? "w-16" : "w-16 md:w-60"
       }`}
       aria-label="primary"

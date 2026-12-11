@@ -49,7 +49,27 @@ function Shell() {
   const clipMatch = /^#\/clip\/([^/]+)$/.exec(route);
   const clipId = clipMatch ? decodeURIComponent(clipMatch[1]) : null;
   return (
-    <div className="flex min-h-screen bg-paper font-sans text-ink">
+    <div className="relative flex min-h-screen bg-env font-sans text-ink">
+      {/* S1 (studio-redesign): LEVEL-1 ambient environment — near-black/
+       * wash page backdrop + two extremely muted fixed light washes behind
+       * every surface. Washes are SOLID low-alpha layers blurred via
+       * filter (D1 amendment — never gradient syntax), static (motion +
+       * GPU discipline: no animated backgrounds), and paint behind content
+       * via negative z. The glass sidebar/dock then float above them. */}
+      <div
+        id="env-layer"
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div
+          id="env-wash-a"
+          className="absolute -left-[15%] -top-[25%] size-[65vmax] rounded-full bg-ambient-a blur-[90px]"
+        />
+        <div
+          id="env-wash-b"
+          className="absolute -bottom-[30%] -right-[15%] size-[55vmax] rounded-full bg-ambient-b blur-[110px]"
+        />
+      </div>
       <Sidebar route={route} />
       <div className="min-w-0 flex-1">
         <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">

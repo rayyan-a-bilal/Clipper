@@ -3,7 +3,11 @@
  * tasks (polled from GET /api/ui/tasks on the 2.5 s cadence, same as the
  * Jinja tray) and a persistent notification inbox (deletions/errors —
  * R-b "error/deletion inbox"). Degrades silently on poll failure, like
- * static/pipewrap.js. */
+ * static/pipewrap.js.
+ *
+ * S1 (studio-redesign): a LEVEL-3 floating control — glass-2 fill, the
+ * STRONGER glass backdrop, fine translucent edge. Slide/poll/persistence
+ * behaviour is untouched (only material classes changed). */
 import { Activity, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getJson, postForm, type TasksEnvelope, type UiTask } from "../lib/api";
@@ -61,7 +65,7 @@ export function ActivityDock() {
 
   return (
     <aside
-      className={`fixed right-0 top-0 z-40 flex h-full w-80 max-w-[90vw] transform-gpu border-l border-line bg-card transition-transform duration-150 ${
+      className={`fixed right-0 top-0 z-40 flex h-full w-80 max-w-[90vw] transform-gpu border-l border-glass-edge bg-glass-2 glass-surface-strong transition-transform duration-150 ${
         open ? "translate-x-0" : "translate-x-full"
       }`}
       aria-label="activity"
@@ -74,7 +78,7 @@ export function ActivityDock() {
         }}
         aria-expanded={open}
         title={open ? "Close activity" : "Activity"}
-        className="absolute -left-9 top-1/2 flex h-16 w-9 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-l border border-r-0 border-line bg-card text-ink-soft hover:text-ink"
+        className="absolute -left-9 top-1/2 flex h-16 w-9 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-l-r2 border border-r-0 border-glass-edge bg-glass-2 glass-surface-strong text-ink-soft hover:text-ink"
       >
         <Activity size={16} aria-hidden />
         {badge > 0 && (
@@ -111,7 +115,7 @@ export function ActivityDock() {
           )}
           <ul className="flex flex-col gap-2">
             {tasks.map((t) => (
-              <li key={t.id} className="rounded border border-line p-2 text-xs">
+              <li key={t.id} className="rounded-r1 border border-glass-edge p-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate font-medium text-ink">
                     {t.label || t.kind}
@@ -133,7 +137,7 @@ export function ActivityDock() {
                     <button
                       type="button"
                       onClick={() => void cancel(t)}
-                      className="rounded border border-line px-1.5 py-0.5 hover:border-err/40 hover:text-err"
+                      className="rounded-r1 border border-glass-edge px-1.5 py-0.5 hover:border-err/40 hover:text-err"
                     >
                       cancel
                     </button>

@@ -53,6 +53,12 @@ html {
   --color-glass-edge-hi: rgb(20 32 42 / 0.22); /* hover: edge lightens */
   --color-ambient-a: rgb(34 211 197 / 0.06); /* level-1 wash — teal, muted */
   --color-ambient-b: rgb(69 83 95 / 0.07); /* level-1 wash — slate, muted */
+  /* S1 (lane S1, liquid-glass.md §3): LEVEL-1 environment — the page
+   * backdrop behind every surface. Light = soft cool wash; .dark flips to a
+   * near-black deep tone derived from --color-panel. The two ambient washes
+   * ride ON TOP of this as blurred solid layers (D1 amendment: filter blur,
+   * never gradient syntax — the sheen whitelist stays exclusive). */
+  --color-env: #eaeff5;
   --blur-glass: 18px;
   --blur-glass-strong: 32px;
   /* D1 amendment 2: saturation keeps colors vibrant behind glass. */
@@ -103,6 +109,9 @@ html {
   --color-ambient-a: rgb(34 211 197 / 0.05);
   --color-ambient-b: rgb(139 152 165 / 0.06);
   --color-glass-rim: rgb(255 255 255 / 0.22);
+  /* S1: near-black environment (spec: "#05070b-class deep tone derived
+   * from --color-panel") — the glass sidebar/dock read against it. */
+  --color-env: #05070b;
 }
 
 @media (prefers-reduced-motion: reduce) {
