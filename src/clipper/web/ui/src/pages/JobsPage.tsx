@@ -11,6 +11,7 @@
  *  - New-job-from-URL form without a Client field (R-d).
  * Headline carries real counts (D2 discipline): "Jobs — N clips ·
  * M awaiting review". */
+import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   getJson,
@@ -181,12 +182,11 @@ export function JobsPage() {
                   }}
                   className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft hover:text-ink"
                 >
-                  <span
+                  <ChevronRight
                     aria-hidden
-                    className={`inline-block transition-transform duration-150 ${doneOpen ? "rotate-90" : ""}`}
-                  >
-                    ›
-                  </span>
+                    size={13}
+                    className={`shrink-0 transition-transform duration-150 ${doneOpen ? "rotate-90" : ""}`}
+                  />
                   {g.title} — {g.jobs.length}
                 </button>
               ) : (
@@ -243,7 +243,7 @@ function JobRow({
             <b className="text-lg font-semibold tabular-nums leading-none">
               {job.clip_count}
             </b>
-            <span className="text-[10px] uppercase tracking-wide text-ink-soft">
+            <span className="text-[11px] uppercase tracking-wide text-ink-soft">
               clip{job.clip_count === 1 ? "" : "s"}
             </span>
           </span>

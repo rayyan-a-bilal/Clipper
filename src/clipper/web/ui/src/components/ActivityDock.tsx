@@ -65,7 +65,6 @@ export function ActivityDock() {
         open ? "translate-x-0" : "translate-x-full"
       }`}
       aria-label="activity"
-      aria-hidden={!open}
     >
       <button
         type="button"
@@ -85,7 +84,10 @@ export function ActivityDock() {
         )}
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4">
+      <div
+        className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4"
+        aria-hidden={!open}
+      >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
             Activity
