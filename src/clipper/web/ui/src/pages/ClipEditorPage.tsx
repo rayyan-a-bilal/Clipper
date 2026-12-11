@@ -22,7 +22,6 @@ import {
   Camera,
   Check,
   ExternalLink,
-  PlaySquare,
   RefreshCw,
   RotateCcw,
   Trash2,
@@ -30,6 +29,7 @@ import {
 } from "lucide-react";
 
 import { CaptionOverlay } from "../components/CaptionOverlay";
+import { VideoPreview } from "../components/VideoPreview";
 import { QuietBadge, StateBadge } from "../components/bits";
 import {
   ApiError,
@@ -207,42 +207,27 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
 
       {/* the player — dominant */}
       <div className="rounded border border-line bg-panel p-3">
-        <div
-          className="relative mx-auto w-full"
-          style={{
-            aspectRatio: data.captions
+        {/* S2: the player shell is the SHARED VideoPreview (one copy,
+            studio + editor) — behaviour identical to the R3 block. */}
+        <VideoPreview
+          videoKey={clip.clip_id}
+          src={data.video_url}
+          poster={data.thumbnail_url}
+          aspectRatio={
+            data.captions
               ? `${data.captions.play_res[0]} / ${data.captions.play_res[1]}`
-              : "9 / 16",
-            maxHeight: "62vh",
+              : "9 / 16"
+          }
+          rendered={clip.rendered}
+          placeholderLabel="not rendered yet — re-render to preview here"
+          onTimeUpdate={(el) => {
+            setVTime(el.currentTime);
+            if (el.duration > 0) setVDur(el.duration);
+          }}
+          onLoadedMetadata={(el) => {
+            if (el.duration > 0) setVDur(el.duration);
           }}
         >
-          {clip.rendered ? (
-            <video
-              key={clip.clip_id}
-              src={data.video_url}
-              poster={data.thumbnail_url}
-              controls
-              playsInline
-              preload="metadata"
-              onTimeUpdate={(e) => {
-                const el = e.target as HTMLVideoElement;
-                setVTime(el.currentTime);
-                if (el.duration > 0) setVDur(el.duration);
-              }}
-              onLoadedMetadata={(e) => {
-                const el = e.target as HTMLVideoElement;
-                if (el.duration > 0) setVDur(el.duration);
-              }}
-              className="absolute inset-0 size-full rounded bg-panel"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center rounded text-xs text-white/70">
-              <span className="flex flex-col items-center gap-2">
-                <PlaySquare size={28} aria-hidden />
-                not rendered yet — re-render to preview here
-              </span>
-            </div>
-          )}
           {data.captions && (
             <CaptionOverlay
               captions={data.captions}
@@ -255,7 +240,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
               }}
             />
           )}
-        </div>
+        </VideoPreview>
         {clip.effective_error && (
           <p className="mt-2 text-xs text-warn">
             cut problem: {clip.effective_error}
