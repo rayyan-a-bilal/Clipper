@@ -123,6 +123,36 @@ dated decision in `clipper-ui/SKILL.md` + this file before any glass CSS:
 4. Everything else (reduced motion, tokens, root scale, no hard-coded
    surface colors) unchanged.
 
+### D1 DECISION — RECORDED 2026-12-11 (user, session 3o) — SUPERSEDES the two classic doc lines for the SPA
+
+User answer: "D1 yes allow glass" (D2–D6 answered the same way — see the
+card §0). Effective immediately, FOR THE REACT SPA ONLY (the classic
+`app.css` document keeps every old rule byte-for-byte):
+
+- **`backdrop-filter` is ALLOWED on glass tokens/components** (the "zero
+  backdrop-filter" line in `clipper-ui/SKILL.md` is superseded for `src/clipper/web/ui/`).
+  Performance guard stands: ≤2 stacked blur layers over animating video.
+- **ONE gradient utility is whitelisted: `.glass-sheen`** — a single muted
+  specular wash, ≤8% alpha per stop, single direction, white only. The
+  ban-guard (`scripts/check_ui_bans.py`) allows a `linear-gradient(` ONLY
+  inside a `.glass-sheen{…}` rule whose every stop is white with alpha
+  ≤0.08; any other gradient (including `bg-gradient-*` utilities) still
+  FAILS the build. Pinned in both directions by
+  `tests/test_studio_s0_2026_12_11.py`.
+- **Shadows stay hairline-only** (existing whitelist unchanged); glass depth
+  comes from blur + edges, not shadows.
+- **Ambient washes (Level 1) are NOT gradients.** The whitelist stays
+  sheen-only, so the `--color-ambient-a/b` washes ship as low-alpha solid
+  layers blurred by `filter: blur()` (S1) — visually identical radial-ish
+  washes, zero gradient syntax.
+- **Edge token reading:** `--color-glass-edge` is a theme-aware hairline —
+  light theme uses an ink-side alpha (a white edge on a light backdrop is
+  invisible; the §7 contrast floor wins), dark theme uses white @ 12–14%
+  exactly as the token table proposes.
+- Pills (`rounded-pill`) and the fluid radius scale (r1 10 / r2 16 / r3 24)
+  are allowed in the SPA studio surfaces; the classic 4/6/8-never-pills rule
+  still binds `app.css`.
+
 ## 7. Accessibility floor (unchanged + additions)
 
 - Contrast: all text ≥4.5:1 against its WORST-CASE backdrop (measure over

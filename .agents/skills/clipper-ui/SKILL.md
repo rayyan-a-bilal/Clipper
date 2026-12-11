@@ -41,7 +41,16 @@ Film-production-grade dark interface: **the UI stays invisible, the content (cli
 
 ### Geometry & depth
 - Radius scale 4/6/8px — **NEVER pills** (that was the old design; badges are 4px now).
+  **AMENDED for the React SPA only (D1, 2026-12-11, `liquid-glass.md` §6 addendum):**
+  the studio surfaces use the fluid scale `rounded-r1/r2/r3` (10/16/24px) +
+  `rounded-pill`; this 4/6/8-never-pills rule still binds the classic `app.css`
+  document byte-for-byte.
 - **Zero decorative box-shadow, zero z-index layers, zero backdrop-filter.** Depth = surface step (`--well < --panel < --bg-inverted`) + hairline borders. `:focus-visible` outline is the single allowed shadow-like effect (a11y).
+  **AMENDED for the React SPA only (D1, 2026-12-11):** `backdrop-filter` is allowed on
+  glass tokens/components (≤2 stacked blur layers over animating video — CDP-verified);
+  ONE gradient utility is whitelisted — `.glass-sheen` (white, ≤8% alpha per stop, single
+  direction; `check_ui_bans.py` allows a gradient ONLY inside that rule); shadows stay
+  hairline-only. This rule still binds the classic `app.css` document unchanged.
 - Status dots: 7px circles (`.dot.ok/.warn/.err`) for lock chips and stage states.
 
 ### Components

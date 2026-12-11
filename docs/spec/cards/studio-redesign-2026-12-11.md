@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **PLANNED 2026-12-11 — awaiting user approval + the §0 decisions.**
+Status: **APPROVED 2026-12-11 — user answered D1–D6 (see §0); lane S0 in progress.**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -15,22 +15,57 @@ is the foundation — working components are reskinned/extended, not rebuilt.
 
 ## 0. Decisions required from the user BEFORE lane S0 (gates)
 
-- [ ] **D1 — Ban amendment** (audit §7.1, liquid-glass §6): allow
-      `backdrop-filter` on glass tokens; whitelist ONE muted sheen gradient
-      utility; shadows stay hairline-only. Amends
-      `scripts/check_ui_bans.py` + the `clipper-ui` SKILL design lines.
-- [ ] **D2 — Card relationship** (audit §5): this card is the umbrella; the
+**ALL ANSWERED 2026-12-11 (user, in session): "D1 yes allow glass, D2 approve,
+D3 implement local file upload as well, D4 - D6 approve."**
+
+- [x] **D1 — Ban amendment: APPROVED.** Allow `backdrop-filter` on glass
+      tokens; whitelist ONE muted sheen gradient utility (`.glass-sheen`,
+      ≤8% alpha, single direction); shadows stay hairline-only. Amends
+      `scripts/check_ui_bans.py` + the `clipper-ui` SKILL design lines
+      (recorded in `liquid-glass.md` §6 addendum + the SKILL, same commit).
+- [x] **D2 — Card relationship: APPROVED.** This card is the umbrella; the
       queued `video-editor-2026-12-11` V-lanes feed it (V0 = backend
       prerequisite; V1–V4 = absorbed into S2/S4/S5/S7) instead of running as a
       parallel queue.
-- [ ] **D3 — File upload** (audit §6): accept local file uploads (needs a new
-      backend lane: multipart route, limits, storage, security review) or keep
-      URL-only and label the intake pill honestly until then?
-- [ ] **D4 — 4:5 format preset** (contract change to `FormatPreset`).
-- [ ] **D5 — ClipAnything LLM budget** (audit §7.3): an extra managed-Ollama
-      discovery pass per job (and per prompt edit?) — acceptable?
-- [ ] **D6 — Caption preset identity** (audit §7.6): approve the proposal of
-      6–8 ORIGINAL presets derived from the existing knob space.
+- [x] **D3 — File upload: APPROVED — implement local file uploads.** This
+      card now carries a dedicated backend lane (**S3U**, below: multipart
+      route, size/type limits, storage under the sources dir, security
+      review) that must land BEFORE S3 wires the upload affordance. Until
+      S3U ships, S3's pill stays URL-only (honest labelling) — the S3 spec
+      text's "appears ONLY if D3 approved" now reads: appears once S3U has
+      shipped.
+- [x] **D4 — 4:5 format preset: APPROVED.** Additive `FormatPreset`
+      member (e.g. 1080×1350); spec decision entry per S4a.
+- [x] **D5 — ClipAnything LLM budget: APPROVED.** Extra managed-Ollama
+      discovery pass per job, advisory only (job never fails on it); still
+      gated by S6a's investigate→evaluate sub-steps.
+- [x] **D6 — Caption preset identity: APPROVED.** 6–8 ORIGINAL presets
+      derived from the existing 20-knob space (S5a), zero proprietary names.
+
+### Lane S3U — Intake file upload backend (added 2026-12-11 per D3)
+
+1. **ID:** S3U
+2. **Title:** Local file upload: multipart route + limits + storage + security review
+3. **Objective:** Accept a local video file at intake, store it under the
+   sources root, and hand it to the SAME `run_ingest` path the URL lane uses
+   (M11 discipline — the download lane and the upload lane converge at
+   `DownloadedSource`).
+4. **User experience:** The S3 intake pill gains a file picker / drag-drop;
+   a dropped file becomes a queued job exactly like a URL does.
+5. **Implementation scope:** multipart POST route (new lane file — `routes.py`
+   GETs stay frozen); size cap + extension/ mimetype allowlist (config knobs,
+   defaults proposed in-lane); storage under `cfg.sources.dir` with
+   server-derived filenames (downloads-card D1 discipline — never a
+   user-supplied name); dedupe/lock rules reused from M11 (per-job ingest
+   lock); security review recorded (no exec, no path traversal,
+   size/type limits, CSRF via the existing middleware); `python-multipart`
+   is ALREADY a dep (M9g) — no new dependency.
+6. **Acceptance criteria:** suite green (TestClient upload → job queued →
+   ingest artifacts, oversized/wrong-type rejected 422 with actionable text);
+   ruff clean; S3 can then light the affordance.
+7. **Card dependencies:** none hard; S3's upload affordance waits for this.
+   Queue position: before S3 (or S3 ships URL-only first and S3U flips the
+   affordance — user may re-prioritise).
 
 ## 1. Lane map & dependency graph
 
@@ -48,6 +83,8 @@ S0 (tokens/primitives/ban-fix) ─→ S1 (shell + layers) ─→ S2 (studio shel
 
 Recommended execution order (queue order = this order unless the user
 re-prioritises): **S0 → S1 → S2 → S3 → S4a → S4b → S5a → S5b → S6a → S6b → S7.**
+**S3U** (upload backend, added by D3) must ship before S3's upload affordance
+lights — S3 itself does not block on it (URL-only pill first).
 S5a (preset content) may run any time after S0. S6a (investigation) may run in
 parallel-by-queue whenever the user wants the risk retired early.
 
@@ -552,8 +589,8 @@ this card, override status, both SKILL.md) before the lane ends; merge = user GO
 
 - [x] Card + design reference + audit WRITTEN (planning session, 2026-12-11 —
       no code touched)
-- [ ] D1–D6 user decisions (see §0)
-- [ ] S0 — design foundation
+- [x] D1–D6 user decisions (see §0 — all APPROVED 2026-12-11; D3 adds lane S3U)
+- [ ] S0 — design foundation (IN PROGRESS 2026-12-11, branch `studio-redesign-s0`)
 - [ ] S1 — shell reskin
 - [ ] S2 — studio shell + source stage
 - [ ] S3 — Experience C (intake + gallery)
