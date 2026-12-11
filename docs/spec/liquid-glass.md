@@ -1,0 +1,164 @@
+# Liquid Glass design reference — Clipper studio edition (2026-12-11)
+
+> The visual direction for `docs/spec/cards/studio-redesign-2026-12-11.md`.
+> This is a **spec, not yet law**: parts of it contradict the standing
+> Runway-inspired rules in `.agents/skills/clipper-ui/SKILL.md` ("zero
+> backdrop-filter", "NEVER pills", gradient/shadow bans). Per the
+> spec-before-code rule, lane **S0** records the dated decision that
+> supersedes those specific rules — and amends `scripts/check_ui_bans.py`
+> in the same commit. Everything NOT listed as superseded still binds.
+>
+> Apple's design language is referenced as *inspiration only*: no Apple
+> assets, no proprietary fonts, no literal iOS/macOS components, no
+> OpusClip branding or style names.
+
+---
+
+## 1. Product feel (the goal in one paragraph)
+
+Clipper's studio should feel like a premium native creative application: a
+deep, atmospheric environment; video as the hero; large translucent glass
+workspaces holding content; compact floating glass controls hovering above
+the content. Depth comes from **material** (blur + translucency + light),
+not from heavy shadows. Restraint is still the brand: the existing teal
+accent, the "UI stays invisible, the content is the design" principle, and
+the honesty rule (the UI shows pipeline reality) all survive untouched.
+
+## 2. Token audit (what exists today — `src/clipper/web/ui/src/index.css`)
+
+Current `@theme` tokens (mirror of classic `app.css`): `ink #14202A`,
+`ink-soft #45535F`, `paper #F7FAFC`, `panel #0B0E14`, `panel-2 #121722`,
+`line #DDE5EC`, `accent #22D3C5`, `accent-deep #087F79`, `card #FFFFFF`,
+`ok/warn/err` triad; `.dark` scope redefines all (dark = standing default);
+`html{font-size:125%}` root scale; focus-ring outline; reduced-motion
+kill-switch. **Keep every one of these.** The glass layer ADDS tokens; it
+does not repaint the palette. Surfaces stay neutral (tinted UI shifts
+perceived clip color — standing rule).
+
+New token family introduced by S0 (names are proposals, all under `@theme`):
+
+| Token (light / dark) | Role |
+|---|---|
+| `--color-glass-1` / dark: translucent near-black | Level-2 workspace surface |
+| `--color-glass-2` | Level-3 floating control surface (slightly brighter) |
+| `--color-glass-edge` | fine semi-transparent border (white @ ~10–14% light side) |
+| `--color-glass-sheen` | the ONE sanctioned specular gradient (see §6 ban amendment) |
+| `--color-ambient-a/b` | Level-1 background atmospheric lights (muted teal/slate washes) |
+| `--blur-glass` / `--blur-glass-strong` | backdrop-filter radii (e.g. 18px / 32px) |
+| radius scale: `r1 10px / r2 16px / r3 24px / pill 9999px` | fluid rounded shapes (supersedes 4/6/8 in the SPA only) |
+
+Dark mode keeps working the same way: tokens flip under `.dark`; glass
+alphas are re-tuned per theme (glass on near-black needs MORE opacity to
+read, not less).
+
+## 3. Layer hierarchy (the three levels)
+
+**Level 1 — Application environment.** Near-black page (dark: `#05070b`-class
+deep tone derived from `--color-panel`; light: soft cool wash). Atmosphere =
+1–2 large, extremely muted radial light washes (ambient-a/b) fixed behind
+content — subtle depth, never decoration. No parallax, no animated
+backgrounds (motion budget + GPU discipline).
+
+**Level 2 — Main content surfaces.** Large rounded glass workspaces
+(`r3`), `glass-1` fill, `backdrop-blur`, `glass-edge` hairline, ONE
+hairline-class shadow at most. Video previews live directly in these
+surfaces with `rounded` media and black letterbox backgrounds. A workspace
+contains at most one primary video + supporting controls.
+
+**Level 3 — Floating controls.** Toolbars, pill inputs, context panels:
+`glass-2` fill, stronger blur, `pill` or `r2` radius, small, high-contrast
+text, one accent primary per view (standing rule). They sit ABOVE content
+(absolute/fixed within the workspace), with a clear hover/focus state and
+≤150 ms transitions. Floating panels open/close with opacity+translate
+(≤150 ms), never layout-shoving.
+
+**Rules of use (anti-slop):**
+- Glass is for CHROME, not content: never behind video pixels, never behind
+  dense tables (readability), never stacked more than 2 glass levels deep.
+- Every glass surface must pass contrast with its REAL backdrop (blur makes
+  this dynamic — test on busy video frames, not just empty page).
+- Text on glass: primary `ink`, secondary `ink-soft` — never opacity-diluted
+  body text.
+- The classic admin surfaces (`#/gpu`, `#/users`, login) may keep flat
+  chrome; glass is reserved for the studio/workspace experience.
+
+## 4. Typography
+
+Unchanged family (Inter, weights 400–600, mono for IDs). The glass direction
+allows: larger confident studio headings (display scale ~1.75–2rem,
+tight tracking), clear 3-step hierarchy per workspace (stage title / label /
+body), micro-labels stay uppercase rem-based (root scale 125% rule — never
+px text utilities). No new fonts, no webfont downloads (offline-safe rule).
+
+## 5. Motion & interaction standards
+
+- Existing budget BINDS: functional motion ≤150 ms, `prefers-reduced-motion`
+  honored (kill-switch already in `index.css`), no `animation-delay`.
+- "Spring-like where supported" is interpreted as: CSS transitions with
+  gentle easing curves (`cubic-bezier(.2,.8,.2,1)` family) — NOT a physics
+  library (no new deps).
+- Standard states to build once in S0: hover (edge lightens / blur +2px),
+  focus (existing accent ring), active (scale .97 — classic parity),
+  selected (accent hairline + subtle inner glow via border, not shadow),
+  disabled (opacity, no pointer), busy (existing spinner pattern).
+- Press feedback everywhere is a standing standard (button doctrine).
+
+## 6. Ban reconciliation (the S0 spec decision)
+
+Standing bans (mechanical, `scripts/check_ui_bans.py`): no gradients, no
+non-hairline shadows, no text-shadow. Proposed amendment, recorded as a
+dated decision in `clipper-ui/SKILL.md` + this file before any glass CSS:
+
+1. **KEEP** the shadow ban (hairline whitelist unchanged) — glass depth comes
+   from blur + edges, not shadows. This preserves the spirit of the ban.
+2. **GRADIENTS:** ban stays, EXCEPT a single whitelisted utility class
+   (`glass-sheen`) implementing one muted, low-alpha specular wash
+   (≤8% alpha, single direction, never neon, never `bg-gradient-*` rainbow
+   utilities). The guard learns to allow exactly that declaration and
+   nothing else.
+3. **`backdrop-filter`:** explicitly allowed on glass tokens only (the
+   classic "zero backdrop-filter" doc line is superseded FOR THE SPA).
+   Performance guard: no glass element over an animating video region at
+   more than 2 stacked blur layers; verify no jank in the CDP pass.
+4. Everything else (reduced motion, tokens, root scale, no hard-coded
+   surface colors) unchanged.
+
+## 7. Accessibility floor (unchanged + additions)
+
+- Contrast: all text ≥4.5:1 against its WORST-CASE backdrop (measure over
+  busy video stills, not flat panels); focus rings never suppressed.
+- Glass must not reduce text contrast below the classic surface's ratio.
+- Keyboard: every floating control reachable, tab order = visual order;
+  filmstrip/aspect selectors are real buttons/inputs with ARIA.
+- Reduced motion: blur/opacity transitions collapse instantly (existing
+  kill-switch covers it — pin with a test).
+
+## 8. Component inventory (build in S0/S1; reuse everywhere after)
+
+Existing components are kept and reskinned via tokens first; new primitives
+only where no existing piece fits:
+
+| Component | Status | Notes |
+|---|---|---|
+| `GlassPanel` / `GlassCard` | NEW (S0) | level-2 surface, one radius/blur variant each |
+| `GlassButton` | EXTEND existing button classes | primary/secondary/danger/ghost variants via tokens |
+| `GlassInput` / pill input | EXTEND `NewJobForm` input pattern | pill variant for intake bars |
+| `GlassTabs` | NEW (S0) | stage tabs + Exp. D Presets/Font/Effects tabs |
+| `VideoPreview` | EXISTING patterns (`ClipEditorPage`, `CaptionOverlay`) | extract shared player shell in S2 — do not rewrite |
+| `ClipThumbnail` / `ClipGallery` | EXISTING (`ClipThumbs`, clip cards) | extend with score badge + platform marks (S3) |
+| `AspectRatioSelector` | NEW (S4) | 9:16 / 1:1 / 16:9 / 4:5 |
+| `CaptionPresetCard` | NEW (S5) | miniature type example + name + selected state |
+| `PromptChip` | NEW (S6) | suggestion chips |
+| `ProcessingIndicator` | EXISTING (ActivityDock, stage rail, StateBadge pulse) | reuse |
+| `TrackingOverlay` | NEW (S4) | SVG box overlay keyed to `layout.json` track keys |
+
+## 9. What must NOT happen
+
+- No copied Apple/OpusClip assets, names, or style names ("Beasty",
+  "Youshaei" etc. are OpusClip-proprietary brand names — Clipper presets get
+  original names).
+- No fake UI for unsupported capabilities (see audit §6: no LinkedIn/FB/X
+  badges, no real-time tracking claims, no upload until the backend exists).
+- No new npm deps without user approval (same rule as pip).
+- No regression of: dark-default, 125% root scale, reduced-motion,
+  ban-guard (as amended), CDP browser check, 390px no-overflow.

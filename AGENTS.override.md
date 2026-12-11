@@ -82,9 +82,19 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3m — ui-polish SHIPPED + **FF-MERGED to `main` @ `dec5f77`**; big redesign card incoming)
-`ui-polish-2026-12-11` FF-merged to `main` and pushed (user GO). **USER: a big-redesign task card
-is coming** — next session waits for it (video-editor card stays queued but secondary). Viewing
+## Current status (2026-12-11 session 3n — **studio-redesign card PLANNED (docs-only)**; awaiting user decisions D1–D6)
+The big-redesign card has LANDED as a plan (session 3n, docs-only — no code):
+card `docs/spec/cards/studio-redesign-2026-12-11.md` (lanes S0–S7, full
+13-field anatomy, dependency graph, execution order) + design reference
+`docs/spec/liquid-glass.md` + audit/gap-analysis
+`docs/spec/studio-audit-2026-12-11.md`. **NEXT: user reviews the three docs and
+answers D1–D6 (card §0 — D1 ban-guard amendment for backdrop-filter/sheen is
+the hard gate), then `/next-lane studio-redesign-2026-12-11` starts S0.**
+Do NOT start any lane before the decisions. Video-editor card relationship
+(umbrella vs parallel) is decision D2. Viewing
+
+(prior, session 3m — ui-polish SHIPPED + FF-MERGED to `main` @ `dec5f77`)
+`ui-polish-2026-12-11` FF-merged to `main` and pushed (user GO). Viewing
 `/ui` needs the usual `clipper-web` restart (user-managed). Lane contents (user-directed):
 (1) **DARK MODE, DEFAULT** — `.dark` scope redefines the Tailwind v4 `--color-*` tokens
 (whole SPA flips at once; accent-deep lightens because it doubles as text color);

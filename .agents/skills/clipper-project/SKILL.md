@@ -333,3 +333,19 @@ restart at `/ui` (dark mode default). New shipped card: `docs/spec/cards/ui-poli
 rebuilt as ALL-GPUs-one-view sparkline cards (user clarification — no per-GPU switching), README
 refreshed. Suite **1891 passed / 1 skipped**, CDP 16/16. Queue after user GO: Jinja-deprecation
 lane, then video-editor V0 (`docs/spec/cards/video-editor-2026-12-11.md`).
+
+## Status addendum (2026-12-11 session 3n)
+**Studio-redesign plan WRITTEN (docs-only, no code):** card
+`docs/spec/cards/studio-redesign-2026-12-11.md` — Liquid Glass + OpusClip-inspired
+studio (lanes S0–S7: design tokens/primitives → shell reskin → `#/job/<id>/studio`
+IA → ingestion gallery → reframe backend/UI → caption presets/studio → ClipAnything
+discovery backend/UI → consolidation), companion docs `docs/spec/liquid-glass.md`
+(design reference + ban-reconciliation proposal) and
+`docs/spec/studio-audit-2026-12-11.md` (architecture audit + backend gap classes).
+**Gated on user decisions D1–D6 (card §0); no lane may start before they are
+answered.** Long-lived facts the plan relies on: no upload endpoint (URL-only
+intake); no prompt-conditioned discovery (Exp. A = real new stage, investigate →
+evaluate → build); FormatPreset = tiktok/landscape/square only; tracking-overlay
+data exists per clip in `layout.json` (`RegionTrack.keys`) with no JSON endpoint;
+style presets = default+compact only; posting platforms = youtube_shorts (live)/
+tiktok/instagram (proofs pending)/manual — no LinkedIn/FB/X.

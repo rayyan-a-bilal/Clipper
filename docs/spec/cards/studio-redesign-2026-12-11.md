@@ -1,0 +1,566 @@
+# Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
+
+Status: **PLANNED 2026-12-11 — awaiting user approval + the §0 decisions.**
+Planning-only session produced this card with `docs/spec/liquid-glass.md`
+(design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
+audit + backend gap analysis). **No application code was modified.** One lane
+per session via `/next-lane studio-redesign-2026-12-11` (append the lane id).
+
+Product reference: the four written experiences below are inspired by Apple's
+Liquid Glass design language (as inspiration, not replication) and
+OpusClip-style product experiences (written description only — no proprietary
+assets, names, or style names are copied; see audit §7.6). The written specs
+are the source of truth; the existing React SPA (R0–R5 + ui-polish, on `main`)
+is the foundation — working components are reskinned/extended, not rebuilt.
+
+## 0. Decisions required from the user BEFORE lane S0 (gates)
+
+- [ ] **D1 — Ban amendment** (audit §7.1, liquid-glass §6): allow
+      `backdrop-filter` on glass tokens; whitelist ONE muted sheen gradient
+      utility; shadows stay hairline-only. Amends
+      `scripts/check_ui_bans.py` + the `clipper-ui` SKILL design lines.
+- [ ] **D2 — Card relationship** (audit §5): this card is the umbrella; the
+      queued `video-editor-2026-12-11` V-lanes feed it (V0 = backend
+      prerequisite; V1–V4 = absorbed into S2/S4/S5/S7) instead of running as a
+      parallel queue.
+- [ ] **D3 — File upload** (audit §6): accept local file uploads (needs a new
+      backend lane: multipart route, limits, storage, security review) or keep
+      URL-only and label the intake pill honestly until then?
+- [ ] **D4 — 4:5 format preset** (contract change to `FormatPreset`).
+- [ ] **D5 — ClipAnything LLM budget** (audit §7.3): an extra managed-Ollama
+      discovery pass per job (and per prompt edit?) — acceptable?
+- [ ] **D6 — Caption preset identity** (audit §7.6): approve the proposal of
+      6–8 ORIGINAL presets derived from the existing knob space.
+
+## 1. Lane map & dependency graph
+
+```
+S0 (tokens/primitives/ban-fix) ─→ S1 (shell + layers) ─→ S2 (studio shell IA + source stage)
+                                                          │
+              ┌───────────────┬───────────────┬───────────┴────────┐
+              S3              S4a → S4b       S5a → S5b            S6a → S6b
+        (Exp. C intake   (Exp. B backend (Exp. B UI)  (Exp. D presets (Exp. D UI)   (Exp. A backend (Exp. A UI)
+         + gallery)       + 4:5 + overlay                                 + discovery)
+              │            data; needs V0)
+              └───────────────┴───────────────┴───────────┬────────┘
+                                                          S7 (consolidation + export/publish flow)
+```
+
+Recommended execution order (queue order = this order unless the user
+re-prioritises): **S0 → S1 → S2 → S3 → S4a → S4b → S5a → S5b → S6a → S6b → S7.**
+S5a (preset content) may run any time after S0. S6a (investigation) may run in
+parallel-by-queue whenever the user wants the risk retired early.
+
+Inherited discipline for EVERY lane (from AGENTS.override.md + skills):
+baseline `pytest -q` + `ruff check .` green before code; branch
+`studio-redesign-<lane>`; red-green TDD; pre-landing-review on the diff; gates
+again; CDP real-browser check for shipped UI; docs sync (AGENTS.md, milestones.md,
+this card, override status, both SKILL.md) before the lane ends; merge = user GO.
+
+---
+
+## Lane S0 — Liquid Glass design decisions, token audit, material primitives
+
+1. **ID:** S0
+2. **Title:** Glass design system foundation (tokens, primitives, ban amendment)
+3. **Objective:** Turn `docs/spec/liquid-glass.md` into shipped, test-pinned
+   design primitives so every later lane styles with tokens, never ad-hoc CSS.
+4. **User experience:** Invisible on its own — every subsequent page visibly
+   gains material depth instead of flat panels.
+5. **Visual specification:** Exactly per `liquid-glass.md` §2–§6: new
+   `@theme` glass token family (glass-1/glass-2/edge/sheen/ambient, blur
+   radii, fluid radius scale incl. pill) defined for BOTH themes; three-level
+   surface examples rendered in a dev-only gallery route or a pinned test
+   fixture; standard interaction states (hover/focus/active/selected/disabled/
+   busy) codified once.
+6. **Existing files:** `src/clipper/web/ui/src/index.css` (tokens),
+   `src/clipper/web/ui/src/components/bits.tsx` (extend), `src/clipper/web/ui/
+   src/components/*.tsx` (button/input class patterns),
+   `scripts/check_ui_bans.py`, `tests/test_ui_polish_2026_12_11.py` (patterns).
+7. **Implementation scope:** (a) record the D1 decision entry in
+   `clipper-ui/SKILL.md` + `liquid-glass.md`; (b) amend `check_ui_bans.py`
+   (whitelist the single sheen declaration; keep every other ban) — pinned in
+   BOTH directions (a banned gradient still fails; the sheen passes); (c) add
+   glass tokens + `GlassPanel`/`GlassCard`/`GlassTabs`/pill-input primitives +
+   state classes; (d) dark-mode re-tune of glass alphas.
+8. **API/backend dependencies:** none.
+9. **Card dependencies:** none (first lane). D1 gate.
+10. **Acceptance criteria:** suite green (new pin file), ruff clean,
+    `tsc --noEmit` + `npm run build` clean, ban-guard green incl. new
+    two-directional pins, dark+light both render primitives correctly,
+    reduced-motion collapses the new transitions, 390px no-overflow.
+11. **Testing requirements:** `tests/test_studio_s0_*.py` — ban-guard pins
+    (sheen allowed / rainbow gradient still banned / non-hairline shadow still
+    banned), token presence in built CSS, dist freshness. CDP check: both
+    themes, primitive states visible, zero console errors.
+12. **Out of scope:** repainting any existing page (S1+); new npm deps
+    (none approved); classic `app.css` (untouched).
+13. **Risks/unknowns:** backdrop-filter performance over video (measure in
+    S2's CDP pass); Tailwind scanner comment-trap applies to token names
+    containing banned words (assemble if needed).
+
+---
+
+## Lane S1 — App shell reskin: three-level hierarchy
+
+1. **ID:** S1
+2. **Title:** Environment, sidebar, dock — the Liquid Glass shell
+3. **Objective:** Apply the level hierarchy to the standing shell (Level 1
+   ambient environment, Level 2 content surfaces, Level 3 floating controls)
+   without changing any behaviour.
+4. **User experience:** Same app, same routes — now it reads as a layered
+   creative environment: deep atmospheric background, glass sidebar and dock
+   floating above content, pill-shaped toasts.
+5. **Visual specification:** Level 1: near-black ambient page + the two muted
+   fixed light washes (no animation). Sidebar: glass-1 surface, blur, fine
+   edge; collapse rail unchanged behaviour. ActivityDock + Toaster: glass-2
+   floating controls (pill/`r2`), ≤150 ms slide (existing budget). Theme
+   toggle + root 125% scale preserved. Admin pages (`#/gpu`, `#/users`) may
+   stay flat (liquid-glass §3 rule).
+6. **Existing files:** `App.tsx`, `components/Sidebar.tsx`, `ActivityDock.tsx`,
+   `Toaster.tsx`, `index.html` (pre-paint bootstrap — keep), S0 primitives.
+7. **Implementation scope:** token/class reskin only; no logic changes; no new
+   routes; mobile (≤1100px rail, 390px) parity.
+8. **API/backend dependencies:** none.
+9. **Card dependencies:** S0.
+10. **Acceptance criteria:** CDP: dark+light shell renders, sidebar collapse
+    persists, dock/toast float correctly, zero console errors, 390px
+    no-overflow, no horizontal scrollbar; suite + ruff + ban-guard + tsc/build
+    green; existing R1 pins still pass.
+11. **Testing requirements:** update/add pins where class names are asserted;
+    dist freshness; CDP script extended (shell probes both themes).
+12. **Out of scope:** page content reskins (S2–S7); new background imagery
+    beyond the two token washes; animated backgrounds (banned by motion +
+    GPU discipline).
+13. **Risks/unknowns:** glass sidebar over long scrolling lists can hurt
+    text contrast — verify with busy content, not empty page.
+
+---
+
+## Lane S2 — Studio shell (unified workspace IA) + shared player extraction
+
+1. **ID:** S2
+2. **Title:** `#/job/<id>/studio` workspace shell + stage routing + source stage
+3. **Objective:** Create ONE project workspace that hosts the four experiences
+   as stages (audit §4 IA): source → discover → candidates → reframe →
+   captions → export. Absorbs video-editor V1's shell; extracts a shared
+   `VideoPreview` player shell from the existing editor.
+4. **User experience:** From a job page, "Open studio" opens a large rounded
+   glass workspace with a stage rail; the source stage shows the full source
+   video (existing proxy via `/media`) with shot-marker bands and a timeline
+   strip; stage tabs switch panels without losing playback state.
+5. **Visual specification:** Per liquid-glass §3: Level-2 workspace fills the
+   viewport width (respecting the 125% root + 390px containment rules);
+   player dominant (video is the hero); stage rail = Level-3 floating glass
+   pills; each stage panel is a glass workspace with one primary job.
+6. **Existing files:** `App.tsx` (route regex — `/posting` precedence lesson),
+   `pages/JobDetailPage.tsx` (entry button), `pages/ClipEditorPage.tsx`
+   (player/overlay/trim-track patterns to extract, not duplicate),
+   `components/CaptionOverlay.tsx`, `/api/ui/jobs/{id}` envelope,
+   `shots.json` readers in `routes.py`.
+7. **Implementation scope:** new hash route family `#/job/<id>/studio[/<stage>]`
+   (extend the id-gate `_GATED_PREFIXES`); `GET /api/ui/jobs/{id}/studio`
+   envelope (source media path + shot markers + clip regions summary — reuse
+   the SAME routes.py helpers, R2 discipline); SPA `StudioPage` + stage
+   panels as stubs for S3–S6 to fill; shared `VideoPreview` extraction with
+   the R3 editor refactored onto it (behaviour-identical).
+8. **API/backend dependencies:** new JSON GET only (read-only; no new
+   mutations). Full-source timeline window→clip actions belong to V0/S4a.
+9. **Card dependencies:** S1. D2 (video-editor V1 absorbed). Coordinates with
+   video-editor V0 for the source stage's clip-window interactions.
+10. **Acceptance criteria:** studio route opens for a real job with proxy +
+    shots; stage switching preserves playback; R3 editor still passes its
+    pins after the extraction; CDP: route wiring (the tree-shake lesson —
+    CDP or nothing), 390px no-overflow, both themes; suite/ruff/ban/tsc green.
+11. **Testing requirements:** envelope pin (shape + same-helper provenance),
+    route-order pin (studio vs clip routes), dist freshness; CDP probes.
+12. **Out of scope:** the stage CONTENTS (S3–S6); retiring `#/clip/<id>`
+    (S7); new transcodes (the existing proxy is the source player).
+13. **Risks/unknowns:** extracting the player without regressing R3 pins —
+    do the extraction FIRST as its own commit inside this lane.
+
+---
+
+## Lane S3 — Experience C: ingestion + clip generation studio
+
+1. **ID:** S3
+2. **Title:** Intake pill, generation progress, generated-clip gallery
+3. **Objective:** Reshape the existing jobs-list intake + job-detail clip data
+   into the OpusClip-style experience on REAL data only.
+4. **User experience:** Top of the jobs page: a wide pill intake bar (Plus
+   icon, "Drop a video link…" placeholder, primary "Get clips" button,
+   secondary "Auto-edit" = existing quick mode). After a run: a glass gallery
+   of generated clips — rounded thumbnails of mixed aspect ratios, score
+   badge (real `weighted` from the envelope), platform marks limited to
+   platforms that actually have adapters (YouTube, TikTok, Instagram, Manual),
+   duration chip bottom-right (real media duration).
+5. **Visual specification:** Per the master brief §Experience C, minus the
+   fabricated parts: score values are the pipeline's real weighted scores
+   (never 97/99 decorations); platform icons only for shipped platforms; the
+   "upload a file" affordance appears ONLY if D3 approved (else the pill is
+   URL-only and honestly labelled).
+6. **Existing files:** `pages/JobsPage.tsx`, `pages/NewJobForm.tsx`
+   (restyle, keep the `POST /jobs/new` contract), `pages/JobDetailPage.tsx`
+   (clip cards → gallery), `lib/api.ts` (`/api/ui/jobs` thumbs + scores),
+   `components/ActivityDock.tsx` (generation progress), S0 primitives.
+7. **Implementation scope:** intake pill restyle + quick-mode ("Auto-edit")
+   wiring to the existing `mode` knob; gallery layout (responsive grid, mixed
+   aspect thumbs, score badge, platform marks, duration); progress presentation
+   (stage rail + dock already exist — compose, don't reinvent); error states
+   (failed stage → honest inline state with RE-RUN).
+8. **API/backend dependencies:** NONE new — every field exists in
+   `/api/ui/jobs` + `/api/ui/jobs/{id}` (verify duration ships; if not, add it
+   to the existing envelope, not a new endpoint). File upload = separate
+   future lane gated on D3 (NOT this lane).
+9. **Card dependencies:** S1, S2 (gallery can also live on the detail page
+   pre-studio).
+10. **Acceptance criteria:** enqueue a URL job from the pill end-to-end in CDP
+    (queued → dock progress → job appears); gallery renders real thumbs +
+    scores + platform marks; failed-run state shows RE-RUN; 390px grid
+    collapses; suite/ruff/ban/tsc green.
+11. **Testing requirements:** envelope pin if duration added; pins for the
+    platform-mark honesty set (no LinkedIn/FB/X tokens in the bundle —
+    scanner-trap aware); CDP end-to-end intake probe.
+12. **Out of scope:** file upload (D3); new platforms; fake scores; per-clip
+    platform targeting (S7/publishing).
+13. **Risks/unknowns:** duration field availability in the light payload;
+    thumbnail 404 handling already solved (R1 pattern) — reuse it.
+
+---
+
+## Lane S4a — Reframe backend: 4:5 preset, tracking-overlay data, per-clip format
+
+1. **ID:** S4a
+2. **Title:** Reframing backend gaps (spec decision + pure serializer + preset)
+3. **Objective:** Ship the honest backend for Experience B without new models:
+    (a) `FormatPreset.portrait45` (4:5, e.g. 1080×1350) per D4; (b) a PURE
+    `layout` → tracking-overlay JSON serializer (clip-relative track keys →
+    normalized overlay boxes per timestamp window) + an editor/studio envelope
+    field exposing it; (c) wire per-clip format override through the existing
+    apply-half discipline (or defer cleanly to V0 if V0 lands first — D2).
+4. **User experience:** (invisible lane) the reframe UI can then show any of
+   four aspect ratios, draw the real tracking boundary, and commit a
+   per-clip format.
+5. **Visual specification:** none (backend lane; the overlay contract is
+   `{t, x, y, w, h}` normalized like `FaceDetection` — document in
+   `docs/spec/contracts.md`).
+6. **Existing files:** `src/clipper/models/__init__.py` (`FormatPreset`),
+   `src/clipper/models/vision_artifacts.py` (`RegionTrack.keys`),
+   `src/clipper/layouts.py` (crop math), `src/clipper/captions.py` (PlayRes
+   per format — C1 rule), `assets/safe_zones.json`, `src/clipper/web/uimutate.py`
+   /`uispa.py` (envelope), `src/clipper/rerender.py` (dirty-set).
+7. **Implementation scope:** spec decision entries FIRST (m-quickclip/
+   contracts.md — FormatPreset is a completed-milestone contract); additive
+   enum member (pre-Q4 artifacts unchanged — the additive-default pattern);
+   pure serializer with fixture pins (zero-track clips → empty overlay,
+   zero-is-valid); envelope field; format-override apply-half only if V0
+   hasn't shipped it (check before writing).
+8. **API/backend dependencies:** none new beyond the envelope field; render
+   verification for 4:5 follows the render-assay rule (burn on a testsrc
+   frame, not mock assertions).
+9. **Card dependencies:** D4 gate; coordinates with video-editor V0 (D2).
+10. **Acceptance criteria:** suite green (serializer pins, preset round-trip,
+    render assay evidence), ruff clean; 4:5 renders byte-sane on a fixture;
+    overlay serializer pinned against a real `layout.json` fixture; contracts.md
+    updated.
+11. **Testing requirements:** CPU-only; FixtureGpuAdapter for layout paths;
+    zero-is-valid pin; additive-contract pin (old artifacts read back
+    unchanged).
+12. **Out of scope:** manual keyframe steering (not promised anywhere); new
+    detectors/models; real-time tracking (offline pipeline — honesty rule).
+13. **Risks/unknowns:** 4:5 crop math edge cases vs the existing rational-cell
+    helpers (test the pan law paths); safe-zone entry for 4:5 needs a value
+    decision (propose: reuse tiktok margins, record it).
+
+---
+
+## Lane S4b — Experience B: ReframeAnything stage UI
+
+1. **ID:** S4b
+2. **Title:** Original↔reframed side-by-side reframe stage
+3. **Objective:** The reframe stage inside the studio: two previews, an aspect
+   selector, a real tracking overlay, and honest offline-processing copy.
+4. **User experience:** Studio stage "Reframe": LEFT = landscape source video
+   with a green rectangular boundary following the tracked subject (real
+   `layout.json` track data, synced to playback via rAF — same discipline as
+   `CaptionOverlay`); CENTER = row of small circular step indicators linking
+   the two frames; RIGHT = larger cropped preview at the chosen aspect with
+   the ratio label ("9:16", "1:1", "16:9", "4:5"). Selecting a ratio or
+   re-running layout updates the previews; manual target adjustment ships as
+   the EXISTING layout-override knobs (forced layout / face-follow toggle),
+   honestly labelled — not keyframe scrubbing.
+5. **Visual specification:** two glass panels in a Level-2 workspace; the
+   crop preview shows the CSS crop-frame approximation for INSTANT feedback
+   (labelled "preview"), and the committed proof is a real tier-2 burn via the
+   existing preview-frame endpoint (explicit button, never per-keystroke —
+   standing render-cost rule). Tracking boundary = 2px green rect with
+   label, never covering more than the subject box.
+6. **Existing files:** S2 studio shell + `VideoPreview`, `CaptionOverlay`
+   (rAF-sync pattern to mirror), `TrackingOverlay` primitive (S0 inventory),
+   `/api/ui/clips/{id}/editor` envelope (+S4a overlay field), layout mutation
+   mirrors (R2), preview-frame mirror (R5).
+7. **Implementation scope:** `ReframeStage` panel; overlay component driven by
+   the S4a JSON; aspect selector bound to the per-clip format control;
+   re-layout action (existing rerender `--relayout` mirror) with Activity
+   progress; copy block stating the truth: "tracking is computed offline per
+   clip — this preview shows the current crop track".
+8. **API/backend dependencies:** S4a (overlay data + 4:5 + per-clip format);
+   existing rerender/preview mirrors.
+9. **Card dependencies:** S2, S4a.
+10. **Acceptance criteria:** CDP: overlay renders on a clip with real tracks
+    (seeded fixture), aspect switch swaps crop preview + label instantly,
+    preview-frame burn shows the committed crop, re-layout action enqueues via
+    the dock, zero console errors, 390px stacking works; suite/ruff/ban/tsc green.
+11. **Testing requirements:** pins for the overlay envelope consumption +
+    aspect-label mapping; CDP probe on seeded `layout.json`.
+12. **Out of scope:** real-time tracking claims; manual keyframe editing
+    (stretch, not promised); multi-clip batch crop; subject re-IDENTIFICATION
+    (pick-a-different-person UI — the detector owns subject choice today).
+13. **Risks/unknowns:** overlay perf on long clips (keys at native fps —
+    downsample for display, pin the rule); clipped/interpolated keys outside
+    the clip window must clamp.
+
+---
+
+## Lane S5a — Caption preset library (Clipper's own visual identity)
+
+1. **ID:** S5a
+2. **Title:** Original caption preset set + burn assays
+3. **Objective:** Replace the two-token preset library (default, compact) with
+   6–8 ORIGINAL presets derived from the existing 20-knob space — Clipper's
+   own identity, zero proprietary names.
+4. **User experience:** (content lane) the caption studio then offers a real
+   preset browser with visually distinct, named styles.
+5. **Visual specification:** per preset: a `StylePreset` JSON (caption +
+   layout overrides — the existing contract) + a BURNED reference frame
+   (render assay rule: burn the ASS on the standard testsrc frame with real
+   ffmpeg+libass, eyeball/measure, commit the reference under
+   `assets/styles/refs/` for the UI's miniature previews — or a CSS
+   approximation pinned to the assay). Proposed families (names are proposals,
+   D6): Bold Karaoke (big caps, word-highlight), Clean Lower (lower-third
+   subtitle, C1 geometry), Pod Stack (two-line stable), Hook First (oversized
+   opening line), Minimal Mono, Broadcast (bordered box), Sport Pop (accent
+   bar), Quiet (small, high-legibility). Each distinct at thumbnail scale.
+6. **Existing files:** `assets/styles/{default,compact}.json`,
+   `src/clipper/models/m9_models.py` (`StylePreset`),
+   `src/clipper/captions.py` (knob→ASS mapping), `scripts/install_fonts.sh`
+   (13 families available), `assets/fonts/inventory.json`.
+7. **Implementation scope:** JSON presets + inventory loading (existing
+   `load_styles` picks them up — verify no code change needed) + assay script
+   output + references. No render-pipeline changes.
+8. **API/backend dependencies:** none (the `/api/styles`-family envelopes
+   already enumerate styles — verify the SPA envelope exposes them; if not,
+   add to the existing editor envelope, R3 discipline).
+9. **Card dependencies:** S0 (for later UI); D6 gate; can run after S0
+   independently of S1–S4.
+10. **Acceptance criteria:** every preset loads via the existing loader; each
+    has an assay frame committed; suite green; existing default/compact
+    behaviour byte-identical (additive only).
+11. **Testing requirements:** loader pin (all presets validate against
+    `StylePreset`), zero-is-valid on junk files, assay evidence pasted in the
+    lane entry.
+12. **Out of scope:** new fonts (13 installed is enough), new knobs, preset
+    EFFECTS beyond the existing knob space (effects = knob combinations here;
+    anything outside the 20 knobs is a pipeline change → separate card).
+13. **Risks/unknowns:** visual distinctness at 8pt thumbnail scale — verify
+    in the CDP pass of S5b, adjust knobs, not names.
+
+---
+
+## Lane S5b — Experience D: caption styling studio stage
+
+1. **ID:** S5b
+2. **Title:** Caption studio: preview-left, Presets/Font/Effects panel-right
+3. **Objective:** The caption stage in the studio: large video preview with
+   live caption overlay on the LEFT; tall glass panel with Presets / Font /
+   Effects tabs on the RIGHT; instant in-player preview, explicit commit.
+4. **User experience:** Select a preset → captions restyle instantly in the
+   player (uncommitted-preview badge, R3 pattern); Font tab lists the 13
+   installed families + size/margins; Effects tab exposes the remaining knob
+   groups (colors, karaoke, stroke, position); "Apply" commits via the
+   caption mirror CARRYING ALL 20 KNOBS (standing rule); "Render" uses the
+   existing rerender action. Batch styling stays on the job page (R5 panel).
+5. **Visual specification:** preset cards = miniature typography example
+   (S5a reference/CSS approximation) + name + clear selected state, scrollable
+   column; panel is Level-3 glass, tabs are `GlassTabs`; preview keeps the
+   player-dominant hierarchy; honest labels ("preview — not rendered until
+   you apply/render").
+6. **Existing files:** `pages/ClipEditorPage.tsx` (font picker + overlay
+   wiring to lift), `components/CaptionOverlay.tsx`, caption mirror +
+   `CaptionOverrides` types in `lib/api.ts`, S5a presets, S2 studio shell.
+7. **Implementation scope:** `CaptionsStage` panel; preset browser bound to
+   the style inventory; Font/Effects tabs over the existing knob set (grouped,
+   prefilled from `caption_overrides` — the merge rule); commit/apply wiring
+   reusing the mirror; state = local draft + explicit commit (no autosave).
+8. **API/backend dependencies:** S5a; existing caption/style mirrors only.
+9. **Card dependencies:** S2, S5a.
+10. **Acceptance criteria:** CDP end-to-end on a seeded clip: preset select →
+    preview badge → apply → toast → reload keeps state; font change previews
+    then commits; effects knobs round-trip; the "partial body wipes the layer"
+    trap is pinned (commit carries all knobs); 390px stacking; suite/ruff/ban/
+    tsc green.
+11. **Testing requirements:** pins for the knob-carry commit (R3 pattern
+    extended to the studio route), preset inventory consumption, dist
+    freshness; CDP probe.
+12. **Out of scope:** caption TRANSITIONS (don't exist — M7 renders hard
+    cuts; honesty rule); per-word manual timing edits; new effect types
+    beyond the knob space; retiring the R3 editor (S7).
+13. **Risks/unknowns:** preset preview fidelity before burn (CSS approximation
+    must be labelled honestly); large knob surface in one panel — group,
+    don't scroll-spam.
+
+---
+
+## Lane S6a — ClipAnything backend: prompt-conditioned discovery (investigate first)
+
+1. **ID:** S6a
+2. **Title:** Prompt-conditioned discovery pass (design + evaluation + build)
+3. **Objective:** Retire the biggest honest gap: give the pipeline a real
+   prompt-conditioned discovery capability, evaluated before it is promised.
+   NOT a client-side filter over hardcoded clips (master-brief prohibition).
+4. **User experience:** (backend lane) the studio's Discover stage can then
+   answer "Moment most likely to go viral on social media" with candidates
+   genuinely ranked for THAT prompt.
+5. **Visual specification:** none (backend lane). Contract: new
+   `discovery.json` artifact (`schema_version=1`, zero-is-valid): prompt +
+   per-candidate relevance (0–10) + one-line reason + optional suggested
+   window refinement; stored in the job dir; JSON envelope for the SPA.
+6. **Existing files:** `src/clipper/prompts.py` (canonical prompt pattern —
+   a NEW discovery prompt; `SCORING_SYSTEM` untouched), `adapters/llm.py` +
+   `llm_runtime.py` (managed Ollama client), `stages/score.py` (batch pattern
+   to mirror), `candidates.py` (candidate windows = the discovery corpus),
+   `worker_plan.py` (stage placement decision), `MockLLM` test pattern.
+7. **Implementation scope — THREE sub-steps, red-green:** (1) INVESTIGATION:
+   design doc entry (`docs/spec/studio-discovery.md` or a section of m5.md as
+   a new decision) — propose re-ranking the EXISTING candidate set (cheap,
+   fast, honest) vs generating fresh windows; latency/cost estimate on
+   gemma4:12b; (2) EVALUATION: scored runs against the TED fixture with 3–5
+   distinct prompts via the managed runtime (needs GPU0-free + agent-stopped
+   conditions per hardware rules — may need a user-supervised session);
+   (3) BUILD: discovery stage + artifact + MockLLM tests + JSON mirror — ONLY
+   if (2) passes the bar agreed in (1). Placement: an optional stage that
+   runs AFTER candidates and does NOT alter selection/scoring (advisory
+   ranking), keeping M5 contracts untouched.
+8. **API/backend dependencies:** managed Ollama only (existing client); NO
+   new deps; NO changes to scoring/selection contracts.
+9. **Card dependencies:** D5 gate; S2 (envelope shape informs the contract);
+   hardware conditions for the real-model evaluation (user session).
+10. **Acceptance criteria:** design decision recorded; evaluation evidence
+    pasted (prompt → ranked candidates, plausible ordering); if built: suite
+    green with MockLLM pins, ruff clean, job never fails on discovery
+    (advisory — failure degrades to "no discovery", mirrors the metadata
+    fallback philosophy); envelope pin.
+11. **Testing requirements:** CPU-only (MockLLM); artifact validation pins;
+    failure-degradation pin; zero-is-valid.
+12. **Out of scope:** multimodal (video-frame) prompting — transcript+
+    metadata only; real-time discovery during processing; user prompt
+    history/persistence beyond the job dir.
+13. **Risks/unknowns:** gemma4:12b prompt-following quality on ranking tasks
+    is UNKNOWN (this is why the eval sub-step gates the build); if quality is
+    poor → the lane STOPS at the design doc and the studio ships the
+    stage with an honest "discovery unavailable for this prompt" state.
+
+---
+
+## Lane S6b — Experience A: ClipAnything workspace UI
+
+1. **ID:** S6b
+2. **Title:** Prompt discovery stage: prompt input, chips, filmstrip, preview
+3. **Objective:** The Discover stage in the studio, on real discovery data.
+4. **User experience:** Left: "Prompt" heading, wide rounded input
+   (placeholder example: "Moment most likely to go viral on social media"),
+   suggestion chips (editable set: e.g. "Surprise", "Airplane", "Shower" —
+   chips are UX sugar over the prompt text, nothing more), a small candidate
+   video preview, and a horizontal filmstrip of candidate moments; selecting
+   a thumbnail updates the large right-side vertical preview (rounded,
+   dominant). "Continue with this candidate" hands off to the reframe/caption
+   stages (force-select path = existing make-clip).
+5. **Visual specification:** two-area glass workspace per the master brief;
+   selected filmstrip item outlined with the accent highlight; previews use
+   the existing proxy media with `#currentTime` seeking (segment preview via
+   timeupdate clamping — no server-side segment transcodes); scores/reasons
+   from the S6a envelope shown honestly; if S6a wasn't built/evaluated, the
+   stage renders the honest unavailable state (audit §6 row) — never a fake.
+6. **Existing files:** S2 studio shell, `VideoPreview`, filmstrip pattern
+   from `ClipThumbs`, S6a envelope, force-select mirror (R2).
+7. **Implementation scope:** `DiscoverStage` panel; prompt state + chips;
+   discovery trigger button (enqueues the discovery pass as a durable task —
+   queue.py discipline, Activity dock progress); filmstrip + preview sync;
+   hand-off to make-clip.
+8. **API/backend dependencies:** S6a (stage + envelope + task lane); the
+   discovery enqueue rides `web/queue.py` (kind-deduped) or RunQueue — decide
+   in-lane per queue.py's "one supervisor" rule.
+9. **Card dependencies:** S2; S6a (hard — no fake UI without it).
+10. **Acceptance criteria:** CDP: type prompt → run → progress in dock →
+    filmstrip populates → select updates preview → make-clip creates a clip
+    end-to-end; unavailable state renders when discovery is absent/failed;
+    390px stacking; suite/ruff/ban/tsc green.
+11. **Testing requirements:** envelope consumption pins; task-lane pin
+    (dedupe/cancel); CDP probe.
+12. **Out of scope:** prompt templates marketplace; multi-prompt comparison;
+    frame-level (multimodal) previews; automatic clip creation from the
+    prompt (selection stays explicit).
+13. **Risks/unknowns:** long discovery latency UX (dock progress + honest
+    copy); chip suggestions must not imply content knowledge they lack.
+
+---
+
+## Lane S7 — Consolidation: export/publish flow + editor retirement
+
+1. **ID:** S7
+2. **Title:** Studio export stage + retirement of superseded surfaces
+3. **Objective:** Close the unified workflow (master brief Phase 4): final
+   preview → export → publish, then retire superseded surfaces AFTER user
+   validation (the Jinja-deprecation precedent).
+4. **User experience:** Studio "Export" stage: final rendered video front and
+   center; download button (existing `?download=1` lane); "Post…" deep-links
+   to the existing posting sheet (eligibility, dry-run default, typed LIVE);
+   platform list shows ONLY shipped platforms with honest live-proof status.
+   After user sign-off: `#/clip/<id>` redirects into the studio (or retires),
+   and the Jinja-deprecation lane (already queued) can proceed.
+5. **Visual specification:** minimal chrome — the video is the export; Level-3
+   floating action bar (Download / Post / Re-render); success states via
+   existing toasts.
+6. **Existing files:** `ClipPostingPage.tsx`, posting mirrors (R4), export
+   paths (`qc_actions` export + downloads card D1), S2–S6 panels, `App.tsx`.
+7. **Implementation scope:** `ExportStage` panel; retirement changes gated on
+   explicit user validation in this lane's Status section; docs sync.
+8. **API/backend dependencies:** none new.
+9. **Card dependencies:** S2–S6 (all stages shipped + user validated).
+10. **Acceptance criteria:** full workflow demo in CDP (import → discover →
+    reframe → captions → export → post-sheet) on a seeded job; retirement
+    redirects pinned; suite/ruff/ban/tsc green; docs sync complete.
+11. **Testing requirements:** route-redirect pins; CDP full-workflow probe.
+12. **Out of scope:** new platforms (LinkedIn/FB/X = future cards); auto-post
+    scheduling beyond the existing `scheduled` state; video-editor card's
+    stretch items.
+13. **Risks/unknowns:** retirement timing is a USER decision — this lane must
+    not delete anything without an explicit GO recorded in its Status.
+
+---
+
+## 2. Cross-cutting acceptance (every lane)
+
+- `python -m pytest -m "not gpu" -q` + `ruff check .` + `python scripts/check_ui_bans.py`
+  + `tsc --noEmit` + `npm run build` green, outputs pasted in the lane entry.
+- CDP real-browser check for shipped UI (the standing doctrine).
+- Docs sync before the lane ends: AGENTS.md entry, milestones.md pointer, THIS
+  card's lane checkbox flipped, AGENTS.override.md status, both SKILL.md.
+- No new pip/npm deps without user approval; no sudo/systemd/model downloads.
+
+## 3. Status
+
+- [x] Card + design reference + audit WRITTEN (planning session, 2026-12-11 —
+      no code touched)
+- [ ] D1–D6 user decisions (see §0)
+- [ ] S0 — design foundation
+- [ ] S1 — shell reskin
+- [ ] S2 — studio shell + source stage
+- [ ] S3 — Experience C (intake + gallery)
+- [ ] S4a — reframe backend
+- [ ] S4b — Experience B (reframe stage)
+- [ ] S5a — caption preset library
+- [ ] S5b — Experience D (caption studio)
+- [ ] S6a — ClipAnything backend (investigate → evaluate → build)
+- [ ] S6b — Experience A (discovery stage)
+- [ ] S7 — consolidation + export/publish
