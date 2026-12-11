@@ -277,7 +277,18 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   New primitives in `src/components/bits.tsx`: `GlassPanel` (r2, glass-1),
   `GlassCard` (r1, glass-2), `GlassTabs` (ARIA tablist), `PillInput`; state
   classes `.glass-ctl` (hover/active/selected/disabled) + `.glass-sheen`
-  (pointer-events-none specular layer) in `index.css`; token family
+  (pointer-events-none specular layer) in `index.css`. **D1 amendment 2 (same
+  session, user reference review):** the CONCENTRIC radius law is embedded —
+  `.glass-panel` publishes `--glass-outer-r`/`--glass-pad` (`--pad-nest: 12px`),
+  `.glass-nested` computes `calc(outer − pad)`; nested media subtract their own
+  inset. Backdrop codified as `.glass-surface(-strong)` = blur+saturate with
+  `-webkit-` prefix (never a bare backdrop-blur utility). Rim highlight law:
+  `box-shadow` allowed ONLY as inset white α≤0.30, zero blur, |offset|≤1px
+  (guard whitelist pinned both directions); drop shadows still never. NOT
+  adopted from the reference: OpusClip brand colors, drop shadows, radial
+  glows, SVG refraction (perf-proof lane if ever). Extension map: aspect
+  pills→S4b, caption cycling→S5a/b, score-breakdown tooltip→S3 (real
+  sub-scores in `ScoredClip`), publish pills→S7. Token family
   `--color-glass-{1,2}`, `--color-glass-edge{-hi}`, `--blur-glass{-strong}`
   (18/32px), `--radius-r{1,2,3}`/`pill`, `--color-ambient-{a,b}`; dark scope
   re-tunes glass UP in opacity and flips edges to the WHITE side. Dev gallery:

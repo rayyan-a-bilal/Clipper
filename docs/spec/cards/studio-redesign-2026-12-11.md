@@ -590,7 +590,7 @@ this card, override status, both SKILL.md) before the lane ends; merge = user GO
 - [x] Card + design reference + audit WRITTEN (planning session, 2026-12-11 —
       no code touched)
 - [x] D1–D6 user decisions (see §0 — all APPROVED 2026-12-11; D3 adds lane S3U)
-- [x] S0 — design foundation (SHIPPED 2026-12-11, branch `studio-redesign-s0`: D1 amendment + `check_ui_bans` sheen whitelist pinned both directions + latent hairline-regex comma bug fixed; glass tokens + `GlassPanel/GlassCard/GlassTabs/PillInput` + `.glass-ctl` states; dark re-tune; `#/studio-preview` gallery; 10 pins in `tests/test_studio_s0_2026_12_11.py`; suite 1902/1, ruff/ban-guard/tsc green, CDP 12/12 both themes, 390px no-overflow after the implicit-grid fix)
+- [x] S0 — design foundation (SHIPPED 2026-12-11, branch `studio-redesign-s0`: D1 amendment + `check_ui_bans` sheen whitelist pinned both directions + latent hairline-regex comma bug fixed; glass tokens + `GlassPanel/GlassCard/GlassTabs/PillInput` + `.glass-ctl` states; dark re-tune; `#/studio-preview` gallery; 10 pins in `tests/test_studio_s0_2026_12_11.py`; suite 1902/1, ruff/ban-guard/tsc green, CDP 12/12 both themes, 390px no-overflow after the implicit-grid fix. AMENDED same session (D1 amendment 2, user reference review): concentric radius law (calc(outer−pad), panel publishes the vars) + saturate leg in the glass backdrop + inset-only rim highlights (ban-guard whitelist, α≤0.30) + extension map recorded — drop shadows/SVG refraction explicitly OUT; suite 1904/1, CDP 8/8 radii 24/12/4 computed)
 - [ ] S1 — shell reskin
 - [ ] S2 — studio shell + source stage
 - [ ] S3 — Experience C (intake + gallery)

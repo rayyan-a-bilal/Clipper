@@ -98,7 +98,16 @@ GlassCard/GlassTabs/PillInput` + `.glass-ctl` state classes + dark re-tune;
 + ban-guard + tsc + build clean, **CDP 12/12** both themes, 390px exact (implicit-
 grid overflow fixed with explicit `grid-cols-1 sm:grid-cols-2`). Scanner trap
 recurrence: "shadow"/"ring" words in tsx COMMENTS emit banned utilities — keep
-prose out of tsx comments. **NEXT lane: S1** (shell reskin) — start with
+prose out of tsx comments. **S0 AMENDED same session (D1 amendment 2, user
+reference review):** concentric radius law embedded (panel publishes
+`--glass-outer-r`/`--glass-pad`; nested computes calc(outer−pad) = 12px;
+CDP-computed 24/12/4), `saturate()` leg in `.glass-surface`, inset-only rim
+highlights whitelisted in the ban-guard (α≤0.30). Drop shadows + SVG
+refraction stay OUT (refraction may return as its own lane with a perf
+proof); extension map recorded: aspect pills→S4b, caption cycling→S5a/b
+(original names), score-breakdown tooltip→S3 (real sub-scores already in
+`ScoredClip`+routes), publish pills→S7 (shipped-platforms honesty).
+**NEXT lane: S1** (shell reskin) — start with
 `/next-lane studio-redesign-2026-12-11 s1`. Merge is the user's call.
 
 (prior, session 3n — studio-redesign card PLANNED, docs-only)
