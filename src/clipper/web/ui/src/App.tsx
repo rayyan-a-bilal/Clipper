@@ -10,6 +10,7 @@ import { GpuPage } from "./pages/GpuPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobsPage } from "./pages/JobsPage";
 import { PostsPage } from "./pages/PostsPage";
+import { StudioPreviewPage } from "./pages/StudioPreviewPage";
 import { UsersPage } from "./pages/UsersPage";
 
 /** App shell (card R1 + R2): sidebar (R-c collapse) + content + Activity
@@ -25,6 +26,7 @@ import { UsersPage } from "./pages/UsersPage";
  *   #/clip/<id>/posting  clip posting sheet (lane R4)
  *   #/gpu         GPU monitor (lane R4)
  *   #/users       users admin (lane R4, admin-gated server-side)
+ *   #/studio-preview  dev-only glass-primitive gallery (studio-redesign S0)
  * anything else falls back to the classic UI notice. */
 function useHashRoute(): string {
   const [hash, setHash] = useState(() => window.location.hash || "#/");
@@ -63,6 +65,8 @@ function Shell() {
             <GpuPage />
           ) : route === "#/users" ? (
             <UsersPage />
+          ) : route === "#/studio-preview" ? (
+            <StudioPreviewPage />
           ) : known ? (
             <JobsPage />
           ) : (

@@ -41,6 +41,26 @@ html {
   --color-warn: #a3762a;
   --color-err: #c05a4e;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* S0 (studio-redesign card, D1 approved 2026-12-11 — liquid-glass.md
+   * §2/§6 addendum): Liquid Glass material tokens. LIGHT values live here;
+   * the .dark scope below re-tunes every alpha (glass on near-black needs
+   * MORE opacity to read). Surfaces stay neutral; the ONE sanctioned
+   * gradient is the .glass-sheen rule further down — no other gradient
+   * utility may ever appear (ban-guard, both directions pinned). */
+  --color-glass-1: rgb(255 255 255 / 0.72); /* level-2 workspace surface */
+  --color-glass-2: rgb(255 255 255 / 0.82); /* level-3 floating control */
+  --color-glass-edge: rgb(20 32 42 / 0.12); /* hairline (contrast floor: ink side on light) */
+  --color-glass-edge-hi: rgb(20 32 42 / 0.22); /* hover: edge lightens */
+  --color-ambient-a: rgb(34 211 197 / 0.06); /* level-1 wash — teal, muted */
+  --color-ambient-b: rgb(69 83 95 / 0.07); /* level-1 wash — slate, muted */
+  --blur-glass: 18px;
+  --blur-glass-strong: 32px;
+  /* fluid radius scale — SPA studio surfaces only (classic app.css keeps
+   * 4/6/8-never-pills; D1 amendment scopes the change to src/clipper/web/ui). */
+  --radius-r1: 10px;
+  --radius-r2: 16px;
+  --radius-r3: 24px;
+  --radius-pill: 9999px;
 }
 
 /* P1 (ui-polish card 2026-12-11): DARK MODE. The whole SPA is built on the
@@ -62,6 +82,15 @@ html {
   --color-ok: #5cb877;
   --color-warn: #d19a3d;
   --color-err: #e07a6d;
+  /* S0: glass re-tune — translucency reads DOWN on near-black, so the
+   * alphas go UP (liquid-glass.md §2: "more opacity, not less") and the
+   * edge flips to the white side (an ink edge is invisible on dark). */
+  --color-glass-1: rgb(11 14 20 / 0.78);
+  --color-glass-2: rgb(23 30 43 / 0.85);
+  --color-glass-edge: rgb(255 255 255 / 0.13);
+  --color-glass-edge-hi: rgb(255 255 255 / 0.24);
+  --color-ambient-a: rgb(34 211 197 / 0.05);
+  --color-ambient-b: rgb(139 152 165 / 0.06);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -78,5 +107,46 @@ html {
 :where(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--color-accent-deep);
   outline-offset: 2px;
+}
+
+/* ---- S0 (studio-redesign, D1 2026-12-11): glass material layer -------- */
+
+/* The ONE sanctioned specular sheen (liquid-glass.md §6 addendum):
+ * white, <=8% alpha per stop, single direction. scripts/check_ui_bans.py
+ * allows a gradient ONLY inside this rule; anything else fails the build. */
+.glass-sheen {
+  background-image: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.08),
+    rgb(255 255 255 / 0) 42%
+  );
+}
+
+/* Standard interaction states for glass controls — codified ONCE here so
+ * no component re-invents them (liquid-glass.md §5). Active = scale .97
+ * (classic parity); disabled = dimmed,
+ * no pointer; selected = accent hairline (border, never a glow effect).
+ * Focus = the global accent outline above. The reduced-motion kill-switch
+ * above collapses the transitions. */
+.glass-ctl {
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    backdrop-filter 150ms;
+}
+.glass-ctl:hover {
+  border-color: var(--color-glass-edge-hi);
+  backdrop-filter: blur(calc(var(--blur-glass) + 2px));
+}
+.glass-ctl:active {
+  transform: scale(0.97);
+}
+.glass-ctl:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.glass-ctl[aria-selected="true"],
+.glass-ctl[aria-pressed="true"] {
+  border-color: var(--color-accent);
 }
 

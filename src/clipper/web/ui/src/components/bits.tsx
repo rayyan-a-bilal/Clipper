@@ -1,6 +1,12 @@
 /** Shared state vocabulary — one tone per job/task state, drawn from
  * the app palette tokens (ok/warn/err/accent). State = colour +
- * hairline border, never fills (Runway discipline from app.css). */
+ * hairline border, never fills (Runway discipline from app.css).
+ *
+ * S0 (studio-redesign, D1 2026-12-11): the file also carries the Liquid
+ * Glass material primitives (GlassPanel/GlassCard/GlassTabs/PillInput).
+ * They style with tokens ONLY — no ad-hoc CSS; interaction states live
+ * once in index.css `.glass-ctl`. */
+import type { InputHTMLAttributes, ReactNode } from "react";
 
 export type Tone = "ok" | "warn" | "err" | "accent" | "dim";
 
@@ -74,5 +80,111 @@ export function QuietBadge({ text, title }: { text: string; title?: string }) {
     >
       {text}
     </span>
+  );
+}
+
+/* ---- S0: Liquid Glass primitives (liquid-glass.md §8 inventory) -------- */
+
+/** Level-2 workspace surface: fluid r3 radius, glass-1 fill, glass blur,
+ * hairline edge, the single sanctioned sheen. Depth = material — the D1
+ * amendment keeps offset glows out of the design language entirely. */
+export function GlassPanel({
+  className = "",
+  sheen = true,
+  children,
+}: {
+  className?: string;
+  sheen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className={`rounded-r3 border border-glass-edge bg-glass-1 backdrop-blur-[var(--blur-glass)] ${
+        sheen ? "glass-sheen" : ""
+      } ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** Level-2 card surface — same material as GlassPanel at the tighter r2
+ * radius (one radius/blur variant each, §8). */
+export function GlassCard({
+  className = "",
+  sheen = true,
+  children,
+}: {
+  className?: string;
+  sheen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className={`rounded-r2 border border-glass-edge bg-glass-1 backdrop-blur-[var(--blur-glass)] ${
+        sheen ? "glass-sheen" : ""
+      } ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** Stage/tab strip (studio stage rail, caption-studio Presets/Font/
+ * Effects): a level-3 glass-2 pill container of real buttons; the selected
+ * tab gets the accent hairline via `.glass-ctl[aria-selected]` — state is
+ * ARIA, so keyboard/AT semantics come for free. */
+export function GlassTabs({
+  tabs,
+  active,
+  onSelect,
+  label,
+  className = "",
+}: {
+  tabs: { id: string; label: string }[];
+  active: string;
+  onSelect: (id: string) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={`glass-ctl inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-pill border border-glass-edge bg-glass-2 p-1 backdrop-blur-[var(--blur-glass-strong)] ${className}`}
+    >
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          aria-selected={t.id === active}
+          onClick={() => onSelect(t.id)}
+          className={`glass-ctl whitespace-nowrap rounded-pill border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
+            t.id === active
+              ? "border-transparent bg-card text-ink"
+              : "border-transparent text-ink-soft hover:text-ink"
+          }`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Pill text input for intake bars (Exp. C). Extends the NewJobForm input
+ * pattern with the fluid pill radius + glass-2 material; the global
+ * focus-visible accent outline applies untouched. `min-w-0` keeps it inside
+ * flex/grid tracks (phone-fit law). */
+export function PillInput({
+  className = "",
+  ...rest
+}: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      {...rest}
+      className={`glass-ctl h-10 w-full min-w-0 rounded-pill border border-glass-edge bg-glass-2 px-4 text-sm text-ink backdrop-blur-[var(--blur-glass-strong)] placeholder:text-ink-soft ${className}`}
+    />
   );
 }
