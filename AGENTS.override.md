@@ -82,8 +82,10 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3m — ui-polish SHIPPED: dark mode + GPU one-view, branch `ui-polish-2026-12-11`)
-**Branch `ui-polish-2026-12-11` @ `08e3d6d`** (off `main` @ `da191d5`; user-directed lane):
+## Current status (2026-12-11 session 3m — ui-polish SHIPPED + **FF-MERGED to `main` @ `dec5f77`**; big redesign card incoming)
+`ui-polish-2026-12-11` FF-merged to `main` and pushed (user GO). **USER: a big-redesign task card
+is coming** — next session waits for it (video-editor card stays queued but secondary). Viewing
+`/ui` needs the usual `clipper-web` restart (user-managed). Lane contents (user-directed):
 (1) **DARK MODE, DEFAULT** — `.dark` scope redefines the Tailwind v4 `--color-*` tokens
 (whole SPA flips at once; accent-deep lightens because it doubles as text color);
 new `--color-card` token replaced all 56 `bg-white`; buttons `text-paper`; sidebar
@@ -95,9 +97,7 @@ GONE (−33 kB). (3) **README updated** (React `/ui`, dark mode, tests, schema v
 (4) **Root scale 125%** (`html{font-size:125%}` SPA-only; px micro-labels → rem —
 reproduces the operator's 125%-zoom preference at 100% browser zoom).
 Suite **1892/1**, ruff + ban-guard clean, CDP 16/16 + scale checks. Viewing needs merge + `clipper-web`
-restart (user-managed). NEXT: user GO → merge; then Jinja-deprecation lane and/or
-video-editor V0 (`docs/spec/cards/video-editor-2026-12-11.md`). Card:
-`docs/spec/cards/ui-polish-2026-12-11.md`.
+restart (user-managed). Card: `docs/spec/cards/ui-polish-2026-12-11.md`.
 
 (prior, session 3l cont. — React R5: FULL PORT COMPLETE, **R2→R5 FF-MERGED to `main` @ `c86f14e`**, user GO)
 All four lanes (`ui-react-r2/r3/r4/r5-2026-12-11`) are ON `main` (FF `6bb25d9..c86f14e`, pushed
