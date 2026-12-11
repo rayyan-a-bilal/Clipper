@@ -55,6 +55,11 @@ _GATED_PREFIXES = (
     "/partials/jobtabs/",  # redesign R1 — job-tab partials (id + tab segment)
     "/candidates/",
     "/tasks/",  # Q6 — task-queue ids (cancel route)
+    # ui-react R2 — the JSON mirror families carry the same id segments
+    # ("ui"/"jobs"/"clips" satisfy the grammar; the id after them is
+    # validated like everywhere else).
+    "/api/ui/jobs/",
+    "/api/ui/clips/",
 )
 
 #: H3. See module docstring for the trade-offs.

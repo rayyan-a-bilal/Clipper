@@ -251,6 +251,13 @@ def create_app(
     from . import uispa
 
     uispa.register(app)
+    # ui-react card R2 (2026-12-11): JSON parity lane — job-detail reads
+    # + mutation mirrors under /api/ui/*. Registered AFTER the mutation
+    # lanes so its error dispatcher (JSON on /api/ui/*, HTMX fragment
+    # everywhere else) wins the exception registry.
+    from . import uimutate
+
+    uimutate.register(app)
     app.state.templates.env.globals["is_admin"] = (
         lambda request: authsec.is_admin(app, request)
     )

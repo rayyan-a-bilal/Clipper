@@ -200,11 +200,155 @@ def _current_clip_layer(app: FastAPI, clip_id: str):
     return str(row[0]), plan.style_id, plan.caption_overrides
 
 
+def _picker_state(app: FastAPI):
+    """(cfg, styles, fonts, safe_zones) — the picker inventories every
+    edit service takes. Module-level so the /api/ui JSON mirror lane
+    (web/uimutate.py) and the extracted apply_* helpers share ONE source."""
+    return (app.state.cfg, app.state.styles, app.state.fonts,
+            app.state.safe_zones)
+
+
+# ---------------------------------------------------------------------------
+# Service halves (R2, card ui-react-2026-12-10): the BODY of the caption /
+# layout / job-format / force-select routes, extracted so the HTMX routes
+# and the JSON mirrors under /api/ui/* share ONE validation path — the
+# routes stay thin wrappers that only shape the response (fragment vs
+# JSON). No behavior change; the suite's route pins are the fence.
+# ---------------------------------------------------------------------------
+
+
+def apply_caption(app: FastAPI, clip_id: str, data: dict) -> str:
+    _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
+    cfg, styles, fonts, safe_zones = _picker_state(app)
+    overrides_obj = _caption_from_data(data)
+    with ro._conn(app) as conn:
+        qc_edits.set_caption_overrides(
+            clip_id, overrides_obj, cfg, conn,
+            styles=styles, fonts=fonts, safe_zones=safe_zones,
+        )
+    return "caption knobs saved"
+
+
+def apply_layout(app: FastAPI, clip_id: str, data: dict) -> str:
+    cfg, styles, fonts, safe_zones = _picker_state(app)
+    _job_id, _current_style, current_caps = _current_clip_layer(app, clip_id)
+    with ro._conn(app) as conn:
+        # 1) style (picker: a value sets it, empty/"none" clears it —
+        #    the form always submits the current selection)
+        style = (data.get("style") or "").strip() or None
+        qc_edits.set_style(
+            clip_id, style, cfg, conn,
+            styles=styles, safe_zones=safe_zones, fonts=fonts,
+        )
+        # 2) font + platform MERGED onto the clip's caption layer (the
+        #    other caption knobs are untouched — they live on the
+        #    dedicated caption form)
+        base = current_caps.model_dump() if current_caps else {}
+        base.update(
+            {
+                "font": (data.get("font") or "").strip() or None,
+                "safe_zone_platform": (
+                    (data.get("safe_zone_platform") or "").strip() or None
+                ),
+            }
+        )
+        merged = CaptionOverrides(**dict(base))
+        qc_edits.set_caption_overrides(
+            clip_id, merged, cfg, conn,
+            styles=styles, fonts=fonts, safe_zones=safe_zones,
+        )
+        # 3) m9-8 face/layout knobs
+        qc_edits.set_layout_overrides(
+            clip_id, _layout_from_data(data), cfg, conn, styles=styles
+        )
+        # 4) Q4 output-format preset (optional field — absent in old
+        #    cached forms; tiktok keeps the pre-Q4 behaviour). A
+        #    change dirties the layout pass via overrides.dirty_set.
+        fmt = (data.get("format") or "").strip()
+        if fmt and fmt in ("tiktok", "landscape", "square"):
+            qc_edits.set_clip_format(clip_id, fmt, cfg, conn)
+    return "style / layout saved (re-render to apply)"
+
+
+def apply_job_format(app: FastAPI, job_id: str, data: dict) -> str:
+    """Q4 (quickclip card): the JOB-level output-format preset.
+
+    Writes jobs.format (new plans inherit it from clip_plans) and,
+    when the restamp checkbox is set, re-stamps every existing clip's
+    plan (dirties the layout pass — applied by the existing rerender
+    flow, no new machinery)."""
+    cfg = _picker_state(app)[0]
+    fmt = (data.get("format") or "tiktok").strip()
+    if fmt not in ("tiktok", "landscape", "square"):
+        raise qc_edits.QCEditsError(
+            f"unknown format {fmt!r} — expected tiktok / landscape / square"
+        )
+    restamp = (data.get("restamp") or "").strip().lower() in (
+        "true", "on", "1", "yes",
+    )
+    from datetime import datetime as _dt
+    with ro._conn(app) as conn:
+        row = conn.execute(
+            "SELECT job_id FROM jobs WHERE job_id = ?", (job_id,)
+        ).fetchone()
+        if row is None:
+            raise qc_edits.QCEditsNotFound(
+                f"unknown job {job_id!r}: no row in the jobs table"
+            )
+        conn.execute(
+            "UPDATE jobs SET format = ?, updated_at = ? WHERE job_id = ?",
+            (fmt, _dt.now().isoformat(), job_id),
+        )
+        conn.commit()  # ro._conn never commits — J3 per-request conn
+        restamped = 0
+        if restamp:
+            for crow in conn.execute(
+                "SELECT clip_id FROM clips WHERE job_id = ?", (job_id,)
+            ).fetchall():
+                qc_edits.set_clip_format(str(crow[0]), fmt, cfg, conn)
+                restamped += 1
+    message = f"format saved ({fmt})"
+    message += (
+        f" — {restamped} existing clip(s) restamped, re-render to apply"
+        if restamp else " — new clips only"
+    )
+    return message
+
+
+def apply_force_select(app: FastAPI, job_id: str, cand_id: str,
+                       data: dict) -> str:
+    """Q2 (quickclip card): one-click "make clip". The reason is OPTIONAL
+    now — an empty submit defaults to "manual pick" so the audit trail
+    still records that a human forced it. (Was: 422 on empty reason.)"""
+    reason = (data.get("reason") or "").strip() or "manual pick"
+    cfg = _picker_state(app)[0]
+    with ro._conn(app) as conn:
+        row = conn.execute(
+            "SELECT job_id FROM candidates WHERE cand_id = ?", (cand_id,)
+        ).fetchone()
+        if row is None:
+            raise qc_edits.QCEditsNotFound(
+                f"unknown candidate {cand_id!r}: not in the candidates "
+                "registry of any job"
+            )
+        if str(row[0]) != job_id:
+            raise qc_edits.QCEditsNotFound(
+                f"candidate {cand_id!r} belongs to job {str(row[0])!r}, "
+                f"not {job_id!r}"
+            )
+        qc_actions.force_select(cand_id, reason, cfg, conn)
+    return f"forced {cand_id}"
+
+
 def register(app: FastAPI) -> None:
     """Wire the M9g mutation POST routes (M9f GET routes untouched)."""
 
     # -- error → HTTP mapping (Starlette resolves by MRO, so the more
     #    specific QCEditsNotFound wins over its QCEditsError base).
+    #    R2 (2026-12-11): web/uimutate.py RE-registers these same types
+    #    with a dispatcher that answers JSON on /api/ui/* paths and
+    #    delegates here for everything else — the Jinja contract is
+    #    byte-identical (its suite pins are the fence).
     app.add_exception_handler(WorkerError, _respond(409))
     app.add_exception_handler(qc_edits.QCEditsNotFound, _respond(404))
     app.add_exception_handler(qc_edits.QCEditsConflict, _respond(409))
@@ -218,12 +362,7 @@ def register(app: FastAPI) -> None:
     )
 
     def _state():
-        return (
-            app.state.cfg,
-            app.state.styles,
-            app.state.fonts,
-            app.state.safe_zones,
-        )
+        return _picker_state(app)
 
     # ------------------------------------------------------------- clip page
     @app.post("/clips/{clip_id}/approve", include_in_schema=False)
@@ -255,60 +394,15 @@ def register(app: FastAPI) -> None:
 
     @app.post("/clips/{clip_id}/caption", include_in_schema=False)
     async def caption(request: Request, clip_id: str):
-        _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
         data = dict(await request.form())
-        cfg, styles, fonts, safe_zones = _state()
-        overrides_obj = _caption_from_data(data)
-        with ro._conn(app) as conn:
-            qc_edits.set_caption_overrides(
-                clip_id, overrides_obj, cfg, conn,
-                styles=styles, fonts=fonts, safe_zones=safe_zones,
-            )
-        return _redirect(f"/clips/{clip_id}", "caption knobs saved")
+        message = apply_caption(app, clip_id, data)
+        return _redirect(f"/clips/{clip_id}", message)
 
     @app.post("/clips/{clip_id}/layout", include_in_schema=False)
     async def layout(request: Request, clip_id: str):
         data = dict(await request.form())
-        cfg, styles, fonts, safe_zones = _state()
-        _job_id, _current_style, current_caps = _current_clip_layer(app, clip_id)
-        with ro._conn(app) as conn:
-            # 1) style (picker: a value sets it, empty/"none" clears it —
-            #    the form always submits the current selection)
-            style = (data.get("style") or "").strip() or None
-            qc_edits.set_style(
-                clip_id, style, cfg, conn,
-                styles=styles, safe_zones=safe_zones, fonts=fonts,
-            )
-            # 2) font + platform MERGED onto the clip's caption layer (the
-            #    other caption knobs are untouched — they live on the
-            #    dedicated caption form)
-            base = current_caps.model_dump() if current_caps else {}
-            base.update(
-                {
-                    "font": (data.get("font") or "").strip() or None,
-                    "safe_zone_platform": (
-                        (data.get("safe_zone_platform") or "").strip() or None
-                    ),
-                }
-            )
-            merged = CaptionOverrides(**dict(base))
-            qc_edits.set_caption_overrides(
-                clip_id, merged, cfg, conn,
-                styles=styles, fonts=fonts, safe_zones=safe_zones,
-            )
-            # 3) m9-8 face/layout knobs
-            qc_edits.set_layout_overrides(
-                clip_id, _layout_from_data(data), cfg, conn, styles=styles
-            )
-            # 4) Q4 output-format preset (optional field — absent in old
-            #    cached forms; tiktok keeps the pre-Q4 behaviour). A
-            #    change dirties the layout pass via overrides.dirty_set.
-            fmt = (data.get("format") or "").strip()
-            if fmt and fmt in ("tiktok", "landscape", "square"):
-                qc_edits.set_clip_format(clip_id, fmt, cfg, conn)
-        return _redirect(
-            f"/clips/{clip_id}", "style / layout saved (re-render to apply)"
-        )
+        message = apply_layout(app, clip_id, data)
+        return _redirect(f"/clips/{clip_id}", message)
 
     @app.post("/clips/{clip_id}/metadata/regen", include_in_schema=False)
     def metadata_regen(request: Request, clip_id: str):
@@ -393,75 +487,15 @@ def register(app: FastAPI) -> None:
     # -------------------------------------------------------------- job page
     @app.post("/jobs/{job_id}/format", include_in_schema=False)
     async def job_format(request: Request, job_id: str):
-        """Q4 (quickclip card): the JOB-level output-format preset.
-
-        Writes jobs.format (new plans inherit it from clip_plans) and,
-        when the restamp checkbox is set, re-stamps every existing clip's
-        plan (dirties the layout pass — applied by the existing rerender
-        flow, no new machinery).
-        """
         data = dict(await request.form())
-        cfg, *_ = _state()
-        fmt = (data.get("format") or "tiktok").strip()
-        if fmt not in ("tiktok", "landscape", "square"):
-            raise qc_edits.QCEditsError(
-                f"unknown format {fmt!r} — expected tiktok / landscape / square"
-            )
-        restamp = (data.get("restamp") or "").strip().lower() in (
-            "true", "on", "1", "yes",
-        )
-        from datetime import datetime as _dt
-        with ro._conn(app) as conn:
-            row = conn.execute(
-                "SELECT job_id FROM jobs WHERE job_id = ?", (job_id,)
-            ).fetchone()
-            if row is None:
-                raise qc_edits.QCEditsNotFound(
-                    f"unknown job {job_id!r}: no row in the jobs table"
-                )
-            conn.execute(
-                "UPDATE jobs SET format = ?, updated_at = ? WHERE job_id = ?",
-                (fmt, _dt.now().isoformat(), job_id),
-            )
-            conn.commit()  # ro._conn never commits — J3 per-request conn
-            restamped = 0
-            if restamp:
-                for crow in conn.execute(
-                    "SELECT clip_id FROM clips WHERE job_id = ?", (job_id,)
-                ).fetchall():
-                    qc_edits.set_clip_format(str(crow[0]), fmt, cfg, conn)
-                    restamped += 1
-        message = f"format saved ({fmt})"
-        message += (
-            f" — {restamped} existing clip(s) restamped, re-render to apply"
-            if restamp else " — new clips only"
-        )
+        message = apply_job_format(app, job_id, data)
         return _redirect(f"/jobs/{job_id}", message)
 
     @app.post("/jobs/{job_id}/force-select/{cand_id}", include_in_schema=False)
     async def force_select(request: Request, job_id: str, cand_id: str):
         data = dict(await request.form())
-        # Q2 (quickclip card): one-click "make clip". The reason is OPTIONAL
-        # now — an empty submit defaults to "manual pick" so the audit trail
-        # still records that a human forced it. (Was: 422 on empty reason.)
-        reason = (data.get("reason") or "").strip() or "manual pick"
-        cfg, *_ = _state()
-        with ro._conn(app) as conn:
-            row = conn.execute(
-                "SELECT job_id FROM candidates WHERE cand_id = ?", (cand_id,)
-            ).fetchone()
-            if row is None:
-                raise qc_edits.QCEditsNotFound(
-                    f"unknown candidate {cand_id!r}: not in the candidates "
-                    "registry of any job"
-                )
-            if str(row[0]) != job_id:
-                raise qc_edits.QCEditsNotFound(
-                    f"candidate {cand_id!r} belongs to job {str(row[0])!r}, "
-                    f"not {job_id!r}"
-                )
-            qc_actions.force_select(cand_id, reason, cfg, conn)
-        return _redirect(f"/jobs/{job_id}", f"forced {cand_id}")
+        message = apply_force_select(app, job_id, cand_id, data)
+        return _redirect(f"/jobs/{job_id}", message)
 
     async def _batch_args(
         request: Request,

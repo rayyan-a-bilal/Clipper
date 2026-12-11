@@ -1,0 +1,259 @@
+"""ui-react card R2 (docs/spec/cards/ui-react-2026-12-10.md) — the JSON
+parity lane: job-detail reads + mutation mirrors for the React SPA.
+
+Contract discipline (the card's words: "each mutation gets a JSON route
+mirroring the existing fragment routes — reuse the pure qc_actions /
+qc_edits core; routes stay thin"):
+
+- **Reads**: ``GET /api/ui/jobs/{id}`` ships the job-detail envelope the
+  SPA page renders (head + stages + clip rail + registry + gate + picker
+  inventories), built from the SAME ``routes.py`` helpers the Jinja page
+  uses — one source of truth. ``?light=1`` is the polling twin (head +
+  stages ONLY — the 2.5 s in-flight poll never rebuilds the registry or
+  the clip rail; the B3 discipline carried from ``_head_context``).
+- **Writes**: ``/api/ui/*`` mirrors of the M9g mutation routes. Same
+  service cores (``qc_actions`` / ``qc_edits`` / the task queue), same
+  form-encoded bodies, same validation — the caption/layout/job-format/
+  force-select bodies are SHARED functions in ``mutations.py``
+  (``apply_*``), so the two surfaces cannot drift. Only the response
+  shape differs: ``{"ok": true, "message", "redirect"}`` on success;
+  ``{"error": text}`` at the SAME status codes as the HTMX routes
+  (404 unknown / 409 lock+dedupe / 422 validation verbatim).
+- **Error dispatch**: this lane RE-REGISTERS the mutation exception
+  types with a dispatcher that answers JSON under ``/api/ui/`` and
+  delegates to the HTMX fragment builder everywhere else — the Jinja
+  contract stays byte-identical (its suite pins are the fence).
+- Auth/CSRF/H1 gate are inherited (AuthMiddleware gates ``/api/*``;
+  the hardening id-gate prefixes were extended to the new families).
+
+Deliberately NOT mirrored here (card scope): run/rerun/stop (already
+consumed by the SPA as-is since R1), metadata regen, preview, batch
+(inspector UX lands with R3/R4), gate/ASR overrides (settings tab).
+"""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from clipper import progress as progress_mod, qc_actions, qc_edits, rerender
+from clipper.models import JobReport
+from clipper import worker
+from clipper.worker import WorkerError
+
+from . import mutations as mut
+from . import queue as queue_lane
+from . import routes as ro
+
+__all__ = ["register"]
+
+#: The URL family this lane owns — the error dispatcher keys on it.
+_API_PREFIX = "/api/ui/"
+
+
+def _ok(message: str, redirect: str) -> JSONResponse:
+    return JSONResponse(
+        {"ok": True, "message": message, "redirect": redirect}
+    )
+
+
+def _register_error_dispatch(app: FastAPI) -> None:
+    """JSON on /api/ui/*, the HTMX flash fragment everywhere else.
+
+    Registered AFTER mutations.register (app.py order) so these win the
+    Starlette registry; the non-API branch calls mutations._err verbatim.
+    """
+
+    def _dispatch(status: int):
+        def _handler(request: Request, exc: Exception):
+            if request.url.path.startswith(_API_PREFIX):
+                return JSONResponse(
+                    {"error": str(exc)}, status_code=status
+                )
+            return mut._err(str(exc), status)
+
+        return _handler
+
+    def _qc_actions_handler(request: Request, exc: Exception):
+        text = str(exc)
+        status = 404 if text.startswith("unknown") else 422
+        if request.url.path.startswith(_API_PREFIX):
+            return JSONResponse({"error": text}, status_code=status)
+        return mut._err(text, status)
+
+    for exc_type, status in (
+        (WorkerError, 409),
+        (qc_edits.QCEditsNotFound, 404),
+        (qc_edits.QCEditsConflict, 409),
+        (qc_edits.QCEditsError, 422),
+        (rerender.RerenderError, 422),
+        (queue_lane.TaskAlreadyQueued, 409),
+    ):
+        app.add_exception_handler(exc_type, _dispatch(status))
+    app.add_exception_handler(qc_actions.QCActionsError, _qc_actions_handler)
+
+
+def _clip_row_json(rail: dict, job_id: str) -> dict:
+    """One clip-rail row → the SPA's clip-card shape. Same rendered
+    verdict, same effective-cut source as the Jinja rail."""
+    plan = rail["plan"]
+    cut = rail["effective_cut"]
+    return {
+        "clip_id": plan.clip_id,
+        "title": plan.title,
+        "status": rail["status"],
+        "rendered": rail["rendered"],
+        "forced": rail["forced"],
+        "force_reason": rail["force_reason"],
+        "start": plan.start,
+        "end": plan.end,
+        "effective_cut": [float(cut[0]), float(cut[1])] if cut else None,
+        "effective_error": rail["effective_error"],
+        "latest_version": rail["latest_version"],
+        "version_count": rail["version_count"],
+        "style_id": plan.style_id,
+        "video_url": f"/media/jobs/{job_id}/clips/{plan.clip_id}/final.mp4",
+        "thumbnail_url": (
+            f"/media/jobs/{job_id}/clips/{plan.clip_id}/thumbnail.jpg"
+        ),
+    }
+
+
+def register(app: FastAPI) -> None:
+    """Wire the R2 JSON lane (call AFTER mutations.register)."""
+    _register_error_dispatch(app)
+
+    # ------------------------------------------------------------ reads
+
+    @app.get("/api/ui/jobs/{job_id}", include_in_schema=False)
+    async def api_ui_job_detail(request: Request, job_id: str):
+        """The job-detail envelope. ``?light=1`` → head+stages only
+        (the in-flight poll twin); full → rail + registry + gate +
+        picker inventories for the page render."""
+        light = request.query_params.get("light") in ("1", "true")
+        job = ro._job_or_404(app, job_id)
+        ro._decorate_job(job)
+        job_dir = ro._job_dir(app, job_id)
+        stages = ro._stage_rows(app, job_id)
+        body: dict = {
+            "schema_version": 1,
+            "light": light,
+            "job": job,
+            "stages": stages,
+            "progress": progress_mod.read_progress(job_dir),
+            "has_proxy": (job_dir / "proxy.mp4").is_file(),
+            "asr_note": ro._read_asr_note(job_dir),
+        }
+        if light:
+            return JSONResponse(body)
+        report = ro._read_model(job_dir / "report.json", JobReport)
+        rails = ro._clip_rail(app, job)
+        body["report"] = report.model_dump(mode="json") if report else None
+        body["clips"] = [_clip_row_json(r, job_id) for r in rails]
+        body["registry"] = ro.candidate_registry(app, job_id)
+        body["gate"] = ro._gate_view(app, job_id)
+        body["asr"] = ro._asr_view(app, job_id)
+        body["styles"] = [
+            {"id": sid, "label": s.label}
+            for sid, s in app.state.styles.items()
+        ]
+        body["fonts"] = [f.model_dump(mode="json") for f in app.state.fonts.fonts]
+        body["safe_zone_names"] = sorted(app.state.safe_zones)
+        body["worker_busy"] = worker.worker_lock_held(app.state.cfg)
+        return JSONResponse(body)
+
+    # ------------------------------------------------- clip mutation mirrors
+
+    @app.post("/api/ui/clips/{clip_id}/approve", include_in_schema=False)
+    def api_approve(request: Request, clip_id: str):
+        cfg = app.state.cfg
+        with ro._conn(app) as conn:
+            qc_actions.approve(clip_id, cfg, conn)
+        return _ok("approved", f"/clips/{clip_id}")
+
+    @app.post("/api/ui/clips/{clip_id}/reject", include_in_schema=False)
+    def api_reject(request: Request, clip_id: str):
+        cfg = app.state.cfg
+        with ro._conn(app) as conn:
+            qc_actions.reject(clip_id, cfg, conn)
+        return _ok("rejected", f"/clips/{clip_id}")
+
+    @app.post("/api/ui/clips/{clip_id}/trim", include_in_schema=False)
+    async def api_trim(request: Request, clip_id: str):
+        mut._current_clip_layer(app, clip_id)  # 404 before any 422
+        data = dict(await request.form())
+        cfg = app.state.cfg
+        start = mut._float(data, "start")
+        end = mut._float(data, "end")
+        if start is None or end is None:
+            raise qc_edits.QCEditsError("trim needs both `start` and `end`")
+        with ro._conn(app) as conn:
+            qc_edits.set_manual_cut(clip_id, start, end, cfg, conn)
+        return _ok("trimmed (re-render to apply)", f"/clips/{clip_id}")
+
+    @app.post("/api/ui/clips/{clip_id}/caption", include_in_schema=False)
+    async def api_caption(request: Request, clip_id: str):
+        data = dict(await request.form())
+        message = mut.apply_caption(app, clip_id, data)
+        return _ok(message, f"/clips/{clip_id}")
+
+    @app.post("/api/ui/clips/{clip_id}/layout", include_in_schema=False)
+    async def api_layout(request: Request, clip_id: str):
+        data = dict(await request.form())
+        message = mut.apply_layout(app, clip_id, data)
+        return _ok(message, f"/clips/{clip_id}")
+
+    @app.post("/api/ui/clips/{clip_id}/rerender", include_in_schema=False)
+    async def api_rerender(request: Request, clip_id: str):
+        """Q6 semantics, verbatim: enqueue a durable task (dedupe per
+        clip → 409), never run ffmpeg in-request."""
+        data = dict(await request.form())
+        relayout = mut._bool(data, "relayout") is True
+        cpu_render = mut._bool(data, "cpu_render") is True
+        with ro._conn(app) as conn:
+            row = conn.execute(
+                "SELECT job_id FROM clips WHERE clip_id = ?", (clip_id,)
+            ).fetchone()
+        if row is None:
+            raise qc_edits.QCEditsNotFound(
+                f"unknown clip {clip_id!r}: no row in the clips table"
+            )
+        app.state.task_queue.submit(
+            "rerender",
+            {"relayout": relayout, "cpu_render": cpu_render},
+            label=f"re-render {clip_id.rsplit('-', 1)[-1]} · {clip_id[:8]}",
+            job_id=str(row[0]),
+            clip_id=clip_id,
+        )
+        return _ok("re-render queued — watch Activity", f"/clips/{clip_id}")
+
+    @app.post("/api/ui/clips/{clip_id}/delete", include_in_schema=False)
+    def api_delete_clip(request: Request, clip_id: str):
+        cfg = app.state.cfg
+        with ro._conn(app) as conn:
+            job_id = qc_edits.delete_clip(clip_id, cfg, conn)
+        return _ok("clip deleted (files removed)", f"/jobs/{job_id}")
+
+    # -------------------------------------------------- job mutation mirrors
+
+    @app.post("/api/ui/jobs/{job_id}/delete", include_in_schema=False)
+    def api_delete_job(request: Request, job_id: str):
+        cfg = app.state.cfg
+        with ro._conn(app) as conn:
+            qc_edits.delete_job(job_id, cfg, conn)
+        return _ok("job deleted (files removed)", "/")
+
+    @app.post("/api/ui/jobs/{job_id}/format", include_in_schema=False)
+    async def api_job_format(request: Request, job_id: str):
+        data = dict(await request.form())
+        message = mut.apply_job_format(app, job_id, data)
+        return _ok(message, f"/jobs/{job_id}")
+
+    @app.post(
+        "/api/ui/jobs/{job_id}/force-select/{cand_id}",
+        include_in_schema=False,
+    )
+    async def api_force_select(request: Request, job_id: str, cand_id: str):
+        data = dict(await request.form())
+        message = mut.apply_force_select(app, job_id, cand_id, data)
+        return _ok(message, f"/jobs/{job_id}")
