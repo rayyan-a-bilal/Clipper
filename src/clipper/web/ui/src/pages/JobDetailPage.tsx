@@ -60,9 +60,13 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
         const env = await getJson<UiJobDetail>(
           `/api/ui/jobs/${encodeURIComponent(jobId)}${light ? "?light=1" : ""}`,
         );
+        // Light polls REPLACE the head/stages but KEEP the last full
+        // payload's heavy sections (the merged object stays "full-shaped"
+        // by dropping env.light — otherwise poll 3 would see a light
+        // prev and flash the clip rail empty until the terminal refetch).
         setData((prev) =>
-          light && prev && !prev.light
-            ? { ...env, clips: prev.clips, registry: prev.registry,
+          light && prev
+            ? { ...env, light: false, clips: prev.clips, registry: prev.registry,
                 report: prev.report, gate: prev.gate, asr: prev.asr,
                 styles: prev.styles, fonts: prev.fonts,
                 safe_zone_names: prev.safe_zone_names }
