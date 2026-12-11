@@ -5,8 +5,11 @@ ffmpeg, no numpy, no network. Deterministic — same inputs always produce
 byte-identical ASS output.
 
 Public API:
-    words_to_ass(words, plan, cfg) -> str
+    words_to_ass(words, plan, cfg) -> str   (build direction)
+    ass_to_events(text) -> dict             (parse direction, R3)
 """
+
+import re
 
 from .models import FormatPreset
 
@@ -264,3 +267,241 @@ def words_to_ass(words: list, plan, cfg) -> str:
     for ev in events:
         parts.append(ev + "\n")
     return "".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# R3 (card ui-react-2026-12-10) — the REVERSE direction: parse a rendered
+# captions.ass back into a JSON-serializable overlay structure for the
+# player-first clip editor. Still PURE (str in → dict out, no I/O) and
+# still M7a's house: the SPA renders EXACTLY what the render stage burned
+# in — no client-side ASS parsing, no duplicated grouping logic.
+#
+# Karaoke words are reconstructed from the per-word `\kf<cs>` tags: the
+# ASS engine advances word starts sequentially from the event start, so
+# word i begins where word i-1 ended (± centisecond rounding, ≤0.01 s —
+# pinned by tests/test_ui_r3_2026_12_11.py against words_to_ass itself).
+# Zero-is-valid: empty or malformed input → empty events, never an error.
+# ---------------------------------------------------------------------------
+
+_RE_STYLE = re.compile(r"^Style:\s*(.*)$")
+_RE_DIALOGUE = re.compile(r"^Dialogue:\s*(.*)$")
+_RE_TIME = re.compile(r"(\d+):(\d+):(\d+(?:\.\d+)?)")
+_RE_KF = re.compile(r"\\kf(\d+)")
+_RE_COLOR = re.compile(r"&H([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})&")
+
+#: Style-line field order (mirrors _V4_STYLES_FORMAT).
+_STYLE_FIELDS = (
+    "name", "font", "size", "primary", "secondary", "outline_colour",
+    "back_colour", "bold", "italic", "underline", "strikeout", "scale_x",
+    "scale_y", "spacing", "angle", "border_style", "outline", "shadow",
+    "alignment", "margin_l", "margin_r", "margin_v", "encoding",
+)
+
+
+def _parse_ass_time(ts: str) -> float | None:
+    m = _RE_TIME.search(ts.strip())
+    if m is None:
+        return None
+    return (
+        int(m.group(1)) * 3600
+        + int(m.group(2)) * 60
+        + float(m.group(3))
+    )
+
+
+def _ass_color_to_css(raw: str) -> str | None:
+    """ASS `&H[AABB]GGRR&` (BGR, alpha optional) → CSS `#RRGGBB`.
+    Unparseable → None (the SPA falls back to its own default)."""
+    m = _RE_COLOR.match(raw.strip())
+    if m is None:
+        return None
+    digits = m.group(1)
+    if len(digits) == 8:
+        digits = digits[2:]  # drop the alpha pair
+    bb, gg, rr = (int(digits[i : i + 2], 16) for i in (0, 2, 4))
+    return f"#{rr:02X}{gg:02X}{bb:02X}"
+
+
+def _parse_event_text(
+    text: str, start: float, end: float
+) -> list[list[dict]]:
+    r"""One Dialogue text → [[word, …], …] lines with karaoke timings.
+
+    Model (libass semantics for what `words_to_ass` emits): `\N` splits
+    hard lines; `{\kf<cs>}` tags the NEXT word's duration and the engine
+    advances word starts sequentially from the event start (the advance
+    continues across `\N` within the event). A line with NO karaoke tags
+    (the Hook style) is ONE entry spanning the whole event."""
+    lines: list[list[tuple[str, int | None]]] = []
+    current: list[tuple[str, int | None]] = []
+    pending_cs: int | None = None
+    plain = ""  # accumulate contiguous plain runs (tags split them)
+
+    def emit_plain() -> None:
+        nonlocal plain, pending_cs
+        if plain:
+            current.append((plain, pending_cs))
+            plain = ""
+            pending_cs = None
+
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "{":
+            close = text.find("}", i)
+            if close == -1:
+                plain += text[i:]
+                i = n
+                continue
+            emit_plain()
+            tag = text[i + 1 : close]
+            m = _RE_KF.fullmatch(tag)
+            if m is not None:
+                pending_cs = int(m.group(1))
+            elif tag.strip().upper() == "N":
+                lines.append(current)
+                current = []
+            # any other inline tag ({\an8}, {\pos(…)}, …) carries no text
+            i = close + 1
+            continue
+        if ch == "\\" and i + 1 < n and text[i + 1] in "NnhH":
+            # braceless ASS escapes: \N hard break, \n soft break,
+            # \h no-break space (the generator emits \N between lines)
+            emit_plain()
+            letter = text[i + 1]
+            if letter in "Nn":
+                lines.append(current)
+                current = []
+            else:  # \h / \H renders as a space
+                plain += " "
+            i += 2
+            continue
+        plain += ch
+        i += 1
+    emit_plain()
+    lines.append(current)
+
+    out: list[list[dict]] = []
+    # The \kf cursor ACCUMULATES across the whole event (libass semantics:
+    # `\N` is a visual line break, it does NOT reset the karaoke timer).
+    cursor = start
+    for toks in lines:
+        # words = plain runs split on whitespace; a run carrying a pending
+        # \kf contributes one word (the generator emits one tagged run
+        # per word, trailing space included).
+        words: list[tuple[str, int | None]] = []
+        run = ""
+        run_cs: int | None = None
+        for chunk, cs in toks:
+            if cs is not None and run_cs is None:
+                run_cs = cs
+            for piece in chunk.split(" "):
+                if piece == "":
+                    if run or run_cs is not None:
+                        words.append((run, run_cs))
+                        run, run_cs = "", None
+                else:
+                    run = (run + " " + piece).strip() if run else piece
+        if run or run_cs is not None:
+            words.append((run, run_cs))
+        if not words:
+            continue
+        if any(cs is not None for _w, cs in words):
+            line: list[dict] = []
+            for w_text, cs in words:
+                if not w_text:
+                    continue
+                w_end = cursor + cs / 100.0 if cs is not None else end
+                line.append(
+                    {
+                        "text": w_text,
+                        "start": round(cursor, 3),
+                        "end": round(max(w_end, cursor), 3),
+                    }
+                )
+                if cs is not None:
+                    cursor = w_end
+            if line:
+                out.append(line)
+        else:
+            joined = " ".join(w for w, _cs in words if w)
+            if joined:
+                out.append(
+                    [
+                        {
+                            "text": joined,
+                            "start": round(start, 3),
+                            "end": round(end, 3),
+                        }
+                    ]
+                )
+    return out
+
+
+def ass_to_events(text: str) -> dict:
+    """Parse an ASS document into the R3 editor overlay structure:
+
+        {"play_res": [px, py],
+         "styles": {name: {font, size, alignment, margin_v,
+                           primary, secondary}},
+         "events": [{"style", "start", "end",
+                     "lines": [[{text, start, end}, …], …]}, …]}
+
+    Pure + deterministic; unknown sections/fields are ignored (zero-is-
+    valid). `words_to_ass` output is the canonical input, but any M7-
+    produced document parses the same way.
+    """
+    play_res: list[int] = [0, 0]
+    xs = re.findall(r"PlayResX:\s*(\d+)", text or "")
+    ys = re.findall(r"PlayResY:\s*(\d+)", text or "")
+    if xs and ys:
+        play_res = [int(xs[0]), int(ys[0])]
+    styles: dict[str, dict] = {}
+    events: list[dict] = []
+    section = ""
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].lower()
+            continue
+        if section == "v4+ styles":
+            sm = _RE_STYLE.match(line)
+            if sm is None:
+                continue
+            fields = [f.strip() for f in sm.group(1).split(",")]
+            if len(fields) < len(_STYLE_FIELDS):
+                continue
+            row = dict(zip(_STYLE_FIELDS, fields, strict=False))
+            try:
+                styles[row["name"]] = {
+                    "font": row["font"],
+                    "size": int(row["size"]),
+                    "alignment": int(row["alignment"]),
+                    "margin_v": int(row["margin_v"]),
+                    "primary": _ass_color_to_css(row["primary"]),
+                    "secondary": _ass_color_to_css(row["secondary"]),
+                }
+            except ValueError:
+                continue
+        elif section == "events":
+            dm = _RE_DIALOGUE.match(line)
+            if dm is None:
+                continue
+            fields = dm.group(1).split(",", 9)
+            if len(fields) < 10:
+                continue
+            start = _parse_ass_time(fields[1])
+            end = _parse_ass_time(fields[2])
+            if start is None or end is None:
+                continue
+            lines = _parse_event_text(fields[9], start, end)
+            events.append(
+                {
+                    "style": fields[3].strip(),
+                    "start": round(start, 3),
+                    "end": round(end, 3),
+                    "lines": lines,
+                }
+            )
+    return {"play_res": play_res, "styles": styles, "events": events}

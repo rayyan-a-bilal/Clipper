@@ -36,9 +36,12 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from clipper import overrides, qc_actions, qc_edits, rerender, worker
 from clipper import progress as progress_mod
-from clipper import qc_actions, qc_edits, rerender, worker
-from clipper.models import JobReport
+from clipper.adapters import qc as qc_adapters
+from clipper.captions import ass_to_events
+from clipper.cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S
+from clipper.models import JobReport, ShotsArtifact
 from clipper.worker import WorkerError
 
 from . import mutations as mut
@@ -177,6 +180,119 @@ def register(app: FastAPI) -> None:
         return JSONResponse(body)
 
     # ------------------------------------------------- clip mutation mirrors
+
+    # ------------------------------------------------- clip editor (R3)
+
+    @app.get("/api/ui/clips/{clip_id}/editor", include_in_schema=False)
+    async def api_clip_editor(request: Request, clip_id: str):
+        """The player-first editor envelope (card R3): clip head +
+        effective cut + gate bounds, the parsed captions.ass (the EXACT
+        document the render burned in — null when the file is absent),
+        shot markers clipped to the clip's window (clip-relative seconds)
+        and the picker inventories. Same artifact readers as the Jinja
+        clip page — one source of truth."""
+        with ro._conn(app) as conn:
+            row = conn.execute(
+                "SELECT job_id, status FROM clips WHERE clip_id = ?",
+                (clip_id,),
+            ).fetchone()
+        if row is None:
+            raise qc_edits.QCEditsNotFound(
+                f"unknown clip {clip_id!r}: no row in the clips table"
+            )
+        job_id, status = str(row[0]), str(row[1])
+        job_dir = ro._job_dir(app, job_id)
+        clip_dir = job_dir / "clips" / clip_id
+        plans = qc_adapters.read_clip_plans(job_dir)
+        plan = next((p for p in plans.plans if p.clip_id == clip_id), None)
+        if plan is None:
+            raise qc_edits.QCEditsNotFound(
+                f"clip {clip_id!r} has a DB row but no ClipPlan in "
+                "clip_plans.json"
+            )
+        try:
+            cut = list(overrides.effective_cut(plan, legacy_ok=True))
+            cut_error = None
+        except Exception as exc:  # CutError — surfaced verbatim (m9-2)
+            cut, cut_error = None, str(exc)
+        # Gate bounds mirror overrides.effective_cut's grandfathering:
+        # a plan whose ORIGINAL window predates the 30 s floor keeps the
+        # legacy 15 s bound (cuts.py). The client hint must not lie.
+        floor = (
+            MIN_CLIP_S
+            if (plan.end - plan.start) >= MIN_CLIP_S
+            else LEGACY_MIN_CLIP_S
+        )
+        # captions: parse the RENDERED document (zero-is-valid: junk in →
+        # empty events out); absent file → null (nothing was burned in).
+        ass_path = clip_dir / "captions.ass"
+        captions = (
+            ass_to_events(ass_path.read_text(encoding="utf-8"))
+            if ass_path.is_file()
+            else None
+        )
+        # shot markers clipped to the plan window, clip-relative seconds
+        shots = ro._read_model(job_dir / "shots.json", ShotsArtifact)
+        markers: list[dict] = []
+        shots_total = 0
+        if shots is not None:
+            shots_total = len(shots.shots)
+            for s in shots.shots:
+                lo = max(s.start, plan.start)
+                hi = min(s.end, plan.end)
+                if hi > lo:
+                    markers.append(
+                        {
+                            "start": round(lo - plan.start, 3),
+                            "end": round(hi - plan.start, 3),
+                        }
+                    )
+        return JSONResponse(
+            {
+                "schema_version": 1,
+                "clip": {
+                    "clip_id": clip_id,
+                    "job_id": job_id,
+                    "status": status,
+                    "rendered": (clip_dir / "final.mp4").is_file(),
+                    "start": plan.start,
+                    "end": plan.end,
+                    "manual_start": plan.manual_start,
+                    "manual_end": plan.manual_end,
+                    "effective_cut": cut,
+                    "effective_error": cut_error,
+                    "style_id": plan.style_id,
+                    "title": plan.title,
+                    "hook_overlay": plan.hook_overlay,
+                    "caption_overrides": (
+                        plan.caption_overrides.model_dump(mode="json")
+                        if plan.caption_overrides
+                        else None
+                    ),
+                    "layout_overrides": (
+                        plan.layout_overrides.model_dump(mode="json")
+                        if plan.layout_overrides
+                        else None
+                    ),
+                },
+                "window": {"start": plan.start, "end": plan.end},
+                "gate": {"min_s": floor, "max_s": MAX_CLIP_S},
+                "captions": captions,
+                "markers": markers,
+                "shots_total": shots_total,
+                "video_url": f"/media/jobs/{job_id}/clips/{clip_id}/final.mp4",
+                "thumbnail_url": (
+                    f"/media/jobs/{job_id}/clips/{clip_id}/thumbnail.jpg"
+                ),
+                "fonts": [
+                    f.model_dump(mode="json") for f in app.state.fonts.fonts
+                ],
+                "styles": [
+                    {"id": sid, "label": s.label}
+                    for sid, s in app.state.styles.items()
+                ],
+            }
+        )
 
     @app.post("/api/ui/clips/{clip_id}/approve", include_in_schema=False)
     def api_approve(request: Request, clip_id: str):
