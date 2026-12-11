@@ -336,7 +336,10 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   alphas back down. Suite 1925/1; CDP phone probes 7/7. (2c) **The `html` element paints
   `var(--color-env)`** (S2c pin) — never remove it: zoomed-out/overscroll
   margins render the browser canvas, and a transparent canvas is WHITE beside
-  the dark theme. Suite 1928/1. (3) `StudioPage`'s route
+  the dark theme. Suite 1928/1. (2d) **Phone jobs-list facts:** thumb
+  strips are `min-w-0 overflow-x-auto` (never an uncontained flex strip —
+  landscape thumbs escape the card), job rows STACK below `sm`, and the
+  shell/sidebar use **`dvh` not `vh`** (iOS dynamic-toolbar trap). Suite 1934/1. (3) `StudioPage`'s route
   `key` = JOB ID ONLY — stage switches must never remount the page or the
   player unmounts (playback dies; CDP-probed). (4) Stage ids are the card's
   six: `source|discover|candidates|reframe|captions|export`; unknown stage →
