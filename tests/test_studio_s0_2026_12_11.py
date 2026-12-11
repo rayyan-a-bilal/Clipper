@@ -7,7 +7,10 @@ the R4/R5/ui-polish lanes (the repo ships dist/ and prod runs no Node):
      addendum): the single `.glass-sheen` white ≤8%-alpha gradient PASSES;
      every other gradient (rainbow utilities, low-alpha muted gradients
      outside the sanctioned rule, colored/hi-alpha sheens) still FAILS.
-  2. The shadow ban is UNCHANGED (hairline only).
+  2. The shadow ban is UNCHANGED except the D1 amendment-2 inset rim
+     highlight (inset-only, white, alpha <=0.30): the sanctioned form
+     PASSES; drop shadows, blurred glows, colored/dark rims, and hi-alpha
+     rims still FAIL.
   3. The committed dist carries the glass token family, the sheen rule, the
      standard state classes, and backdrop-filter — and passes the amended
      guard on the REAL bundle.
@@ -87,7 +90,7 @@ def test_guard_still_bans_colored_or_hialpha_inside_the_sheen_rule(tmp_path) -> 
     assert check_ui_bans.check_dist(_fake_dist(tmp_path, css)) != []
 
 
-# --- 2. shadow ban unchanged -------------------------------------------------
+# --- 2. shadow ban: hairline + D1 amendment-2 inset rim only ----------------
 
 
 def test_guard_shadow_ban_unchanged(tmp_path) -> None:
@@ -97,6 +100,29 @@ def test_guard_shadow_ban_unchanged(tmp_path) -> None:
     )
     problems = check_ui_bans.check_dist(_fake_dist(tmp_path, css))
     assert len(problems) == 1 and "box-shadow" in problems[0], problems
+
+
+def test_guard_allows_the_inset_rim_highlight(tmp_path) -> None:
+    """D1 amendment 2: the token-reference form (what index.css ships) and
+    the equivalent literal white <=30% inset both pass."""
+    css = (
+        ".glass-panel{box-shadow:inset 0 1px 0 var(--color-glass-rim)}"
+        ".literal{box-shadow:inset 0 -1px 0 0 rgba(255,255,255,.22)}"
+    )
+    assert check_ui_bans.check_dist(_fake_dist(tmp_path, css)) == []
+
+
+def test_guard_still_bans_glints_disguised_as_rims(tmp_path) -> None:
+    """The inset whitelist does not launder glows: blurred insets, dark/colored
+    rims, offset > 1px, and alpha > 0.30 all still fail."""
+    css = (
+        ".glow{box-shadow:inset 0 0 12px rgba(255,255,255,.4)}"
+        ".dark-rim{box-shadow:inset 0 1px 0 0 rgba(0,0,0,.5)}"
+        ".far{box-shadow:inset 0 4px 0 0 rgba(255,255,255,.2)}"
+        ".hot{box-shadow:inset 0 1px 0 0 rgba(255,255,255,.65)}"
+    )
+    problems = check_ui_bans.check_dist(_fake_dist(tmp_path, css))
+    assert len(problems) == 4, problems
 
 
 # --- 3. the real bundle carries the glass foundation -------------------------
@@ -119,10 +145,24 @@ def test_built_css_carries_glass_tokens_and_states() -> None:
         "--blur-glass",
         "--radius-r3",
         "--radius-pill",
+        # D1 amendment 2 (concentric law + saturate + rim):
+        "--pad-nest",
+        "--glass-saturate",
+        "--color-glass-rim",
     ):
         assert token in flat, f"{token} missing from built css"
     assert ".glass-ctl" in flat, "standard state classes missing"
     assert "backdrop-filter" in flat, "no backdrop-filter in built css"
+    # D1 amendment 2: the codified backdrop carries saturate (never a bare
+    # blur utility), and the concentric calc is present in the bundle.
+    assert "saturate(" in flat, "glass backdrop missing the saturate leg"
+    assert "--glass-outer-r" in flat and "--glass-pad" in flat, (
+        "concentric-law vars missing from built css"
+    )
+    # (the minifier may drop the optional zero spread — accept both forms)
+    assert "inset01px0var(--color-glass-rim)" in flat or "inset01pxvar(" in flat, (
+        "rim highlight rule missing from built css"
+    )
 
 
 def test_dark_scope_retunes_the_glass_alphas() -> None:
@@ -165,8 +205,17 @@ def test_source_defines_the_full_token_family() -> None:
         "--radius-r2",
         "--radius-r3",
         "--radius-pill",
+        # D1 amendment 2:
+        "--pad-nest",
+        "--glass-saturate",
+        "--color-glass-rim",
+        ".glass-panel",
+        ".glass-nested",
+        "-webkit-backdrop-filter",
     ):
         assert token in src, f"{token} missing from src/index.css"
+    # the concentric law itself: nested radius = outer − pad, in calc()
+    assert "calc(" in src and "--glass-outer-r" in src and "--glass-pad" in src
 
 
 def test_reduced_motion_killswitch_still_present() -> None:

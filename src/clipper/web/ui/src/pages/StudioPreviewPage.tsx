@@ -64,13 +64,13 @@ export function StudioPreviewPage() {
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Level-2 card + a floating control + hover states */}
         <GlassCard className="p-4">
-          <p className="text-sm font-semibold text-ink">GlassCard — level 2 (r2)</p>
+          <p className="text-sm font-semibold text-ink">GlassCard — level 2 (r2 standalone)</p>
           <p className="mt-1 text-sm text-ink-soft">
             Hover: the edge lightens and the blur steps up (+2px). Press: scale .97.
           </p>
           <button
             type="button"
-            className="glass-ctl mt-3 rounded-pill border border-glass-edge bg-glass-2 px-4 py-2 text-sm font-medium text-ink backdrop-blur-[var(--blur-glass-strong)]"
+            className="glass-ctl mt-3 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-4 py-2 text-sm font-medium text-ink"
           >
             Floating control
           </button>
@@ -115,6 +115,27 @@ export function StudioPreviewPage() {
           </div>
         </GlassCard>
       </div>
+
+      {/* D1 amendment 2 — the CONCENTRIC law demo: the panel (24px) publishes
+       * --glass-outer-r + --glass-pad (12px); the nested card computes
+       * calc(24 − 12) = 12px, and the media block subtracts its own inset. */}
+      <GlassPanel className="p-3" sheen={false}>
+        <GlassCard className="p-4">
+          <p className="text-sm font-semibold text-ink">
+            Concentric — 24px outer − 12px pad = 12px inner
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            The media block below subtracts its 8px inset from the same chain
+            (24 − 12 − 8 = 4px). Radii never kink at the corners.
+          </p>
+          <div
+            id="s0-nested-media"
+            className="mt-3 flex h-24 w-full items-center justify-center rounded-[calc(var(--glass-outer-r)-var(--glass-pad)-8px)] bg-card/60 text-xs text-ink-soft"
+          >
+            nested media — 4px radius
+          </div>
+        </GlassCard>
+      </GlassPanel>
 
       <p className="text-xs text-ink-soft">
         Light and dark themes retune every glass alpha — toggle the theme in

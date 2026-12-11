@@ -55,12 +55,23 @@ html {
   --color-ambient-b: rgb(69 83 95 / 0.07); /* level-1 wash — slate, muted */
   --blur-glass: 18px;
   --blur-glass-strong: 32px;
+  /* D1 amendment 2: saturation keeps colors vibrant behind glass. */
+  --glass-saturate: 1.6;
+  --glass-saturate-strong: 1.8;
   /* fluid radius scale — SPA studio surfaces only (classic app.css keeps
    * 4/6/8-never-pills; D1 amendment scopes the change to src/clipper/web/ui). */
   --radius-r1: 10px;
   --radius-r2: 16px;
   --radius-r3: 24px;
   --radius-pill: 9999px;
+  /* D1 amendment 2 — the CONCENTRIC radius law: a nested surface's radius
+   * is calc(outer − padding). Panels publish their radius + pad as vars;
+   * nested cards compute from the inherited pair (liquid-glass.md §6). */
+  --pad-nest: 12px;
+  /* D1 amendment 2 — inset rim highlight (the curved-glass light catch):
+   * inset-only, zero blur, offset ≤1px, white, alpha ≤0.30 (ban-guard
+   * whitelist form, pinned both directions). */
+  --color-glass-rim: rgb(255 255 255 / 0.28);
 }
 
 /* P1 (ui-polish card 2026-12-11): DARK MODE. The whole SPA is built on the
@@ -91,6 +102,7 @@ html {
   --color-glass-edge-hi: rgb(255 255 255 / 0.24);
   --color-ambient-a: rgb(34 211 197 / 0.05);
   --color-ambient-b: rgb(139 152 165 / 0.06);
+  --color-glass-rim: rgb(255 255 255 / 0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -110,6 +122,38 @@ html {
 }
 
 /* ---- S0 (studio-redesign, D1 2026-12-11): glass material layer -------- */
+
+/* Glass backdrop-filter, codified once (D1 amendment 2): blur + saturate,
+ * with the -webkit- prefix for Safari. Components use this class instead of
+ * a backdrop-blur utility so the saturate leg can never be dropped. */
+.glass-surface {
+  -webkit-backdrop-filter: blur(var(--blur-glass))
+    saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--blur-glass)) saturate(var(--glass-saturate));
+}
+.glass-surface-strong {
+  -webkit-backdrop-filter: blur(var(--blur-glass-strong))
+    saturate(var(--glass-saturate-strong));
+  backdrop-filter: blur(var(--blur-glass-strong))
+    saturate(var(--glass-saturate-strong));
+}
+
+/* The CONCENTRIC radius law, codified once (D1 amendment 2):
+ * .glass-panel publishes its radius + nesting pad as inherited vars; every
+ * .glass-nested descendant computes radius = outer − pad (24 − 12 = 12px).
+ * Nested media elements subtract their own inset from the same chain. */
+.glass-panel {
+  --glass-outer-r: var(--radius-r3);
+  --glass-pad: var(--pad-nest);
+  border-radius: var(--radius-r3);
+  box-shadow: inset 0 1px 0 var(--color-glass-rim);
+}
+.glass-nested {
+  border-radius: calc(
+    var(--glass-outer-r, var(--radius-r2)) - var(--glass-pad, 0px)
+  );
+  box-shadow: inset 0 1px 0 var(--color-glass-rim);
+}
 
 /* The ONE sanctioned specular sheen (liquid-glass.md §6 addendum):
  * white, <=8% alpha per stop, single direction. scripts/check_ui_bans.py
@@ -136,7 +180,10 @@ html {
 }
 .glass-ctl:hover {
   border-color: var(--color-glass-edge-hi);
-  backdrop-filter: blur(calc(var(--blur-glass) + 2px));
+  -webkit-backdrop-filter: blur(calc(var(--blur-glass) + 2px))
+    saturate(var(--glass-saturate));
+  backdrop-filter: blur(calc(var(--blur-glass) + 2px))
+    saturate(var(--glass-saturate));
 }
 .glass-ctl:active {
   transform: scale(0.97);

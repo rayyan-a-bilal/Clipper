@@ -85,9 +85,11 @@ export function QuietBadge({ text, title }: { text: string; title?: string }) {
 
 /* ---- S0: Liquid Glass primitives (liquid-glass.md §8 inventory) -------- */
 
-/** Level-2 workspace surface: fluid r3 radius, glass-1 fill, glass blur,
- * hairline edge, the single sanctioned sheen. Depth = material — the D1
- * amendment keeps offset glows out of the design language entirely. */
+/** Level-2 workspace surface: fluid r3 radius, glass-1 fill, the codified
+ * glass backdrop (blur + saturate), hairline edge, inset rim highlight, and
+ * the single sanctioned sheen. Publishes the concentric-law vars
+ * (glass-panel in index.css) so nested children compute their radii.
+ * Depth = material — D1 keeps offset glows out of the design language. */
 export function GlassPanel({
   className = "",
   sheen = true,
@@ -99,7 +101,7 @@ export function GlassPanel({
 }) {
   return (
     <section
-      className={`rounded-r3 border border-glass-edge bg-glass-1 backdrop-blur-[var(--blur-glass)] ${
+      className={`glass-panel glass-surface border border-glass-edge bg-glass-1 ${
         sheen ? "glass-sheen" : ""
       } ${className}`}
     >
@@ -108,8 +110,10 @@ export function GlassPanel({
   );
 }
 
-/** Level-2 card surface — same material as GlassPanel at the tighter r2
- * radius (one radius/blur variant each, §8). */
+/** Level-2 card surface — same material as GlassPanel (one blur variant,
+ * §8). The radius obeys the CONCENTRIC law: standalone it falls back to r2;
+ * nested inside a GlassPanel it computes calc(outer − pad) from the
+ * inherited vars (glass-nested in index.css). */
 export function GlassCard({
   className = "",
   sheen = true,
@@ -121,7 +125,7 @@ export function GlassCard({
 }) {
   return (
     <section
-      className={`rounded-r2 border border-glass-edge bg-glass-1 backdrop-blur-[var(--blur-glass)] ${
+      className={`glass-nested glass-surface border border-glass-edge bg-glass-1 ${
         sheen ? "glass-sheen" : ""
       } ${className}`}
     >
@@ -151,7 +155,7 @@ export function GlassTabs({
     <div
       role="tablist"
       aria-label={label}
-      className={`glass-ctl inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-pill border border-glass-edge bg-glass-2 p-1 backdrop-blur-[var(--blur-glass-strong)] ${className}`}
+      className={`glass-ctl inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong p-1 ${className}`}
     >
       {tabs.map((t) => (
         <button
@@ -184,7 +188,7 @@ export function PillInput({
   return (
     <input
       {...rest}
-      className={`glass-ctl h-10 w-full min-w-0 rounded-pill border border-glass-edge bg-glass-2 px-4 text-sm text-ink backdrop-blur-[var(--blur-glass-strong)] placeholder:text-ink-soft ${className}`}
+      className={`glass-ctl h-10 w-full min-w-0 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-4 text-sm text-ink placeholder:text-ink-soft ${className}`}
     />
   );
 }

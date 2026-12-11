@@ -16,10 +16,13 @@ addendum + ``clipper-ui/SKILL.md``):
      else"). Pinned in BOTH directions by
      ``tests/test_studio_s0_2026_12_11.py``.
   2. Any ``box-shadow:`` / ``--tw-shadow:`` declaration whose value is not
-     the trivial "no shadow" form. The only sanctioned shadow is a subtle
-     hairline separation, whitelisted below. (S0 also fixed a latent bug:
-     the hairline pattern had two comma separators for rgba()'s three, so
-     it never matched a real 4-component rgba value.)
+     the trivial "no shadow" form. The only sanctioned shadows are a subtle
+     hairline separation AND — since D1 amendment 2 (2026-12-11) — inset-only
+     rim highlights (zero blur, zero spread, offset <=1px, white, alpha
+     <=0.30; the curved-glass light catch). Offset drop shadows of ANY size
+     still FAIL. (S0 also fixed a latent bug: the hairline pattern had two
+     comma separators for rgba()'s three, so it never matched a real
+     4-component rgba value.)
   3. ``text-shadow:`` anything.
 
 Exit 0 = clean, 1 = banned pattern found (printed with file:line context).
@@ -41,6 +44,17 @@ HAIRLINE = re.compile(
     r"^(?:inset\s+)?0\s+1px\s+2px\s+0\s+rgba?\(\s*\d+[\s,]+\d+[\s,]+\d+"
     r"\s*(?:,\s*|/)\s*(?:1(?:\.0+)?|0?\.\d{1,2})\s*\)$"
 )
+
+#: D1 amendment 2 — the inset rim highlight whitelist. Accepted forms:
+#: the token reference ``inset 0 1px 0 var(--color-glass-rim)`` (the shipped
+#: form), or a literal inset with zero blur/spread, |y| <= 1px, white RGB,
+#: alpha <= 0.30. Everything else with `inset` (glows, blur, dark rims) is
+#: still a banned drop shadow.
+# (the optional zero spread may or may not survive the minifier)
+RIM = re.compile(
+    r"^inset\s+0\s+[+-]?1px\s+0\s+(?:0\s+)?var\(--color-glass-rim\)$"
+)
+RIM_ALPHA_MAX = 0.30
 
 RULE = re.compile(
     r"(box-shadow|--tw-shadow|text-shadow)\s*:\s*([^;}]+)"
@@ -142,6 +156,32 @@ def _gradient_is_sheen(text: str, start: int) -> bool:
     return True
 
 
+def _rim_is_sanctioned(value: str) -> bool:
+    """D1 amendment 2: the inset rim highlight passes only as the exact
+    token reference or a literal white inset with zero blur/spread,
+    |offset| <= 1px, and alpha <= RIM_ALPHA_MAX (the regex admits the shape;
+    this re-checks the literal alpha so 0.65-style rims fail)."""
+    v = value.strip()
+    if RIM.match(v):
+        return True
+    m = re.match(
+        r"^inset\s+0\s+([+-]?\d+(?:\.\d+)?)px\s+0\s+(?:0\s+)?rgba?\("
+        r"\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)[\s,]*(?:,|/)\s*([\d.]+)\s*\)$",
+        v,
+    )
+    if not m:
+        return False
+    if abs(float(m.group(1))) > 1:
+        return False
+    if (m.group(2), m.group(3), m.group(4)) != ("255", "255", "255"):
+        return False
+    try:
+        alpha = float(m.group(5))
+    except ValueError:
+        return False
+    return 0.0 <= alpha <= RIM_ALPHA_MAX
+
+
 def check_dist(dist: Path) -> list[str]:
     problems: list[str] = []
     css_files = sorted(dist.glob("assets/*.css"))
@@ -166,6 +206,8 @@ def check_dist(dist: Path) -> list[str]:
             if value in ("none", "initial", "unset", "inherit"):
                 continue
             if prop != "text-shadow" and HAIRLINE.match(value):
+                continue
+            if prop == "box-shadow" and _rim_is_sanctioned(value):
                 continue
             problems.append(f"{where(m.start())}: banned {prop}: {value[:80]}")
     return problems
