@@ -42,6 +42,14 @@ def test_gpu_page_is_one_view_no_metric_toggle() -> None:
     assert "gpu-spark" in text, "sparkline class missing"
 
 
+def test_root_font_scale_shipped() -> None:
+    """P4: the operator's 125% zoom preference is the DEFAULT — the built css
+    pins the SPA root font-size (rem scale follows; px micro-labels were
+    converted to rem in the same lane)."""
+    text = _bundle_text()
+    assert "font-size:125%" in text.replace(" ", ""), "root font-size 125% missing"
+
+
 def test_readme_documents_dark_mode_and_react_ui() -> None:
     """P3: the README names the React dashboard and dark mode."""
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(

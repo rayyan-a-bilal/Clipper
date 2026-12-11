@@ -17,7 +17,7 @@ const POLL_MS = 5000;
 const TERMINAL = new Set(["published", "cancelled"]);
 
 const btnCls =
-  "inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 text-[11px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+  "inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 text-[0.6875rem] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 
 export function PostsPage() {
   const { toast } = useNotify();
@@ -90,7 +90,7 @@ export function PostsPage() {
         <div className="overflow-x-auto rounded border border-line bg-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="border-b border-line text-left text-[0.6875rem] uppercase tracking-wide text-ink-soft">
                 <th className="px-3 py-2 font-semibold">Clip</th>
                 <th className="px-3 py-2 font-semibold">Platform</th>
                 <th className="px-3 py-2 font-semibold">State</th>
@@ -109,19 +109,19 @@ export function PostsPage() {
                     >
                       {r.clip_id}
                     </a>
-                    <div className="text-[11px] text-ink-soft">{ago(r.created_at)}</div>
+                    <div className="text-[0.6875rem] text-ink-soft">{ago(r.created_at)}</div>
                   </td>
                   <td className="px-3 py-2 text-xs">{r.platform}</td>
                   <td className="px-3 py-2">
                     <StateBadge state={r.state} />
                     {r.dry_run && r.state === "dry_run" && (
-                      <span className="ml-1 text-[10px] text-ink-soft">zero network</span>
+                      <span className="ml-1 text-[0.625rem] text-ink-soft">zero network</span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-xs tabular-nums text-ink-soft">
                     {r.attempts}
                     {r.next_attempt_at && (
-                      <div className="text-[10px]">next: {ago(r.next_attempt_at)}</div>
+                      <div className="text-[0.625rem]">next: {ago(r.next_attempt_at)}</div>
                     )}
                   </td>
                   <td
@@ -155,7 +155,7 @@ export function PostsPage() {
                         </button>
                       )}
                       {TERMINAL.has(r.state) && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-ink-soft">
+                        <span className="inline-flex items-center gap-1 text-[0.6875rem] text-ink-soft">
                           <Send size={11} aria-hidden />
                           {r.state === "published" ? "done" : "closed"}
                         </span>

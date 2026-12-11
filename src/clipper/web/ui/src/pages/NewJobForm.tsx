@@ -11,7 +11,7 @@ import { useNotify } from "../lib/notify";
 const inputCls =
   "w-full rounded border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft/60";
 const labelCls =
-  "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft";
+  "mb-1 block text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
 
 export function NewJobForm({
   onQueued,
@@ -72,7 +72,7 @@ export function NewJobForm({
       aria-label="new job from URL"
     >
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+        <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
           New job from URL
         </h2>
         {!prominent && (

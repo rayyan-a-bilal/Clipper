@@ -180,7 +180,7 @@ export function JobsPage() {
                       return !o;
                     });
                   }}
-                  className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft hover:text-ink"
+                  className="mb-2 flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft hover:text-ink"
                 >
                   <ChevronRight
                     aria-hidden
@@ -190,7 +190,7 @@ export function JobsPage() {
                   {g.title} — {g.jobs.length}
                 </button>
               ) : (
-                <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <h2 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
                   {g.title} — {g.jobs.length}
                 </h2>
               )}
@@ -243,7 +243,7 @@ function JobRow({
             <b className="text-lg font-semibold tabular-nums leading-none">
               {job.clip_count}
             </b>
-            <span className="text-[11px] uppercase tracking-wide text-ink-soft">
+            <span className="text-[0.6875rem] uppercase tracking-wide text-ink-soft">
               clip{job.clip_count === 1 ? "" : "s"}
             </span>
           </span>
@@ -266,7 +266,7 @@ function JobRow({
                 {job.niche || "general"} · {ago(job.created_at)}
               </span>
             </span>
-            <span className="truncate font-mono text-[11px] text-ink-soft" title={job.source_path}>
+            <span className="truncate font-mono text-[0.6875rem] text-ink-soft" title={job.source_path}>
               {job.job_id}
             </span>
           </span>
@@ -344,7 +344,7 @@ function ClipThumbs({
         />
       ))}
       {extra > 0 && (
-        <span className="text-[11px] tabular-nums text-ink-soft">
+        <span className="text-[0.6875rem] tabular-nums text-ink-soft">
           +{extra} more
         </span>
       )}

@@ -20,7 +20,7 @@ import { useNotify } from "../lib/notify";
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink";
 const labelCls =
-  "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft";
+  "mb-1 block text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
 const btnCls =
   "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 const btnPrimary =
@@ -103,7 +103,7 @@ export function JobSettingsPanel({
         </span>
         {gate.overridden && (
           <span
-            className="rounded border border-warn/40 px-1.5 py-0.5 text-[10px] font-semibold text-warn"
+            className="rounded border border-warn/40 px-1.5 py-0.5 text-[0.625rem] font-semibold text-warn"
             title={gate.summary}
           >
             override active
@@ -144,7 +144,7 @@ export function JobSettingsPanel({
                 </label>
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-ink-soft">
+            <p className="mt-2 text-[0.6875rem] text-ink-soft">
               scoring weights (fixed by code): hook {gate.weights.hook} · payoff{" "}
               {gate.weights.payoff} · self-contained {gate.weights.self_contained} ·
               emotion {gate.weights.emotion} · clarity {gate.weights.clarity}.
@@ -202,7 +202,7 @@ export function JobSettingsPanel({
                 </select>
               </label>
             </div>
-            <p className="mt-2 text-[11px] text-ink-soft">
+            <p className="mt-2 text-[0.6875rem] text-ink-soft">
               beam 1 (greedy) transcribes ≈1.5–2× faster on large-v3-turbo; 5
               is the historical default. VAD skips silence-only stretches.
             </p>

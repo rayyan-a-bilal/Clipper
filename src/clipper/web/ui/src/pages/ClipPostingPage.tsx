@@ -84,7 +84,7 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
         <>
           {/* eligibility — concrete reasons, never a vague "no" */}
           <section className="rounded border border-line bg-card p-4">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+            <h2 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
               Eligibility
             </h2>
             {env.eligible ? (
@@ -113,7 +113,7 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
 
           {/* payload preview — payload only, no credentials ever */}
           <section className="rounded border border-line bg-card p-4">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+            <h2 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
               Payload preview
             </h2>
             <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-[110px_1fr]">
@@ -146,7 +146,7 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
           {/* existing rows for this clip */}
           {env.posts.length > 0 && (
             <section className="rounded border border-line bg-card p-4">
-              <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+              <h2 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
                 Existing posts
               </h2>
               <ul className="space-y-1.5">
@@ -167,7 +167,7 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
 
           {/* enqueue controls */}
           <section className="rounded border border-line bg-card p-4">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+            <h2 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
               Enqueue
             </h2>
             <div className="flex flex-col gap-3">

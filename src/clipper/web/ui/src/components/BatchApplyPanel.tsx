@@ -28,7 +28,7 @@ import { useNotify } from "../lib/notify";
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1 text-sm text-ink placeholder:text-ink-soft/60";
 const labelCls =
-  "mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-ink-soft";
+  "mb-0.5 block text-[0.625rem] font-semibold uppercase tracking-wide text-ink-soft";
 
 type KnobValue = string; // every control is a string; "" = inherit
 
@@ -154,7 +154,7 @@ export function BatchApplyPanel({
             open={g.title === "Preset & typography"}
             className="rounded border border-line bg-paper p-2"
           >
-            <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+            <summary className="cursor-pointer text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
               {g.title}
             </summary>
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -296,7 +296,7 @@ function DiffCard({ clip }: { clip: UiBatchClipDiff }) {
   ];
   return (
     <div className="min-w-0 rounded border border-line bg-paper p-2">
-      <p className="mb-1 font-mono text-[11px] text-ink-soft">{clip.clip_id}</p>
+      <p className="mb-1 font-mono text-[0.6875rem] text-ink-soft">{clip.clip_id}</p>
       {clip.style.changed && (
         <p className="mb-1 text-xs text-ink">
           style: <b>{show(clip.style.before)}</b> → <b>{show(clip.style.after)}</b>
@@ -307,7 +307,7 @@ function DiffCard({ clip }: { clip: UiBatchClipDiff }) {
       ) : (
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[10px] uppercase tracking-wide text-ink-soft">
+            <tr className="border-b border-line text-left text-[0.625rem] uppercase tracking-wide text-ink-soft">
               <th className="py-1 pr-2 font-semibold">knob</th>
               <th className="py-1 pr-2 font-semibold">before</th>
               <th className="py-1 pr-2 font-semibold">after</th>
@@ -319,10 +319,10 @@ function DiffCard({ clip }: { clip: UiBatchClipDiff }) {
               .filter(([, d]) => d.changed)
               .map(([name, d]) => (
                 <tr key={name} className="border-b border-line/60 last:border-0">
-                  <td className="py-1 pr-2 font-mono text-[11px]">{name}</td>
+                  <td className="py-1 pr-2 font-mono text-[0.6875rem]">{name}</td>
                   <td className="py-1 pr-2 tabular-nums">{show(d.before)}</td>
                   <td className="py-1 pr-2 tabular-nums">{show(d.after)}</td>
-                  <td className="py-1 text-[11px] text-ink-soft">
+                  <td className="py-1 text-[0.6875rem] text-ink-soft">
                     {d.after_source ?? "config"}
                   </td>
                 </tr>

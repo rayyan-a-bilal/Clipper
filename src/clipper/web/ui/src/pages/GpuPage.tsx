@@ -216,7 +216,7 @@ export function GpuPage() {
         </div>
         {g.processes.length > 0 && (
           <p
-            className="mt-2 truncate text-[11px] text-ink-soft"
+            className="mt-2 truncate text-[0.6875rem] text-ink-soft"
             title={g.processes.map((p) => `${p.pid} ${p.name}`).join("\n")}
           >
             {g.processes.length} process{g.processes.length === 1 ? "" : "es"}
@@ -269,7 +269,7 @@ export function GpuPage() {
       {/* power limit — admin-only mirror; the server re-checks the gate */}
       {admin && gpus.length > 0 && (
         <section className="rounded border border-line bg-card p-4">
-          <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <h2 className="mb-2 flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
             <Zap size={13} aria-hidden /> power limit (admin)
           </h2>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">

@@ -43,11 +43,11 @@ const IN_FLIGHT = new Set(["queued", "running"]);
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink placeholder:text-ink-soft/60";
 const labelCls =
-  "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft";
+  "mb-1 block text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
 const btnCls =
   "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 const sectionCls =
-  "mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft";
+  "mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
 
 export function JobDetailPage({ jobId }: { jobId: string }) {
   const { toast, note } = useNotify();
@@ -290,7 +290,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
                       ? "done"
                       : "pending"
                 }
-                className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-medium uppercase tracking-wide ${
+                className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-[0.6875rem] font-medium uppercase tracking-wide ${
                   failed
                     ? "border-err/40 text-err"
                     : s.done
@@ -404,7 +404,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
           <div className="overflow-x-auto rounded border border-line bg-card">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
-                <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                <tr className="border-b border-line text-left text-[0.6875rem] uppercase tracking-wide text-ink-soft">
                   <th className="px-3 py-2 font-semibold">window</th>
                   <th className="px-3 py-2 font-semibold">score</th>
                   <th className="px-3 py-2 font-semibold">decision</th>
@@ -602,13 +602,13 @@ function ClipCard({
               />
             )}
             {clip.version_count > 0 && (
-              <span className="text-[11px] tabular-nums text-ink-soft">
+              <span className="text-[0.6875rem] tabular-nums text-ink-soft">
                 v{clip.latest_version} · {clip.version_count} render
                 {clip.version_count === 1 ? "" : "s"}
               </span>
             )}
           </span>
-          <span className="font-mono text-[11px] text-ink-soft">
+          <span className="font-mono text-[0.6875rem] text-ink-soft">
             {fmtTime(cut[0])}–{fmtTime(cut[1])} · {fmtTime(cut[1] - cut[0])}
           </span>
         </div>
@@ -806,12 +806,12 @@ function TrimForm({
       <span className={labelCls}>Trim (seconds)</span>
       <div className="flex flex-wrap items-end gap-2">
         <label className="w-28">
-          <span className="mb-0.5 block text-[11px] text-ink-soft">start</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">start</span>
           <input className={inputCls} type="number" step="0.1" min="0" required
             value={start} onChange={(e) => setStart(e.target.value)} />
         </label>
         <label className="w-28">
-          <span className="mb-0.5 block text-[11px] text-ink-soft">end</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">end</span>
           <input className={inputCls} type="number" step="0.1" min="0" required
             value={end} onChange={(e) => setEnd(e.target.value)} />
         </label>
@@ -819,7 +819,7 @@ function TrimForm({
           save trim
         </button>
       </div>
-      <p className={`mt-1 text-[11px] ${lenOk ? "text-ink-soft" : "text-warn"}`}>
+      <p className={`mt-1 text-[0.6875rem] ${lenOk ? "text-ink-soft" : "text-warn"}`}>
         length {fmtTime(Number.isFinite(dur) ? dur : null)} — the gate keeps
         clips between 15s and 75s (the server enforces it verbatim).
       </p>
@@ -871,7 +871,7 @@ function CaptionForm({
       <span className={labelCls}>Captions (empty = inherit)</span>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         <label>
-          <span className="mb-0.5 block text-[11px] text-ink-soft">on/off</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">on/off</span>
           <select className={inputCls} value={enabled} onChange={(e) => setEnabled(e.target.value)}>
             {inheritOpt}
             <option value="true">on</option>
@@ -879,7 +879,7 @@ function CaptionForm({
           </select>
         </label>
         <label className="col-span-2">
-          <span className="mb-0.5 block text-[11px] text-ink-soft">font</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">font</span>
           <select className={inputCls} value={font} onChange={(e) => setFont(e.target.value)}>
             {inheritOpt}
             {fonts.map((f) => (
@@ -888,17 +888,17 @@ function CaptionForm({
           </select>
         </label>
         <label>
-          <span className="mb-0.5 block text-[11px] text-ink-soft">size</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">size</span>
           <input className={inputCls} type="number" min="1" value={size}
             onChange={(e) => setSize(e.target.value)} />
         </label>
         <label>
-          <span className="mb-0.5 block text-[11px] text-ink-soft">margin v</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">margin v</span>
           <input className={inputCls} type="number" min="0" value={marginV}
             onChange={(e) => setMarginV(e.target.value)} />
         </label>
         <label>
-          <span className="mb-0.5 block text-[11px] text-ink-soft">max lines</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">max lines</span>
           <input className={inputCls} type="number" min="1" value={maxLines}
             onChange={(e) => setMaxLines(e.target.value)} />
         </label>
@@ -907,7 +907,7 @@ function CaptionForm({
         <button type="submit" disabled={busy !== null} className={btnCls}>
           save captions
         </button>
-        <span className="text-[11px] text-ink-soft">re-render to see them</span>
+        <span className="text-[0.6875rem] text-ink-soft">re-render to see them</span>
       </div>
     </form>
   );
@@ -974,7 +974,7 @@ function StyleForm({
       <span className={labelCls}>Style &amp; layout (empty = inherit)</span>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <label>
-          <span className="mb-0.5 block text-[11px] text-ink-soft">style</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">style</span>
           <select className={inputCls} value={style} onChange={(e) => setStyle(e.target.value)}>
             <option value="">none</option>
             {styles.map((s) => (
@@ -983,7 +983,7 @@ function StyleForm({
           </select>
         </label>
         <label className="col-span-2">
-          <span className="mb-0.5 block text-[11px] text-ink-soft">font</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">font</span>
           <select className={inputCls} value={font} onChange={(e) => setFont(e.target.value)}>
             {inheritOpt}
             {fonts.map((f) => (
@@ -992,7 +992,7 @@ function StyleForm({
           </select>
         </label>
         <label>
-          <span className="mb-0.5 block text-[11px] text-ink-soft">platform</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">platform</span>
           <select className={inputCls} value={platform} onChange={(e) => setPlatform(e.target.value)}>
             {inheritOpt}
             {safeZones.map((z) => (
@@ -1001,7 +1001,7 @@ function StyleForm({
           </select>
         </label>
         <label>
-          <span className="mb-0.5 block text-[11px] text-ink-soft">face threshold</span>
+          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">face threshold</span>
           <input className={inputCls} type="number" step="0.05" min="0" max="1"
             value={threshold} onChange={(e) => setThreshold(e.target.value)} />
         </label>

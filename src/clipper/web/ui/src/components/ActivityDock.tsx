@@ -78,7 +78,7 @@ export function ActivityDock() {
       >
         <Activity size={16} aria-hidden />
         {badge > 0 && (
-          <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-panel">
+          <span className="rounded-full bg-accent px-1.5 text-[0.625rem] font-semibold text-panel">
             {badge}
           </span>
         )}
@@ -89,7 +89,7 @@ export function ActivityDock() {
         aria-hidden={!open}
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
             Activity
           </h2>
           <button
@@ -148,7 +148,7 @@ export function ActivityDock() {
         </section>
 
         <section className="mt-5" aria-label="notifications">
-          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <h3 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
             Notifications
           </h3>
           {notes.length === 0 ? (

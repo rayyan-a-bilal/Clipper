@@ -352,7 +352,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             alt="burned preview frame (real ASS)"
             className="w-full max-w-md rounded border border-line bg-panel"
           />
-          <figcaption className="text-[11px] text-ink-soft">
+          <figcaption className="text-[0.6875rem] text-ink-soft">
             burned frame — real ASS, tier 2
           </figcaption>
         </figure>
@@ -383,14 +383,14 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
             captions in player
           </h2>
-          <span className="text-[11px] text-ink-soft">
+          <span className="text-[0.6875rem] text-ink-soft">
             the overlay previews the burned captions — re-render to change
             the file
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <label className="col-span-2">
-            <span className="mb-0.5 block text-[11px] text-ink-soft">font</span>
+            <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">font</span>
             <select
               className="w-full rounded border border-line bg-card px-2 py-1.5 text-xs"
               value={pvFont ?? committedFont}
@@ -407,7 +407,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             </select>
           </label>
           <label>
-            <span className="mb-0.5 block text-[11px] text-ink-soft">size</span>
+            <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">size</span>
             <input
               type="number"
               min={1}
@@ -424,7 +424,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             />
           </label>
           <label>
-            <span className="mb-0.5 block text-[11px] text-ink-soft">
+            <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">
               margin v
             </span>
             <input
@@ -486,14 +486,14 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
               <RotateCcw size={13} aria-hidden /> reset preview
             </button>
           )}
-          <span className="text-[11px] text-ink-soft">
+          <span className="text-[0.6875rem] text-ink-soft">
             changes show in-player instantly; commit writes the clip layer
           </span>
         </div>
       </section>
 
       {/* honest placement note (card R3: no invented transitions) */}
-      <p className="text-[11px] text-ink-soft">
+      <p className="text-[0.6875rem] text-ink-soft">
         The pipeline renders hard cuts — there are no transitions to pick.
         Camera "tracking" is the face-follow layout (re-layout pass above);
         the markers on the trim track are detected shots, shown for
@@ -616,7 +616,7 @@ function TrimTrack({
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           trim
         </h2>
-        <span className="font-mono text-[11px] tabular-nums text-ink-soft">
+        <span className="font-mono text-[0.6875rem] tabular-nums text-ink-soft">
           {fmtTime(lo)} – {fmtTime(hi)} · {fmtTime(dur)}
           {!valid && (
             <span className="ml-2 font-sans text-err">
@@ -693,7 +693,7 @@ function TrimTrack({
         })}
       </div>
 
-      <div className="mt-1 flex justify-between font-mono text-[10px] tabular-nums text-ink-soft">
+      <div className="mt-1 flex justify-between font-mono text-[0.625rem] tabular-nums text-ink-soft">
         <span>{fmtTime(wStart)}</span>
         <span>{fmtTime(wEnd)}</span>
       </div>
@@ -724,7 +724,7 @@ function TrimTrack({
             <RotateCcw size={13} aria-hidden /> reset
           </button>
         )}
-        <span className="text-[11px] text-ink-soft">
+        <span className="text-[0.6875rem] text-ink-soft">
           saving queues nothing — re-render to bake the new cut
         </span>
       </div>

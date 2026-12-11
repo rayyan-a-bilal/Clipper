@@ -8,6 +8,16 @@
 @source "../src";
 @source "../index.html";
 
+/* P4 (ui-polish card 2026-12-11): at 100% browser zoom the page read too
+ * small — the operator had to zoom to 125%. Tailwind's type + spacing scale
+ * is rem-based, so pinning the SPA ROOT font-size to 125% reproduces exactly
+ * the look they wanted at 100% zoom (the classic app.css document is
+ * untouched). The px micro-labels were converted to rem for the same reason,
+ * or they would have stayed small while everything else grew. */
+html {
+  font-size: 125%;
+}
+
 /* studio-flow / ui-react card R0 (2026-12-10) — design tokens mirror the
  * Runway-inspired system in ../static/app.css. HARD BANS (card §"Hard
  * design bans", enforced by scripts/check_ui_bans.py against the built

@@ -53,7 +53,7 @@ export function StateBadge({ state }: { state: string }) {
   const tone = stateTone(state);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide ${TONE_TEXT[tone]} ${TONE_BORDER[tone]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase tracking-wide ${TONE_TEXT[tone]} ${TONE_BORDER[tone]}`}
     >
       <span
         aria-hidden
@@ -70,7 +70,7 @@ export function QuietBadge({ text, title }: { text: string; title?: string }) {
   return (
     <span
       title={title}
-      className="inline-flex items-center whitespace-nowrap rounded border border-line px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-ink-soft"
+      className="inline-flex items-center whitespace-nowrap rounded border border-line px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase tracking-wide text-ink-soft"
     >
       {text}
     </span>

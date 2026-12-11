@@ -17,7 +17,7 @@ import {
 import { useNotify } from "../lib/notify";
 
 const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-2 py-1 text-[11px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-2 py-1 text-[0.6875rem] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink placeholder:text-ink-soft/60";
 
@@ -90,7 +90,7 @@ export function UsersPage() {
       <div className="overflow-x-auto rounded border border-line bg-card">
         <table className="w-full min-w-[480px] text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-ink-soft">
+            <tr className="border-b border-line text-left text-[0.6875rem] uppercase tracking-wide text-ink-soft">
               <th className="px-3 py-2 font-semibold">Username</th>
               <th className="px-3 py-2 font-semibold">Role</th>
               <th className="px-3 py-2 font-semibold">Created</th>
@@ -103,7 +103,7 @@ export function UsersPage() {
                 <td className="px-3 py-2 font-mono text-xs">
                   {u.username}
                   {u.username === current && (
-                    <span className="ml-1.5 rounded border border-line bg-paper px-1 py-0.5 font-sans text-[10px] text-ink-soft">
+                    <span className="ml-1.5 rounded border border-line bg-paper px-1 py-0.5 font-sans text-[0.625rem] text-ink-soft">
                       you
                     </span>
                   )}
@@ -151,7 +151,7 @@ export function UsersPage() {
 
       {/* create — admins only, no signup anywhere */}
       <section className="rounded border border-line bg-card p-4">
-        <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+        <h2 className="mb-2 flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
           <UserPlus size={13} aria-hidden /> add user
         </h2>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">

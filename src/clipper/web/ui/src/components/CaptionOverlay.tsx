@@ -137,7 +137,7 @@ export function CaptionOverlay({
         );
       })}
       {preview?.previewing && (
-        <div className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+        <div className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[0.625rem] font-medium text-white">
           preview — not committed
         </div>
       )}

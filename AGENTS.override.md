@@ -91,8 +91,10 @@ Sun/Moon toggle persisted `clipper.theme`; pre-paint bootstrap in index.html (no
 (2) **GPU page = ALL GPUs, one view** (user clarification killed per-GPU switching):
 classic-parity cards with hand-rolled sparkline strips (util/mem/power/temp/fan over the
 server-side 30-sample window) + live values; the Recharts toggle chart AND the dep are
-GONE (−33 kB). (3) **README updated** (React `/ui`, dark mode, 1891 tests, schema v9).
-Suite **1891/1**, ruff + ban-guard clean, CDP 16/16. Viewing needs merge + `clipper-web`
+GONE (−33 kB). (3) **README updated** (React `/ui`, dark mode, tests, schema v9).
+(4) **Root scale 125%** (`html{font-size:125%}` SPA-only; px micro-labels → rem —
+reproduces the operator's 125%-zoom preference at 100% browser zoom).
+Suite **1892/1**, ruff + ban-guard clean, CDP 16/16 + scale checks. Viewing needs merge + `clipper-web`
 restart (user-managed). NEXT: user GO → merge; then Jinja-deprecation lane and/or
 video-editor V0 (`docs/spec/cards/video-editor-2026-12-11.md`). Card:
 `docs/spec/cards/ui-polish-2026-12-11.md`.
