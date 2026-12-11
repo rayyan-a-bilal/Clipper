@@ -247,6 +247,22 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - **Shell gotchas burned into muscle memory:** `pkill -f <pattern>` kills the calling bash tool call (exit 143) — use `kill $(pgrep -f "name" | head -1)` from a SEPARATE call. `sqlite3` CLI is NOT installed — query via `.venv/bin/python -c "import sqlite3…"`. No `load_config` in `clipper.config` — use `from clipper.cli import get_config`. Web DB connections are per-request READ-ONLY (`ro._conn`, never commit) — direct SQL in routes must `conn.commit()` explicitly. Jobs list is served at `/`, NOT `/jobs` (`/jobs` 404s).
 - **Dashboard defect fixes (2026-12-08)** — four user-reported defects fixed, suite **1233 passed / 1 deselected**, ruff clean, tests in `tests/test_dashboard_fixes_2026_12_08.py`; full entry in AGENTS.md 2026-12-08. Long-lived facts: (1) `RunQueue` owns ONE persistent stop `threading.Event` (lazy per-signal creation was the STOP no-op bug — never regress to per-click events); (2) `runsvc.reconcile_orphaned_runs(cfg)` runs at `create_app` startup and marks stranded `running` jobs/stages `failed` when `worker.worker_lock_held(cfg)` is False — m12-7's "restart kills in-flight runs" wart now leaves an honest `failed` row instead of a lying `running` one; (3) `worker.worker_lock_held()` is the only honest lock check (`lock_path` file is always 0 bytes — size checks are a lie); (4) NEW mutation `POST /clips/{clip_id}/delete` → `qc_edits.delete_clip` (row + clip dir, 409 if outbox posts pending/scheduled/posting, `hx-confirm` in UI, files unrecoverable by design); (5) CSS: `<details>` in the nav inherits the generic `details` card/summary rules (padding+border+uppercase+"+" marker) — `#pipewrap` must keep its ID-specificity resets or the sticky topbar inflates 56→100px and squishes the page head.
 
+## Status addendum (2026-12-11 session 3j)
+**React R2 SHIPPED** (`504879b`+`db35832`+`00f9246`, branch `ui-react-r2-2026-12-11` off
+`main` @ `6bb25d9`, unmerged): JSON parity lane `src/clipper/web/uimutate.py` —
+`GET /api/ui/jobs/{id}` (full envelope from the SAME routes.py helpers as the Jinja page;
+`?light=1` = head+stages-only polling twin) + mutation mirrors (approve/reject/trim/caption/
+layout/rerender/delete-clip, delete-job/format/force-select) whose caption/layout/job-format/
+force-select bodies are SHARED `apply_*` service halves extracted into `mutations.py` (HTMX routes
+are thin wrappers — the surfaces cannot drift; Jinja contract byte-identical). Error dispatcher:
+`{"error": text}` under `/api/ui/*`, HTMX fragment elsewhere; same 404/409/422 codes. SPA
+`#/job/<id>` page (head + stage rail + clip cards w/ QC action bar + trim/caption/style prefill
+forms + registry make-clip); light-poll merges heavy sections, full refetch on terminal flip.
+NOT mirrored (R3/R4 owns): metadata regen, preview, batch/undo, gate/ASR overrides. Suite
+**1846 passed / 1 skipped** (16 pins incl. verbatim validation-text parity), ruff + ban-guard +
+tsc clean, CDP browser check passed (approve→JSON mirror→toast end-to-end, no overflow at
+390px). Next lane: R3 (player-first clip editor — the crown jewel).
+
 ## Status addendum (2026-12-11 session 3i)
 **React R1 SHIPPED** (`6e80ce8`+`ea882c1`+`3dc74e9`+`ae00fe4`, branch `ui-react-2026-12-10` off
 `main` @ `4b5b7ad`, unmerged): SPA app shell (collapsible persisted sidebar R-c, hand-rolled hash

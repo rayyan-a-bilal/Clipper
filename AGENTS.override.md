@@ -82,7 +82,25 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3i — React R1: app shell + jobs list SHIPPED)
+## Current status (2026-12-11 session 3j — React R2: job detail + mutation parity SHIPPED)
+**Branch `ui-react-r2-2026-12-11`** (off `main` @ `6bb25d9`, NOT merged): R2 = JSON parity lane +
+job-detail page. **Backend `504879b`** — new `src/clipper/web/uimutate.py`: `GET /api/ui/jobs/{id}`
+(full envelope from the SAME routes.py helpers as Jinja; `?light=1` polling twin) + mutation mirrors
+(approve/reject/trim/caption/layout/rerender/delete-clip, delete-job/format/force-select) sharing
+extracted `apply_*` service halves in `mutations.py` (HTMX routes are now thin wrappers — surfaces
+cannot drift; Jinja contract byte-identical); error dispatcher answers `{"error": text}` under
+`/api/ui/*`, fragment elsewhere; hardening id-gate extended. **Frontend `db35832`** — `#/job/<id>`:
+head (badges, RUN/RE-RUN/STOP, classic escape, delete job), stage rail, clip cards (video/thumb lead,
+QC action bar, disclosure trim/caption/style forms prefilled from override layers — font-merge rule
+carried), registry table with make-clip; light-poll merges heavy sections + full refetch on terminal
+flip; jobs-list rows link to the SPA. **Pre-landing fix `00f9246`**: poll-merge kept `light: true` →
+clip rail flashed empty on poll 3. NOT mirrored (R3/R4 owns): metadata regen, preview, batch/undo,
+gate/ASR overrides. Evidence: suite **1846 passed / 1 skipped**, ruff + ban-guard clean, tsc clean,
+**CDP browser check** (approve→JSON mirror→toast end-to-end, prefill 30–62/70, no overflow at 390px,
+zero unexpected console errors). Card lane flipped. **NEXT: R3** (player-first editor) — start with
+`/next-lane ui-react-2026-12-10`. Viewing needs the usual `clipper-web` restart (user-managed).
+
+(prior, session 3i — React R1: app shell + jobs list SHIPPED)
 **USER DECISION: dashboard redesign in React** — card `docs/spec/cards/ui-react-2026-12-10.md`
 (supersedes studio-flow; its F1–F5 asks survive as requirements R-a…R-e; Rust backend considered
 + REJECTED; HARD design bans: no heavy drop shadows, no neon gradients — enforced mechanically by
