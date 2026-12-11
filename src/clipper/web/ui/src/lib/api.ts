@@ -83,6 +83,14 @@ export interface UiClipCard {
   force_reason: string | null;
   start: number;
   end: number;
+  /** The plan's REAL M5 weighted score (S3). Quick-mode clips carry 0.0
+   * by construction (no scoring pass) — the gallery gates its score
+   * badge on the job's mode, never shows this as a quick decoration. */
+  weighted_score: number;
+  /** REAL rendered media duration (render.json) — null until rendered;
+   * the gallery then falls back to the cut-window length (honest, not
+   * fabricated). */
+  duration_s: number | null;
   effective_cut: [number, number] | null;
   effective_error: string | null;
   latest_version: number | null;

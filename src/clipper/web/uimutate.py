@@ -174,6 +174,15 @@ def _clip_row_json(rail: dict, job_id: str) -> dict:
         "force_reason": rail["force_reason"],
         "start": plan.start,
         "end": plan.end,
+        # S3 (studio-redesign, card §8): the gallery's score badge and
+        # duration chip show REAL data only. weighted_score is the plan's
+        # actual M5 weighted score (quick mode carries 0.0 by construction
+        # — the UI gates the badge on the job's mode, never dresses a
+        # quick clip up); duration_s is render.json's real rendered media
+        # duration — null until the clip is rendered (zero-is-valid; the
+        # client falls back to the cut-window length).
+        "weighted_score": plan.weighted_score,
+        "duration_s": rail["render"].duration_s if rail["render"] else None,
         "effective_cut": [float(cut[0]), float(cut[1])] if cut else None,
         "effective_error": rail["effective_error"],
         "latest_version": rail["latest_version"],
