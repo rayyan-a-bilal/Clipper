@@ -151,6 +151,35 @@ export interface UiJobDetail {
   worker_busy?: boolean;
 }
 
+/* -- studio-redesign S2: studio workspace envelope
+   (GET /api/ui/jobs/{id}/studio) ------------------------------- */
+
+/** One clip region on the source timeline (summary row — full
+ * window→clip interactions belong to the video-editor V0/S4a lane). */
+export interface UiStudioRegion {
+  clip_id: string;
+  title: string | null;
+  status: string;
+  rendered: boolean;
+  start: number;
+  end: number;
+  effective_cut: [number, number] | null;
+}
+
+export interface UiStudioEnvelope {
+  schema_version: number;
+  job: UiJob & { title: string; yt_id: string | null; ago: string };
+  stages: UiStageRow[];
+  has_proxy: boolean;
+  /** null when the job has no preview proxy yet (honest state). */
+  proxy_url: string | null;
+  /** Source duration from probe.json — null until the job is probed. */
+  duration_s: number | null;
+  /** Shot boundaries on the SOURCE timeline, absolute seconds. */
+  markers: Array<{ start: number; end: number }>;
+  clips: UiStudioRegion[];
+}
+
 /* -- R3: clip-editor envelope (GET /api/ui/clips/{id}/editor) ------- */
 
 export interface UiEditorStyle {

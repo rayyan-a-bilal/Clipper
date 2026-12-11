@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clapperboard,
+  MonitorPlay,
   RefreshCw,
   Send,
   Sparkles,
@@ -244,6 +245,13 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
               <Square size={12} aria-hidden /> STOP
             </button>
           )}
+          <a
+            href={`#/job/${encodeURIComponent(jobId)}/studio`}
+            className="inline-flex items-center gap-1.5 rounded border border-accent/40 bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/70"
+            title="open the studio workspace (source, clips and the coming stages)"
+          >
+            <MonitorPlay size={13} aria-hidden /> Open studio →
+          </a>
           <a
             href={`/jobs/${encodeURIComponent(jobId)}`}
             className="text-xs text-ink-soft underline decoration-line hover:text-ink"

@@ -10,6 +10,7 @@ import { GpuPage } from "./pages/GpuPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobsPage } from "./pages/JobsPage";
 import { PostsPage } from "./pages/PostsPage";
+import { StudioPage } from "./pages/StudioPage";
 import { StudioPreviewPage } from "./pages/StudioPreviewPage";
 import { UsersPage } from "./pages/UsersPage";
 
@@ -21,6 +22,7 @@ import { UsersPage } from "./pages/UsersPage";
  * in a real router only if a lane ever needs nested routes. Routes:
  *   #/            jobs list
  *   #/job/<id>    job detail (mutation parity, lane R2)
+ *   #/job/<id>/studio[/<stage>]  studio workspace (studio-redesign S2)
  *   #/clip/<id>   player-first clip editor (lane R3)
  *   #/posts       posting outbox (lane R4)
  *   #/clip/<id>/posting  clip posting sheet (lane R4)
@@ -41,6 +43,13 @@ function useHashRoute(): string {
 function Shell() {
   const route = useHashRoute();
   const known = route === "#/" || route === "" || route === "#";
+  /* the studio family (job id + optional stage suffix) must be matched
+     BEFORE the bare job route consumes the path (R4 /posting lesson).
+     The bare-job regex is anchored `$`, so this is belt-and-braces —
+     the pin test makes the precedence explicit. */
+  const studioMatch = /^#\/job\/([^/]+)\/studio(?:\/([a-z]+))?$/.exec(route);
+  const studioJobId = studioMatch ? decodeURIComponent(studioMatch[1]) : null;
+  const studioStage = studioMatch && studioMatch[2] ? studioMatch[2] : "source";
   const jobMatch = /^#\/job\/([^/]+)$/.exec(route);
   const jobId = jobMatch ? decodeURIComponent(jobMatch[1]) : null;
   /* the /posting suffix must win over the bare clip-editor route. */
@@ -73,7 +82,11 @@ function Shell() {
       <Sidebar route={route} />
       <div className="min-w-0 flex-1">
         <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-          {jobId ? (
+          {studioJobId ? (
+            /* key = JOB only: a stage switch must NOT remount the page —
+               the player lives here and playback has to survive tabs. */
+            <StudioPage key={studioJobId} jobId={studioJobId} stage={studioStage} />
+          ) : jobId ? (
             <JobDetailPage key={jobId} jobId={jobId} />
           ) : postingClipId ? (
             <ClipPostingPage key={postingClipId} clipId={postingClipId} />
