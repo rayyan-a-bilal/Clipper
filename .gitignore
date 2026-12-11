@@ -20,6 +20,11 @@ downloads/
 eggs/
 .eggs/
 lib/
+# ui-react card R1: the generic `lib/` rule above silently swallowed
+# src/clipper/web/ui/src/lib/ (the SPA's api/notify/util modules) —
+# exception scoped to that directory only.
+!src/clipper/web/ui/src/lib/
+!src/clipper/web/ui/src/lib/**
 lib64/
 parts/
 sdist/
