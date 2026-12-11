@@ -73,7 +73,7 @@ export function Sidebar({ route }: { route: string }) {
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col gap-1 border-r border-glass-edge bg-glass-1 glass-surface p-2 transition-[width] duration-150 ${
+      className={`sticky top-0 flex h-dvh shrink-0 flex-col gap-1 border-r border-glass-edge bg-glass-1 glass-surface p-2 transition-[width] duration-150 ${
         collapsed ? "w-16" : "w-16 md:w-60"
       }`}
       aria-label="primary"

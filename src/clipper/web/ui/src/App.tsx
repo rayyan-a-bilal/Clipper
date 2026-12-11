@@ -58,7 +58,7 @@ function Shell() {
   const clipMatch = /^#\/clip\/([^/]+)$/.exec(route);
   const clipId = clipMatch ? decodeURIComponent(clipMatch[1]) : null;
   return (
-    <div className="relative flex min-h-screen bg-env font-sans text-ink">
+    <div className="relative flex min-h-dvh bg-env font-sans text-ink">
       {/* S1 (studio-redesign): LEVEL-1 ambient environment — near-black/
        * wash page backdrop + two extremely muted fixed light washes behind
        * every surface. Washes are SOLID low-alpha layers blurred via

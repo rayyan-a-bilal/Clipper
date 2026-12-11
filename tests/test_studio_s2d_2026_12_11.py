@@ -1,0 +1,108 @@
+"""studio-redesign S2d pins (docs/spec/cards/studio-redesign-2026-12-11.md).
+
+S2d — the jobs-list phone fixes (user phone review, 2026-12-11):
+
+  1. The rendered-thumb strip CONTAINS itself: landscape thumbnails used to
+     push the job card's scrollWidth to 525px at a 390px viewport (thumbs
+     escaping up to 155px toward the activity dock). The strip is now a
+     scroll-contained, shrink-safe flex item.
+  2. The job ROW stacks below sm: the action column (RUN/delete) used to eat
+     ~112px beside the content anchor on phones, crushing the title/thumb
+     column to ~59px.
+  3. The sidebar + shell root use D VH units — ``h-screen``/``min-h-screen``
+     are 100vh, which iOS Safari computes against the LARGE viewport (the
+     dynamic-toolbar trap): the sidebar height desynced from the visible
+     area on the user's iPhone.
+  4. The activity dock keeps its 150ms transform slide (the motion CAP is a
+     hard ban — never raise the duration) with an ease-out curve.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+import check_ui_bans  # noqa: E402
+
+DIST = REPO / "src" / "clipper" / "web" / "ui" / "dist"
+UI_SRC = REPO / "src" / "clipper" / "web" / "ui" / "src"
+
+
+def _src(rel: str) -> str:
+    return (UI_SRC / rel).read_text(encoding="utf-8")
+
+
+# --- 1. the thumb strip contains itself --------------------------------------
+
+
+def test_thumb_strip_is_scroll_contained() -> None:
+    jobs = _src("pages/JobsPage.tsx")
+    assert "flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto" in jobs, (
+        "the ClipThumbs strip must be min-w-0 + overflow-x-auto — landscape "
+        "thumbs in an uncontained flex strip escape the job card (S2d repro)"
+    )
+    assert "shrink-0 rounded-xs" in jobs, (
+        "thumb images must not shrink — the strip scrolls instead"
+    )
+
+
+# --- 2. the job row stacks on phones ------------------------------------------
+
+
+def test_job_row_stacks_below_sm() -> None:
+    jobs = _src("pages/JobsPage.tsx")
+    assert "flex min-w-0 flex-col gap-2 p-3 sm:flex-row" in jobs, (
+        "the job row must stack on phones (the action column crushed the "
+        "content anchor to ~59px beside it)"
+    )
+    assert "sm:flex-col sm:items-end" in jobs, (
+        "the action column must stay a right-hand column from sm up"
+    )
+
+
+# --- 3. dynamic viewport units on the shell -----------------------------------
+
+
+def test_shell_uses_dvh_not_vh() -> None:
+    sidebar = _src("components/Sidebar.tsx")
+    app = _src("App.tsx")
+    assert "h-dvh" in sidebar and "h-screen" not in sidebar, (
+        "the sidebar must use h-dvh — 100vh desyncs from iOS Safari's "
+        "dynamic toolbar viewport"
+    )
+    assert "min-h-dvh" in app and "min-h-screen" not in app, (
+        "the shell root must use min-h-dvh for the same reason"
+    )
+
+
+# --- 4. the dock slide stays within the motion cap -----------------------------
+
+
+def test_dock_slide_keeps_the_150ms_cap() -> None:
+    dock = _src("components/ActivityDock.tsx")
+    assert "transition-transform duration-150 ease-out" in dock, (
+        "the dock slide is a HARD 150ms motion cap — ease-out only, never "
+        "a longer duration"
+    )
+
+
+# --- bundle freshness + bans ---------------------------------------------------
+
+
+def test_committed_bundle_is_s2d_fresh() -> None:
+    css = sorted((DIST / "assets").glob("index-*.css"))
+    js = sorted((DIST / "assets").glob("index-*.js"))
+    assert css and js, "committed dist missing — run the build"
+    flat = css[-1].read_text(encoding="utf-8").replace(" ", "")
+    assert "height:100dvh" in flat, (
+        "dist/ looks stale — the dvh sidebar height is missing from the css"
+    )
+    assert "overflow-x:auto" in flat or "overflow-x: auto" in flat, (
+        "dist/ looks stale — the thumb strip containment is missing"
+    )
+
+
+def test_real_dist_still_passes_the_ban_guard() -> None:
+    assert check_ui_bans.check_dist(DIST) == []

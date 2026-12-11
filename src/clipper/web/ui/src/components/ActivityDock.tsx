@@ -65,7 +65,7 @@ export function ActivityDock() {
 
   return (
     <aside
-      className={`fixed right-0 top-0 z-40 flex h-full w-80 max-w-[90vw] transform-gpu border-l border-glass-edge bg-glass-2 glass-surface-strong transition-transform duration-150 ${
+      className={`fixed right-0 top-0 z-40 flex h-full w-80 max-w-[90vw] transform-gpu border-l border-glass-edge bg-glass-2 glass-surface-strong transition-transform duration-150 ease-out ${
         open ? "translate-x-0" : "translate-x-full"
       }`}
       aria-label="activity"

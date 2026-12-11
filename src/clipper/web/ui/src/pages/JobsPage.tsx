@@ -233,7 +233,10 @@ function JobRow({
         leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
       }`}
     >
-      <div className="flex min-w-0 items-start gap-3 p-3">
+      {/* S2d (user phone review): on phones the row STACKS — the action
+       * column used to eat ~112px beside the content anchor, crushing the
+       * title/thumb column to ~59px. Desktop (sm+) keeps the one-line row. */}
+      <div className="flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3">
         <a
           href={`#/job/${job.job_id}`}
           title="open the job in the React UI"
@@ -271,7 +274,7 @@ function JobRow({
             </span>
           </span>
         </a>
-        <span className="flex shrink-0 flex-col items-end gap-1.5">
+        <span className="flex shrink-0 flex-row items-center justify-end gap-1.5 sm:flex-col sm:items-end">
           {job.state === "queued" && (
             <button
               type="button"
@@ -329,7 +332,7 @@ function ClipThumbs({
 }) {
   const extra = renderedCount - thumbs.length;
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto">
       {thumbs.map((t) => (
         <img
           key={t.clip_id}
@@ -340,7 +343,7 @@ function ClipThumbs({
           onError={(e) => {
             e.currentTarget.style.display = "none";
           }}
-          className="h-12 w-auto rounded-xs border border-line bg-paper transition-opacity duration-150 hover:opacity-80"
+          className="h-12 w-auto shrink-0 rounded-xs border border-line bg-paper transition-opacity duration-150 hover:opacity-80"
         />
       ))}
       {extra > 0 && (
