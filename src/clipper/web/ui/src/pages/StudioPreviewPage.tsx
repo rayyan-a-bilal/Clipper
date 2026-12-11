@@ -58,7 +58,10 @@ export function StudioPreviewPage() {
         </p>
       </GlassPanel>
 
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      {/* grid-cols-1 is LOAD-BEARING at 390px: an implicit auto track sizes
+       * to the tab strip's min-content and blows the viewport (phone-fit
+       * law) — explicit cols-1/2 emit minmax(0,1fr) tracks. */}
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Level-2 card + a floating control + hover states */}
         <GlassCard className="p-4">
           <p className="text-sm font-semibold text-ink">GlassCard — level 2 (r2)</p>
