@@ -17,7 +17,7 @@ const POLL_MS = 5000;
 const TERMINAL = new Set(["published", "cancelled"]);
 
 const btnCls =
-  "inline-flex items-center gap-1 rounded border border-line bg-white px-2 py-1 text-[11px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+  "inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 text-[11px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 
 export function PostsPage() {
   const { toast } = useNotify();
@@ -69,25 +69,25 @@ export function PostsPage() {
       </div>
 
       {env?.locks.held && (
-        <p className="rounded border border-warn/40 bg-white px-3 py-2 text-xs text-warn">
+        <p className="rounded border border-warn/40 bg-card px-3 py-2 text-xs text-warn">
           post.lock is held (pid {env.locks.pid ?? "?"}) — a post worker is
           running; retry/cancel queue behind it, never hang.
         </p>
       )}
 
       {error && (
-        <p className="rounded border border-err/40 bg-white px-3 py-2 text-xs text-err">{error}</p>
+        <p className="rounded border border-err/40 bg-card px-3 py-2 text-xs text-err">{error}</p>
       )}
 
       {env && records.length === 0 && (
-        <p className="rounded border border-line bg-white p-6 text-center text-sm text-ink-soft">
+        <p className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
           Nothing in the outbox yet — enqueue a post from a clip’s posting
           sheet. DRY-RUN is the default; LIVE needs the two-step confirmation.
         </p>
       )}
 
       {records.length > 0 && (
-        <div className="overflow-x-auto rounded border border-line bg-white">
+        <div className="overflow-x-auto rounded border border-line bg-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-ink-soft">

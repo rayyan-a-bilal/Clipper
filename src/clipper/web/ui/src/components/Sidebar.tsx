@@ -6,14 +6,17 @@ import {
   Clapperboard,
   Cpu,
   ListFilter,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   ArrowUpRight,
   Send,
+  Sun,
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getJson, type UiMe } from "../lib/api";
+import { useTheme } from "../lib/theme";
 
 const KEY = "clipper.ui.sidebar";
 
@@ -21,6 +24,9 @@ export function Sidebar({ route }: { route: string }) {
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem(KEY) === "collapsed",
   );
+  /* P1 (ui-polish card): dark default, persisted toggle. The pre-paint
+   * bootstrap in index.html owns first paint; this owns later flips. */
+  const { theme, toggle: toggleTheme } = useTheme();
   /* R4: identity for the admin-only nav items. COSMETIC gating only —
      /api/ui/users and /api/ui/gpu/power re-check the gate server-side
      (the classic lane's S1 rule, restated in the card). */
@@ -62,7 +68,7 @@ export function Sidebar({ route }: { route: string }) {
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col gap-1 border-r border-line bg-white p-2 transition-[width] duration-150 ${
+      className={`sticky top-0 flex h-screen shrink-0 flex-col gap-1 border-r border-line bg-card p-2 transition-[width] duration-150 ${
         collapsed ? "w-16" : "w-16 md:w-60"
       }`}
       aria-label="primary"
@@ -82,6 +88,24 @@ export function Sidebar({ route }: { route: string }) {
         {me?.admin && navItem("#/users", route === "#/users", Users, "Users")}
       </nav>
       <div className="mt-auto flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          aria-pressed={theme === "dark"}
+          className={`flex items-center gap-3 rounded px-3 py-2 text-sm text-ink-soft hover:bg-paper hover:text-ink ${
+            collapsed ? "justify-center px-0" : ""
+          }`}
+        >
+          {theme === "dark" ? (
+            <Sun size={16} aria-hidden className="shrink-0" />
+          ) : (
+            <Moon size={16} aria-hidden className="shrink-0" />
+          )}
+          {!collapsed && (
+            <span className="hidden md:inline">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+          )}
+        </button>
         <a
           href="/"
           title={collapsed ? "Classic UI" : undefined}

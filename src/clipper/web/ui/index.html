@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ClipperQC</title>
     <link rel="icon" href="/static/clipperqc-favicon.svg" type="image/svg+xml" />
+    <script>
+      /* P1 (ui-polish card): apply the theme BEFORE first paint — no white
+       * flash. Default is dark (user directive 2026-12-11: "full white is
+       * hurting my eyes"); the sidebar toggle persists the choice. */
+      (function () {
+        try {
+          if (localStorage.getItem("clipper.theme") !== "light") {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

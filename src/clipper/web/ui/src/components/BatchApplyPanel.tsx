@@ -131,7 +131,7 @@ export function BatchApplyPanel({
   const n = clipIds.length;
 
   return (
-    <section aria-label="batch apply" className="rounded border border-line bg-white p-4">
+    <section aria-label="batch apply" className="rounded border border-line bg-card p-4">
       <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-ink">
         <Layers size={15} aria-hidden className="text-accent-deep" />
         Batch apply
@@ -177,7 +177,7 @@ export function BatchApplyPanel({
           type="button"
           disabled={n === 0 || busy !== null}
           onClick={() => void act("diff")}
-          className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
         >
           Preview diff
         </button>
@@ -191,7 +191,7 @@ export function BatchApplyPanel({
                 : "no resolved-value changes for this selection"
             }
             onClick={() => void act("apply")}
-            className="inline-flex items-center gap-1.5 rounded border border-warn/50 bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-warn disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-warn/50 bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-warn disabled:opacity-50"
           >
             APPLY TO {diff.length} CLIP{diff.length === 1 ? "" : "S"} — explicit confirm
           </button>
@@ -201,7 +201,7 @@ export function BatchApplyPanel({
           disabled={busy !== null}
           title="restore the exact before-state of the last batch apply (one step)"
           onClick={() => void act("undo")}
-          className="ml-auto inline-flex items-center gap-1.5 rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-accent/40 disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-accent/40 disabled:opacity-50"
         >
           <Undo2 size={13} aria-hidden /> Undo last batch (one step)
         </button>

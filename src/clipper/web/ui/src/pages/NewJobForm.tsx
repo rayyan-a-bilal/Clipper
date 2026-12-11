@@ -57,7 +57,7 @@ export function NewJobForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 rounded border border-line bg-white px-3 py-2 text-sm font-medium text-ink hover:border-accent/40"
+        className="flex items-center gap-2 rounded border border-line bg-card px-3 py-2 text-sm font-medium text-ink hover:border-accent/40"
       >
         <Plus size={15} aria-hidden className="text-accent-deep" />
         New job from URL
@@ -68,7 +68,7 @@ export function NewJobForm({
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="rounded border border-line bg-white p-4"
+      className="rounded border border-line bg-card p-4"
       aria-label="new job from URL"
     >
       <div className="mb-3 flex items-center justify-between">
@@ -156,7 +156,7 @@ export function NewJobForm({
           <button
             type="submit"
             disabled={busy}
-            className="rounded bg-accent-deep px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded bg-accent-deep px-4 py-2 text-sm font-semibold text-paper disabled:opacity-50"
           >
             {busy ? "Queueing…" : "Queue download"}
           </button>

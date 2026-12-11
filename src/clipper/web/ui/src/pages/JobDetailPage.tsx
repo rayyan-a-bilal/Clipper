@@ -45,7 +45,7 @@ const inputCls =
 const labelCls =
   "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft";
 const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 const sectionCls =
   "mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft";
 
@@ -171,7 +171,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
     return (
       <div className="flex min-w-0 flex-col gap-4">
         <BackLink />
-        <div className="rounded border border-err/40 bg-white p-4 text-sm text-err">
+        <div className="rounded border border-err/40 bg-card p-4 text-sm text-err">
           could not load the job — {error}
         </div>
       </div>
@@ -181,7 +181,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
     return (
       <div className="flex min-w-0 flex-col gap-4">
         <BackLink />
-        <p className="rounded border border-line bg-white p-6 text-center text-sm text-ink-soft">
+        <p className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
           loading…
         </p>
       </div>
@@ -264,12 +264,12 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
       </header>
 
       {data.asr_note && (
-        <p className="rounded border border-warn/40 bg-white p-3 text-xs text-warn">
+        <p className="rounded border border-warn/40 bg-card p-3 text-xs text-warn">
           transcription note: {data.asr_note}
         </p>
       )}
       {data.report?.error && (
-        <p className="rounded border border-err/40 bg-white p-3 text-xs text-err">
+        <p className="rounded border border-err/40 bg-card p-3 text-xs text-err">
           last run failed — {data.report.error}
         </p>
       )}
@@ -342,7 +342,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
           )}
         </h2>
         {clips.length === 0 ? (
-          <p className="rounded border border-line bg-white p-6 text-center text-sm text-ink-soft">
+          <p className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
             {IN_FLIGHT.has(job.state)
               ? "The pipeline is working — clips appear here when selection finishes."
               : failedStage
@@ -401,7 +401,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
       {data.registry?.available && data.registry.rows.length > 0 && (
         <section aria-label="candidate registry">
           <h2 className={sectionCls}>Candidates — {data.registry.rows.length}</h2>
-          <div className="overflow-x-auto rounded border border-line bg-white">
+          <div className="overflow-x-auto rounded border border-line bg-card">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-ink-soft">
@@ -590,7 +590,7 @@ function ClipCard({
 
   const cut = clip.effective_cut ?? [clip.start, clip.end];
   return (
-    <li className="flex min-w-0 flex-col gap-2 rounded border border-line bg-white p-3">
+    <li className="flex min-w-0 flex-col gap-2 rounded border border-line bg-card p-3">
       <div className="flex min-w-0 items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="flex min-w-0 items-center gap-2">
@@ -641,7 +641,7 @@ function ClipCard({
             type="button"
             disabled={busy !== null}
             onClick={() => void approveReject("approve")}
-            className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
           >
             <Check size={13} aria-hidden /> approve
           </button>
@@ -684,7 +684,7 @@ function ClipCard({
         <a
           href={`#/clip/${encodeURIComponent(clip.clip_id)}/posting`}
           title="open the posting sheet (eligibility + payload preview)"
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40"
         >
           <Send size={13} aria-hidden /> post
         </a>

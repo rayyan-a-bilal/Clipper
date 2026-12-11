@@ -3,6 +3,7 @@ import { ActivityDock } from "./components/ActivityDock";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { NotifyProvider } from "./lib/notify";
+import { ThemeProvider } from "./lib/theme";
 import { ClipEditorPage } from "./pages/ClipEditorPage";
 import { ClipPostingPage } from "./pages/ClipPostingPage";
 import { GpuPage } from "./pages/GpuPage";
@@ -65,7 +66,7 @@ function Shell() {
           ) : known ? (
             <JobsPage />
           ) : (
-            <div className="rounded border border-line bg-white p-6 text-sm text-ink-soft">
+            <div className="rounded border border-line bg-card p-6 text-sm text-ink-soft">
               <p className="mb-2 font-medium text-ink">
                 Unknown page.
               </p>
@@ -90,8 +91,10 @@ function Shell() {
 
 export default function App() {
   return (
-    <NotifyProvider>
-      <Shell />
-    </NotifyProvider>
+    <ThemeProvider>
+      <NotifyProvider>
+        <Shell />
+      </NotifyProvider>
+    </ThemeProvider>
   );
 }

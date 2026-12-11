@@ -61,7 +61,7 @@ export function ActivityDock() {
 
   return (
     <aside
-      className={`fixed right-0 top-0 z-40 flex h-full w-80 max-w-[90vw] transform-gpu border-l border-line bg-white transition-transform duration-150 ${
+      className={`fixed right-0 top-0 z-40 flex h-full w-80 max-w-[90vw] transform-gpu border-l border-line bg-card transition-transform duration-150 ${
         open ? "translate-x-0" : "translate-x-full"
       }`}
       aria-label="activity"
@@ -74,7 +74,7 @@ export function ActivityDock() {
         }}
         aria-expanded={open}
         title={open ? "Close activity" : "Activity"}
-        className="absolute -left-9 top-1/2 flex h-16 w-9 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-l border border-r-0 border-line bg-white text-ink-soft hover:text-ink"
+        className="absolute -left-9 top-1/2 flex h-16 w-9 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-l border border-r-0 border-line bg-card text-ink-soft hover:text-ink"
       >
         <Activity size={16} aria-hidden />
         {badge > 0 && (

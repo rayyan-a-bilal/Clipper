@@ -17,7 +17,7 @@ import {
 import { useNotify } from "../lib/notify";
 
 const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-white px-2 py-1 text-[11px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-2 py-1 text-[11px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink placeholder:text-ink-soft/60";
 
@@ -62,7 +62,7 @@ export function UsersPage() {
 
   if (denied) {
     return (
-      <div className="rounded border border-line bg-white p-6 text-sm text-ink-soft">
+      <div className="rounded border border-line bg-card p-6 text-sm text-ink-soft">
         <p className="mb-1 font-semibold text-ink">Admin only</p>
         <p>
           Account management needs an admin account. The gate is server-side —
@@ -84,10 +84,10 @@ export function UsersPage() {
       </div>
 
       {error && (
-        <p className="rounded border border-err/40 bg-white px-3 py-2 text-xs text-err">{error}</p>
+        <p className="rounded border border-err/40 bg-card px-3 py-2 text-xs text-err">{error}</p>
       )}
 
-      <div className="overflow-x-auto rounded border border-line bg-white">
+      <div className="overflow-x-auto rounded border border-line bg-card">
         <table className="w-full min-w-[480px] text-sm">
           <thead>
             <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-ink-soft">
@@ -150,7 +150,7 @@ export function UsersPage() {
       </div>
 
       {/* create — admins only, no signup anywhere */}
-      <section className="rounded border border-line bg-white p-4">
+      <section className="rounded border border-line bg-card p-4">
         <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
           <UserPlus size={13} aria-hidden /> add user
         </h2>

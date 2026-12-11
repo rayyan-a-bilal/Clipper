@@ -149,14 +149,14 @@ export function JobsPage() {
       </header>
 
       {error && jobs === null && (
-        <div className="rounded border border-err/40 bg-white p-4 text-sm text-err">
+        <div className="rounded border border-err/40 bg-card p-4 text-sm text-err">
           could not load jobs — {error}
         </div>
       )}
 
       {jobs !== null && jobs.length === 0 && (
         <div className="flex flex-col gap-4">
-          <p className="rounded border border-line bg-white p-6 text-center text-sm text-ink-soft">
+          <p className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
             No jobs yet — queue the first one from a URL.
           </p>
           <NewJobForm prominent onQueued={() => void load()} />
@@ -229,7 +229,7 @@ function JobRow({
   const title = prettyTitle(job.source_path) || job.job_id;
   return (
     <li
-      className={`transform-gpu rounded border border-line bg-white transition-all duration-150 ${
+      className={`transform-gpu rounded border border-line bg-card transition-all duration-150 ${
         leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
       }`}
     >
@@ -277,7 +277,7 @@ function JobRow({
               type="button"
               disabled={busy}
               onClick={() => onAct("run")}
-              className="rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
+              className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
             >
               RUN →
             </button>
@@ -287,7 +287,7 @@ function JobRow({
               type="button"
               disabled={busy}
               onClick={() => onAct("rerun")}
-              className="rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
+              className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
             >
               RE-RUN →
             </button>

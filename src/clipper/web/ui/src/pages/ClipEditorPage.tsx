@@ -42,7 +42,7 @@ import { useNotify } from "../lib/notify";
 import { fmtTime } from "../lib/util";
 
 const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink hover:border-accent-deep/50 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink hover:border-accent-deep/50 disabled:opacity-50";
 
 /** The 20 caption knob names (mutations.py `_CAPTION_*` — the mirror's
  * parse set). Carrying these across a caption commit is the difference
@@ -148,7 +148,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
 
   if (error) {
     return (
-      <div className="rounded border border-err/40 bg-white p-6 text-sm text-err">
+      <div className="rounded border border-err/40 bg-card p-6 text-sm text-err">
         {error}{" "}
         <a href="#/" className="underline">back to jobs</a>
       </div>
@@ -270,7 +270,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             type="button"
             disabled={busy !== null}
             onClick={() => void mutate(`${clipId}:approve`, `${base}/approve`)}
-            className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
           >
             <Check size={13} aria-hidden /> approve
           </button>
@@ -377,7 +377,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
       {/* caption preview controls */}
       <section
         aria-label="caption preview controls"
-        className="rounded border border-line bg-white p-3"
+        className="rounded border border-line bg-card p-3"
       >
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -392,7 +392,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
           <label className="col-span-2">
             <span className="mb-0.5 block text-[11px] text-ink-soft">font</span>
             <select
-              className="w-full rounded border border-line bg-white px-2 py-1.5 text-xs"
+              className="w-full rounded border border-line bg-card px-2 py-1.5 text-xs"
               value={pvFont ?? committedFont}
               onChange={(e) =>
                 setPvFont(e.target.value === "" ? null : e.target.value)
@@ -411,7 +411,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             <input
               type="number"
               min={1}
-              className="w-full rounded border border-line bg-white px-2 py-1.5 text-xs"
+              className="w-full rounded border border-line bg-card px-2 py-1.5 text-xs"
               value={pvSize ?? committedSize ?? ""}
               placeholder={
                 data.captions?.styles?.Caption
@@ -430,7 +430,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             <input
               type="number"
               min={0}
-              className="w-full rounded border border-line bg-white px-2 py-1.5 text-xs"
+              className="w-full rounded border border-line bg-card px-2 py-1.5 text-xs"
               value={pvMargin ?? committedMargin ?? ""}
               placeholder={
                 data.captions?.styles?.Caption
@@ -610,7 +610,7 @@ function TrimTrack({
   return (
     <section
       aria-label="trim"
-      className="rounded border border-line bg-white p-3"
+      className="rounded border border-line bg-card p-3"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -686,7 +686,7 @@ function TrimTrack({
                   nudge(which, step);
                 }
               }}
-              className="absolute top-1/2 h-9 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-sm border border-accent-deep bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-deep"
+              className="absolute top-1/2 h-9 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-sm border border-accent-deep bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-deep"
               style={{ left: `${pct(v)}%` }}
             />
           );

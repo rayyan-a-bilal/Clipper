@@ -1,8 +1,8 @@
 # Clipper — Local, Headless Video Clipping Pipeline + QC Dashboard
 
-Clipper turns long-form video into short vertical clips. It runs a fully local, headless pipeline — ingest → transcription → scene analysis → candidate generation → LLM scoring → selection → GPU reframe/caption render — and ships a server-hosted **QC dashboard** (FastAPI + Jinja2 + HTMX) where clips are reviewed, edited, re-rendered, and queued for posting. No cloud services: ASR (faster-whisper), face tracking (YuNet/ONNX), rendering (ffmpeg NVDEC/NVENC), and the LLM (managed ephemeral Ollama) all run on the local GPUs.
+Clipper turns long-form video into short vertical clips. It runs a fully local, headless pipeline — ingest → transcription → scene analysis → candidate generation → LLM scoring → selection → GPU reframe/caption render — and ships a server-hosted **QC dashboard**: a React 18 + TypeScript + Vite + Tailwind single-page app at `/ui` (served by FastAPI, no Node in production) where clips are reviewed, edited, re-rendered, and queued for posting. The legacy Jinja2/HTMX surface remains as a fallback. **Dark mode by default**, one-click light toggle. No cloud services: ASR (faster-whisper), face tracking (YuNet/ONNX), rendering (ffmpeg NVDEC/NVENC), and the LLM (managed ephemeral Ollama) all run on the local GPUs.
 
-## 📍 Current Status (2026-12-10)
+## 📍 Current Status (2026-12-11)
 
 | Area | State |
 |---|---|
@@ -17,11 +17,13 @@ Clipper turns long-form video into short vertical clips. It runs a fully local, 
 | M12 — run the pipeline from the dashboard (RUN/RE-RUN/STOP) | ✅ complete |
 | M13 — public exposure: accounts + sessions, CSRF, audit log, SSRF guard | ✅ complete |
 | M14 — state-change motion & feedback | ✅ complete |
+| M10x — social posting platform adapters (YouTube LIVE ✅; TikTok/Instagram/R2 adapters shipped, live proofs pending accounts) | 🔶 in progress |
 | Quickclip card (Q1–Q6) — quick mode, format presets, **durable background task queue + Activity tray** | ✅ complete (2026-12-09) |
-| Quiet Dashboard redesign (R1–R5) — tabbed job page, attention grouping, accordion, motion pass | ✅ built (R5 awaiting acceptance) |
+| React dashboard (R1–R5) — app shell, jobs list, job detail + all mutations, player-first clip editor with live karaoke captions, outbox, GPU monitor, users; **full functional parity with the classic UI + dark mode** | ✅ complete (2026-12-11) |
+| Video-editor card (V0–V4) — source-player vision: clip windows on a scrubber, per-format crop, crop-track steering | 📝 planned |
 | Perf card (L1 long-segment mode, query/index/caching/lazy-image/optimistic-UI lanes) | 📝 drafted, not started |
 
-Suite: **1516 CPU-only tests green** · ruff clean · DB schema v8 · production runs as a systemd service behind a tailnet with auth on. Full history: `AGENTS.md` (authoritative log) and `docs/spec/milestones.md`.
+Suite: **1891 CPU-only tests green** · ruff clean · DB schema v9 · production runs as a systemd service behind a tailnet with auth on. Full history: `AGENTS.md` (authoritative log) and `docs/spec/milestones.md`.
 
 ## 🚀 Features
 
@@ -29,7 +31,8 @@ Suite: **1516 CPU-only tests green** · ruff clean · DB schema v8 · production
 - **GPU reframing** — 1080×1920 output via NVDEC/NVENC: face-follow zoom, full face_track, split-screen, facecam layouts; karaoke ASS captions + hook overlay burned in.
 - **Format presets** — tiktok / shorts / square / landscape identities applied consistently through layout, captions, and safe zones.
 - **Quick mode** — skip the LLM entirely: the whole video is split at sentence boundaries into ~2-minute segments, each becoming a clip (no scoring, no selection).
-- **QC dashboard** — jobs list with attention grouping, tabbed job detail, clip accordion, 20+ caption/layout knobs with tier-1 CSS preview, trims, force-select, gate overrides, one-step undo, batch preview/apply, delete with outbox guards.
+- **QC dashboard (React SPA at `/ui`, dark mode default)** — jobs list with attention grouping + rendered-clip thumbnails, job detail with a live task dock, 20+ caption/layout knobs with **live karaoke caption overlay on the real player**, trims, force-select, gate overrides, one-step undo, batch preview/apply with resolved diffs, metadata regen, preview-frame burn, delete with outbox guards, posting sheets (dry-run default, typed-confirm LIVE), GPU monitor with per-GPU history sparklines, and admin user management.
+- **GPU monitor** — all GPUs in one view: live stats plus 30-sample server-side history sparklines (utilization / memory / power / temp / fan) that survive page refreshes; admin-only power-limit control with envelope validation and audit logging.
 - **Durable background tasks** — downloads and re-renders enqueue into a sqlite task queue and run one-at-a-time under a worker lock (GPU safety by construction); the Activity tray on every page shows live progress, and queued tasks are cancellable.
 - **Posting outbox** — eligibility checks, payload preview, dry-run by default, typed-confirm LIVE, retry/cancel, separate `post.lock` lane.
 - **Security-hardened web surface** — scrypt accounts, hashed session tokens, CSRF double-submit, SSRF guard on downloads, URL id gating, CSP, login throttle, JSONL audit log.
@@ -61,7 +64,8 @@ Note: `scenedetect` must be installed with `--no-deps` and `cv2` from `opencv-py
 ```bash
 clipper web --host 127.0.0.1 --port 8000   # production: systemd clipper-web.service
 ```
-Auth is off by default (loopback/tunnel deployment); enable with `web.auth: true` or `CLIPPER_WEB_AUTH=1`, then manage accounts with `clipper user add|list|remove|revoke-sessions`.
+
+The React dashboard lives at **`/ui`** (dark mode default; toggle in the sidebar); classic pages remain at `/`. Auth is off by default (loopback/tunnel deployment); enable with `web.auth: true` or `CLIPPER_WEB_AUTH=1`, then manage accounts with `clipper user add|list|remove|revoke-sessions`.
 
 ### Pipeline
 ```bash
@@ -83,7 +87,7 @@ clipper post <clip-id> --platform youtube_shorts   # dry-run by default
 ## 🧪 Testing
 
 ```bash
-python -m pytest -m "not gpu"   # 1516 CPU-only tests
+python -m pytest -m "not gpu"   # 1891 CPU-only tests
 python -m ruff check .
 ```
 Tests never require GPU, CUDA, a live LLM, model downloads, or root — every adapter has a CPU-only fixture.
@@ -103,12 +107,13 @@ Clipper/
 │   ├── layouts.py, tracking.py, cuts.py, captions.py  # pure logic, no I/O
 │   ├── worker.py, runsvc.py, post_worker.py           # execution lanes + locks
 │   ├── rerender.py, qc_edits.py, overrides.py         # QC service layer
-│   └── web/                 # FastAPI + Jinja2 + HTMX dashboard
-│       ├── routes.py, mutations.py, posts.py, runs.py, sources.py
+│   └── web/                 # FastAPI dashboard: React SPA at /ui + classic Jinja/HTMX fallback
+│       ├── ui/              # React 18 + TS + Vite + Tailwind v4 (dist/ committed; prod runs no Node)
+│       ├── routes.py, mutations.py, posts.py, runs.py, sources.py, uimutate.py (JSON API mirrors)
 │       ├── queue.py         # durable task queue supervisor + Activity tray
 │       ├── auth.py / authsec.py  # accounts, sessions, CSRF, audit
 │       └── templates/, static/
-├── tests/                   # 1516 CPU-only tests
+├── tests/                   # 1891 CPU-only tests
 ├── scripts/                 # per-stage runners, benches, installers, preflights
 ├── deploy/                  # Caddyfile, clipper-web.service (reference + installed)
 ├── docs/
@@ -123,7 +128,7 @@ Clipper/
 
 - `AGENTS.md` — authoritative progress log + operating rules (read first)
 - `docs/spec/milestones.md` — milestone history; `docs/spec/m13.md`, `m14-ux-motion.md` — latest specs
-- `docs/spec/cards/` — task cards (quickclip ✅, redesign ✅, perf 📝 drafted)
+- `docs/spec/cards/` — task cards (quickclip ✅, React dashboard R1–R5 ✅, video-editor 📝 planned, perf 📝 drafted)
 - `docs/spec/contracts.md` — data contract definitions; `docs/spec/scoring_prompt.md` — LLM prompt (canonical, mirrored in code)
 - `docs/OPS-RUNBOOK.md` — deployment/ops runbook; `docs/SECURITY-AUDIT-2026-12-08.md` / `-09.md` — security posture
 - `.agents/skills/` — the mental models for AI-assisted development on this repo (kept in sync every session by standing rule)

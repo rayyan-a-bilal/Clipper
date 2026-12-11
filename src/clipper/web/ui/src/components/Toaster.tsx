@@ -14,7 +14,7 @@ export function Toaster() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`flex items-start gap-2 rounded border border-line bg-white px-3 py-2 text-sm ${
+          className={`flex items-start gap-2 rounded border border-line bg-card px-3 py-2 text-sm ${
             t.kind === "ok" ? "border-l-2 border-l-ok" : "border-l-2 border-l-err"
           }`}
         >

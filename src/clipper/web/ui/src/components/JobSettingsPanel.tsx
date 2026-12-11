@@ -22,9 +22,9 @@ const inputCls =
 const labelCls =
   "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft";
 const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 const btnPrimary =
-  "inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50";
 
 const FORMATS: Array<{ id: string; label: string }> = [
   { id: "tiktok", label: "TikTok / Shorts — 9:16 portrait" },
@@ -88,7 +88,7 @@ export function JobSettingsPanel({
   const base = `/api/ui/jobs/${encodeURIComponent(jobId)}`;
 
   return (
-    <section aria-label="job settings" className="rounded border border-line bg-white">
+    <section aria-label="job settings" className="rounded border border-line bg-card">
       <button
         type="button"
         aria-expanded={open}
