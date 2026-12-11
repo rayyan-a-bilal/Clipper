@@ -93,7 +93,7 @@ above). **R1 SHIPPED 2026-12-11** (`6e80ce8` `GET /api/ui/tasks` + 4 pins; `ea88
 collapsible persisted sidebar R-c + hash router + Activity dock R-b (2.5 s tasks poll, error/
 deletion inbox) + toast parity + jobs page: attention groups, RUN/RE-RUN, **R-a animated
 delete → dock inbox**, **R-d new-job form without Client**; `3dc74e9` gitignore `src/lib/`
-un-exclude; `ae00fe4` pre-landing fixes; branch `ui-react-2026-12-10`, NOT yet merged).
+un-exclude; `ae00fe4` pre-landing fixes; branch `ui-react-2026-12-10` — **FF-MERGED to `main` + pushed 2026-12-11 (user GO, `--no-verify` bypass)**. Viewing requires the usual `clipper-web` restart (user-managed).
 Evidence: suite **1828 passed / 1 skipped**, ruff + ban-guard clean, tsc clean, **CDP real-browser
 check** (zero console errors; R-a delete end-to-end; no-overflow; sidebar persist). Lessons:
 vite `base` double-prefix blank page (invisible to TestClient) + root-gitignore `lib/` exclusion —
