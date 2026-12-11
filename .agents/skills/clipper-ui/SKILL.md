@@ -242,3 +242,10 @@ not built). Key facts from that audit so future sessions don't re-derive them:
 - Posting: dry-run writes ZERO bytes to export dirs; LIVE needs typed confirm; redactions — `secret`/`Bearer x`/`client_secret` values never appear in any HTML/caplog.
 - Adversarial: LLM metadata with `'"` + `</script>` round-trips through every JSON data-attribute.
 - Acceptance: `pytest -m "not gpu"` full suite + `ruff check .` (venv, paste output).
+
+## 2026-12-10 React redesign (card `docs/spec/cards/ui-react-2026-12-10.md` — user directive, binds ALL future UI work)
+- **The dashboard is being rebuilt in React 18 + TypeScript + Vite + Tailwind v4 + lucide-react** (+ Recharts when charts land). Do NOT add new Jinja/HTMX pages except bug fixes to the legacy UI until R4 parity.
+- Package: `src/clipper/web/ui/` — **build on the dev box** (`npm run build` = tsc + vite), **commit `dist/`** (root .gitignore has a scoped exception; prod runs no Node). `base: "/ui/assets/"`.
+- FastAPI lane: `web/uispa.py` (`register(app)` pattern) — `GET /ui` shell, `/ui/assets` mount, JSON endpoints under `/api/ui/*` (first: `/api/ui/jobs`). **Auth is inherited** from AuthMiddleware (`/api/*` → 401 unauth; Origin+CSRF free on unsafe methods) — never write SPA auth code.
+- **HARD design bans (standing, mechanical):** no heavy drop shadows, no neon gradients — `scripts/check_ui_bans.py` fails the build on `gradient(`/non-whitelisted shadows in the BUILT css. Also: motion ≤150ms + reduced-motion (baked in `index.css`), tokens in `src/index.css` `@theme` mirror app.css palette (accent `#22D3C5`, ink `#14202A`, paper `#F7FAFC`, panel `#0B0E14`).
+- Session loop: one lane per fresh session via `/next-lane ui-react-2026-12-10`; card Status checkboxes are the queue.
