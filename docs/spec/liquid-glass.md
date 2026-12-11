@@ -153,6 +153,44 @@ card §0). Effective immediately, FOR THE REACT SPA ONLY (the classic
   are allowed in the SPA studio surfaces; the classic 4/6/8-never-pills rule
   still binds `app.css`.
 
+### D1 AMENDMENT 2 — RECORDED 2026-12-11 (user, session 3o, post-S0 review)
+
+The user reviewed public Liquid Glass/glassmorphism reference material and
+confirmed the CONCENTRIC RADIUS law is core to the intended look ("this is
+what I meant by glass morphism"). Three additions, same D1 authority; drop
+shadows and the SVG refraction filter remain OUT (below):
+
+- **Concentric radius law (the law):** a nested glass surface's radius is
+  `calc(outer − padding)` — the panel publishes `--glass-outer-r` +
+  `--glass-pad` (token `--pad-nest: 12px`); a nested card computes its own
+  radius from the inherited values (`calc(24px − 12px) = 12px`). Inner media
+  insets subtract their own inset from the same chain. Fixed radius tokens
+  (r1/r2/r3) remain for NON-nested use; nesting always computes.
+- **`saturate()` joins `blur()` in the glass backdrop-filter tokens**
+  (≈160–180% — colors behind glass stay vibrant, per the reference).
+- **Inset-only rim highlights are allowed** (the curved-rim light catch):
+  `box-shadow` may be used ONLY as `inset` highlights — zero blur, zero
+  spread, offset ≤1px, white, alpha ≤0.30 (token `--color-glass-rim`). The
+  ban-guard whitelist gains exactly this form, pinned both directions.
+  Offset drop shadows of ANY size still FAIL.
+- **NOT adopted (recorded so nobody re-litigates from a snippet):** the
+  reference's `0 12px 32px rgba(0,0,0,.25)` drop shadow and `shadow-sm`
+  (violates D1 hairline-only), OpusClip brand values (lime `#84FF4E`,
+  near-black `#141418`, zinc grays — §7.6 non-replication; our tokens
+  govern), radial "glow" backgrounds (the sheen whitelist stays exclusive),
+  and the SVG `feDisplacementMap` refraction — the user agreed refraction
+  "belongs with a perf proof": Chromium-only (`@supports` fallback aside),
+  `feTurbulence`+displacement over animating video vs the ≤2-blur-layer
+  guard. It may return as its own lane with a measured perf proof.
+- **Extension map (user-supplied reference ideas → existing lanes, no new
+  scope):** aspect-toggle pills on candidate cards → S4b; caption-style
+  cycling over the preview → S5a/S5b (D6 ORIGINAL preset names only — no
+  proprietary names); score-breakdown hover popover → S3 (the data ALREADY
+  exists: `ScoredClip.hook/payoff/self_contained/emotion/clarity` +
+  `weighted_score`, already served in `routes.py`); publish-to-platform
+  pills on the export row → S7 under the shipped-platforms honesty rule
+  (YouTube live; TikTok/Instagram render in their proof-pending state).
+
 ## 7. Accessibility floor (unchanged + additions)
 
 - Contrast: all text ≥4.5:1 against its WORST-CASE backdrop (measure over
