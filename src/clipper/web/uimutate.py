@@ -27,8 +27,8 @@ qc_edits core; routes stay thin"):
   the hardening id-gate prefixes were extended to the new families).
 
 Deliberately NOT mirrored here (card scope): run/rerun/stop (already
-consumed by the SPA as-is since R1), metadata regen, preview, batch
-(inspector UX lands with R3/R4), gate/ASR overrides (settings tab).
+consumed by the SPA as-is since R1). R5 (card §R5) added the last three
+deferrals: metadata regen, preview frame, batch apply + one-step undo.
 """
 
 from __future__ import annotations
@@ -66,6 +66,49 @@ def _ok(message: str, redirect: str) -> JSONResponse:
     return JSONResponse(
         {"ok": True, "message": message, "redirect": redirect}
     )
+
+
+async def _json_body(request: Request) -> dict:
+    """Best-effort JSON body — junk/missing reads as `{}` so each route
+    raises its own concrete validation error (the classic form routes
+    behave the same on an empty form)."""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001 — any parse failure is "no body"
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def _flat_form(body: dict) -> dict:
+    """JSON values → the classic form-STRING vocabulary the mutations
+    coercion helpers parse (`_bool` wants "true"/"false", `_int` wants
+    "42", missing reads as ""). One copy of every knob validation —
+    the JSON surface flattens INTO the classic pipeline, never a second
+    parser beside it."""
+    out: dict = {}
+    for key, value in body.items():
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            out[key] = "true" if value else "false"
+        else:
+            out[key] = str(value)
+    return out
+
+
+def _batch_args_from_body(body: dict):
+    """The R5 batch JSON body → (clip_ids, style, caps, lc). Phase 1 and
+    phase 2 parse the SAME shape — the confirm route then re-derives the
+    selection from the body exactly like the classic hidden inputs."""
+    clip_ids = [
+        str(c).strip() for c in (body.get("clip_ids") or []) if str(c).strip()
+    ]
+    style = str(body.get("style") or "").strip() or None
+    caps = mut._caption_from_data(_flat_form(body.get("caption") or {}))
+    caps = None if mut._all_none(caps) else caps
+    lc = mut._layout_from_data(_flat_form(body.get("layout") or {}))
+    lc = None if mut._all_none(lc) else lc
+    return clip_ids, style, caps, lc
 
 
 def _register_error_dispatch(app: FastAPI) -> None:
@@ -729,4 +772,97 @@ def register(app: FastAPI) -> None:
         )
         return JSONResponse(
             {"ok": True, "message": f"power limit set — GPU {gpu_index} → {watts} W"}
+        )
+
+    # ------------------------------- R5: the last three mutation families
+    # (metadata regen, preview frame, batch apply + one-step undo) — the
+    # mirrors R2 deferred as "R3/R4 owns them" and R3/R4 left on the
+    # backlog. Same cores, same coercion helpers (`_caption_from_data`
+    # reads a plain dict — the JSON body is flattened form-style first),
+    # same error codes via the R2 dispatcher.
+
+    @app.post("/api/ui/clips/{clip_id}/metadata/regen", include_in_schema=False)
+    def api_metadata_regen(request: Request, clip_id: str) -> JSONResponse:
+        cfg = mut._picker_state(app)[0]
+        with ro._conn(app) as conn:
+            summary = qc_edits.regenerate_metadata(clip_id, cfg, conn)
+        message = "metadata regenerated"
+        if summary.get("fallback_reason"):
+            message += " (LLM fallback — the job does not fail, m9-6)"
+        return JSONResponse(
+            {"ok": True, "message": message, "redirect": f"/clips/{clip_id}"}
+        )
+
+    @app.post("/api/ui/clips/{clip_id}/preview", include_in_schema=False)
+    async def api_preview(request: Request, clip_id: str) -> JSONResponse:
+        mut._current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
+        body = await _json_body(request)
+        at = body.get("at")
+        if at is None or str(at).strip() == "":
+            raise qc_edits.QCEditsError("preview needs `at` (seconds)")
+        cfg = mut._picker_state(app)[0]
+        with ro._conn(app) as conn:
+            rerender.preview_frame(clip_id, float(at), cfg, conn)
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": "preview frame written",
+                "redirect": f"/clips/{clip_id}",
+            }
+        )
+
+    @app.post("/api/ui/jobs/{job_id}/batch-apply", include_in_schema=False)
+    async def api_batch_diff(request: Request, job_id: str) -> JSONResponse:
+        """PHASE 1 — the per-key before/after RESOLVED diff as JSON
+        (zero state change, no snapshot — m9-13). The classic route
+        renders the batch_diff fragment; this ships the SAME dict."""
+        clip_ids, style, caps, lc = _batch_args_from_body(await _json_body(request))
+        cfg, styles, _fonts, safe_zones = mut._picker_state(app)
+        with ro._conn(app) as conn:
+            diff = qc_edits.batch_preview(
+                job_id, clip_ids, style, caps, lc, cfg, conn,
+                styles=styles, safe_zones=safe_zones,
+            )
+        return JSONResponse({"ok": True, "diff": diff})
+
+    @app.post("/api/ui/jobs/{job_id}/batch-apply/confirm", include_in_schema=False)
+    async def api_batch_confirm(request: Request, job_id: str) -> JSONResponse:
+        """PHASE 2 — explicit confirm (`confirm: true` in the JSON body,
+        the classic `_confirm=1`): snapshot FIRST (m9-13), then apply
+        exactly the PHASE-1 selection. The service core is the same
+        `qc_edits.batch_apply` — the two-phase discipline is atomic."""
+        body = await _json_body(request)
+        confirm = body.get("confirm")
+        if confirm is not True and str(confirm).strip() not in ("1", "true"):
+            raise qc_edits.QCEditsError(
+                "batch apply needs the explicit confirm (`_confirm=1`) — "
+                "the diff preview is not an apply"
+            )
+        clip_ids, style, caps, lc = _batch_args_from_body(body)
+        cfg, styles, fonts, safe_zones = mut._picker_state(app)
+        with ro._conn(app) as conn:
+            summary = qc_edits.batch_apply(
+                job_id, clip_ids, style, caps, lc, cfg, conn,
+                styles=styles, fonts=fonts, safe_zones=safe_zones,
+            )
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": f"batch-apply saved for {len(summary['applied'])} clip(s) — "
+                "one-step undo available",
+                "redirect": f"/jobs/{job_id}",
+            }
+        )
+
+    @app.post("/api/ui/jobs/{job_id}/undo", include_in_schema=False)
+    def api_undo(request: Request, job_id: str) -> JSONResponse:
+        cfg = mut._picker_state(app)[0]
+        with ro._conn(app) as conn:
+            summary = qc_edits.undo_qc(job_id, cfg, conn)
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": f"undone — restored {', '.join(summary['restored'])}",
+                "redirect": f"/jobs/{job_id}",
+            }
         )
