@@ -326,3 +326,10 @@ Status sections are the queue; baseline pytest+ruff gate before code; docs sync 
 (`2b0559b`+`d76e6f6`, branch `ui-react-2026-12-10` unmerged): `src/clipper/web/ui/` (Vite+React
 +TS+Tailwind v4+lucide, dist/ committed), `web/uispa.py` (`/ui`, `/api/ui/jobs`), design bans via
 `scripts/check_ui_bans.py`. Suite 1824 passed / 1 skipped. Next lane: R1 (app shell + jobs list).
+
+**2026-12-11 (session 3m):** R2→R5 FF-MERGED to `main` (`c86f14e`) — full React port live-pending-
+restart at `/ui` (dark mode default). New shipped card: `docs/spec/cards/ui-polish-2026-12-11.md`
+(branch `ui-polish-2026-12-11`): dark mode via `.dark` token scope + persisted toggle, GPU page
+rebuilt as ALL-GPUs-one-view sparkline cards (user clarification — no per-GPU switching), README
+refreshed. Suite **1891 passed / 1 skipped**, CDP 16/16. Queue after user GO: Jinja-deprecation
+lane, then video-editor V0 (`docs/spec/cards/video-editor-2026-12-11.md`).

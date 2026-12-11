@@ -82,7 +82,22 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3l cont. — React R5: FULL PORT COMPLETE, **R2→R5 FF-MERGED to `main` @ `c86f14e`**, user GO)
+## Current status (2026-12-11 session 3m — ui-polish SHIPPED: dark mode + GPU one-view, branch `ui-polish-2026-12-11`)
+**Branch `ui-polish-2026-12-11` @ `08e3d6d`** (off `main` @ `da191d5`; user-directed lane):
+(1) **DARK MODE, DEFAULT** — `.dark` scope redefines the Tailwind v4 `--color-*` tokens
+(whole SPA flips at once; accent-deep lightens because it doubles as text color);
+new `--color-card` token replaced all 56 `bg-white`; buttons `text-paper`; sidebar
+Sun/Moon toggle persisted `clipper.theme`; pre-paint bootstrap in index.html (no flash).
+(2) **GPU page = ALL GPUs, one view** (user clarification killed per-GPU switching):
+classic-parity cards with hand-rolled sparkline strips (util/mem/power/temp/fan over the
+server-side 30-sample window) + live values; the Recharts toggle chart AND the dep are
+GONE (−33 kB). (3) **README updated** (React `/ui`, dark mode, 1891 tests, schema v9).
+Suite **1891/1**, ruff + ban-guard clean, CDP 16/16. Viewing needs merge + `clipper-web`
+restart (user-managed). NEXT: user GO → merge; then Jinja-deprecation lane and/or
+video-editor V0 (`docs/spec/cards/video-editor-2026-12-11.md`). Card:
+`docs/spec/cards/ui-polish-2026-12-11.md`.
+
+(prior, session 3l cont. — React R5: FULL PORT COMPLETE, **R2→R5 FF-MERGED to `main` @ `c86f14e`**, user GO)
 All four lanes (`ui-react-r2/r3/r4/r5-2026-12-11`) are ON `main` (FF `6bb25d9..c86f14e`, pushed
 with `--no-verify` per user GO). Viewing `/ui` needs the usual `clipper-web` restart (user-managed).
 New card queued: `docs/spec/cards/video-editor-2026-12-11.md` (PLANNED — the source-player
