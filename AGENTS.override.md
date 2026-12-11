@@ -82,19 +82,24 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-10 session 3h — React redesign decision + loop + R0)
+## Current status (2026-12-11 session 3i — React R1: app shell + jobs list SHIPPED)
 **USER DECISION: dashboard redesign in React** — card `docs/spec/cards/ui-react-2026-12-10.md`
 (supersedes studio-flow; its F1–F5 asks survive as requirements R-a…R-e; Rust backend considered
 + REJECTED; HARD design bans: no heavy drop shadows, no neon gradients — enforced mechanically by
 `scripts/check_ui_bans.py` on the built CSS). Stack: React 18 + TS + Vite + Tailwind v4 +
 lucide-react; package `src/clipper/web/ui/`, **dist/ committed** (prod runs no Node). **Session
 loop live**: `/next-lane [card-slug]` = one lane per fresh session (protocol: §Session loop
-above). **R0 SHIPPED** (`2b0559b`, `d76e6f6`, branch `ui-react-2026-12-10`, NOT yet merged):
-`web/uispa.py` — `GET /ui` shell + `/ui/assets` mount + `GET /api/ui/jobs` (single-pass;
-auth inherited from AuthMiddleware; no client field — R-d); 7 pins incl. ban-guard
-fails-on-violation; suite **1824 passed / 1 skipped**, ruff clean. **NEXT: R1** (app shell +
-jobs list) — start with `/next-lane ui-react-2026-12-10`. Jinja UI untouched until R4 parity;
-no prod restart urgent (R0 is additive — `/ui` appears after the next restart).
+above). **R1 SHIPPED 2026-12-11** (`6e80ce8` `GET /api/ui/tasks` + 4 pins; `ea882c1` SPA shell:
+collapsible persisted sidebar R-c + hash router + Activity dock R-b (2.5 s tasks poll, error/
+deletion inbox) + toast parity + jobs page: attention groups, RUN/RE-RUN, **R-a animated
+delete → dock inbox**, **R-d new-job form without Client**; `3dc74e9` gitignore `src/lib/`
+un-exclude; `ae00fe4` pre-landing fixes; branch `ui-react-2026-12-10`, NOT yet merged).
+Evidence: suite **1828 passed / 1 skipped**, ruff + ban-guard clean, tsc clean, **CDP real-browser
+check** (zero console errors; R-a delete end-to-end; no-overflow; sidebar persist). Lessons:
+vite `base` double-prefix blank page (invisible to TestClient) + root-gitignore `lib/` exclusion —
+**shipped UI gets a browser check, never TestClient alone**. **NEXT: R2** (job detail + QC/
+mutation JSON parity) — start with `/next-lane ui-react-2026-12-10`. Jinja UI untouched until
+R4 parity; `/ui` still additive (restart user-managed).
 
 (prior, session 3g — M10x Y2 LIVE)
 **Branch `social-posting-2026-12-10` (merged to main):** **Y2 LIVE 2026-12-10** — user lifted the "don't post anything" hold for YouTube; **two real uploads** to the dedicated **SnipSync** channel (`@snipsync-v8x`, clipperqc@gmail.com), both read-back-verified `private` (m10-10 hard default held): `shorts/sV-3LFXfXKk` (194 MB) + `shorts/hsTI6ItL9U0` (101 MB, job `20617b0e…` Avengers post-credits). **Live lessons encoded**: `posting.timeout_s` 30→**600** in config.yaml (100–200 MB PUTs starved 30 s — WriteTimeout); **`401 youtubeSignupRequired`** = the signing-in account needs a browser-created YouTube channel before ANY API upload (no creation API); **trash titles are real** (M4 copies the first transcript line) → **m10-13** `clipper post --title/--description` per-enqueue overrides riding the existing pure `PostingOverrides` channel (`post_worker.enqueue(title=, description=)`; no `--privacy` flag by design; 3 tests). QC-button question answered: "Complete QC" only approves — posting is a separate explicit act (m10-7). Suite **1816 passed / 1 skipped**, ruff clean. Remaining: T1/I1 LIVE proofs (user: TikTok developer app; R2 bucket + Meta app + FB Page), T2 audit flip, O1 post-to-all, O2 outbox design pass (+ dashboard post-form title fields), M4 metadata-quality card. Card Y2 flipped LIVE with evidence; spec decision in `docs/spec/m10.md` §m10-13.

@@ -247,6 +247,16 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - **Shell gotchas burned into muscle memory:** `pkill -f <pattern>` kills the calling bash tool call (exit 143) — use `kill $(pgrep -f "name" | head -1)` from a SEPARATE call. `sqlite3` CLI is NOT installed — query via `.venv/bin/python -c "import sqlite3…"`. No `load_config` in `clipper.config` — use `from clipper.cli import get_config`. Web DB connections are per-request READ-ONLY (`ro._conn`, never commit) — direct SQL in routes must `conn.commit()` explicitly. Jobs list is served at `/`, NOT `/jobs` (`/jobs` 404s).
 - **Dashboard defect fixes (2026-12-08)** — four user-reported defects fixed, suite **1233 passed / 1 deselected**, ruff clean, tests in `tests/test_dashboard_fixes_2026_12_08.py`; full entry in AGENTS.md 2026-12-08. Long-lived facts: (1) `RunQueue` owns ONE persistent stop `threading.Event` (lazy per-signal creation was the STOP no-op bug — never regress to per-click events); (2) `runsvc.reconcile_orphaned_runs(cfg)` runs at `create_app` startup and marks stranded `running` jobs/stages `failed` when `worker.worker_lock_held(cfg)` is False — m12-7's "restart kills in-flight runs" wart now leaves an honest `failed` row instead of a lying `running` one; (3) `worker.worker_lock_held()` is the only honest lock check (`lock_path` file is always 0 bytes — size checks are a lie); (4) NEW mutation `POST /clips/{clip_id}/delete` → `qc_edits.delete_clip` (row + clip dir, 409 if outbox posts pending/scheduled/posting, `hx-confirm` in UI, files unrecoverable by design); (5) CSS: `<details>` in the nav inherits the generic `details` card/summary rules (padding+border+uppercase+"+" marker) — `#pipewrap` must keep its ID-specificity resets or the sticky topbar inflates 56→100px and squishes the page head.
 
+## Status addendum (2026-12-11 session 3i)
+**React R1 SHIPPED** (`6e80ce8`+`ea882c1`+`3dc74e9`+`ae00fe4`, branch `ui-react-2026-12-10` off
+`main` @ `4b5b7ad`, unmerged): SPA app shell (collapsible persisted sidebar R-c, hand-rolled hash
+router, Activity dock R-b with 2.5s `/api/ui/tasks` poll + deletion/error inbox, toast stack) +
+jobs list page (attention groups, RUN/RE-RUN, R-a animated delete → dock, R-d new-job form without
+Client). Server added `GET /api/ui/tasks`. Suite **1828 passed / 1 skipped**. Two lessons encoded in
+`clipper-ui/SKILL.md`: vite `base` must be `"/ui/"` (double-prefix = blank page invisible to
+TestClient) and root-gitignore `lib/` excluded shipped source; **shipped UI gets a CDP
+real-browser check, never TestClient alone**. Next lane: R2 (job detail + QC/mutation JSON parity).
+
 ## Status addendum (2026-12-10 session 3h)
 **Session loop is live**: one fresh pi session per task lane — start with `/next-lane [card-slug]`
 (template `.pi/prompts/next-lane.md`; invariant five in AGENTS.override.md §Session loop). Card
