@@ -82,7 +82,7 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3q — **studio-redesign lane S2 SHIPPED**; branch `studio-redesign-s2`, NOT merged)
+## Current status (2026-12-11 session 3q — **studio-redesign lane S2 SHIPPED + FF-MERGED to `main`** @ `a035d19`)
 **S1 was FF-merged to `main`** (main @ `70bf340` when this session branched). **S2 (studio
 shell IA + source stage) SHIPPED** (3 commits `ba0b725` → `98d022b` → `43b4e50`):
 the four experiences are now STAGES of one `#/job/<id>/studio` workspace (audit §4
@@ -108,7 +108,7 @@ passed / 1 skipped**, ruff + ban-guard + tsc + build clean, **CDP 13/13**
 default + env flip, zero unexpected console errors). 10 pins in
 `tests/test_studio_s2_2026_12_11.py`. Pre-landing review: Standards 0 hard /
 1 judgement (accepted), Spec 0 missing / 1 flagged addition (the entry
-button). Viewing needs merge + `clipper-web` restart (user-managed).
+button). FF-merged to `main` + pushed post-session (user GO; `--no-verify` per the standing merge pattern). Viewing needs a `clipper-web` restart (user-managed).
 **NEXT lane: S3** (Experience C: ingestion + clip generation studio; S3U
 upload backend ships with/before it) — start with
 `/next-lane studio-redesign-2026-12-11 s3`. Merge is the user's call.
