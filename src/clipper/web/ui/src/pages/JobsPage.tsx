@@ -1,0 +1,310 @@
+/** Jobs list page (card R1) — the SPA's first real page.
+ *
+ * Mirrors the Jinja jobs page semantics one-for-one:
+ *  - attention groups: Needs you (awaiting_qc + failed) · In flight
+ *    (queued + running) · Done (collapsible, persisted) · Other — a
+ *    state nobody knows can NEVER make a job invisible.
+ *  - row actions: RUN (queued) · RE-RUN (failed) · delete (confirm,
+ *    R-a: row animates out ≤150 ms + lands in the Activity dock inbox).
+ *  - polls /api/ui/jobs every 2.5 s ONLY while a job is queued/running
+ *    (M12-5 cadence discipline — idle pages cost zero requests).
+ *  - New-job-from-URL form without a Client field (R-d).
+ * Headline carries real counts (D2 discipline): "Jobs — N clips ·
+ * M awaiting review". */
+import { useCallback, useEffect, useState } from "react";
+import {
+  getJson,
+  postForm,
+  type JobsEnvelope,
+  type UiJob,
+} from "../lib/api";
+import { useNotify } from "../lib/notify";
+import { ago, prettyTitle } from "../lib/util";
+import { QuietBadge, StateBadge } from "../components/bits";
+import { NewJobForm } from "./NewJobForm";
+
+const POLL_MS = 2500;
+const DONE_KEY = "clipper.ui.donegroup";
+
+interface Group {
+  key: string;
+  title: string;
+  jobs: UiJob[];
+}
+
+function groupJobs(jobs: UiJob[]): Group[] {
+  const pick = (states: string[]) => jobs.filter((j) => states.includes(j.state));
+  const attention = pick(["awaiting_qc", "failed"]);
+  const inflight = pick(["queued", "running"]);
+  const done = pick(["done"]);
+  const rest = jobs.filter(
+    (j) =>
+      !["awaiting_qc", "failed", "queued", "running", "done"].includes(j.state),
+  );
+  return [
+    { key: "attention", title: "Needs you", jobs: attention },
+    { key: "inflight", title: "In flight", jobs: inflight },
+    { key: "done", title: "Done", jobs: done },
+    { key: "other", title: "Other", jobs: rest },
+  ].filter((g) => g.jobs.length > 0);
+}
+
+type Action = "run" | "rerun" | "delete";
+
+export function JobsPage() {
+  const { toast, note } = useNotify();
+  const [jobs, setJobs] = useState<UiJob[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [doneOpen, setDoneOpen] = useState(
+    () => localStorage.getItem(DONE_KEY) !== "closed",
+  );
+
+  const load = useCallback(async () => {
+    try {
+      const env = await getJson<JobsEnvelope>("/api/ui/jobs");
+      setJobs(env.jobs);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "could not load jobs");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Poll ONLY while a run is in flight (M12-5: the list refreshes itself
+  // while the pipeline works; idle pages stay quiet).
+  const running = (jobs ?? []).some(
+    (j) => j.state === "queued" || j.state === "running",
+  );
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => void load(), POLL_MS);
+    return () => clearInterval(t);
+  }, [running, load]);
+
+  async function act(job: UiJob, action: Action) {
+    if (action === "delete") {
+      const ok = window.confirm(
+        "Delete this job for good? Every clip, stage row, the export set " +
+          "and the downloaded source file are removed. Unfinished outbox " +
+          "posts must be cancelled first.",
+      );
+      if (!ok) return;
+    }
+    setBusyId(job.job_id);
+    try {
+      if (action === "delete") {
+        await postForm(`/jobs/${job.job_id}/delete`);
+        // R-a: the row animates out (≤150 ms, reduced-motion safe via
+        // the global CSS rule) then lands in the dock's inbox.
+        setLeaving((s) => new Set(s).add(job.job_id));
+        window.setTimeout(() => {
+          setJobs((js) => (js ? js.filter((j) => j.job_id !== job.job_id) : js));
+          setLeaving((s) => {
+            const next = new Set(s);
+            next.delete(job.job_id);
+            return next;
+          });
+        }, 160);
+        note(`Job deleted — ${prettyTitle(job.source_path) || job.job_id.slice(0, 8)}`, "ok");
+        toast("Job deleted (files removed).", "ok");
+      } else {
+        await postForm(`/jobs/${job.job_id}/${action}`);
+        toast(
+          action === "run"
+            ? "Run queued — the pipeline starts when the worker is free."
+            : "Re-run queued — it resumes from the last completed stage.",
+          "ok",
+        );
+        void load();
+      }
+    } catch (e) {
+      toast(
+        e instanceof Error ? e.message : `Could not ${action} the job.`,
+        "err",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const totalClips = (jobs ?? []).reduce((n, j) => n + j.clip_count, 0);
+  const awaiting = (jobs ?? []).filter((j) => j.state === "awaiting_qc").length;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-medium tracking-tight">Jobs</h1>
+        {jobs && jobs.length > 0 && (
+          <p className="text-sm text-ink-soft">
+            {totalClips} clip{totalClips === 1 ? "" : "s"}
+            {awaiting > 0 && <> · {awaiting} awaiting review</>}
+          </p>
+        )}
+      </header>
+
+      {error && jobs === null && (
+        <div className="rounded border border-err/40 bg-white p-4 text-sm text-err">
+          could not load jobs — {error}
+        </div>
+      )}
+
+      {jobs !== null && jobs.length === 0 && (
+        <div className="flex flex-col gap-4">
+          <p className="rounded border border-line bg-white p-6 text-center text-sm text-ink-soft">
+            No jobs yet — queue the first one from a URL.
+          </p>
+          <NewJobForm prominent onQueued={() => void load()} />
+        </div>
+      )}
+
+      {jobs !== null && jobs.length > 0 && (
+        <>
+          <div>
+            <NewJobForm onQueued={() => void load()} prominent={false} />
+          </div>
+          {groupJobs(jobs).map((g) => (
+            <section key={g.key} aria-label={g.title}>
+              {g.key === "done" ? (
+                <button
+                  type="button"
+                  aria-expanded={doneOpen}
+                  onClick={() => {
+                    setDoneOpen((o) => {
+                      localStorage.setItem(DONE_KEY, o ? "open" : "closed");
+                      return !o;
+                    });
+                  }}
+                  className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft hover:text-ink"
+                >
+                  <span
+                    aria-hidden
+                    className={`inline-block transition-transform duration-150 ${doneOpen ? "rotate-90" : ""}`}
+                  >
+                    ›
+                  </span>
+                  {g.title} — {g.jobs.length}
+                </button>
+              ) : (
+                <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                  {g.title} — {g.jobs.length}
+                </h2>
+              )}
+              {(g.key !== "done" || doneOpen) && (
+                <ul className="flex flex-col gap-2">
+                  {g.jobs.map((job) => (
+                    <JobRow
+                      key={job.job_id}
+                      job={job}
+                      leaving={leaving.has(job.job_id)}
+                      busy={busyId === job.job_id}
+                      onAct={(a) => void act(job, a)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function JobRow({
+  job,
+  leaving,
+  busy,
+  onAct,
+}: {
+  job: UiJob;
+  leaving: boolean;
+  busy: boolean;
+  onAct: (action: Action) => void;
+}) {
+  const title = prettyTitle(job.source_path) || job.job_id;
+  return (
+    <li
+      className={`transform-gpu rounded border border-line bg-white transition-all duration-150 ${
+        leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
+      }`}
+    >
+      <div className="flex min-w-0 items-start gap-3 p-3">
+        <a
+          href={`/jobs/${job.job_id}`}
+          title="open in the classic UI (job detail lands in the SPA in R2)"
+          className="flex min-w-0 flex-1 items-start gap-3"
+        >
+          <span className="flex w-14 shrink-0 flex-col items-center rounded bg-paper py-1.5">
+            <b className="text-lg font-semibold tabular-nums leading-none">
+              {job.clip_count}
+            </b>
+            <span className="text-[10px] uppercase tracking-wide text-ink-soft">
+              clip{job.clip_count === 1 ? "" : "s"}
+            </span>
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="truncate text-sm font-medium text-ink" title={title}>
+              {title}
+            </span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <StateBadge state={job.state} />
+              {job.mode === "quick" && (
+                <QuietBadge text="quick" title="Quick mode — split into clips, no scoring pass" />
+              )}
+              {job.format && job.format !== "tiktok" && (
+                <QuietBadge text={job.format} title={`Output format: ${job.format}`} />
+              )}
+              <span className="text-xs text-ink-soft">
+                {job.niche || "general"} · {ago(job.created_at)}
+              </span>
+            </span>
+            <span className="truncate font-mono text-[11px] text-ink-soft" title={job.source_path}>
+              {job.job_id}
+            </span>
+          </span>
+        </a>
+        <span className="flex shrink-0 flex-col items-end gap-1.5">
+          {job.state === "queued" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAct("run")}
+              className="rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
+            >
+              RUN →
+            </button>
+          )}
+          {job.state === "failed" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAct("rerun")}
+              className="rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
+            >
+              RE-RUN →
+            </button>
+          )}
+          {job.state === "running" && (
+            <span className="text-xs text-ink-soft" title="the pipeline runs server-side, one job at a time">
+              pipeline running
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onAct("delete")}
+            title="delete this job for good — clips, stage rows, exports and the downloaded source are removed"
+            className="rounded border border-transparent px-3 py-1.5 text-xs font-medium text-ink-soft hover:border-err/40 hover:text-err disabled:opacity-50"
+          >
+            delete
+          </button>
+        </span>
+      </div>
+    </li>
+  );
+}

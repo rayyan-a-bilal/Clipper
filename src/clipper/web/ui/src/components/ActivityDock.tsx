@@ -1,0 +1,174 @@
+/** Activity dock (card R1, requirement R-b): a right-edge slide-out tab.
+ * Squashed to a tab when closed; slides open ≤150 ms. Shows background
+ * tasks (polled from GET /api/ui/tasks on the 2.5 s cadence, same as the
+ * Jinja tray) and a persistent notification inbox (deletions/errors —
+ * R-b "error/deletion inbox"). Degrades silently on poll failure, like
+ * static/pipewrap.js. */
+import { Activity, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { getJson, postForm, type TasksEnvelope, type UiTask } from "../lib/api";
+import { useNotify } from "../lib/notify";
+import { StateBadge } from "./bits";
+
+const POLL_MS = 2500;
+
+export function ActivityDock() {
+  const { notes, unread, markRead } = useNotify();
+  const [open, setOpen] = useState(false);
+  const [tasks, setTasks] = useState<UiTask[]>([]);
+  const [pollFailed, setPollFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const poll = async () => {
+      // Wake-on-visible discipline (livepoll.js parity): idle tabs don't
+      // poll; the next visible tick refreshes.
+      if (document.hidden) return;
+      try {
+        const env = await getJson<TasksEnvelope>("/api/ui/tasks");
+        if (alive) {
+          setTasks(env.tasks);
+          setPollFailed(false);
+        }
+      } catch {
+        if (alive) setPollFailed(true); // silent degradation, keep last data
+      }
+    };
+    void poll();
+    const t = setInterval(poll, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+
+  const activeCount = tasks.filter(
+    (t) => t.status === "queued" || t.status === "running",
+  ).length;
+  const badge = activeCount + unread;
+
+  async function cancel(task: UiTask) {
+    try {
+      await postForm(`/tasks/${task.id}/cancel`);
+      setTasks((ts) =>
+        ts.map((t) => (t.id === task.id ? { ...t, status: "cancelled" } : t)),
+      );
+    } catch (e) {
+      // 409 (running) / 404 (gone) — the next poll reconciles.
+      void e;
+    }
+  }
+
+  return (
+    <aside
+      className={`fixed right-0 top-0 z-40 flex h-full w-80 max-w-[90vw] transform-gpu border-l border-line bg-white transition-transform duration-150 ${
+        open ? "translate-x-0" : "translate-x-full"
+      }`}
+      aria-label="activity"
+      aria-hidden={!open}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((o) => !o);
+          if (!open) markRead();
+        }}
+        aria-expanded={open}
+        title={open ? "Close activity" : "Activity"}
+        className="absolute -left-9 top-1/2 flex h-16 w-9 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-l border border-r-0 border-line bg-white text-ink-soft hover:text-ink"
+      >
+        <Activity size={16} aria-hidden />
+        {badge > 0 && (
+          <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-panel">
+            {badge}
+          </span>
+        )}
+      </button>
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+            Activity
+          </h2>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close activity"
+            className="text-ink-soft hover:text-ink"
+          >
+            <X size={14} aria-hidden />
+          </button>
+        </div>
+
+        <section aria-label="background tasks">
+          {pollFailed && tasks.length === 0 && (
+            <p className="text-xs text-ink-soft">activity unavailable</p>
+          )}
+          {!pollFailed && tasks.length === 0 && (
+            <p className="text-xs text-ink-soft">queue idle</p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {tasks.map((t) => (
+              <li key={t.id} className="rounded border border-line p-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate font-medium text-ink">
+                    {t.label || t.kind}
+                  </span>
+                  <StateBadge state={t.status} />
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-ink-soft">
+                  {t.progress && <span>{t.progress}</span>}
+                  {t.job_id && (
+                    <a
+                      className="underline decoration-line hover:text-ink"
+                      href={`/jobs/${t.job_id}`}
+                      title="open in the classic UI (job detail lands in the SPA later)"
+                    >
+                      job ↗
+                    </a>
+                  )}
+                  {t.status === "queued" && (
+                    <button
+                      type="button"
+                      onClick={() => void cancel(t)}
+                      className="rounded border border-line px-1.5 py-0.5 hover:border-err/40 hover:text-err"
+                    >
+                      cancel
+                    </button>
+                  )}
+                </div>
+                {t.error && (
+                  <p className="mt-1 break-words text-err">{t.error}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mt-5" aria-label="notifications">
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+            Notifications
+          </h3>
+          {notes.length === 0 ? (
+            <p className="text-xs text-ink-soft">nothing yet</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {notes.map((n) => (
+                <li key={n.id} className="flex items-start gap-2 text-xs">
+                  <span
+                    aria-hidden
+                    className={`mt-1 inline-block size-[7px] shrink-0 rounded-full ${
+                      n.kind === "ok" ? "bg-ok" : "bg-err"
+                    }`}
+                  />
+                  <span className="min-w-0 flex-1 break-words">{n.text}</span>
+                  <span className="shrink-0 tabular-nums text-ink-soft">{n.at}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </aside>
+  );
+}

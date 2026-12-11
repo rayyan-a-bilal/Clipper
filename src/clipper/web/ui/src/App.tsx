@@ -1,59 +1,63 @@
 import { useEffect, useState } from "react";
-import { Clapperboard } from "lucide-react";
+import { ActivityDock } from "./components/ActivityDock";
+import { Sidebar } from "./components/Sidebar";
+import { Toaster } from "./components/Toaster";
+import { NotifyProvider } from "./lib/notify";
+import { JobsPage } from "./pages/JobsPage";
 
-/** R0 scaffold (docs/spec/cards/ui-react-2026-12-10.md): proves the full
- * stack is wired — React + TS + Tailwind + lucide — and that the SPA can
- * reach its first JSON endpoint (`GET /api/ui/jobs`). The real jobs page
- * lands in lane R1; this panel is deliberately a smoke test, not a UI. */
-
-interface UiJob {
-  job_id: string;
-  source_path: string;
-  niche: string | null;
-  state: string;
-  mode: string;
-  format: string | null;
-  created_at: string;
-  clip_count: number;
+/** App shell (card R1): sidebar (R-c collapse) + content + Activity
+ * dock (R-b) + toasts (hxflash parity).
+ *
+ * Router: deliberately hand-rolled — the card approved React/Vite/
+ * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
+ * in a real router only if a lane ever needs nested routes. */
+function useHashRoute(): string {
+  const [hash, setHash] = useState(() => window.location.hash || "#/");
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash || "#/");
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return hash;
 }
 
-interface JobsEnvelope {
-  schema_version: number;
-  jobs: UiJob[];
+function Shell() {
+  const route = useHashRoute();
+  const known = route === "#/" || route === "" || route === "#";
+  return (
+    <div className="flex min-h-screen bg-paper font-sans text-ink">
+      <Sidebar route={route} />
+      <div className="min-w-0 flex-1">
+        <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+          {known ? (
+            <JobsPage />
+          ) : (
+            <div className="rounded border border-line bg-white p-6 text-sm text-ink-soft">
+              <p className="mb-2 font-medium text-ink">
+                This page arrives in a later lane.
+              </p>
+              <p>
+                The React build covers the jobs list so far — the rest of
+                the dashboard is still on the{" "}
+                <a href="/" className="underline decoration-line hover:text-ink">
+                  classic UI
+                </a>
+                .
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
+      <Toaster />
+      <ActivityDock />
+    </div>
+  );
 }
 
 export default function App() {
-  const [jobs, setJobs] = useState<UiJob[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/ui/jobs")
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<JobsEnvelope>;
-      })
-      .then((data) => setJobs(data.jobs))
-      .catch((e: Error) => setError(e.message));
-  }, []);
-
   return (
-    <main className="min-h-screen bg-paper text-ink font-sans p-8">
-      <div className="mx-auto max-w-3xl">
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
-          <Clapperboard className="text-accent-deep" size={22} aria-hidden />
-          ClipperQC <span className="text-ink-soft font-normal">— ui scaffold (R0)</span>
-        </h1>
-        <div className="mt-6 border border-line bg-white p-4 text-sm">
-          {error && <p className="text-red-700">jobs API unreachable: {error}</p>}
-          {!error && jobs === null && <p className="text-ink-soft">loading jobs…</p>}
-          {jobs !== null && (
-            <p>
-              /api/ui/jobs OK — <strong>{jobs.length}</strong> job
-              {jobs.length === 1 ? "" : "s"} in the database.
-            </p>
-          )}
-        </div>
-      </div>
-    </main>
+    <NotifyProvider>
+      <Shell />
+    </NotifyProvider>
   );
 }
