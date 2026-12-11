@@ -15,6 +15,23 @@
 - **Pipeline code work**: `.agents/skills/clipper-codegen/SKILL.md`
 - **Global engineering skills** (`~/.agents/skills/`): `senior-debugging` (debugging/architecture), `pre-landing-review` (two-axis diff review before merge — Standards + Spec), `blast-radius` (prove a change is safe by running code), plus UI/UX: `senior-ui-ux`, `ui-ux-pro-max`, `awesome-design`
 
+## Session loop (2026-12-10, user-directed) — one fresh session per task
+The project runs as a LOOP: each task is one fresh pi session started with
+`/next-lane` (template: `.pi/prompts/next-lane.md`; optional arg = card
+slug). The template carries the full ritual; the invariant five:
+1. **Card = queue.** The only thing that says "what's next" is the Status
+   section of `docs/spec/cards/*.md` (oldest unchecked lane, no BLOCKED).
+2. **Baseline gate.** `python -m pytest -q` + `ruff check .` green BEFORE
+   writing code; red tree = stop and report, never build on red.
+3. **One lane per session.** Red-green TDD, then pre-landing-review on the
+   diff, then gates again. No opportunistic work.
+4. **Docs sync is the handoff.** Card status flip + AGENTS.md entry +
+   override Current status + SKILL.md facts — the next session reads those,
+   not chat history. A session that ships without them BREAKS the loop.
+5. **Branch per card; merges are the user's.** Code pushes go to
+   `<milestone>-<slug>` branches only (pre-push hook enforces); `main`
+   moves only on explicit user GO.
+
 ## Development Environment
 - Python 3.11
 - pydantic v2
