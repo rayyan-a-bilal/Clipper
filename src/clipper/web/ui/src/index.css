@@ -16,6 +16,12 @@
  * or they would have stayed small while everything else grew. */
 html {
   font-size: 125%;
+  /* S2c (user phone review): paint the CANVAS, not just the shell div.
+   * Zoomed-out/overscroll areas beyond the app root used to render the
+   * default white canvas — a white edge on the right in dark mode. The
+   * theme bootstrap puts .dark on <html> itself, so this one rule flips
+   * with the theme (light #eaeff5 / dark #05070b). */
+  background-color: var(--color-env);
 }
 
 /* studio-flow / ui-react card R0 (2026-12-10) — design tokens mirror the
