@@ -268,12 +268,24 @@ not built). Key facts from that audit so future sessions don't re-derive them:
 - **R2→R5 FF-MERGED to `main` 2026-12-11** (`6bb25d9..c86f14e`, user GO, `--no-verify`): the full React port is on main; viewing `/ui` needs the usual `clipper-web` restart. Jinja deletion deferred to a post-validation lane (user directive).
 - **ui-polish SHIPPED 2026-12-11** (branch `ui-polish-2026-12-11`, card `docs/spec/cards/ui-polish-2026-12-11.md`): **dark mode is the standing default** — the theme is ONE class on `<html>`: `.dark` in `index.css` redefines the `--color-*` tokens (unlayered CSS beats Tailwind's layered `@theme` output, so every utility flips with zero `dark:` variants). Rules that hold: **never hard-code surface colors** — `--color-card` is the panel token (light `#ffffff`, dark `#121722`); `accent-deep` LIGHTENS in dark because it doubles as text color, and primary buttons pair it with `text-paper` (not `text-white`) so contrast holds in both themes. Toggle = sidebar button + `localStorage["clipper.theme"]` + the pre-paint bootstrap script in `index.html` (default dark; without the script there's a white flash TestClient can never see). **GPU page spec (user directive): ALL GPUs in ONE view** — classic-parity cards with hand-rolled SVG sparklines (30-sample scale mirroring the server ring, nulls skip) over `GET /api/gpu` `history`; no per-GPU or per-metric switching; recharts dep REMOVED. Pins: `tests/test_ui_polish_2026_12_11.py`.
 - **P4 root scale (standing):** the SPA pins `html { font-size: 125% }` (operator directive — 100% browser zoom must look like 125% zoom). Consequence: **never use px text utilities** (`text-[11px]` stays small while everything else grows) — rem everywhere; the classic app.css document is NOT affected.
-- **Studio-redesign plan (2026-12-11, session 3n — docs-only):** the Liquid Glass
-  direction + four product experiences are planned in
-  `docs/spec/cards/studio-redesign-2026-12-11.md` with design reference
-  `docs/spec/liquid-glass.md`. **NOT law yet:** lane S0 must first record the D1
-  spec decision (ban amendment: `backdrop-filter` allowed on glass tokens, ONE
-  whitelisted muted sheen gradient, shadows stay hairline-only) and amend
-  `scripts/check_ui_bans.py` in the same commit — until then the existing bans
-  ("zero backdrop-filter", gradient ban, 4/6/8 radii, no pills) bind ALL work.
-  Audit/gap evidence: `docs/spec/studio-audit-2026-12-11.md`.
+- **Studio-redesign S0 SHIPPED (2026-12-11, branch `studio-redesign-s0`,
+  card `docs/spec/cards/studio-redesign-2026-12-11.md`):** user answered D1–D6
+  (D3 = uploads IN SCOPE as lane S3U; D2 = this card umbrellas video-editor;
+  D4/D5/D6 approved as recommended). **The D1 ban amendment is LAW:** glass
+  tokens may carry `backdrop-filter`; the ONE sanctioned gradient is the
+  `.glass-sheen` utility (white stops ≤8% alpha); shadows stay hairline-only.
+  New primitives in `src/components/bits.tsx`: `GlassPanel` (r2, glass-1),
+  `GlassCard` (r1, glass-2), `GlassTabs` (ARIA tablist), `PillInput`; state
+  classes `.glass-ctl` (hover/active/selected/disabled) + `.glass-sheen`
+  (pointer-events-none specular layer) in `index.css`; token family
+  `--color-glass-{1,2}`, `--color-glass-edge{-hi}`, `--blur-glass{-strong}`
+  (18/32px), `--radius-r{1,2,3}`/`pill`, `--color-ambient-{a,b}`; dark scope
+  re-tunes glass UP in opacity and flips edges to the WHITE side. Dev gallery:
+  `#/studio-preview` (`StudioPreviewPage.tsx`). Bans guard amended with the
+  sheen whitelist — **scanner traps bite TWICE now: comments mentioning
+  "shadow"/"ring" emit banned utilities in tsx files** (build failed on the
+  word "ring" once; CSS comments are safe). **Grid lesson:** an implicit CSS
+  grid track sizes to its widest min-content child (a `whitespace-nowrap`
+  tab strip blew the viewport to 421px at 390px) — always spell out
+  `grid-cols-1 sm:grid-cols-2`. Pins: `tests/test_studio_s0_2026_12_11.py`;
+  CDP 12/12 both themes. Audit/gap evidence: `docs/spec/studio-audit-2026-12-11.md`.

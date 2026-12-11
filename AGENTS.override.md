@@ -82,16 +82,31 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3n — **studio-redesign card PLANNED (docs-only)**; awaiting user decisions D1–D6)
-The big-redesign card has LANDED as a plan (session 3n, docs-only — no code):
-card `docs/spec/cards/studio-redesign-2026-12-11.md` (lanes S0–S7, full
-13-field anatomy, dependency graph, execution order) + design reference
+## Current status (2026-12-11 session 3o — **studio-redesign lane S0 SHIPPED**; branch `studio-redesign-s0`, NOT merged)
+User answered D1–D6 (recorded in card §0): D1 glass ALLOWED (backdrop-filter on
+glass tokens; ONE whitelisted `.glass-sheen` gradient, white ≤8% alpha; shadows
+hairline-only); D2 studio-redesign is the UMBRELLA (video-editor V-lanes feed it);
+**D3 local file upload IS IN SCOPE** (new backend lane S3U — multipart ingest,
+`cfg.sources.dir`, M11 lock reuse; must ship before S3's upload affordance);
+D4 4:5 FormatPreset, D5 ClipAnything extra discovery pass (S6a eval gates it),
+D6 6–8 original caption presets — all approved as recommended.
+**S0 (design foundation) SHIPPED** (`981797e`+`b100abf`+`6a401c0` on
+`studio-redesign-s0`): ban-guard amended + sheen whitelist pinned both directions
+(+ latent hairline-regex comma bug fixed); glass token family + `GlassPanel/
+GlassCard/GlassTabs/PillInput` + `.glass-ctl` state classes + dark re-tune;
+`#/studio-preview` dev gallery. Evidence: suite **1902 passed / 1 skipped**, ruff
++ ban-guard + tsc + build clean, **CDP 12/12** both themes, 390px exact (implicit-
+grid overflow fixed with explicit `grid-cols-1 sm:grid-cols-2`). Scanner trap
+recurrence: "shadow"/"ring" words in tsx COMMENTS emit banned utilities — keep
+prose out of tsx comments. **NEXT lane: S1** (shell reskin) — start with
+`/next-lane studio-redesign-2026-12-11 s1`. Merge is the user's call.
+
+(prior, session 3n — studio-redesign card PLANNED, docs-only)
+The big-redesign card landed as a plan (session 3n, docs-only): card
+`docs/spec/cards/studio-redesign-2026-12-11.md` (lanes S0–S7, full 13-field
+anatomy, dependency graph, execution order) + design reference
 `docs/spec/liquid-glass.md` + audit/gap-analysis
-`docs/spec/studio-audit-2026-12-11.md`. **NEXT: user reviews the three docs and
-answers D1–D6 (card §0 — D1 ban-guard amendment for backdrop-filter/sheen is
-the hard gate), then `/next-lane studio-redesign-2026-12-11` starts S0.**
-Do NOT start any lane before the decisions. Video-editor card relationship
-(umbrella vs parallel) is decision D2. Viewing
+`docs/spec/studio-audit-2026-12-11.md`. Viewing
 
 (prior, session 3m — ui-polish SHIPPED + FF-MERGED to `main` @ `dec5f77`)
 `ui-polish-2026-12-11` FF-merged to `main` and pushed (user GO). Viewing

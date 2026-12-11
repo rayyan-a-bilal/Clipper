@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **APPROVED 2026-12-11 — user answered D1–D6 (see §0); lane S0 in progress.**
+Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED 2026-12-11 (branch `studio-redesign-s0`, not merged). NEXT: S1.**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -590,7 +590,7 @@ this card, override status, both SKILL.md) before the lane ends; merge = user GO
 - [x] Card + design reference + audit WRITTEN (planning session, 2026-12-11 —
       no code touched)
 - [x] D1–D6 user decisions (see §0 — all APPROVED 2026-12-11; D3 adds lane S3U)
-- [ ] S0 — design foundation (IN PROGRESS 2026-12-11, branch `studio-redesign-s0`)
+- [x] S0 — design foundation (SHIPPED 2026-12-11, branch `studio-redesign-s0`: D1 amendment + `check_ui_bans` sheen whitelist pinned both directions + latent hairline-regex comma bug fixed; glass tokens + `GlassPanel/GlassCard/GlassTabs/PillInput` + `.glass-ctl` states; dark re-tune; `#/studio-preview` gallery; 10 pins in `tests/test_studio_s0_2026_12_11.py`; suite 1902/1, ruff/ban-guard/tsc green, CDP 12/12 both themes, 390px no-overflow after the implicit-grid fix)
 - [ ] S1 — shell reskin
 - [ ] S2 — studio shell + source stage
 - [ ] S3 — Experience C (intake + gallery)

@@ -343,7 +343,21 @@ discovery backend/UI → consolidation), companion docs `docs/spec/liquid-glass.
 (design reference + ban-reconciliation proposal) and
 `docs/spec/studio-audit-2026-12-11.md` (architecture audit + backend gap classes).
 **Gated on user decisions D1–D6 (card §0); no lane may start before they are
-answered.** Long-lived facts the plan relies on: no upload endpoint (URL-only
+answered.**
+
+## Status addendum (2026-12-11 session 3o)
+**Studio-redesign UNBLOCKED + lane S0 SHIPPED** (branch `studio-redesign-s0`,
+NOT merged): user answered D1–D6 — D1 glass allowed (sheen whitelist + hairline
+shadows), D2 studio-redesign umbrella (video-editor V-lanes feed it), D3 **local
+file upload IN SCOPE** (new lane S3U: multipart ingest backend — no upload
+endpoint exists today), D4 4:5 FormatPreset, D5 ClipAnything extra discovery
+pass (S6a eval gates), D6 6–8 original caption presets. Decisions recorded in
+card §0. **S0 (design foundation) done:** ban-guard amendment + glass tokens +
+`GlassPanel/GlassCard/GlassTabs/PillInput` primitives + `.glass-ctl` state
+classes + dark re-tune + `#/studio-preview` dev gallery; suite **1902/1**,
+ruff/ban-guard/tsc green, CDP 12/12. NEXT lane: **S1** (app shell reskin).
+
+Long-lived facts the plan relies on: no upload endpoint (URL-only
 intake); no prompt-conditioned discovery (Exp. A = real new stage, investigate →
 evaluate → build); FormatPreset = tiktok/landscape/square only; tracking-overlay
 data exists per clip in `layout.json` (`RegionTrack.keys`) with no JSON endpoint;
