@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Clapperboard,
   RefreshCw,
+  Send,
   Square,
   Trash2,
   X,
@@ -32,6 +33,7 @@ import {
 import { useNotify } from "../lib/notify";
 import { ago, fmtTime, prettyTitle } from "../lib/util";
 import { QuietBadge, StateBadge, TONE_DOT } from "../components/bits";
+import { JobSettingsPanel } from "../components/JobSettingsPanel";
 
 const POLL_MS = 2500;
 const IN_FLIGHT = new Set(["queued", "running"]);
@@ -359,6 +361,17 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
         )}
       </section>
 
+      {/* ------------------------------------------------------- settings */}
+      {data.gate && data.asr && (
+        <JobSettingsPanel
+          jobId={jobId}
+          gate={data.gate}
+          asr={data.asr}
+          format={data.job.format}
+          onSaved={() => void load(false)}
+        />
+      )}
+
       {/* -------------------------------------------------------- registry */}
       {data.registry?.available && data.registry.rows.length > 0 && (
         <section aria-label="candidate registry">
@@ -638,6 +651,13 @@ function ClipCard({
           className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-accent/50 bg-accent-deep/10 px-3 py-1.5 text-xs font-semibold text-accent-deep hover:opacity-90"
         >
           <Clapperboard size={13} aria-hidden /> player editor
+        </a>
+        <a
+          href={`#/clip/${encodeURIComponent(clip.clip_id)}/posting`}
+          title="open the posting sheet (eligibility + payload preview)"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40"
+        >
+          <Send size={13} aria-hidden /> post
         </a>
         <button
           type="button"

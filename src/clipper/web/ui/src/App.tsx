@@ -4,8 +4,12 @@ import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { NotifyProvider } from "./lib/notify";
 import { ClipEditorPage } from "./pages/ClipEditorPage";
+import { ClipPostingPage } from "./pages/ClipPostingPage";
+import { GpuPage } from "./pages/GpuPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobsPage } from "./pages/JobsPage";
+import { PostsPage } from "./pages/PostsPage";
+import { UsersPage } from "./pages/UsersPage";
 
 /** App shell (card R1 + R2): sidebar (R-c collapse) + content + Activity
  * dock (R-b) + toasts (hxflash parity).
@@ -16,6 +20,10 @@ import { JobsPage } from "./pages/JobsPage";
  *   #/            jobs list
  *   #/job/<id>    job detail (mutation parity, lane R2)
  *   #/clip/<id>   player-first clip editor (lane R3)
+ *   #/posts       posting outbox (lane R4)
+ *   #/clip/<id>/posting  clip posting sheet (lane R4)
+ *   #/gpu         GPU monitor (lane R4)
+ *   #/users       users admin (lane R4, admin-gated server-side)
  * anything else falls back to the classic UI notice. */
 function useHashRoute(): string {
   const [hash, setHash] = useState(() => window.location.hash || "#/");
@@ -32,6 +40,9 @@ function Shell() {
   const known = route === "#/" || route === "" || route === "#";
   const jobMatch = /^#\/job\/([^/]+)$/.exec(route);
   const jobId = jobMatch ? decodeURIComponent(jobMatch[1]) : null;
+  /* the /posting suffix must win over the bare clip-editor route. */
+  const postingMatch = /^#\/clip\/([^/]+)\/posting$/.exec(route);
+  const postingClipId = postingMatch ? decodeURIComponent(postingMatch[1]) : null;
   const clipMatch = /^#\/clip\/([^/]+)$/.exec(route);
   const clipId = clipMatch ? decodeURIComponent(clipMatch[1]) : null;
   return (
@@ -41,18 +52,27 @@ function Shell() {
         <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
           {jobId ? (
             <JobDetailPage key={jobId} jobId={jobId} />
+          ) : postingClipId ? (
+            <ClipPostingPage key={postingClipId} clipId={postingClipId} />
           ) : clipId ? (
             <ClipEditorPage key={clipId} clipId={clipId} />
+          ) : route === "#/posts" ? (
+            <PostsPage />
+          ) : route === "#/gpu" ? (
+            <GpuPage />
+          ) : route === "#/users" ? (
+            <UsersPage />
           ) : known ? (
             <JobsPage />
           ) : (
             <div className="rounded border border-line bg-white p-6 text-sm text-ink-soft">
               <p className="mb-2 font-medium text-ink">
-                This page arrives in a later lane.
+                Unknown page.
               </p>
               <p>
-                The React build covers the jobs list, job detail and the clip
-                editor so far — the rest of the dashboard is still on the{" "}
+                The React build covers the jobs list, job detail, clip editor,
+                outbox, posting, GPU monitor and users — anything else is still
+                on the{" "}
                 <a href="/" className="underline decoration-line hover:text-ink">
                   classic UI
                 </a>

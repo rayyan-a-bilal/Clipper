@@ -551,3 +551,17 @@ def test_gpu_mirror_errors_are_json_not_html(env):
     r = env["client"].get("/api/gpu")
     assert r.status_code == 503
     assert r.json()["error"] == "Insufficient Permissions"
+
+
+def test_committed_bundle_is_r4_fresh():
+    """dist-freshness pin (R1/R3 precedent): the outbox page's heading
+    is a string literal that survives minification — a stale dist/ that
+    predates the R4 pages fails here (shipped UI gets a build check)."""
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[1]
+    dist = repo / "src/clipper/web/ui/dist"
+    assert dist.is_dir(), "ui bundle not built — npm run build"
+    js = "".join(p.read_text(encoding="utf-8") for p in dist.glob("assets/*.js"))
+    for needle in ("Posting outbox", "Post LIVE", "Job settings"):
+        assert needle in js, f"dist/ is stale — missing {needle!r} (npm run build)"

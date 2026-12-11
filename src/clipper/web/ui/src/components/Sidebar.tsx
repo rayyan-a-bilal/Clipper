@@ -4,12 +4,16 @@
  * the design bans (no shadows/gradients) hold here. */
 import {
   Clapperboard,
+  Cpu,
   ListFilter,
   PanelLeftClose,
   PanelLeftOpen,
   ArrowUpRight,
+  Send,
+  Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getJson, type UiMe } from "../lib/api";
 
 const KEY = "clipper.ui.sidebar";
 
@@ -17,6 +21,15 @@ export function Sidebar({ route }: { route: string }) {
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem(KEY) === "collapsed",
   );
+  /* R4: identity for the admin-only nav items. COSMETIC gating only —
+     /api/ui/users and /api/ui/gpu/power re-check the gate server-side
+     (the classic lane's S1 rule, restated in the card). */
+  const [me, setMe] = useState<UiMe | null>(null);
+  useEffect(() => {
+    getJson<UiMe>("/api/ui/me")
+      .then(setMe)
+      .catch(() => setMe(null));
+  }, []);
 
   function toggle() {
     setCollapsed((c) => {
@@ -64,6 +77,9 @@ export function Sidebar({ route }: { route: string }) {
       </div>
       <nav className="flex flex-col gap-1" aria-label="pages">
         {navItem("#/", route === "#/" || route === "" || route === "#", ListFilter, "Jobs")}
+        {navItem("#/posts", route === "#/posts", Send, "Outbox")}
+        {me?.admin && navItem("#/gpu", route === "#/gpu", Cpu, "GPUs")}
+        {me?.admin && navItem("#/users", route === "#/users", Users, "Users")}
       </nav>
       <div className="mt-auto flex flex-col gap-1">
         <a

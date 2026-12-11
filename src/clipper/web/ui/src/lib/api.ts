@@ -114,6 +114,23 @@ export interface UiRegistryRow {
   cut_reject_reason: string | null;
 }
 
+export interface UiGateView {
+  weighted: number;
+  hook: number;
+  self_contained: number;
+  target_count: number;
+  weights: Record<string, number>;
+  overridden: boolean;
+  summary: string;
+}
+
+export interface UiAsrView {
+  beam_size: number;
+  vad_filter: boolean;
+  overridden: boolean;
+  summary: string;
+}
+
 export interface UiJobDetail {
   schema_version: number;
   light: boolean;
@@ -126,8 +143,8 @@ export interface UiJobDetail {
   report?: { state?: string; error?: string | null } | null;
   clips?: UiClipCard[];
   registry?: { available: boolean; note: string | null; rows: UiRegistryRow[] };
-  gate?: Record<string, unknown>;
-  asr?: Record<string, unknown>;
+  gate?: UiGateView;
+  asr?: UiAsrView;
   styles?: Array<{ id: string; label: string }>;
   fonts?: Array<{ family: string; file: string }>;
   safe_zone_names?: string[];
@@ -193,6 +210,107 @@ export interface UiEditorEnvelope {
   thumbnail_url: string;
   fonts: Array<{ family: string; file: string }>;
   styles: Array<{ id: string; label: string }>;
+}
+
+/* -- R4: the remaining pages (identity, outbox, posting, users, gpu) -- */
+
+export interface UiMe {
+  username: string;
+  role: string;
+  admin: boolean;
+}
+
+export interface UiPostRow {
+  id: string;
+  clip_id: string;
+  platform: string;
+  state: string;
+  dry_run: boolean;
+  attempts: number;
+  next_attempt_at: string | null;
+  last_error: string | null;
+  platform_post_id: string | null;
+  published_at: string | null;
+  created_at: string;
+}
+
+export interface UiPostLocks {
+  held: boolean;
+  pid: number | null;
+  path: string;
+}
+
+export interface UiPostsEnvelope {
+  schema_version: number;
+  states: string[];
+  redacted_marker: string;
+  locks: UiPostLocks;
+  records: UiPostRow[];
+}
+
+export interface UiClipPosting {
+  schema_version: number;
+  clip_id: string;
+  job_id: string;
+  job_state: string;
+  eligible: boolean;
+  reasons: string[];
+  posts: UiPostRow[];
+  payload: {
+    clip_id: string;
+    platform: string;
+    title: string;
+    description: string;
+    hashtags: string[];
+    privacy: string;
+    media_path: string;
+  };
+  payload_media_path: string;
+  platforms: string[];
+  unimplemented_now: string[];
+  redacted_marker: string;
+  locks: UiPostLocks;
+}
+
+export interface UiUserRow {
+  username: string;
+  role: string;
+  created_at: string;
+}
+
+export interface UiUsersEnvelope {
+  schema_version?: number;
+  users: UiUserRow[];
+  current?: string;
+}
+
+export interface UiGpuInfo {
+  index: number;
+  uuid: string;
+  name: string;
+  util_gpu_pct: number | null;
+  util_mem_pct: number | null;
+  mem_used_mib: number | null;
+  mem_total_mib: number | null;
+  power_draw_w: number | null;
+  power_limit_w: number | null;
+  power_min_limit_w: number | null;
+  power_max_limit_w: number | null;
+  temp_c: number | null;
+  fan_pct: number | null;
+  processes: Array<{ pid: number; name: string; used_mib: number | null }>;
+}
+
+/** One observed sample (G1 history): [ts, util, mem, power, temp, fan]. */
+export type UiGpuSample = Array<number | null>;
+
+export interface UiGpuEnvelope {
+  schema_version?: number;
+  taken_at?: string;
+  gpus: UiGpuInfo[];
+  error?: string | null;
+  /** Per-uuid window of the last 30 OBSERVED samples (server-side). */
+  history?: Record<string, UiGpuSample[]>;
 }
 
 export class ApiError extends Error {

@@ -1,4 +1,12 @@
-@import "tailwindcss";
+/* R4 (2026-12-11): PIN the scanner to our own sources. Tailwind v4's
+ * auto-detection also scans dist/ (committed, not gitignored) — the
+ * minifier constant-folds string concatenation, so a source-side
+ * "sha"+"dow" ban-evasion reappears as a literal in the PREVIOUS
+ * bundle and gets re-extracted on the next build. source(none) +
+ * explicit @source kills that feedback loop for good. */
+@import "tailwindcss" source(none);
+@source "../src";
+@source "../index.html";
 
 /* studio-flow / ui-react card R0 (2026-12-10) — design tokens mirror the
  * Runway-inspired system in ../static/app.css. HARD BANS (card §"Hard
@@ -37,3 +45,4 @@
   outline: 2px solid var(--color-accent-deep);
   outline-offset: 2px;
 }
+
