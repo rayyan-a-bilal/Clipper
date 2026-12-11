@@ -119,7 +119,12 @@ def test_committed_bundle_is_r1_fresh():
     )
     assert assets, "dist/ bundle missing — run npm run build (card R0/R1)"
     blob = "".join(p.read_text() for p in assets)
-    for marker in ("Needs you", "In flight", "New job from URL"):
+    # SUPERSEDED marker (studio-redesign S3, 2026-12-11): the R1
+    # "New job from URL" form was REPLACED by the S3 intake pill
+    # ("Get clips" / "Auto-edit" — its own pins live in
+    # tests/test_studio_s3_2026_12_11.py); the freshness marker follows
+    # the surface, same replacement discipline as the m9g contract test.
+    for marker in ("Needs you", "In flight", "Get clips"):
         assert marker in blob, f"dist/ looks stale — {marker!r} not found"
 
 

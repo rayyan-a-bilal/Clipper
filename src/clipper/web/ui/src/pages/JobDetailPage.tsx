@@ -358,11 +358,12 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
                 : "No clips selected for this job."}
           </p>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {clips.map((clip) => (
               <ClipCard
                 key={clip.clip_id}
                 clip={clip}
+                quick={job.mode === "quick"}
                 busy={busy}
                 styles={data.styles ?? []}
                 fonts={data.fonts ?? []}
@@ -535,6 +536,7 @@ function RegistryRow({
 
 function ClipCard({
   clip,
+  quick,
   busy,
   styles,
   fonts,
@@ -544,6 +546,9 @@ function ClipCard({
   onMutate,
 }: {
   clip: UiClipCard;
+  /** Quick-mode jobs carry NO real scores (weighted 0.0 by
+   * construction) — the gallery must not dress them up. */
+  quick: boolean;
   busy: string | null;
   styles: Array<{ id: string; label: string }>;
   fonts: Array<{ family: string; file: string }>;
@@ -622,20 +627,51 @@ function ClipCard({
         </div>
       </div>
 
-      {/* the artifact leads */}
-      {clip.rendered ? (
-        <video
-          src={clip.video_url}
-          poster={clip.thumbnail_url}
-          controls
-          playsInline
-          preload="metadata"
-          className="w-full rounded bg-panel"
-          style={{ maxHeight: "40vh" }}
-        />
-      ) : (
-        <ClipPlaceholder clip={clip} />
-      )}
+      {/* the artifact leads — S3 gallery frame: aspect-preserving
+       * media (mixed formats keep their real shape), with the REAL
+       * score + REAL duration as overlays. Score is quick-gated:
+       * quick-mode plans carry weighted 0.0 (no scoring pass), so a
+       * badge there would be a lie. Duration falls back to the cut
+       * window when nothing was rendered yet (honest, never zero). */}
+      <div className="relative min-w-0">
+        {clip.rendered ? (
+          <video
+            src={clip.video_url}
+            poster={clip.thumbnail_url}
+            controls
+            playsInline
+            preload="metadata"
+            className="mx-auto block max-h-80 w-auto max-w-full rounded-r1 bg-panel"
+          />
+        ) : (
+          <ClipPlaceholder clip={clip} />
+        )}
+        {!quick && (
+          <span
+            title={`weighted score ${clip.weighted_score.toFixed(2)} / 10`}
+            className={`absolute left-2 top-2 rounded-pill border bg-card/85 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+              clip.weighted_score >= 7.2
+                ? "border-ok/40 text-ok"
+                : clip.weighted_score >= 5.5
+                  ? "border-warn/40 text-warn"
+                  : "border-line text-ink-soft"
+            }`}
+          >
+            {clip.weighted_score.toFixed(1)}
+          </span>
+        )}
+        <span
+          className="pointer-events-none absolute bottom-2 right-2 rounded-pill border border-line bg-card/85 px-2 py-0.5 text-[0.6875rem] tabular-nums text-ink"
+          title={
+            clip.duration_s !== null
+              ? "rendered clip duration"
+              : "cut-window length — the clip has no render yet"
+          }
+        >
+          {fmtTime(clip.duration_s ?? cut[1] - cut[0])}
+        </span>
+      </div>
+      <PlatformMarks />
       {clip.effective_error && (
         <p className="text-xs text-warn" title="the trim needs repair before re-render">
           cut problem: {clip.effective_error}
@@ -766,15 +802,44 @@ function ClipPlaceholder({ clip }: { clip: UiClipCard }) {
         loading="lazy"
         decoding="async"
         onError={() => setBroken(true)}
-        className="w-full rounded border border-line bg-paper object-cover"
-        style={{ maxHeight: "40vh" }}
+        className="mx-auto block max-h-80 w-auto max-w-full rounded-r1 border border-line bg-paper"
       />
     );
   }
   return (
-    <p className="rounded border border-line bg-paper p-6 text-center text-xs text-ink-soft">
+    <p className="rounded-r1 border border-line bg-paper p-6 text-center text-xs text-ink-soft">
       not rendered yet
     </p>
+  );
+}
+
+/** Posting marks (S3, card §4 honesty rule): ONLY platforms that
+ * actually have adapters (web/posts.py::POST_PLATFORMS — the same set
+ * the posting sheet offers). These say "shippable here", nothing more:
+ * per-clip platform targeting is a later lane, and no other platform
+ * name may ever appear in this file (the honesty pin scans for it). */
+const SHIPPED_MARKS = [
+  { id: "youtube_shorts", label: "yt" },
+  { id: "tiktok", label: "tiktok" },
+  { id: "instagram", label: "ig" },
+  { id: "manual", label: "manual" },
+] as const;
+
+function PlatformMarks() {
+  return (
+    <span
+      className="flex flex-wrap items-center gap-1"
+      title="postable platforms — adapters shipped; per-clip targeting comes later"
+    >
+      {SHIPPED_MARKS.map((m) => (
+        <span
+          key={m.id}
+          className="rounded border border-line px-1.5 py-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-ink-soft"
+        >
+          {m.label}
+        </span>
+      ))}
+    </span>
   );
 }
 
