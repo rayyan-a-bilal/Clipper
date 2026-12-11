@@ -94,8 +94,11 @@ collapsible persisted sidebar R-c + hash router + Activity dock R-b (2.5 s tasks
 deletion inbox) + toast parity + jobs page: attention groups, RUN/RE-RUN, **R-a animated
 delete → dock inbox**, **R-d new-job form without Client**; `3dc74e9` gitignore `src/lib/`
 un-exclude; `ae00fe4` pre-landing fixes; branch `ui-react-2026-12-10` — **FF-MERGED to `main` + pushed 2026-12-11 (user GO, `--no-verify` bypass)**. Viewing requires the usual `clipper-web` restart (user-managed).
-Evidence: suite **1828 passed / 1 skipped**, ruff + ban-guard clean, tsc clean, **CDP real-browser
-check** (zero console errors; R-a delete end-to-end; no-overflow; sidebar persist). Lessons:
+Evidence: suite **1830 passed / 1 skipped**, ruff + ban-guard clean, tsc clean, **CDP real-browser
+check** (zero console errors; R-a delete end-to-end; no-overflow; sidebar persist). **R1 follow-up
+SHIPPED + MERGED** (`b172010`+`76536fa`, user GO): rendered-clip thumbnail strip on the jobs list
+(`rendered_count` + ≤5 `thumbs` in `/api/ui/jobs`, reusing `_clip_rail`'s rendered verdict; SPA
+`ClipThumbs`: lazy decode, 404 hides itself, 8pt sizing, zero-is-valid). Lessons:
 vite `base` double-prefix blank page (invisible to TestClient) + root-gitignore `lib/` exclusion —
 **shipped UI gets a browser check, never TestClient alone**. **NEXT: R2** (job detail + QC/
 mutation JSON parity) — start with `/next-lane ui-react-2026-12-10`. Jinja UI untouched until
