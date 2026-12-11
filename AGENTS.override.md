@@ -82,7 +82,31 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3j — React R2: job detail + mutation parity SHIPPED)
+## Current status (2026-12-11 session 3k — React R3: player-first clip editor SHIPPED)
+**Branch `ui-react-r3-2026-12-11`, STACKED on the R2 branch** (off `c1fc5e2`; merge R2 first or
+merge this with it — NOT merged): R3 = the crown jewel. **Backend `60cb7b8`** — pure
+`captions.ass_to_events` parser (the clip's already-rendered `captions.ass` → JSON overlay
+structure with karaoke `\kf` timings; libass-accurate cursor ACCUMULATES across `\N`; zero-is-valid)
++ `GET /api/ui/clips/{id}/editor` envelope (clip head + effective cut + gate bounds with legacy
+grandfathering, parsed captions — null when the file is absent — shot markers clipped clip-relative,
+font/style inventories; same artifact readers as the Jinja clip page). **Frontend `ed46056` +
+route fix `c0b8390`** — `#/clip/<id>` (`ClipEditorPage.tsx` + `CaptionOverlay.tsx`): player
+dominant, overlay rAF-synced to `currentTime` (karaoke highlight, PlayRes-scaled, alignment 2/8,
+preview badge); trim TRACK (drag + keyboard handles; 30 s gate enforced client-side BY CLAMPING
++ verbatim by the mirror; shot-marker bands; playhead); font/size/margin picker applies instantly
+in-player then commits via the caption mirror **carrying all 20 knobs** (the layer REPLACES —
+partial bodies wipe it); honest copy (no transitions; tracking = face-follow). Job cards get the
+“player editor” button; R2 disclosure forms stay until user validation (R4 sweep owns removal).
+**Lessons:** Tailwind's scanner reads plain strings AND comments (a `"shadow"` key emitted a
+banned utility — ban-guard caught it); an `edit` batch with one bad oldText SILENTLY drops the
+other edits (unwired route; only the CDP check caught it — CDP or nothing). Auth-401 pin `54e073a`.
+Evidence: suite **1854 passed / 1 skipped**, ruff + ban-guard clean, tsc + build clean, **CDP
+browser check** (entry link→editor, karaoke overlay, font preview→commit toast, gate clamp at
+floor, save-trim toast, 390px no-overflow, zero unexpected console errors). Card lane flipped.
+**NEXT: R4** (remaining pages + Jinja deprecation) — start with `/next-lane ui-react-2026-12-10`.
+Viewing needs the usual `clipper-web` restart (user-managed).
+
+(prior, session 3j — React R2: job detail + mutation parity SHIPPED)
 **Branch `ui-react-r2-2026-12-11`** (off `main` @ `6bb25d9`, NOT merged): R2 = JSON parity lane +
 job-detail page. **Backend `504879b`** — new `src/clipper/web/uimutate.py`: `GET /api/ui/jobs/{id}`
 (full envelope from the SAME routes.py helpers as Jinja; `?light=1` polling twin) + mutation mirrors
@@ -97,8 +121,7 @@ flip; jobs-list rows link to the SPA. **Pre-landing fix `00f9246`**: poll-merge 
 clip rail flashed empty on poll 3. NOT mirrored (R3/R4 owns): metadata regen, preview, batch/undo,
 gate/ASR overrides. Evidence: suite **1846 passed / 1 skipped**, ruff + ban-guard clean, tsc clean,
 **CDP browser check** (approve→JSON mirror→toast end-to-end, prefill 30–62/70, no overflow at 390px,
-zero unexpected console errors). Card lane flipped. **NEXT: R3** (player-first editor) — start with
-`/next-lane ui-react-2026-12-10`. Viewing needs the usual `clipper-web` restart (user-managed).
+zero unexpected console errors). Card lane flipped.
 
 (prior, session 3i — React R1: app shell + jobs list SHIPPED)
 **USER DECISION: dashboard redesign in React** — card `docs/spec/cards/ui-react-2026-12-10.md`
