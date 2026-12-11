@@ -108,7 +108,8 @@ passed / 1 skipped**, ruff + ban-guard + tsc + build clean, **CDP 13/13**
 default + env flip, zero unexpected console errors). 10 pins in
 `tests/test_studio_s2_2026_12_11.py`. Pre-landing review: Standards 0 hard /
 1 judgement (accepted), Spec 0 missing / 1 flagged addition (the entry
-button). FF-merged to `main` + pushed post-session (user GO; `--no-verify` per the standing merge pattern). Viewing needs a `clipper-web` restart (user-managed).
+button). FF-merged to `main` + pushed post-session (user GO; `--no-verify` per the standing merge pattern).
+**S2b AMENDED same session (user phone review — `4ed3938`, branch `studio-redesign-s2b`, FF-merged):** the phone stage rail WRAPS below `sm` (was: 670px of tabs hidden in a 228px scroller) + dark glass READS as glass (ambient wash alphas 0.05/0.06→0.12/0.14, glass-1 lifted to `rgb(17 22 33/.80)` Δ=18 vs env, rim 0.26; ink-soft contrast re-proven 5.34:1). 6 pins, suite **1925/1**, CDP phone probes 7/7. **PROD FINDING: `clipper-web` was still running pre-S2 code (MainPID from 13:41 UTC) — the studio API did not exist in prod until the user restarts; NOTHING of S2/S2b is visible without `clipper-web` restart (user-managed).**
 **NEXT lane: S3** (Experience C: ingestion + clip generation studio; S3U
 upload backend ships with/before it) — start with
 `/next-lane studio-redesign-2026-12-11 s3`. Merge is the user's call.

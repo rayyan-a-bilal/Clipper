@@ -326,7 +326,14 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   `ro._clip_rail`/`_stage_rows`/`_decorate_job` (R2 drift guard). (2) The
   shared player shell is **`components/VideoPreview.tsx`** — the clip editor
   has NO `<video>` of its own anymore; new stage panels consume VideoPreview,
-  never re-open a `<video>` (dist pin enforces). (3) `StudioPage`'s route
+  never re-open a `<video>` (dist pin enforces). (2b) **S2b phone+glass facts:**
+  `GlassTabs` WRAPS below `sm` (`flex-wrap` + `sm:flex-nowrap`) — never put a
+  many-chip strip back into a bare `overflow-x-auto` pill on phones (the S2
+  defect: 670px in a 228px window); dark-theme glass has ALPHA FLOORS pinned
+  in `tests/test_studio_s2b_2026_12_11.py` (ambient-a ≥0.08, ambient-b ≥0.10,
+  glass-1 max-channel ≥15, rim ≤0.30) — dark glass reads as glass only when
+  the washes give `backdrop-filter` something to blur; do not "calm" those
+  alphas back down. Suite 1925/1; CDP phone probes 7/7. (3) `StudioPage`'s route
   `key` = JOB ID ONLY — stage switches must never remount the page or the
   player unmounts (playback dies; CDP-probed). (4) Stage ids are the card's
   six: `source|discover|candidates|reframe|captions|export`; unknown stage →
