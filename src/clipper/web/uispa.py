@@ -9,6 +9,10 @@ Node). This module is the FastAPI half:
 - ``GET /api/ui/jobs``   — the FIRST JSON endpoint the SPA consumes:
   the jobs list with the fields the R1 jobs page needs (single-pass,
   GROUP BY clip counts — same discipline as ``routes._jobs_rows``).
+  R1 follow-up (user ask 2026-12-11): per job it also ships
+  ``rendered_count`` + up to 5 ``thumbs`` ({clip_id, url}) — the old
+  dashboard's thumbnail strip, rendered clips only, same source of
+  truth (``routes._clip_rail``).
 - ``GET /api/ui/tasks``  — R1: the JSON twin of ``GET /partials/tasks``
   for the SPA Activity dock (same active-then-recent ordering as the
   tray; ``payload`` is internal plumbing and never shipped).
@@ -66,9 +70,12 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/ui/jobs", include_in_schema=False)
     async def api_ui_jobs(request: Request) -> JSONResponse:
-        """Jobs list for the SPA. Single pass: jobs + clip counts via
-        GROUP BY (no per-job queries, no render-history reads — the R1
-        polling contract learned the hard way in the B1 fix)."""
+        """Jobs list for the SPA. Single pass: jobs + clip counts + clip
+        statuses via ONE connection (no per-job queries, no render-history
+        reads — the R1 polling contract learned the hard way in the B1
+        fix). The thumbnail strip (user ask 2026-12-11) reuses
+        ``routes._clip_rail`` — the SAME rendered verdict the Jinja list
+        renders — and ships only {clip_id, url} pairs, capped at 5."""
         with ro._conn(app) as conn:
             jobs = [
                 dict(r)
@@ -83,6 +90,10 @@ def register(app: FastAPI) -> None:
                     "SELECT job_id, COUNT(*) AS n FROM clips GROUP BY job_id"
                 )
             }
+            statuses = {
+                r["clip_id"]: r["status"]
+                for r in conn.execute("SELECT clip_id, status FROM clips")
+            }
         for d in jobs:
             # Same normalisation as routes._jobs_rows: pre-v6 rows have no
             # mode; pre-v7 rows have no format. The CURRENT schema always
@@ -91,6 +102,19 @@ def register(app: FastAPI) -> None:
                 d["mode"] = "smart"
             d["format"] = d.get("format") or "tiktok"
             d["clip_count"] = counts.get(d["job_id"], 0)
+            # Thumbnail strip — rendered clips only (render.json + final
+            # file exist), plan order, cap 5 (old dashboard parity).
+            rail = ro._clip_rail(app, d, statuses=statuses, with_history=False)
+            rendered = [r for r in rail if r["rendered"]]
+            d["rendered_count"] = len(rendered)
+            d["thumbs"] = [
+                {
+                    "clip_id": r["plan"].clip_id,
+                    "url": f"/media/jobs/{d['job_id']}"
+                    f"/clips/{r['plan'].clip_id}/thumbnail.jpg",
+                }
+                for r in rendered[:5]
+            ]
         return JSONResponse({"schema_version": 1, "jobs": jobs})
 
     # The tray renders exactly these fields (partials/tasktray.html); the

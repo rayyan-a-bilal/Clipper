@@ -13,6 +13,13 @@
  *  - 401: session gone → /login (parity with static/auth.js).
  */
 
+/** One rendered-clip thumbnail (R1 follow-up: the old dashboard's strip).
+ * `url` points at the existing Range-capable /media route. */
+export interface UiThumb {
+  clip_id: string;
+  url: string;
+}
+
 export interface UiJob {
   job_id: string;
   source_path: string;
@@ -23,6 +30,11 @@ export interface UiJob {
   created_at: string;
   updated_at: string;
   clip_count: number;
+  /** Rendered-clip count + up to 5 thumbs (rendered only, plan order).
+   * Optional so a stale server envelope degrades to no-strip, never a
+   * blank page. */
+  rendered_count?: number;
+  thumbs?: UiThumb[];
 }
 
 export interface JobsEnvelope {

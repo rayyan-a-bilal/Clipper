@@ -121,3 +121,121 @@ def test_committed_bundle_is_r1_fresh():
     blob = "".join(p.read_text() for p in assets)
     for marker in ("Needs you", "In flight", "New job from URL"):
         assert marker in blob, f"dist/ looks stale — {marker!r} not found"
+
+
+# ---------------------------------------------------------------------------
+# R1 follow-up (user ask 2026-12-11): rendered-clip thumbnails in the jobs
+# list — the old dashboard's thumbnail strip, carried into the SPA envelope.
+# Contract: per job, `rendered_count` + up to 5 `thumbs` (rendered clips
+# ONLY — render.json present AND its final_path exists — in clip-plan
+# order), each {clip_id, url} pointing at the existing /media route.
+# ---------------------------------------------------------------------------
+
+JOB_A = "job-r1-thumbs"
+JOB_B = "job-r1-none"
+
+
+def _seed_thumbs_fixture(cfg: Config) -> None:
+    """JOB_A: 6 rendered + 1 unrendered clip plan. JOB_B: no plans at all."""
+    from clipper.models import ClipPlan, ClipPlansArtifact, Layout, RenderArtifact
+
+    db = Database(cfg)
+    assert db.create_job(JOB_A, "/tmp/r1-a.mp4", "client-a", "science")
+    assert db.create_job(JOB_B, "/tmp/r1-b.mp4", "client-b", "science")
+    conn = db.get_connection()
+    conn.execute(
+        "UPDATE jobs SET state = 'awaiting_qc' WHERE job_id = ?", (JOB_A,)
+    )
+    conn.commit()
+    conn.close()
+
+    data = Path(cfg.paths.data_dir)
+    job_a = data / "jobs" / JOB_A
+    job_a.mkdir(parents=True)
+
+    plans = []
+    for i in range(1, 8):
+        clip_id = f"{JOB_A}-clip{i:02d}"
+        plan = ClipPlan(
+            clip_id=clip_id, job_id=JOB_A,
+            start=float(10 * i), end=float(10 * i + 20),
+            layout=Layout.center_crop, crop_path=[],
+            weighted_score=0.9, title=f"clip {i}",
+            hook_overlay="", description="", hashtags=[],
+            style_id="compact", caption_overrides=None,
+            layout_overrides=None, forced=False, force_reason=None,
+            status="pending_qc",
+        )
+        plans.append(plan)
+        clip_dir = job_a / "clips" / clip_id
+        clip_dir.mkdir(parents=True)
+        if i <= 6:  # clips 1-6 rendered; clip 7 has no render.json
+            final = clip_dir / "final.mp4"
+            final.write_bytes(b"VIDEO")
+            (clip_dir / "thumbnail.jpg").write_bytes(b"THUMB")
+            (clip_dir / "render.json").write_text(
+                RenderArtifact(
+                    schema_version=1, clip_id=clip_id,
+                    mezzanine_path=str(clip_dir / "mezz.mp4"),
+                    audio_path=str(clip_dir / "audio.m4a"),
+                    captions_path=str(clip_dir / "cap.ass"),
+                    final_path=str(final),
+                    thumbnail_path=str(clip_dir / "thumbnail.jpg"),
+                    width=1080, height=1920, fps=30.0, duration_s=20.0,
+                    encoder="h264_nvenc", hwaccel="nvenc",
+                    render_seconds=1.0,
+                ).model_dump_json(),
+                encoding="utf-8",
+            )
+        conn = Database(cfg).get_connection()
+        conn.execute(
+            "INSERT INTO clips (clip_id, job_id, status) VALUES (?, ?, ?)",
+            (clip_id, JOB_A, "pending_qc"),
+        )
+        conn.commit()
+        conn.close()
+    (job_a / "clip_plans.json").write_text(
+        ClipPlansArtifact(schema_version=1, plans=plans).model_dump_json(),
+        encoding="utf-8",
+    )
+
+
+def test_api_ui_jobs_ships_rendered_thumbs(tmp_path):
+    cfg = _cfg(tmp_path)
+    client = _client(cfg)
+    _seed_thumbs_fixture(cfg)  # seed AFTER client creation (startup reconcile)
+
+    body = client.get("/api/ui/jobs").json()
+    jobs = {j["job_id"]: j for j in body["jobs"]}
+
+    a = jobs[JOB_A]
+    # rendered clips ONLY, in plan order, capped at 5 (Miller: ≤5 per row).
+    assert a["rendered_count"] == 6
+    assert len(a["thumbs"]) == 5
+    assert [t["clip_id"] for t in a["thumbs"]] == [
+        f"{JOB_A}-clip{i:02d}" for i in range(1, 6)
+    ]
+    assert a["thumbs"][0]["url"] == (
+        f"/media/jobs/{JOB_A}/clips/{JOB_A}-clip01/thumbnail.jpg"
+    )
+    assert set(a["thumbs"][0]) == {"clip_id", "url"}  # nothing extra ships
+
+    # Zero is valid: unrendered plans produce NO thumbs, never a placeholder.
+    b = jobs[JOB_B]
+    assert b["rendered_count"] == 0
+    assert b["thumbs"] == []
+
+
+def test_thumb_urls_resolve_via_media_route(tmp_path):
+    # The URLs the envelope ships must actually serve the bytes (the SPA
+    # <img> contract): same data root, Range-capable /media route.
+    cfg = _cfg(tmp_path)
+    client = _client(cfg)
+    _seed_thumbs_fixture(cfg)
+
+    body = client.get("/api/ui/jobs").json()
+    job_a = next(j for j in body["jobs"] if j["job_id"] == JOB_A)
+    url = job_a["thumbs"][0]["url"]
+    r = client.get(url)
+    assert r.status_code == 200
+    assert r.content == b"THUMB"

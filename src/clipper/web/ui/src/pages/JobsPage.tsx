@@ -251,6 +251,9 @@ function JobRow({
             <span className="truncate text-sm font-medium text-ink" title={title}>
               {title}
             </span>
+            {job.thumbs && job.thumbs.length > 0 && (
+              <ClipThumbs thumbs={job.thumbs} renderedCount={job.rendered_count ?? 0} />
+            )}
             <span className="flex flex-wrap items-center gap-1.5">
               <StateBadge state={job.state} />
               {job.mode === "quick" && (
@@ -306,5 +309,45 @@ function JobRow({
         </span>
       </div>
     </li>
+  );
+}
+
+/** Rendered-clip thumbnail strip (old-dashboard parity, user ask
+ * 2026-12-11): up to 5 thumbs + "+N more". Craft notes:
+ *  - the artifact leads the card (design-repass rule 6) — real pixels,
+ *    never an icon placeholder;
+ *  - lazy + async-decode, paper placeholder behind (loading state);
+ *  - a 404 thumbnail hides itself — a broken-image icon is never shown;
+ *  - 48px height (8pt scale), 2px radius (inner < outer per the nested-
+ *    radius rule), motion-free: the strip is evidence, not a toy. */
+function ClipThumbs({
+  thumbs,
+  renderedCount,
+}: {
+  thumbs: NonNullable<UiJob["thumbs"]>;
+  renderedCount: number;
+}) {
+  const extra = renderedCount - thumbs.length;
+  return (
+    <span className="flex items-center gap-1.5">
+      {thumbs.map((t) => (
+        <img
+          key={t.clip_id}
+          src={t.url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+          className="h-12 w-auto rounded-xs border border-line bg-paper transition-opacity duration-150 hover:opacity-80"
+        />
+      ))}
+      {extra > 0 && (
+        <span className="text-[11px] tabular-nums text-ink-soft">
+          +{extra} more
+        </span>
+      )}
+    </span>
   );
 }
