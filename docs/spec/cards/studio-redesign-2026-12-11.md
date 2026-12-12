@@ -894,6 +894,36 @@ as `TrackingBoundary`, source-pinned.
 13. **Risks/unknowns:** retirement timing is a USER decision — this lane must
     not delete anything without an explicit GO recorded in its Status.
 
+### S7 lane decisions (recorded 2026-12-12, session 5e, loop lane B8 — BEFORE code)
+
+- **D-S7-1 — one envelope, zero new endpoints (the S2/S3 discipline).** The
+  export stage needs per-clip render truth the studio envelope does not carry
+  yet; the fields are ADDED to the existing region rows (same values
+  `_clip_row_json` computes — `video_url`/`thumbnail_url`/`duration_s` from
+  the rail's render row, `platforms` = `posts.POST_PLATFORMS`), never a new
+  route family. Additive/optional on the TS side so a stale server degrades
+  to no chip, never a blank.
+- **D-S7-2 — the action bar rides EXISTING mirrors only.** Download = the D1
+  `?download=1` route (server-derived filename); Post… = deep-link to the R4
+  posting sheet (`#/clip/<id>/posting` — eligibility, dry-run default, typed
+  LIVE all stay there, m10-7 untouched); Re-render = the existing `/rerender`
+  mirror (Q6 durable task); approve/reject = the existing QC mirrors (the V4
+  QC-action absorption — the full R2 edit forms stay on the job page; the
+  editor link is labelled, retirement is a later user-GO lane).
+- **D-S7-3 — platform live-proof status is static ops truth, pinned.** The
+  status of each shipped platform (YouTube = LIVE-PROVEN, two real uploads to
+  the SnipSync channel 2026-12-10 per m10/Y2; tiktok/instagram = adapter
+  shipped, proof PENDING user credentials; manual = local export) is not
+  runtime data — it lives in the component as a keyed map and is fence-pinned
+  (only the shipped vocabulary; no future-platform names; tiktok/instagram
+  may never claim live). A future lane that wires real proof state back into
+  the posting sheet owns flipping these labels.
+- **Acceptance amendment (living-doc):** the card's CDP workflow line names
+  "import → discover → reframe → …" — the Discover stage is an honest
+  unavailable state until the S6a verdict (B7 skip record); the seeded
+  workflow demo therefore walks source → reframe → captions → export →
+  posting sheet. No scope change; the discover stub stays untouched.
+
 ---
 
 ## 2. Cross-cutting acceptance (every lane)
