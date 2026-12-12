@@ -112,25 +112,13 @@ def register(app: FastAPI) -> None:
                 "uploaded file is empty — choose a real video file"
             )
 
-        # Same knobs as POST /jobs/new (defaults = pre-existing behaviour).
+        # Same knobs as POST /jobs/new — ONE shared parser
+        # (sources.parse_job_knobs), the lanes cannot drift.
         data = {k: v for k, v in form.items() if isinstance(v, str)}
-        mode = (data.get("mode") or "smart").strip()
-        if mode not in ("smart", "quick"):
-            mode = "smart"
-        captions = (data.get("captions") or "yes").strip() != "no"
-        fmt = (data.get("format") or "tiktok").strip()
-        if fmt not in ("tiktok", "landscape", "square"):
-            fmt = "tiktok"
+        knobs = source_svc.parse_job_knobs(data)
         app.state.task_queue.submit(
             "upload",
-            {
-                "path": str(staged),
-                "client": (data.get("client") or "").strip(),
-                "niche": (data.get("niche") or "").strip(),
-                "mode": mode,
-                "captions": captions,
-                "format": fmt,
-            },
+            {"path": str(staged), **knobs},
             # Display label only — basename + cap (the tray escapes it).
             label=f"upload {Path(filename or '').name[:60]}",
         )

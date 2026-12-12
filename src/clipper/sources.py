@@ -27,6 +27,7 @@ __all__ = [
     "assert_public_target",
     "validate_source_url",
     "validate_upload_name",
+    "parse_job_knobs",
     "sources_dir",
     "download_and_ingest",
     "upload_and_ingest",
@@ -143,6 +144,30 @@ def assert_public_target(url: str, resolver=None) -> None:
                 f"refusing to download from {url!r}: host {host!r} resolves "
                 f"to non-public address {ip} (m13-10 SSRF guard)"
             )
+
+
+def parse_job_knobs(data: dict) -> dict:
+    """Shared intake form knobs for BOTH new-job routes (URL + upload).
+
+    One copy of the validation so the lanes cannot drift: mode radio +
+    caption toggle (Q3), output-format preset (Q4), client/niche text.
+    Defaults are the pre-Q3/Q4 behaviour so old forms/clients keep
+    working unchanged.
+    """
+    mode = (data.get("mode") or "smart").strip()
+    if mode not in ("smart", "quick"):
+        mode = "smart"
+    captions = (data.get("captions") or "yes").strip() != "no"
+    fmt = (data.get("format") or "tiktok").strip()
+    if fmt not in ("tiktok", "landscape", "square"):
+        fmt = "tiktok"
+    return {
+        "client": (data.get("client") or "").strip(),
+        "niche": (data.get("niche") or "").strip(),
+        "mode": mode,
+        "captions": captions,
+        "format": fmt,
+    }
 
 
 def sources_dir(cfg: Config) -> Path:

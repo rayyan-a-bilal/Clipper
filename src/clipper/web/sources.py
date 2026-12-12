@@ -69,28 +69,12 @@ def register(app: FastAPI) -> None:
         # Validate BEFORE enqueueing — a bad URL is answered 422 with the
         # form preserved, never as a failed task minutes later.
         url = source_svc.validate_source_url(data.get("url"))
-        # Q3 (quickclip card): mode radio + caption toggle. Defaults are
-        # the pre-Q3 behaviour (smart + captions on) so old forms/clients
-        # keep working unchanged.
-        mode = (data.get("mode") or "smart").strip()
-        if mode not in ("smart", "quick"):
-            mode = "smart"
-        captions = (data.get("captions") or "yes").strip() != "no"
-        # Q4 (quickclip card): output-format preset. Default tiktok so
-        # old forms/clients keep the pre-Q4 behaviour.
-        fmt = (data.get("format") or "tiktok").strip()
-        if fmt not in ("tiktok", "landscape", "square"):
-            fmt = "tiktok"
+        # Q3/Q4 knobs (mode/captions/format) — ONE shared parser with the
+        # S3U upload lane (sources.parse_job_knobs), the lanes cannot drift.
+        knobs = source_svc.parse_job_knobs(data)
         app.state.task_queue.submit(
             "download",
-            {
-                "url": url,
-                "client": (data.get("client") or "").strip(),
-                "niche": (data.get("niche") or "").strip(),
-                "mode": mode,
-                "captions": captions,
-                "format": fmt,
-            },
+            {"url": url, **knobs},
             label=f"download {url[:60]}",
         )
         # 2026-12-10 bugfix: jobs list is "/" — "/jobs" 404s.
