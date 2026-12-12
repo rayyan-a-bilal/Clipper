@@ -44,7 +44,7 @@ from clipper.adapters.download import SourceError
 from clipper.stages import StageError
 from clipper.worker import WorkerError
 
-__all__ = ["register"]
+__all__ = ["register", "submit_upload"]
 
 #: Spool copy chunk size (1 MiB — boring).
 _CHUNK = 1024 * 1024
@@ -66,60 +66,75 @@ def _respond(status: int):
     return _handler
 
 
+async def submit_upload(app: FastAPI, form) -> str:
+    """O0 shared half — validate + spool + enqueue; returns the task id.
+
+    ONE copy of the upload-intake rules: the classic `POST /jobs/upload`
+    route and the JSON mirror `POST /api/ui/jobs/upload`
+    (web/uiintake.py) both call THIS function, so the two surfaces cannot
+    drift (opus-intake card §O0). `form` is the parsed multipart form.
+    """
+    cfg = app.state.cfg
+    file = form.get("file")
+    filename = getattr(file, "filename", None)
+    # Validate the HINT before touching disk — actionable 422 first.
+    ext = source_svc.validate_upload_name(
+        filename, allowed=cfg.sources.upload_extensions
+    )
+
+    dest = source_svc.sources_dir(cfg)
+    dest.mkdir(parents=True, exist_ok=True)
+    # Server-derived name ONLY (D1 discipline).
+    staged = dest / f"upload_{uuid.uuid4().hex}.{ext}"
+    limit = int(cfg.sources.upload_max_mb) * _CHUNK
+    total = 0
+    try:
+        with open(staged, "wb") as out:
+            while True:
+                chunk = await file.read(_CHUNK)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > limit:
+                    raise source_svc.SourceValidationError(
+                        f"file is larger than the {cfg.sources.upload_max_mb} MB "
+                        "upload cap — trim it, or raise sources.upload_max_mb "
+                        "in config.yaml"
+                    )
+                out.write(chunk)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+    if total == 0:
+        staged.unlink(missing_ok=True)
+        raise source_svc.SourceValidationError(
+            "uploaded file is empty — choose a real video file"
+        )
+
+    # Same knobs as POST /jobs/new — ONE shared parser
+    # (sources.parse_job_knobs), the lanes cannot drift.
+    data = {k: v for k, v in form.items() if isinstance(v, str)}
+    knobs = source_svc.parse_job_knobs(data)
+    return app.state.task_queue.submit(
+        "upload",
+        {"path": str(staged), **knobs},
+        # Display label only — basename + cap (the tray escapes it).
+        label=f"upload {Path(filename or '').name[:60]}",
+    )
+
+
 def register(app: FastAPI) -> None:
-    """Wire the S3U upload POST route (all GET routes stay frozen)."""
+    """Wire the S3U upload POST route (all GET routes stay frozen).
+
+    O0: the body is the shared `submit_upload` half (web/uiintake.py
+    mirrors it as JSON) — the classic route stays a thin wrapper.
+    """
     app.add_exception_handler(SourceError, _respond(422))
     app.add_exception_handler(StageError, _respond(422))
     app.add_exception_handler(WorkerError, _respond(409))
 
     @app.post("/jobs/upload", include_in_schema=False)
     async def new_job_from_upload(request: Request):
-        cfg = request.app.state.cfg
         form = await request.form()
-        file = form.get("file")
-        filename = getattr(file, "filename", None)
-        # Validate the HINT before touching disk — actionable 422 first.
-        ext = source_svc.validate_upload_name(
-            filename, allowed=cfg.sources.upload_extensions
-        )
-
-        dest = source_svc.sources_dir(cfg)
-        dest.mkdir(parents=True, exist_ok=True)
-        # Server-derived name ONLY (D1 discipline).
-        staged = dest / f"upload_{uuid.uuid4().hex}.{ext}"
-        limit = int(cfg.sources.upload_max_mb) * _CHUNK
-        total = 0
-        try:
-            with open(staged, "wb") as out:
-                while True:
-                    chunk = await file.read(_CHUNK)
-                    if not chunk:
-                        break
-                    total += len(chunk)
-                    if total > limit:
-                        raise source_svc.SourceValidationError(
-                            f"file is larger than the {cfg.sources.upload_max_mb} MB "
-                            "upload cap — trim it, or raise sources.upload_max_mb "
-                            "in config.yaml"
-                        )
-                    out.write(chunk)
-        except BaseException:
-            staged.unlink(missing_ok=True)
-            raise
-        if total == 0:
-            staged.unlink(missing_ok=True)
-            raise source_svc.SourceValidationError(
-                "uploaded file is empty — choose a real video file"
-            )
-
-        # Same knobs as POST /jobs/new — ONE shared parser
-        # (sources.parse_job_knobs), the lanes cannot drift.
-        data = {k: v for k, v in form.items() if isinstance(v, str)}
-        knobs = source_svc.parse_job_knobs(data)
-        app.state.task_queue.submit(
-            "upload",
-            {"path": str(staged), **knobs},
-            # Display label only — basename + cap (the tray escapes it).
-            label=f"upload {Path(filename or '').name[:60]}",
-        )
+        await submit_upload(request.app, form)
         return HTMLResponse("ok", status_code=200, headers={"HX-Redirect": "/"})

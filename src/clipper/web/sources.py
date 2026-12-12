@@ -29,7 +29,7 @@ from clipper.adapters.download import SourceError
 from clipper.stages import StageError
 from clipper.worker import WorkerError
 
-__all__ = ["register"]
+__all__ = ["register", "submit_url_job"]
 
 
 def _err(message: str, status: int) -> HTMLResponse:
@@ -52,12 +52,33 @@ def _redirect(path: str) -> HTMLResponse:
     return HTMLResponse("ok", status_code=200, headers={"HX-Redirect": path})
 
 
+def submit_url_job(app: FastAPI, data: dict) -> str:
+    """O0 shared half — validate + parse knobs + enqueue; returns the task id.
+
+    ONE copy of the URL-intake rules: the classic `POST /jobs/new` route and
+    the JSON mirror `POST /api/ui/jobs/new` (web/uiintake.py) both call THIS
+    function, so the two surfaces cannot drift (opus-intake card §O0).
+    """
+    # Validate BEFORE enqueueing — a bad URL is answered 422, never as a
+    # failed task minutes later.
+    url = source_svc.validate_source_url(data.get("url"))
+    # Q3/Q4 knobs (mode/captions/format) — ONE shared parser with the
+    # S3U upload lane (sources.parse_job_knobs), the lanes cannot drift.
+    knobs = source_svc.parse_job_knobs(data)
+    return app.state.task_queue.submit(
+        "download",
+        {"url": url, **knobs},
+        label=f"download {url[:60]}",
+    )
+
+
 def register(app: FastAPI) -> None:
     """Wire the M11 new-job POST route (M9f GET routes stay intact).
 
     Q6: the route VALIDATES + ENQUEUES only — the download itself runs on
     the task-queue supervisor thread (the M11 service is unchanged; the
-    runners in web/queue.py call it verbatim).
+    runners in web/queue.py call it verbatim). O0: the body is the shared
+    `submit_url_job` half (web/uiintake.py mirrors it as JSON).
     """
     app.add_exception_handler(SourceError, _respond(422))
     app.add_exception_handler(StageError, _respond(422))
@@ -66,16 +87,6 @@ def register(app: FastAPI) -> None:
     @app.post("/jobs/new", include_in_schema=False)
     async def new_job_from_url(request: Request):
         data = dict(await request.form())
-        # Validate BEFORE enqueueing — a bad URL is answered 422 with the
-        # form preserved, never as a failed task minutes later.
-        url = source_svc.validate_source_url(data.get("url"))
-        # Q3/Q4 knobs (mode/captions/format) — ONE shared parser with the
-        # S3U upload lane (sources.parse_job_knobs), the lanes cannot drift.
-        knobs = source_svc.parse_job_knobs(data)
-        app.state.task_queue.submit(
-            "download",
-            {"url": url, **knobs},
-            label=f"download {url[:60]}",
-        )
+        submit_url_job(app, data)
         # 2026-12-10 bugfix: jobs list is "/" — "/jobs" 404s.
         return _redirect("/")
