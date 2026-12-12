@@ -1,0 +1,456 @@
+# ClipperQC — Dashboard Evolution & Product Architecture Plan (2026-12-12)
+
+**Status: PLANNED — NOT APPROVED, NOTHING IMPLEMENTED.** Discovery + planning
+only, per the task card. Every finding below was verified against source code
+on `main` @ `1fd1f59` (post overnight-lane-loop, which shipped A1–B4: T1b,
+T2-audio, T2-hook, T2-ssd, T3, V0, S4a, S4b, S5a). Uncertainties are flagged
+explicitly. Reference product: Opus Clip (descriptions from the task card —
+no image interpretation used).
+
+---
+
+## Deliverable 1 — Codebase discovery report
+
+### 1.1 Verified directory structure (top level, product code only)
+
+```
+src/clipper/
+  cli.py worker.py db.py config.py sources.py posting.py post_worker.py
+  facedec.py captions.py cuts.py layout.py faces.py vision.py ...
+  adapters/          # ALL gpu/ffmpeg/network/model I/O (Fixture per adapter)
+  models/            # ALL data contracts (pydantic v2) — job/clip/candidate/
+                     #   posts/artifacts/gpu/users... (NO ORM; raw sqlite3)
+  stages/            # pipeline stages (ingest→transcribe→...→render)
+  web/
+    app.py           # create_app — FastAPI factory, auth middleware wiring
+    routes.py        # surviving server-rendered surface + /api/ui/jobs +
+                     #   /api/ui/tasks + shared readers (_decorate_job etc.)
+    uimutate.py      # /api/ui/jobs/{id}, /studio, /clips/{id}/editor +
+                     #   ALL clip/job mutation mirrors (apply_* halves)
+    uiintake.py      # POST /api/ui/jobs/new + /upload (O0 mirrors)
+    uploads.py sources.py runs.py mutations.py queue.py posts.py gpu.py
+    users.py authsec.py hardening.py uispas.py
+    static/ templates/   # login + error pages ONLY (classic UI deleted T1a;
+                         #   classic POST routes deleted T1b, session 4a)
+    ui/              # React SPA source + committed dist/ (prod runs no Node)
+      src/App.tsx components/ pages/ lib/ index.css
+docs/spec/           # milestones + m*.md specs + cards/*.md + loop-plan
+.agents/skills/      # clipper-project / clipper-ui / clipper-codegen
+.pi/prompts/next-lane.md   # the session-loop ritual template
+```
+
+Data root (verified on disk): `/mnt/rai-storage/clips/` — `clipper.db`
+(sqlite, WAL, schema v9: jobs/stages/clips/candidates/posts/tasks/users/
+sessions/job_reports), `sources/` (original uploads/downloads), `jobs/<id>/`
+(per-job artifacts: probe.json, proxy.mp4, audio.wav, words/sentences/shots/
+silence/energy/candidates/selection/clip_plans/report.json, `clips/<clip>/`
+with final.mp4, thumbnail.jpg, captions.ass, layout.json, render.json,
+render_history.json, mezzanine/vision/audio), `exports/<jid>/<cid>/final.mp4`
+(byte-identical posting copies, `posting.EXPORT_FINAL_PATH_FMT`), `credentials/`,
+`llm/`, `logs/`, `models/`, `run/` (locks). `clips/` at data-root top level
+exists but is EMPTY (legacy).
+
+### 1.2 Frontend architecture (verified)
+
+- **Stack:** React 18 + TypeScript + Vite 7 + Tailwind v4 (`@tailwindcss/vite`)
+  + lucide-react. NO router library — hand-rolled hash router in `App.tsx`
+  (~40 lines, regex-matched, studio route matched before bare-job on purpose).
+- **Design system:** "Apple Liquid Glass" tokens in `index.css` (glass-1/2/3
+  surfaces, env washes, ink/ink-soft/paper/accent scale, dark default + light
+  flip via `.dark` scope; 125% root scale). Primitives in `components/bits.tsx`
+  (GlassPanel, GlassCard, GlassTabs, PillInput). Ban-guard
+  (`scripts/check_ui_bans.py`) mechanically forbids gradients/drop-shadows/
+  text-shadow on the built CSS. Concentric radius law, one whitelisted sheen.
+- **Pages (routes, all verified in App.tsx):**
+  `#/` JobsPage (intake + attention groups + all jobs) · `#/job/<id>`
+  JobDetailPage (head, stage rail, clip cards, QC actions, disclosure forms,
+  registry) · `#/job/<id>/studio/<stage>` StudioPage (6-stage workspace:
+  source/discover/candidates/reframe/captions/export — persistent proxy player,
+  timeline w/ shot markers + clip regions; ReframeStage + TrackingBoundary live
+  as of B2/B3; other stages honest stubs) · `#/clip/<id>` ClipEditorPage (R3:
+  karaoke overlay, trim track, 20-knob style commit) · `#/clip/<id>/posting`
+  ClipPostingPage (two-step LIVE) · `#/posts` PostsPage · `#/gpu` GpuPage
+  (admin) · `#/users` UsersPage (admin) · `#/studio-preview` (dev gallery).
+- **Components:** Sidebar (COLLAPSIBLE glass rail: 64px icon rail / 240px
+  labeled at ≥md, persisted `clipper.ui.sidebar`, theme toggle, admin-gated
+  items — 4 nav items today: Jobs, Outbox, GPUs, Users), ActivityDock (2.5 s
+  tasks poll, error/deletion inbox), Toaster, VideoPreview, CaptionOverlay,
+  ReframeStage, TrackingBoundary, StudioAmbient (T3 video-behind-glass, shipped
+  in the overnight loop), BatchApplyPanel, JobSettingsPanel.
+- **Lib:** `api.ts` (getJson/postJson/postMultipart + guard + CSRF),
+  `recipes.ts` (intake recipe presets — pure), `theme.tsx`, `notify.tsx`,
+  `util.ts`.
+- **Responsive:** explicit-col grids, `min-w-0` containment, dvh shell, 390px
+  no-overflow is a pinned acceptance rule; phone stage rail wraps below sm.
+
+### 1.3 Backend architecture (verified)
+
+- FastAPI factory (`web/app.py`); auth middleware (sessions + CSRF + throttle +
+  audit); hardening id-gate on URLs; `/media/{path}` with `safe_join` +
+  server-derived `?download=1` filenames (G7 anchors ported in the loop).
+- **The SPA is the entire UI** (classic Jinja/HTMX deleted T1a; classic POST
+  routes deleted T1b by the overnight loop — session 4a). All product surface
+  is JSON under `/api/ui/*` (full inventory grepped: jobs list/detail/studio/
+  editor envelope, intake new/upload, run/rerun/stop, task cancel, clip
+  approve/reject/trim/caption/layout/format/rerender/delete, job delete/
+  format/gate/asr/reselect, batch-apply + confirm + undo, metadata regen,
+  preview, posts list/post/retry/cancel, posting sheet, me, users CRUD,
+  gpu/power, fonts, styles, gpu, tasks).
+- **Queue/locks (unchanged by any UI work):** durable sqlite task queue,
+  `worker.lock` / per-job `run/jobs/<id>.lock` / blocking `gpu0.lock`,
+  `post.lock`; RunQueue multi-worker; one-lane-at-a-time discipline.
+- **Pipeline:** ingest → transcribe → shots/silence/energy → candidates →
+  LLM scoring (ephemeral Ollama) → selection → cuts → faces/layout → render
+  (NVDEC/NVENC + karaoke ASS). Quick mode skips LLM (sentence-boundary split).
+
+### 1.4 Data relationships (verified against db.py + models/)
+
+- `jobs` (job_id PK, source_path, client, niche, state, created_at, updated_at)
+  — the Job model adds stages/mode/captions/format. **A job IS a project:**
+  one source video → one job row → N clips. There is NO project abstraction
+  and none is needed (see Deliverable 4).
+- `clips` (clip_id PK, job_id FK-by-convention, plan_json, status) — plan_json
+  carries title/score/duration/format overrides; render truth lives in
+  `jobs/<id>/clips/<cid>/render.json` (duration_s) — the gallery already reads
+  it (`_clip_row_json` ships weighted_score/duration_s/platforms).
+- `candidates` (cand_id, job_id, candidate_json, score_json), `posts`
+  (id, clip_id, platform, state, payload_json), `tasks` (durable queue,
+  `job_id` rides for completed/ingested tasks — O2 watcher uses it).
+- Titles: no title column anywhere — `routes.pretty_title(source_path)` derives
+  a clean title at read time (yt-dlp `[id]` tag → badge). Verified.
+
+### 1.5 The "loop coding" feature — FINDING: it does not exist in the product
+
+Grepped every product source for "loop": the only hits are asyncio event-loop
+calls, a CSS comment, and `<video loop>` on the ambient backdrop. **ClipperQC
+has no user-facing "loop coding" feature.** The only "loop coding workflow"
+that exists is the **agent session-loop infrastructure** (built 2026-12-10/12,
+documented in AGENTS.md §Session loop + `.pi/prompts/next-lane.md` +
+`docs/spec/loop-plan-2026-12-12.md` + the out-of-repo driver
+`~/lane-loop/run-loop.sh`):
+
+- **Initiation:** human types `/next-lane [card-slug]` in a fresh pi session
+  (or the driver launches headless `pi -p` sessions automatically).
+- **Configuration:** the template carries the ritual (context load → baseline
+  gate → one lane → review → docs sync → standing merge GO); the driver pins
+  model (`strata/qwen4-35b-a3b-ud-q4_k_xl:high`), per-session timeout (3 h),
+  max sessions (20), deadline, dirty-tree guard, skip policy.
+- **Monitoring:** `~/lane-loop/STATUS.md` (one line per session), per-session
+  transcripts in `logs/session-N.log`, the loop-plan **ledger** (in-repo, the
+  durable record), ActivityDock for product tasks (unrelated).
+- **Output association:** every lane = one card lane checkbox + one AGENTS.md
+  dated entry + one ledger line + one merged branch. Cards ARE the output index.
+- **Error handling:** red baseline = stop; mid-lane failure = branch left
+  unmerged + ledger line; BLOCKED/user-decision lanes are skipped with a
+  recorded reason; LOOP-DONE stops the driver.
+- **Known defects found today:** (1) the driver's LOOP-DONE detection was a
+  substring grep — a session summary containing "Not printing LOOP-DONE"
+  false-positived and killed the run after B4 (FIXED 2026-12-12: exact-line
+  match `grep -qx`). (2) The driver + template live partly OUTSIDE the repo
+  (`~/lane-loop/`) — unversioned, undiscoverable from a fresh clone.
+
+### 1.6 Markdown documentation discovered (60 files)
+
+Inventory verified (`find`): AGENTS.md (~230 KB authoritative history),
+AGENTS.override.md (loaded window), 3 project SKILL.mds, BLOCKED.md,
+docs/spec/{milestones,contracts,pipeline,liquid-glass,llm,m2–m14,loop-plan,
+studio-audit,web-daemon,scoring_prompt}.md, 20 task cards in docs/spec/cards/,
+3 security audits + 2 AUDIT docs + OPS-RUNBOOK, GITHUB_README.md, README.md.
+**README-vs-reality drift found (do NOT trust it blindly):** README still says
+"legacy Jinja2/HTMX surface remains as a fallback" (FALSE — deleted T1a/T1b),
+status table dated 2026-12-11 (video-editor "planned" — V0 shipped + V1
+absorbed into S2; suite count stale). A README-accuracy lane is proposed (D5).
+
+---
+
+## Deliverable 2 — Current vs proposed product structure
+
+Current nav (Sidebar.tsx, verified): **Jobs (#/)** · Outbox (#/posts) ·
+GPUs (admin) · Users (admin) + theme/collapse controls. The Jobs page is
+everything: intake, Needs-you, in-flight, done, all jobs.
+
+Proposed (Opus-inspired organization, ClipperQC identity retained):
+
+| Proposed nav        | Route          | Today's functionality that lands here                                             | New work |
+|---------------------|----------------|-----------------------------------------------------------------------------------|----------|
+| **Home**            | `#/`           | Prominent intake (NewJobForm — already recipe-aware), Needs-you attention groups   | Recipe quick-start cards row; recent-projects strip; recent-clips strip; workspace stats |
+| **My Projects**     | `#/projects`   | The full jobs list (all four attention groups + ClipThumbs) moves here            | Grid/list toggle, search, state filter, sort — over EXISTING job data |
+| **Asset Library**   | `#/assets`     | Nothing today (media only reachable via job pages + /media links)                 | New read-only index endpoint + grid page (sources, proxies, rendered clips, thumbnails) |
+| Outbox              | `#/posts`      | unchanged                                                                           | — |
+| GPUs / Users (admin)| unchanged      | unchanged                                                                           | — |
+| **Brand Kit**       | — (roadmap)    | Nothing; existing reusable surfaces documented in Deliverable 4.4                  | NOT built this iteration |
+| Studio / editors    | deep links     | `#/job/<id>/studio`, `#/job/<id>`, `#/clip/<id>` — reached from Projects/Home      | — |
+
+**Deliberately NOT added** (no backend exists — per card §4E): Calendar,
+Analytics (the GPU page is infra monitoring, not content analytics), Social
+accounts (platform adapters exist server-side but there are no connected-
+account records to manage), API Access (the `/api/ui/*` surface is
+session-authed internal, not a product API), global Settings (only per-job
+JobSettingsPanel + admin Users page exist). A "Loops" nav item is also NOT
+proposed — the session loop is a dev-process tool, not a product feature
+(see Deliverable 5 for its roadmap).
+
+---
+
+## Deliverable 3 — Homepage (Home) redesign plan
+
+Section-by-section, top to bottom (all on S0 glass primitives, dark default,
+390px-pinned):
+
+1. **Create panel (top, prominent).** The EXISTING `NewJobForm` (already the
+   full Opus anatomy: "+" picker + drag-drop, link pill, recipe dropdown,
+   submit via the O0 mirrors). No second implementation — reuse as-is with the
+   `prominent` variant. Backend: NONE (endpoints exist).
+2. **Quick-start recipe cards.** Horizontal row of GlassCards, one per LIVE
+   recipe in `lib/recipes.ts` (gaming / long video / auto-edit / captions /
+   reframe) + honest disabled "soon" cards for the two COMING ones. Click =
+   apply that recipe's knobs to the Create panel above (the preset mechanism
+   already exists in NewJobForm) + focus it. Pure frontend; source of truth
+   stays `recipes.ts` (no duplicated recipe lists).
+3. **Needs you.** The EXISTING attention grouping (awaiting_qc + failed) from
+   JobsPage — moved wholesale, same component logic, same RUN/RE-RUN actions.
+4. **Recent projects.** 3–4 most-recent job cards (title, thumb strip via
+   existing `ClipThumbs`, state badge, relative time) + "View all projects →"
+   to `#/projects`. Data: existing `/api/ui/jobs` envelope (already ships
+   thumbs + rendered_count); client-side sort by created.
+5. **Recent clips.** Horizontal strip of the newest rendered clips across jobs
+   (thumb + title + duration + score badge where honest) → click opens the
+   clip editor. Data gap: `/api/ui/jobs` thumbs are per-job (≤5 rendered);
+   a cross-job recent-clips list needs either a small envelope addition or a
+   tiny read-only endpoint (see D2 lane — flagged as the only backend touch
+   on Home; justification: no existing endpoint answers "newest rendered
+   clips across jobs").
+6. **Workspace stats (optional, last).** Jobs/clips/awaiting-review counts —
+   computable client-side from `/api/ui/jobs` if the envelope carries the
+   fields; otherwise omitted rather than faked (zero-is-valid rule).
+
+Responsive: single explicit-col grid; create panel full-width; card rows
+horizontal-scroll on phone (the S2d containment lesson). Empty states: honest
+("No projects yet — drop a link above"), never fabricated. Loading/error:
+existing dock + toast patterns.
+
+---
+
+## Deliverable 4 — My Projects & Asset Library plans
+
+### 4.1 My Projects (`#/projects`)
+
+- **Project = job. Verified 1:1.** No new table, no migration, no duplicate
+  records — the jobs list IS the project list; this lane is an IA move +
+  view-layer upgrade.
+- Views: grid (default; project cards = title, source thumb or first clip
+  thumb, clip counts by status, state badge, created date, client/niche chips)
+  and list (today's rows). Toggle persisted in localStorage (same pattern as
+  sidebar/theme).
+- Search: client-side over title/client/niche (corpus is tiny — dozens of
+  jobs; server search would be over-engineering; revisit at >500 jobs).
+- Filter: state chips (all / needs you / in flight / done / failed) — the
+  existing attention groups become filters. Sort: newest / oldest / most
+  clips.
+- Card actions preserved: open detail, open studio, RUN/RE-RUN, delete
+  (animated → dock inbox, R-a pattern). "Reopen a previous project" = the
+  existing job-detail/studio deep links.
+- Backend: only if the jobs envelope lacks a field the cards need (verify in
+  lane; `created_at`, `client`, `niche`, `rendered_count`, `thumbs`, state are
+  believed present — `_decorate_job` + the R1 envelope; flagged as a lane-time
+  verification, not an assumption).
+
+### 4.2 Asset Library (`#/assets`)
+
+- **Storage reality (verified):** everything persists under the data root —
+  sources (`sources/*.mp4` originals), proxies (`jobs/<id>/proxy.mp4`),
+  rendered clips (`jobs/<id>/clips/<cid>/final.mp4` + `thumbnail.jpg` +
+  `captions.ass`), posting exports (`exports/<jid>/<cid>/final.mp4`). Deletion
+  only via explicit delete-job/delete-clip (which removes artifacts + outbox
+  guards). So an asset index is REAL, not speculative.
+- **Asset types (honest list):** source videos · proxies · rendered clips ·
+  clip thumbnails · caption files (listed, not previewed). Exports are
+  duplicates of finals — listed under the clip, not as separate assets
+  (avoids double-counting).
+- **Backend (the one genuinely new endpoint):** read-only
+  `GET /api/ui/assets?type=&q=&sort=` built from the EXISTING db readers
+  (jobs + clips tables) + filesystem stat for existence/thumbnail — no new
+  tables, no scanning of arbitrary paths (path discipline stays inside the
+  existing `safe_join`/`_media` helpers). 422/empty = honest empty state.
+- **Frontend:** GlassCard grid, type filter chips + search (title/client/
+  clip title), previews via existing `<video>`/thumb patterns + `VideoPreview`
+  for click-through, download anchors reuse the G7 `?download=1` pattern,
+  "used in" link back to job/clip. Reuse in new jobs: NOT proposed (re-submit
+  = re-ingest; a "use this source again" action would need a backend concept —
+  flagged as a future decision, not built).
+- **Risk:** index endpoint must degrade honestly when artifacts are missing
+  (db row but file gone → "missing" badge, never a broken player).
+
+### 4.3 Brand Kit — future only (no lane)
+
+Existing reusable surfaces (verified): `StylePreset` (m9_models) + the style
+preset file layer (assets/styles, 8 presets after S5a with assay refs),
+`/api/fonts` inventory (13 SIL-OFL), the 20-knob caption/layout override
+stack, FormatPreset identities (tiktok/square/landscape/4:5), job-level
+gate/ASR overrides. A real Brand Kit (brand colors, logo assets, reusable
+subtitle presets bound to a brand) would need: a new model + migration,
+brand-scoped preset resolution in the render stack, and UI — that is a
+milestone-scale card of its own, gated on user GO. Recorded here so the
+decision is deliberate, not accidental.
+
+### 4.4 Utilities parity check (card §4E)
+
+Verified absent: calendar, content analytics, social-account records, public
+API, global settings page. No nav items added for any of them (card rule).
+
+---
+
+## Deliverable 5 — Loop-coding roadmap
+
+**Finding first (card §5 rule — do not assume by name):** there is NO
+loop-coding feature in ClipperQC. The workflow that exists is the **agent
+session loop** (ritual template + driver + plan ledger + cards). Roadmap for
+making IT more cohesive, in the three tiers the card asks for:
+
+### Tier 1 — improvements on existing infrastructure (no backend changes)
+1. **DONE today:** driver LOOP-DONE false-positive fix (exact-line grep).
+2. **Version the loop tooling into the repo** (lane D5): move the driver +
+   prompt template under `scripts/loop/` (or `docs/spec/loop/`) so a fresh
+   clone can run the loop; document in OPS-RUNBOOK; the out-of-repo copy
+   becomes a thin launcher. Removes the "undiscoverable infra" defect.
+3. **Loop hygiene pins:** a tiny test that the loop-plan ledger format and
+   the plan-file checkbox grammar stay parseable (guards the living-doc rule
+   mechanically).
+
+### Tier 2 — improvements requiring backend changes (justified, minimal)
+4. **Recent-clips-across-jobs envelope field** (Home §3.5) — the only
+   backend touch the dashboard plan needs; small, read-only, same helpers.
+5. **Assets index endpoint** (Deliverable 4.2) — read-only, db-backed.
+   (Both are product-backend, not loop-backend — listed here because the
+   card asked for tiered honesty about what needs backend work.)
+
+### Tier 3 — larger architectural opportunities (NOT proposed for now)
+6. A dashboard surface for the loop itself (session log viewer, ledger page)
+   — REJECTED for now: it would put dev-process tooling in a product UI for a
+   single-operator box; the STATUS.md + ledger + AGENTS.md trail is enough.
+7. Parallel lanes / multi-repo loops — REJECTED: repo-level git conflicts
+   make parallel sessions unsafe without worktrees; one-lane-at-a-time is a
+   feature, not a bug.
+8. Cost/budget tracking per lane — deferred; strata is local (cost 0), and
+   the ledger already records outcomes.
+
+**Most valuable next iteration of the loop workflow (answer to card Q6):**
+Tier-1 item 2 — vendoring the loop into the repo + the hygiene pins — because
+it is the difference between "a script in someone's home directory" and "a
+documented, versioned, reviewable part of the project", and it directly
+serves the user's stated process (plan cards → loop executes → user verifies).
+
+---
+
+## Deliverable 6 — Implementation roadmap (lanes, for `/next-lane`)
+
+Ordering rationale: finish the ALREADY-APPROVED studio queue first (B5–B8,
+C1–C4 — they are merged-adjacent, dependency-ordered, and B8/S7 consolidation
+touches the same pages the dashboard lanes would), THEN the dashboard phases
+(D-lanes) which are independent of the pipeline. If the user prefers dashboard
+first, D0–D3 can run before B5 — they touch disjoint files (only StudioPage
+is shared, and D-lanes don't modify it). Each lane: one session, red-green,
+review, docs sync, standing merge GO.
+
+### Phase B/C — finish the approved queue (unchanged from loop-plan)
+- **B5 S5b** caption studio UI → **B6 S6a** ClipAnything eval (NO-GO valid) →
+  **B7 S6b** discovery (only if B6 builds) → **B8 S7** consolidation +
+  export/publish (wires only; R3-editor retirement stays behind user GO) →
+  **C1 P5c** multi-job dashboard rows → **C2 P5d** GPU occupancy →
+  **C3 social O1** post-to-all → **C4 social O2** outbox design pass.
+
+### Phase D — dashboard evolution (NEW, pending plan approval)
+- **D0 — Sidebar IA + navigation refresh.** Objective: grouped, labeled
+  sidebar per Reference C. Behavior: section headings (Create: Home/Projects/
+  Assets · Post: Outbox · System(admin): GPUs/Users), workspace header chip
+  (logo + "ClipperQC" + signed-in user/role from `/api/ui/me` — nothing
+  fabricated: no team count, no plan tier), existing collapse/theme controls
+  kept, glass paradigm untouched. FE only (`Sidebar.tsx`, `App.tsx` routes).
+  Risks: nav rename breaks deep links — keep `#/` working as Home and
+  redirect-free (hash router has no redirects; old `#/` jobs content moves to
+  `#/projects`, links re-aimed in-lane). Acceptance: CDP nav probes, 390px
+  rail unchanged, ban-guard, pins for nav grammar.
+- **D1 — My Projects page.** Objective: dedicated project management over
+  EXISTING job data (grid/list, search, state filter, sort; card actions
+  preserved). FE: new `ProjectsPage.tsx` reusing the JobsPage card/thumb
+  components (extract shared `JobCard` if clean); JobsPage's list sections
+  move here. BE: none expected (envelope field verification in-lane).
+  Acceptance: every current jobs-list capability still reachable; CDP; pins.
+- **D2 — Home page.** Objective: the Opus-shaped landing (Deliverable 3
+  sections 1–6). FE: new `HomePage.tsx` composing NewJobForm (prominent) +
+  recipe quick-start cards (from `recipes.ts`) + Needs-you + recent projects
+  + recent clips + stats. BE: ONLY IF verified missing — the recent-clips
+  envelope/endpoint (Tier-2 item 4); justification recorded in-lane.
+  Acceptance: intake end-to-end through the O0 mirrors (CDP), recipe cards
+  drive the Create panel, honest empty states.
+- **D3 — Asset Library.** Objective: `#/assets` per Deliverable 4.2.
+  BE: read-only `/api/ui/assets` (db readers + stat, safe paths, honest
+  missing-file badges). FE: grid + filters + previews + G7 download anchors.
+  Acceptance: every asset type listed matches disk truth (CDP + a disk-vs-API
+  parity pin), 390px, ban-guard.
+- **D5 — Loop tooling vendoring + README accuracy.** Objective: Tier-1 items
+  2–3 + fix the README's false "Jinja fallback remains" claim + refresh the
+  status table. FE: none. BE: none. Files: `scripts/loop/`, OPS-RUNBOOK,
+  README, one hygiene test. Acceptance: fresh-clone dry run of the launcher
+  documented; README claims re-verified against code.
+- **D4 — Brand Kit: NO LANE** (roadmap record only, Deliverable 4.3).
+
+### Dependencies / risks summary
+- D0 before D1/D2 (nav grammar first). D1 before D2 (Home's "recent projects"
+  reuses the Projects card components). D3 independent. D5 independent.
+- Biggest risk across Phase D: **nav churn breaking deep links** — mitigated
+  by keeping `#/` valid and re-aiming every internal link in-lane (button-
+  integrity discipline).
+- Everything stays behind the existing auth/CSRF/hardening stack; no new
+  processing logic anywhere (card §7 constraints honored — the only backend
+  additions are two read-only endpoints, both justified above).
+
+---
+
+## Deliverable 7 — Final recommendations (explicit answers)
+
+1. **Next iteration of ClipperQC:** the same React/glass SPA reorganized from
+   "a jobs list" into a workspace — Home (create + attention + recent), My
+   Projects (the job list as project management), Asset Library (a real index
+   of persisted media) — with the studio (already shipped through S5a) as the
+   deep destination. No new design system; no pipeline changes.
+2. **Homepage:** Create panel (existing recipe-aware intake) → quick-start
+   recipe cards → Needs-you → recent projects → recent clips → optional
+   stats. Nothing fabricated; every section backed by an existing or
+   one-justified-addition endpoint.
+3. **Sidebar:** keep the collapsible glass rail; add section headings +
+   workspace identity chip; nav = Home / Projects / Assets / Outbox (+ admin
+   GPUs/Users). No fake Opus items (no team count, plan tier, calendar,
+   analytics, API access).
+4. **My Projects:** the jobs list, re-presented (grid/list, search, filters,
+   sort) over the existing job model — a job IS a project; zero new tables.
+5. **Asset Library:** an honest index of what is actually on disk (sources,
+   proxies, rendered clips, thumbnails, caption files) via one read-only
+   endpoint; exports listed under clips, not duplicated.
+6. **Highest-value loop-coding improvement:** vendor the loop tooling into
+   the repo + ledger-format hygiene pins (Tier-1). There is no product loop
+   feature; the session loop IS the workflow, and making it versioned and
+   documented is the upgrade.
+7. **Implement first:** D0 (sidebar/nav) — smallest, unblocks D1/D2, zero
+   backend. But per the ordering above, the approved B5–B8/C queue can run
+   first if preferred; both orders are safe (disjoint files).
+8. **Must not be disturbed:** the pipeline + adapters + locks/queue (M1–M12),
+   the O0/O1/O2 intake contracts, the mutation mirrors + apply_* halves,
+   authsec/CSRF/hardening, the studio player discipline (key=job-only, proxy
+   via /media), the ban-guard + glass token system, the one-lane-at-a-time
+   loop discipline, and the two-step LIVE posting confirm.
+
+---
+
+## Uncertainties / verification notes (honest list)
+
+- Screenshot layouts were taken from the card's text descriptions only (no
+  image interpretation available/used).
+- `/api/ui/jobs` envelope field completeness (created_at/client/niche per row)
+  is believed from `_decorate_job` + R1 history but is a D1 lane-time
+  verification, not a verified-this-session fact.
+- The task card's "loop coding feature" was interpreted as the agent session
+  loop (the only loop that exists); if the user meant something else, this
+  section needs a rewrite — flagged, not assumed.
+- No production restart has happened since before the overnight loop — prod
+  is still pre-O1; every Phase D acceptance needs `clipwebrestart` (user).
