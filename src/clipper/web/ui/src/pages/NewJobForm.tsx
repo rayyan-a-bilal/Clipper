@@ -116,7 +116,8 @@ export function NewJobForm({
     if (!recipeRequest || recipeRequest.nonce === lastRequest.current) return;
     lastRequest.current = recipeRequest.nonce;
     applyRecipe(recipeRequest.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Keyed on the request object ONLY: the applier is stable and
+    // re-running it on unrelated re-renders would fight user edits.
   }, [recipeRequest]);
 
   function pickFile(f: File | null | undefined) {
