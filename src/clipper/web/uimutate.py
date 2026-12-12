@@ -472,7 +472,20 @@ def register(app: FastAPI) -> None:
                     f.model_dump(mode="json") for f in app.state.fonts.fonts
                 ],
                 "styles": [
-                    {"id": sid, "label": s.label}
+                    {
+                        "id": sid,
+                        "label": s.label,
+                        # S5b (D-S5b-2, additive): the preset's caption
+                        # knobs — the studio's preset browser expands a
+                        # selection into the clip's caption-knob draft and
+                        # commits it via the caption mirror. exclude_none:
+                        # the draft only carries what the preset SETS.
+                        "caption": (
+                            s.caption.model_dump(mode="json", exclude_none=True)
+                            if s.caption is not None
+                            else None
+                        ),
+                    }
                     for sid, s in app.state.styles.items()
                 ],
             }

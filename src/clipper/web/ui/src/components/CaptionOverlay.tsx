@@ -44,12 +44,16 @@ export function CaptionOverlay({
   const [boxH, setBoxH] = useState(0);
 
   /* rAF sync while the box is mounted — cheap (one state write/frame,
-     only while playing: bail when currentTime hasn't moved). */
+     only while playing: bail when currentTime hasn't moved). The
+     <video> is a SIBLING inside the VideoPreview host box (overlay
+     children mount after it) — query from the host, not from this
+     container (the S5b D-S5b-4 fix; the TrackingBoundary discipline —
+     an own-subtree query never resolves and the clock never moves). */
   useEffect(() => {
     let raf = 0;
     let last = -1;
     const tick = () => {
-      const el = boxRef.current?.querySelector("video");
+      const el = boxRef.current?.parentElement?.querySelector("video");
       if (el && el.currentTime !== last) {
         last = el.currentTime;
         setT(el.currentTime + timeOffset);

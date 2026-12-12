@@ -643,6 +643,14 @@ Spec-first decisions recorded BEFORE code (standing rule 4):
   the engine-consumption card lands (D-S5a-1's future card). Colors are
   edited as hex pickers, converted to the ASS `&HBBGGRR&` form on
   commit (pure helpers, pinned).
+  **AMENDED mid-lane (review finding, same session):** the authoritative
+  consumed set is the S5a-fenced `BURN_CONSUMED_CAPTION_KEYS` (font,
+  size, margin_v, margin_l, margin_r, max_words, max_line_chars,
+  max_lines) — so `safe_right` and `safe_zone_platform` are ALSO
+  unconsumed. The Effects tab therefore groups **margins** (consumed)
+  separately from a **safe zone** group (preview-only-labelled), and
+  the `output` group (enabled/burn_in/hook_enabled) stays unlabelled —
+  those gate the rerender pipeline (m9-11), they are consumed.
 - **D-S5b-4 — preset miniatures are CSS approximations.** The assay refs
   (`assets/styles/refs/<id>.png`) and the font TTFs are NOT served over
   HTTP (`/media` is data-dir-only; `/static` is the package static dir),

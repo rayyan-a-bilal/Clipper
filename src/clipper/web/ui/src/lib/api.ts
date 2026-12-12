@@ -285,7 +285,12 @@ export interface UiEditorEnvelope {
   video_url: string;
   thumbnail_url: string;
   fonts: Array<{ family: string; file: string }>;
-  styles: Array<{ id: string; label: string }>;
+  /** S5b (D-S5b-2, additive): `caption` = the preset's caption knobs
+   * (exclude_none — only what the preset SETS; null when the preset
+   * ships none). The studio preset browser expands a selection into
+   * the clip's caption draft from this and commits via the caption
+   * mirror carrying all 20 knobs. */
+  styles: Array<{ id: string; label: string; caption?: Record<string, unknown> | null }>;
 }
 
 /* -- R4: the remaining pages (identity, outbox, posting, users, gpu) -- */

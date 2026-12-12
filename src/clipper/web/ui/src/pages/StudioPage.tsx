@@ -17,6 +17,7 @@ import { ArrowLeft, Download, ExternalLink, Film, MonitorPlay } from "lucide-rea
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
+import { CaptionsStage } from "../components/CaptionsStage";
 import { ReframeStage } from "../components/ReframeStage";
 import { StudioAmbient } from "../components/StudioAmbient";
 import { TrackingBoundary, type TrackingHostState } from "../components/TrackingBoundary";
@@ -194,6 +195,8 @@ export function StudioPage({
           vTime={vTime}
           onTracking={setTracking}
         />
+      ) : stage === "captions" ? (
+        <CaptionsStage jobId={jobId} regions={data.clips} />
       ) : (
         <StageStub jobId={jobId} stage={stage} />
       )}
@@ -321,10 +324,6 @@ const STUBS: Record<string, { title: string; body: string }> = {
   candidates: {
     title: "Candidates",
     body: "The candidate registry and scores live on the job page today.",
-  },
-  captions: {
-    title: "Captions",
-    body: "Caption preset styling arrives with the caption studio. Per-clip caption editing is in the clip editor today.",
   },
   export: {
     title: "Export",
