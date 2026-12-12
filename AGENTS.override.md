@@ -82,7 +82,10 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-12 session 3s — **S3U merged; NEW DIRECTION: UI-retirement card PLANNED — old Jinja UI gets DELETED, studio layout for everything**)
+## Current status (2026-12-12 session 3t — **ui-retirement T0 inventory SHIPPED (docs-only, branch `ui-retirement-t0`, NOT merged)**)
+**T0 DONE** — card `docs/spec/cards/ui-retirement-2026-12-12.md` §T0 (A–G): every template/route/test enumerated with KEEP/DELETE/RE-AIM verdicts. **KEY FINDING: SPA parity has 6 gaps — the SPA still CALLS classic POST routes** (G1 `/jobs/new`, G2 `/jobs/upload`, G3 `run`/`rerun`, G4 `stop`, G5 `tasks/{id}/cancel`; G6 jobs-delete mirror exists, caller switch only). **New lane `T1mirror` queued before T1b** (JSON mirrors + caller switches; candidate to share a session with s3u-ui). T1a (delete classic GET pages/partials/JS) has NO blockers — **NEXT lane: `/next-lane ui-retirement-2026-12-12 t1a`.** Orphan judgments deferred to T1a/T1b (§D): `/api/status` (pipewrap-only), `/fonts/{file}` (classic editor only), classic `/api/gpu/power` wrapper (mirror owns the security path). Baseline was green (1960/1, ruff clean, `main` @ `2120f2d`); docs-only, no code.
+
+(prior, session 3s follow-up — **NEW DIRECTION: UI-retirement card PLANNED**
 **USER DIRECTIVE (post-S3U, verbatim gist):** the studio "is exactly what I was
 talking about… this is how it should look in general"; **delete the old UI** ("I don't
 want to be going in that direction whatsoever"); everything follows the studio layout;
@@ -97,7 +100,7 @@ uses `-an`, audio is the separate `audio.wav`) — fix needs investigation, poss
 spec decision. SSD: data root is sda1 (fine); `/`+`/tmp` are NVMe — upload spool +
 journal land there (audit item in T2). Restart help: runbook §2 — `cliprestart` or
 `clipper web --restart --daemon` or the sudo systemd form; "clipper-web restart" is
-not a command.
+not a command.)
 
 (prior, session 3s — S3U upload backend SHIPPED + FF-MERGED to `main` @ `2120f2d`)
 **Baseline repair first:** the GPU-monitor lane's 10 test pins had been left UNCOMMITTED

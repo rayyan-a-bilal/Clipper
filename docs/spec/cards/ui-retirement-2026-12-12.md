@@ -31,9 +31,159 @@ sweep until user validation — this card IS that sweep, now user-ordered.
 - The `apply_*` service halves in `mutations.py`/`qc_edits.py`/`posts.py` — the JSON
   mirrors are the ONLY copy after the sweep; the ROUTES go, the services stay.
 
+## T0 inventory (FILLED 2026-12-12, session 3t — docs-only audit of every classic surface)
+
+Legend: **K** = KEEP (card KEEP list), **D** = DELETE (classic UI, dies in T1a/T1b),
+**K↓** = KEEP but slim at T1a, **R** = judgment call at T1a/T1b (orphan after deletion,
+not on the card KEEP list).
+
+### A. Templates (`src/clipper/web/templates/`)
+
+| Template | Verdict | Note |
+|---|---|---|
+| `base.html` | **K↓** | `error.html` extends it → KEEP a minimal shell. Slim at T1a: drop tasktray include, pipewrap, sidebar nav to deleted pages, mutations/jobtabs/jobgroups/viewmode/registry scripts. Keep favicon + `app.css` link + auth.js (401→/login). htmx/hxflash decision per §E. |
+| `error.html` | **K** | KEEP list. Depends on `base.html` + `partials/_ui.html::crumbs` — both survive (K↓). |
+| `login.html` | **K** | KEEP list. STANDALONE (does not extend base.html); uses `app.css` `.login-*` + favicon → those CSS rules must not be deleted. |
+| `jobs.html` | **D** | SPA `#/` (JobsPage). |
+| `job_detail.html` | **D** | SPA `#/job/<id>` + studio. |
+| `clip_detail.html` | **D** | SPA `#/clip/<id>` editor. |
+| `clip_posting.html` | **D** | SPA `#/clip/<id>/posting`. |
+| `candidates.html` | **D** | registry lives inside SPA job detail (`data.registry` on `/api/ui/jobs/{id}`; force-select mirrored). No `#/candidates` route — parity is the embedded registry. |
+| `posts.html` | **D** | SPA `#/posts`. |
+| `gpu.html` | **D** | SPA `#/gpu`. |
+| `users.html` | **D** | SPA `#/users` (admin-gated server-side). |
+| `partials/_ui.html` | **K↓** | error-contract htmx-flash fragment + `crumbs` macro (login/error path). Slim to those; the classic component macros (posttable, ovrpanel, scorepill…) die with the pages. |
+| `partials/batch_diff.html`, `batchinspector.html`, `jobdetail_clips.html`, `jobdetail_head.html`, `jobdetail_pipeline.html`, `joblist.html`, `jobregistry.html`, `jobsettings.html`, `jobtabs_bar.html`, `newjob_mode.html`, `tasktray.html`, `usertable.html` | **D** | classic fragments; SPA polls JSON twins instead. |
+
+### B. Routes (per lane file) — parity verdict
+
+**KEEP (routes.py):** `GET /media/{path:path}` (SPA players + download anchors) ·
+`GET /api/fonts`, `GET /api/styles` (card KEEP; note the SPA actually consumes these
+inventories via the job/editor ENVELOPES, not direct fetches — harmless dual availability).
+
+**KEEP (authsec.py):** `/login` GET+POST, `/logout`, middleware (card KEEP).
+
+**KEEP (uispa/uimutate):** everything under `/ui`, `/ui/assets`, `/api/ui/*` (the SPA).
+
+**KEEP (gpu.py):** `GET /api/gpu` (SPA `#/gpu` + history envelope).
+
+**KEEP (runs.py):** `POST /api/shutdown` (card KEEP list; NOTE: no SPA caller today —
+the SPA has no exit control; kept per card).
+
+**DELETE — classic GET pages/partials (T1a):** `GET /` · `/jobs/{id}` · `/clips/{id}` ·
+`/candidates/{job_id}` · `/posts` · `/clips/{id}/posting` · `/gpu` · `/users`
+(page routes in routes.py/posts.py/gpu.py/users.py) · `GET /partials/joblist` ·
+`/partials/jobdetail/{id}` · `/partials/jobdetail_clips/{id}` (routes.py) ·
+`GET /partials/jobtabs/{job_id}/{tab}` (tabs.py — the whole file dies) ·
+`GET /partials/tasks` (queue.py — the route; the supervisor THREAD stays, the SPA
+needs it, and `/api/ui/tasks` is its JSON twin).
+
+**DELETE — classic POST/HTMX (T1b), service halves STAY:** mutations.py
+approve/reject/trim/caption/layout/metadata-regen/rerender/delete-clip/jobs-delete/
+preview/format/force-select/batch-apply(+confirm)/undo — every one HAS a JSON mirror
+in uimutate.py; the `apply_*` halves are the surviving copy (card KEEP list).
+posts.py post/retry/cancel — mirrored (`enqueue_post` shared half stays). runs.py
+run/rerun/stop/gate-override/asr-override/reselect — gate/asr/reselect ALREADY
+mirrored; **run/rerun/stop are NOT (gap G3/G4)**. sources.py `POST /jobs/new` —
+**NOT mirrored (gap G1)**. uploads.py `POST /jobs/upload` — **NOT mirrored (gap G2,
+s3u-ui lane owns)**. users.py users/add/role/remove — mirrored. queue.py
+`POST /tasks/{id}/cancel` — **NOT mirrored (gap G5)**.
+
+### C. SPA parity verdict — 6 GAPS, each a T1b DELETE-BLOCKER
+
+Route-by-route the SPA covers every classic SURFACE except that the SPA still CALLS
+these classic POST routes directly (form-encoded `postForm`, `lib/api.ts` header
+comment admits it: "mutations reuse existing routes"). Verified callers:
+
+| # | Classic route | SPA caller | Fix before T1b |
+|---|---|---|---|
+| G1 | `POST /jobs/new` | `NewJobForm.tsx` (intake pill posts here — S3 explicitly left it "UNCHANGED") | JSON mirror `/api/ui/jobs/new` (form→JSON flatten into `sources` halves; ONE knob parser `parse_job_knobs`) — OR fold into the s3u-ui lane so URL + upload intake mirror together |
+| G2 | `POST /jobs/upload` | none yet (affordance not lit) | s3u-ui lane (already planned: pill affordance + `/api/ui` mirror) |
+| G3 | `POST /jobs/{id}/run` + `/rerun` | `JobDetailPage.tsx::runJob` | mirror — extract shared halves from `runs.py` exactly like gate/asr/reselect (R4 pattern) |
+| G4 | `POST /jobs/{id}/stop` | `JobDetailPage.tsx::runJob` | mirror — thin over `runsvc.request_stop()` |
+| G5 | `POST /tasks/{id}/cancel` | `ActivityDock.tsx` | mirror `/api/ui/tasks/{id}/cancel` over the queue service |
+| G6 | `POST /jobs/{id}/delete` | `JobsPage.tsx` (classic!) although `/api/ui/jobs/{id}/delete` EXISTS | caller switch only — no new mirror |
+
+Everything else verified at parity: jobs list+thumbs, job detail (head/stages/clips/
+registry/gate/ASR/reselect), studio envelope, clip editor (+captions/font inventory),
+posting (list/sheet/post/retry/cancel), users admin, GPU monitor (+power via
+`/api/ui/gpu/power`), tasks feed, batch-apply/undo, metadata regen, preview frame,
+force-select, login/errors (server-rendered by design).
+
+### D. Orphan-after-deletion — R judgments for T1a/T1b (NOT on the card KEEP list)
+
+- `GET /api/status` (runs.py) — consumed ONLY by `pipewrap.js` (classic). DELETE with
+  pipewrap in T1a unless a future SPA lane wants it; its pin `test_web_controls_2026.py`
+  re-aims accordingly.
+- `GET /fonts/{file}` (mutations.py) — classic editor font-preview only; the SPA never
+  loads font FILES (overlay renders family names via CSS). R: delete in T1b — but if
+  S5 caption presets want true in-player font preview, it comes back as `/api/ui` lane.
+- `POST /api/gpu/power` (gpu.py) — orphan after `/gpu` page + classic forms go; the
+  mirror `/api/ui/gpu/power` shares `gpu.apply_power_limit` (one security copy — stays).
+  Card KEEP says "ALL /api/*"; recommendation: DELETE the classic wrapper in T1b, keep
+  the service half + mirror. Flag to user at T1b if they read the KEEP list literally.
+- `static/app.css` — KEEP (login page + slimmed base.html depend on it); T1a may slim.
+
+### E. Static assets (`src/clipper/web/static/`)
+
+- **DELETE (T1a):** `mutations.js`, `pipewrap.js`, `gpumon.js`, `jobtabs.js`,
+  `jobgroups.js`, `viewmode.js`, `livepoll.js`, `registry.js`, `users.js`.
+- **`htmx.min.js` + `hxflash.js` — T1a decision:** the KEPT server-rendered pages
+  (login, error) are plain forms/links with zero htmx. If slimmed `base.html` drops the
+  htmx `<script>` tag, the vendored asset + hxflash go too; the error contract's htmx
+  branch in `app.py::install_error_pages` becomes dead-but-harmless (or gets removed
+  with the contract re-pin in T1b). Card already sanctions this ("IF nothing kept
+  references it").
+- **KEEP:** `auth.js` (401→/login on kept pages), `clipperqc-favicon.svg`,
+  `clipperqc-symbol.svg`, `app.css` (K↓), `ui/dist` (the SPA).
+
+### F. Fragment-test classification (tests that pin classic surfaces)
+
+**K — keep untouched (pin kept surfaces / services / SPA):** test_error_pages_2026_12_10,
+test_security_hardening (hardening gate + login), test_m13_auth (login/logout; the
+`/api/status` + classic-stop pins re-aim per §D), test_gpu_web_w3 + test_gpuhist_g1 +
+test_gpu_monitor_2026_12_11 (K for `/api/gpu` pins; the `/gpu` page pins die),
+test_downloads_d1_2026_12_10 (`/media` + traversal + download=1 — all KEEP routes),
+test_m9_assets/test_m9c_assets (loaders), every test_ui_r*/test_studio_s*/test_ui_polish
+(SPA), test_m12_runsvc + test_worker* + all non-web pipeline tests.
+
+**D — die WITH the classic surfaces (classic markup/fragment pins):** test_a11y_u3,
+test_button_integrity, test_clip_action_bar_u4, test_exit_u6, test_frontend_audit_2026_12_07,
+test_inspector_v4, test_jobhead_v2, test_registry_v3, test_shell_v1, test_stage_progress,
+test_type_scale_u7, test_ui_viewmode, test_phone_fit_m1, test_settings_finish_u5,
+test_dashboard_freshness, test_asr_note_p4, test_redesign_r1..r5 (classic pins; the
+Motion/rule pins that apply SPA-wide were re-pinned in the ui-react lanes),
+test_m9f_web, test_m10d_posting_ui (classic posting UI), test_m12_dashboard_run
+(partials/polling pins; runsvc lanes stay), test_quickclip_q5, test_ui_polish_2026_12_10
+(K for its `/login` pin), test_trim_visibility (classic trim-form pins; the cuts-floor
+service behavior stays pinned via the R2/R3 mirror parity pins).
+
+**R — RE-AIM, don't delete (pin SERVICE behavior THROUGH classic routes; the service
+half survives, so the assertion must move to the JSON mirror or the service directly):**
+test_m9g_mutations (38 route calls — the core: validation-text parity pins),
+test_web_controls_2026 (stop honesty, gate-override file write, reselect resets),
+test_audit_fixes_2026_12_07 (asr-override, gate flash), test_dashboard_fixes_2026_12_08
+(delete-clip 409 rules), test_delete_job_2026_12_08, test_downloads_d2_2026_12_10
+(the `/media?download` pins stay; the `.dlbtn` anchor pins die), test_quickclip_q6
+(task queue service pins — keep the service assertions, drop `/partials/tasks`),
+test_users_w4 (service/security pins vs `/users` page pins), test_m11_sources (web
+intake pins — R until G1 lands), test_repair_stale_paths_2026_12_08, test_fixtures +
+test_button_integrity's non-markup parts. Exact per-test split is T1a/T1b work — T0
+flags the files so nothing is deleted blind.
+
+### G. Queue produced by T0 (ordering for later lanes)
+
+1. **NEW LANE (before T1b, candidate to merge with s3u-ui): `T1mirror`** — JSON mirrors
+   G1/G3/G4/G5 + caller switches G6 + SPA intake pill switch; then T1b's deletions are
+   pure. Suggested branch `ui-retirement-t1mirror`.
+2. T1a can start immediately after this card section (GET pages/partials/static/JS have
+   no G-blockers — the SPA never GETs a classic page route except `/ui` itself).
+3. §D R-items decided IN T1a/T1b with the user's KEEP list in hand (default: delete the
+   orphan wrappers, keep every service half).
+
 ## Lanes (one per fresh session, oldest unchecked wins)
 
-- [ ] **T0 — inventory (docs-only).** Enumerate every Jinja template, every classic
+- [x] **T0 — inventory (docs-only).** Enumerate every Jinja template, every classic
       page/fragment/POST route (routes.py/mutations.py/posts.py/sources.py/uploads.py/
       runs.py/gpu.py/users.py/tabs.py), and every fragment test that pins them; mark
       each KEEP vs DELETE against the list above; confirm SPA parity per surface
@@ -43,6 +193,11 @@ sweep until user validation — this card IS that sweep, now user-ordered.
       partials, livepoll JS (pipewrap/gpumon/flash), htmx vendored asset IF nothing
       kept references it; their fragment tests die WITH them. Suite + CDP on the SPA
       (every route still 200/renders; login + errors still server-rendered).
+- [ ] **T1mirror — JSON mirrors for the classic POSTs the SPA still calls (T0 §G; new
+      2026-12-12).** G1 `POST /jobs/new`, G3 `run`/`rerun`, G4 `stop`, G5
+      `tasks/{id}/cancel` mirrors + G6 caller switch (jobs-delete already mirrored).
+      G2 (upload) stays with `s3u-ui`. Candidate: same session as s3u-ui. Branch
+      `ui-retirement-t1mirror`. T1b is BLOCKED until this lands.
 - [ ] **T1b — delete classic POST/HTMX routes.** mutations/posts/runs/sources/
       uploads classic contracts (the S3U `POST /jobs/upload` classic form is one of
       these — its SPA JSON mirror + pill affordance ship in the SAME session or this
@@ -95,7 +250,7 @@ UI; docs sync (this card, AGENTS.md, override, milestones, skills); branch per l
 ## Status
 
 - [x] Card WRITTEN (2026-12-12, session 3s follow-up — planning-only, no code)
-- [ ] T0 inventory
+- [x] T0 inventory (2026-12-12, session 3t — §A–§G filled; 6 SPA→classic POST gaps G1–G6 found; new `T1mirror` lane queued)
 - [ ] T1a classic GET pages
 - [ ] T1b classic POST routes
 - [ ] T2 fix-as-we-go (audio / SSD audit / user findings)

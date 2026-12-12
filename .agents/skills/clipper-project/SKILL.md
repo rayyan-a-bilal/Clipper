@@ -430,3 +430,19 @@ merge + `clipper-web` restart (user-managed).
   knobs parse through ONE `sources.parse_job_knobs()`. (5) NEXT step: the
   S3 pill upload affordance + an `/api/ui` JSON mirror — the classic route
   alone serves HTMX only.
+
+## Status addendum (2026-12-12 session 3t)
+**ui-retirement lane T0 SHIPPED (docs-only, branch `ui-retirement-t0`, NOT merged):** full
+classic-surface inventory in card `docs/spec/cards/ui-retirement-2026-12-12.md` §T0 (A–G).
+Long-lived facts: (1) SPA parity has **6 gaps (G1–G6)** — the SPA still calls classic POST
+routes `/jobs/new`, `/jobs/upload`, `/jobs/{id}/run|rerun`, `/jobs/{id}/stop`,
+`/tasks/{id}/cancel` directly, and `/jobs/{id}/delete` even though its mirror exists (caller
+switch only). New lane **`T1mirror`** (JSON mirrors for G1/G3/G4/G5) must land before/with
+T1b; T1a (classic GET pages/partials/static JS) is unblocked. (2) KEEP-verified surfaces:
+`/media`, `/api/fonts|styles|gpu`, `/login|/logout` (login.html is STANDALONE — uses app.css
+`.login-*`; error.html extends base.html + `_ui.html::crumbs`, so those two templates are
+KEEP-slimmed, not deleted), all `/api/ui/*`, authsec. (3) Orphan judgments at T1a/T1b (§D):
+`/api/status` (pipewrap-only), `/fonts/{file}` (classic editor only — SPA never loads font
+files), classic `/api/gpu/power` wrapper (the `/api/ui` mirror owns `gpu.apply_power_limit`).
+Baseline 1960/1 + ruff clean on `main` @ `2120f2d`. NEXT: `/next-lane
+ui-retirement-2026-12-12 t1a`.

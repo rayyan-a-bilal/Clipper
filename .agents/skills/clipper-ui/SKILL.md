@@ -383,3 +383,20 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   AND a `/api/ui/*` JSON error mirror is needed for the SPA (the classic route
   answers 422 as an HTMX flash fragment — invisible to fetch()). Reuse
   `sources.parse_job_knobs()` for any new intake form.
+
+## UI-retirement T0 inventory (2026-12-12, session 3t — binds T1a/T1b deletions)
+Card `docs/spec/cards/ui-retirement-2026-12-12.md` §T0 is the authoritative KEEP/DELETE
+map. Facts every future web lane needs: (1) **the SPA is NOT fully mirror-parity — it still
+CALLS 5 classic POST routes** (`/jobs/new`, `/jobs/upload`, `/jobs/{id}/run|rerun`,
+`/jobs/{id}/stop`, `/tasks/{id}/cancel`; `/jobs/{id}/delete` mirror exists but the caller
+was never switched) — `T1mirror` lane mirrors them before T1b deletes the classic routes.
+(2) Templates that SURVIVE the sweep: `base.html` (slimmed — error.html extends it),
+`error.html`, `login.html` (standalone, rides `app.css` `.login-*`), `partials/_ui.html`
+(slimmed — the error-contract htmx-flash fragment + `crumbs`). Everything else in
+templates/ + static/{mutations,pipewrap,gpumon,jobtabs,jobgroups,viewmode,livepoll,
+registry,users}.js is DELETE in T1a. (3) `/api/status` + `/fonts/{file}` are classic-only
+orphans after the sweep; classic `/api/gpu/power` wrapper loses its only caller (mirror
+`/api/ui/gpu/power` shares `gpu.apply_power_limit` — one security copy, never two).
+(4) Test files fall in three buckets: keep (auth/media/api/SPA), die with the classic
+markup, or **RE-AIM** (pin SERVICE behavior through classic routes — `apply_*`/queue/
+post_worker halves survive; assertions move to the JSON mirrors). §F lists them.
