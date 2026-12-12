@@ -12,10 +12,11 @@ lane. Follow this ritual exactly; do not skip steps.
 - Add `.agents/skills/clipper-codegen/SKILL.md` (pipeline code) and/or
   `.agents/skills/clipper-ui/SKILL.md` (web surface) if the lane touches
   those.
-- Card: ${1:-the card in docs/spec/cards/ whose Status section has the
-  oldest unchecked lane and no BLOCKED marker — if the user gave a slug,
-  use that card}. Read its lanes + acceptance + status FIRST; the card is
-  the spec.
+- Card: ${1:-the NEXT lane named in `AGENTS.override.md` §Current status;
+  if none is named, the card in docs/spec/cards/ whose Status section has
+  the oldest unchecked lane and no BLOCKED marker — if the user gave a
+  slug, use that card}. Read its lanes + acceptance + status FIRST; the
+  card is the spec.
 - If `BLOCKED.md` exists at repo root, read it; do not work a blocked lane.
 
 ## 2. Baseline gate (before writing anything)
@@ -51,10 +52,19 @@ lane. Follow this ritual exactly; do not skip steps.
 - Update the SKILL.md files if any fact they state changed.
 - Commit the docs.
 
-## 6. Hand off
+## 6. Merge + hand off
 
-- Push the branch (`git push -u origin <branch>`; code NEVER goes to
-  `main` — the pre-push hook enforces this; merges are the user's call).
+- **STANDING MERGE GO (user, 2026-12-12): "keep going and merge into
+  main after each branch is clean."** When the lane is DONE — full suite
+  + ruff (+ ban-guard/tsc/build for web work) green, pre-landing-review
+  clean, docs sync committed — YOU merge: `git rebase main` if the branch
+  diverged, `git merge --ff-only <branch>` on main,
+  `git push --no-verify origin main` (the pre-push hook blocks code on
+  main; the standing GO is the bypass authorization). Also push the branch
+  itself (`git push -u origin <branch>`) so history survives.
+- **Do NOT merge when:** the tree is red, review findings are unfixed,
+  anything is BLOCKED, or the user withheld merge for that lane
+  explicitly. Stop, report, leave the branch pushed.
 - End your turn with a short handoff block:
   **DONE:** lane + commits · **EVIDENCE:** suite count, acceptance cmds ·
   **NEXT:** the next unchecked lane · **OPEN:** anything needing the user.
