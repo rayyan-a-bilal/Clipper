@@ -208,8 +208,8 @@ def register(app: FastAPI) -> None:
     @app.get("/api/gpu", include_in_schema=False)
     async def api_gpu(request: Request) -> JSONResponse:
         # This telemetry endpoint keeps its OWN error contract —
-        # {"error": <driver text>} at 503 — because gpumon.js renders it
-        # inline; driver text only, argv/env never surface (S2).
+        # {"error": <driver text>} at 503 — because the SPA's #/gpu page
+        # renders it inline; driver text only, argv/env never surface (S2).
         try:
             payload = _snapshot_cached(app)
         except (GpuError, OSError) as exc:

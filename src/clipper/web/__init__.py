@@ -1,22 +1,23 @@
 """
-M9f — server-hosted QC dashboard (m9-7, docs/spec/m9.md).  M9g adds the
-interactive mutation surface on top of the same app.
+M9f — server-hosted QC dashboard (m9-7, docs/spec/m9.md).
 
-FastAPI + Jinja2 + HTMX.  HTMX is a VENDORED STATIC ASSET
-(``static/htmx.min.js``), NOT a pip dependency (m9-7 approved stack).
+UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the classic Jinja/HTMX
+UI is RETIRED. The only server-rendered pages left are ``/login`` and the
+designed error pages; everything else is the React SPA at ``/ui``
+(``web/ui``, dist committed — prod runs no Node).
 
 Surface:
-- ``create_app(cfg)``  — FastAPI app factory (GET pages + M9g POST
-  mutation routes; no auth, bind ``127.0.0.1`` by default — reach it via
-  an SSH tunnel);
-- M9f GET pages: job list ``/``, job detail ``/jobs/<id>``, clip detail
-  ``/clips/<id>``, candidate registry ``/candidates/<job_id>``;
-  read-only JSON APIs ``/api/fonts`` (m9-3 inventory), ``/api/styles``;
-  ``/media/<path>`` — data-dir-only, Range-capable file serving;
-- M9g POST mutations (`mutations.py`): clip approve/reject/trim/caption/
-  layout/metadata/rerender/preview; job batch-apply (two-phase) / undo /
-  force-select; ``/fonts/<file>`` static asset serving.  Errors map to
-  404 / 409 / 422 with HTMX retarget conventions (M9g-J2).
+- ``create_app(cfg)``  — FastAPI app factory (bind ``127.0.0.1`` by
+  default — reach it via tailscale serve; auth via ``authsec``);
+- SPA + JSON twins: ``/ui``, ``/api/ui/*`` (uispa.py + uimutate.py) —
+  read-only envelopes + mutation mirrors;
+- kept server-rendered: ``/login`` (+ logout), designed error pages,
+  ``/media/<path>`` (data-dir-only, Range-capable file serving),
+  ``/api/fonts`` + ``/api/styles`` (inventories), ``/`` → 307 ``/ui``;
+- classic POST mutation lanes (mutations.py, users.py, posts.py,
+  queue.py cancel, gpu.py power) still exist until the T1mirror/T1b
+  lanes retire them — every service half they call is the ONE copy the
+  JSON mirrors use too.
 """
 
 from .app import create_app

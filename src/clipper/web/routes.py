@@ -492,35 +492,6 @@ def _asr_view(app: FastAPI, job_id: str) -> dict:
     return view
 
 
-def _clips_sig(rails: list[dict]) -> str:
-    """Content signature of the polled clip grid (m14 addendum): the
-    card set + per-card state that the grid VISUALLY encodes. Same
-    contract as _head_sig — unchanged → livepoll.js cancels the swap
-    and the QC buttons/checkboxes inside survive idle polls.
-
-    2026-12-09 (redesign R1): moved to module level so the jobtabs
-    lane can stamp the clips-tab fragment with the same signature.
-    """
-    import hashlib
-    import json
-
-    payload = [
-        (
-            r["plan"].clip_id,
-            r["status"],
-            r["rendered"],
-            r["latest_version"],
-            r["forced"],
-        )
-        for r in rails
-    ]
-    return hashlib.sha1(
-        json.dumps(payload, sort_keys=True, default=str).encode()
-    ).hexdigest()[:16]
-
-
-
-
 # ---------------------------------------------------------------------------
 # Route registration
 # ---------------------------------------------------------------------------
