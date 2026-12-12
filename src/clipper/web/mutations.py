@@ -1,45 +1,33 @@
-"""M9g — dashboard mutation routes (docs/spec/m9.md M9g, M9g-J2).
+"""Shared mutation service halves (M9g heritage → UI-retirement T1b).
 
-Every route here is an HTMX **POST** that DELEGATES to the existing
-services (M9d `clipper.qc_actions`, M9g `clipper.qc_edits`, M9e
-`clipper.rerender`) — none of them re-implements service logic.  The
-routes add exactly three things:
+HISTORY: this file was the M9g HTMX mutation-route lane (docs/spec/m9.md
+M9g). UI-RETIREMENT T1b (card ui-retirement-2026-12-12, 2026-12-12)
+DELETED every classic POST route and the flash-fragment error contract —
+the React SPA's `/api/ui/*` JSON mirrors (``web/uimutate.py``) are the
+ONLY mutation surface.
 
-- form parsing (empty value = `None` = "reset to inherit / inherit"),
-- the error → HTTP mapping (M9g-J2):
-    `WorkerError` (lock held)            → **409**, holder text verbatim;
-    `QCEditsNotFound` / unknown clip     → **404**;
-    `QCEditsConflict` (no undo slot)     → **409**;
-    `QCEditsError` / validation / M9d    → **422** (concrete text — trim
-                                              errors surface VERBATIM,
-                                              no silent clamping);
-    unexpected                           → **500** (Starlette default);
-- the HTMX response convention (M9g-J2): success → 200 +
-  `HX-Redirect: <page>` (full reload — the single source of freshness is
-  the DB/artifacts); failure → 4xx fragment + `HX-Retarget: #flash` so
-  the page stays and the error is visible.
+What SURVIVES here is the ONE copy of the mutation plumbing the mirrors
+consume (the card's KEEP list — "the ROUTES go, the services stay"):
 
-The M9f GET routes are untouched (they stay GET-only) — the read-only
-`clipper web` surface gains these POST endpoints on top.
+- the form-coercion helpers (``_bool``/``_int``/``_float``/``_choice`` —
+  the JSON body flattens INTO this classic string vocabulary, R5 rule:
+  never a second knob parser beside it),
+- ``_caption_from_data`` / ``_layout_from_data`` (all 20 caption + 3
+  layout knobs, bounds via the pydantic models),
+- the ``apply_*`` service halves (caption / layout / job-format /
+  force-select) — validation included, so a mirror can never drift,
+- ``_current_clip_layer`` / ``_picker_state`` (shared read state).
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI
 from pydantic import ValidationError
-from starlette.responses import FileResponse
 
-from clipper import qc_actions, qc_edits, rerender
+from clipper import qc_actions, qc_edits
 from clipper.models import CaptionOverrides, ClipPlan, LayoutOverrides
-from clipper.worker import WorkerError
 
-from . import queue as queue_lane
 from . import routes as ro
-
-__all__ = ["register"]
 
 # Caption knobs by parse kind (m9-1 field set — mirrors CaptionOverrides).
 _CAPTION_INT = (
@@ -61,36 +49,6 @@ _CAPTION_CHOICE = (
     ("safe_zone_platform", ("tiktok", "shorts", "reels", "none")),
 )
 _CAPTION_TEXT = ("primary", "highlight", "font")
-
-
-def _err(message: str, status: int) -> HTMLResponse:
-    """The failure fragment (M9g-J2: HX-Retarget #flash — the page stays)."""
-    text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return HTMLResponse(
-        f"<p class=\"flash-err\">{text}</p>",
-        status_code=status,
-        headers={"HX-Retarget": "#flash"},
-    )
-
-
-def _respond(status: int):
-    def _handler(request: Request, exc: Exception):
-        return _err(str(exc), status)
-
-    return _handler
-
-
-def _qc_actions_handler(request: Request, exc: qc_actions.QCActionsError):
-    text = str(exc)
-    # M9g-J2: unknown job/clip/candidate → 404; validation → 422.
-    status = 404 if text.startswith("unknown") else 422
-    return _err(text, status)
-
-
-def _redirect(path: str, message: str = "ok") -> HTMLResponse:
-    """Success (M9g-J2): HTMX full-reloads `path` — state is read fresh
-    from the DB/artifacts by the reloaded page."""
-    return HTMLResponse(message, status_code=200, headers={"HX-Redirect": path})
 
 
 def _bool(data: dict, key: str) -> bool | None:
@@ -210,10 +168,9 @@ def _picker_state(app: FastAPI):
 
 # ---------------------------------------------------------------------------
 # Service halves (R2, card ui-react-2026-12-10): the BODY of the caption /
-# layout / job-format / force-select routes, extracted so the HTMX routes
-# and the JSON mirrors under /api/ui/* share ONE validation path — the
-# routes stay thin wrappers that only shape the response (fragment vs
-# JSON). No behavior change; the suite's route pins are the fence.
+# layout / job-format / force-select mutations. T1b deleted the classic
+# HTMX routes — these halves are now consumed ONLY by the /api/ui JSON
+# mirrors (web/uimutate.py), and remain the ONE copy of every validation.
 # ---------------------------------------------------------------------------
 
 
@@ -340,241 +297,7 @@ def apply_force_select(app: FastAPI, job_id: str, cand_id: str,
     return f"forced {cand_id}"
 
 
-def register(app: FastAPI) -> None:
-    """Wire the M9g mutation POST routes (M9f GET routes untouched)."""
-
-    # -- error → HTTP mapping (Starlette resolves by MRO, so the more
-    #    specific QCEditsNotFound wins over its QCEditsError base).
-    #    R2 (2026-12-11): web/uimutate.py RE-registers these same types
-    #    with a dispatcher that answers JSON on /api/ui/* paths and
-    #    delegates here for everything else — the Jinja contract is
-    #    byte-identical (its suite pins are the fence).
-    app.add_exception_handler(WorkerError, _respond(409))
-    app.add_exception_handler(qc_edits.QCEditsNotFound, _respond(404))
-    app.add_exception_handler(qc_edits.QCEditsConflict, _respond(409))
-    app.add_exception_handler(qc_actions.QCActionsError, _qc_actions_handler)
-    app.add_exception_handler(qc_edits.QCEditsError, _respond(422))
-    app.add_exception_handler(rerender.RerenderError, _respond(422))
-    # Q6: duplicate rerender enqueue → 409 (the clip already has one
-    # queued; two rerenders of the same clip would just serialize anyway).
-    app.add_exception_handler(
-        queue_lane.TaskAlreadyQueued, _respond(409)
-    )
-
-    def _state():
-        return _picker_state(app)
-
-    # ------------------------------------------------------------- clip page
-    @app.post("/clips/{clip_id}/approve", include_in_schema=False)
-    def approve(request: Request, clip_id: str):
-        cfg, *_ = _state()
-        with ro._conn(app) as conn:
-            qc_actions.approve(clip_id, cfg, conn)
-        return _redirect(f"/clips/{clip_id}", "approved")
-
-    @app.post("/clips/{clip_id}/reject", include_in_schema=False)
-    def reject(request: Request, clip_id: str):
-        cfg, *_ = _state()
-        with ro._conn(app) as conn:
-            qc_actions.reject(clip_id, cfg, conn)
-        return _redirect(f"/clips/{clip_id}", "rejected")
-
-    @app.post("/clips/{clip_id}/trim", include_in_schema=False)
-    async def trim(request: Request, clip_id: str):
-        _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
-        data = dict(await request.form())
-        cfg, *_ = _state()
-        start = _float(data, "start")
-        end = _float(data, "end")
-        if start is None or end is None:
-            raise qc_edits.QCEditsError("trim needs both `start` and `end`")
-        with ro._conn(app) as conn:
-            qc_edits.set_manual_cut(clip_id, start, end, cfg, conn)
-        return _redirect(f"/clips/{clip_id}", "trimmed (re-render to apply)")
-
-    @app.post("/clips/{clip_id}/caption", include_in_schema=False)
-    async def caption(request: Request, clip_id: str):
-        data = dict(await request.form())
-        message = apply_caption(app, clip_id, data)
-        return _redirect(f"/clips/{clip_id}", message)
-
-    @app.post("/clips/{clip_id}/layout", include_in_schema=False)
-    async def layout(request: Request, clip_id: str):
-        data = dict(await request.form())
-        message = apply_layout(app, clip_id, data)
-        return _redirect(f"/clips/{clip_id}", message)
-
-    @app.post("/clips/{clip_id}/metadata/regen", include_in_schema=False)
-    def metadata_regen(request: Request, clip_id: str):
-        cfg, *_ = _state()
-        with ro._conn(app) as conn:
-            summary = qc_edits.regenerate_metadata(clip_id, cfg, conn)
-        message = "metadata regenerated"
-        if summary.get("fallback_reason"):
-            message += " (LLM fallback — the job does not fail, m9-6)"
-        return _redirect(f"/clips/{clip_id}", message)
-
-    @app.post("/clips/{clip_id}/rerender", include_in_schema=False)
-    async def rerender_route(request: Request, clip_id: str):
-        """Q6 (quickclip card): re-render is ENQUEUED, not run in-request.
-
-        The old shape blocked the event loop for the whole ffmpeg run and
-        409'd whenever worker.lock was held. Now: 404 for unknown clips,
-        409 when a rerender of this clip is ALREADY queued (dedupe),
-        otherwise a durable task + instant redirect. The tray shows
-        progress; failures land as failed task rows.
-        """
-        data = dict(await request.form())
-        cfg, *_ = _state()
-        relayout = _bool(data, "relayout") is True
-        cpu_render = _bool(data, "cpu_render") is True
-        with ro._conn(app) as conn:
-            row = conn.execute(
-                "SELECT job_id FROM clips WHERE clip_id = ?", (clip_id,)
-            ).fetchone()
-        if row is None:
-            raise qc_edits.QCEditsNotFound(
-                f"unknown clip {clip_id!r}: no row in the clips table"
-            )
-        app.state.task_queue.submit(
-            "rerender",
-            {"relayout": relayout, "cpu_render": cpu_render},
-            label=f"re-render {clip_id.rsplit('-', 1)[-1]} · {clip_id[:8]}",
-            job_id=str(row[0]),
-            clip_id=clip_id,
-        )
-        return _redirect(
-            f"/clips/{clip_id}",
-            "re-render queued — watch the Activity tray",
-        )
-
-    @app.post("/clips/{clip_id}/delete", include_in_schema=False)
-    def delete_clip_route(request: Request, clip_id: str):
-        """2026-12-08 — delete a clip after it has been downloaded/exported
-        (user request). Removes the clips row + the clip's artifact files
-        (renders/versions/thumbnail); unfinished outbox posts → 409.
-        Success redirects to the job page (the clip is gone from the rail)."""
-        cfg, *_ = _state()
-        with ro._conn(app) as conn:
-            job_id = qc_edits.delete_clip(clip_id, cfg, conn)
-        return _redirect(f"/jobs/{job_id}", "clip deleted (files removed)")
-
-    @app.post("/jobs/{job_id}/delete", include_in_schema=False)
-    def delete_job_route(request: Request, job_id: str):
-        """2026-12-08 — delete a job for good (user request; the
-        delete_clip precedent one level up). Removes every row of the job
-        + its artifact tree, export set and downloaded source; unfinished
-        outbox posts → 409. Success redirects to the job list."""
-        cfg, *_ = _state()
-        with ro._conn(app) as conn:
-            qc_edits.delete_job(job_id, cfg, conn)
-        # 2026-12-10 bugfix: the jobs list lives at "/" — "/jobs" was a
-        # dead path (user hit the 404 right after deleting a job).
-        return _redirect("/", "job deleted (files removed)")
-
-    @app.post("/clips/{clip_id}/preview", include_in_schema=False)
-    async def preview(request: Request, clip_id: str):
-        _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
-        data = dict(await request.form())
-        cfg, *_ = _state()
-        at = _float(data, "at")
-        if at is None:
-            raise qc_edits.QCEditsError("preview needs `at` (seconds)")
-        with ro._conn(app) as conn:
-            rerender.preview_frame(clip_id, at, cfg, conn)
-        return _redirect(f"/clips/{clip_id}", "preview frame written")
-
-    # -------------------------------------------------------------- job page
-    @app.post("/jobs/{job_id}/format", include_in_schema=False)
-    async def job_format(request: Request, job_id: str):
-        data = dict(await request.form())
-        message = apply_job_format(app, job_id, data)
-        return _redirect(f"/jobs/{job_id}", message)
-
-    @app.post("/jobs/{job_id}/force-select/{cand_id}", include_in_schema=False)
-    async def force_select(request: Request, job_id: str, cand_id: str):
-        data = dict(await request.form())
-        message = apply_force_select(app, job_id, cand_id, data)
-        return _redirect(f"/jobs/{job_id}", message)
-
-    async def _batch_args(
-        request: Request,
-    ) -> tuple[object, list[str], object, object, object]:
-        form = await request.form()
-        form_data = dict(form)
-        clip_ids = [c.strip() for c in form.getlist("clip_ids") if c.strip()]
-        style = (form_data.get("style") or "").strip() or None
-        caps = _caption_from_data(form_data)
-        caps = None if _all_none(caps) else caps
-        lc = _layout_from_data(form_data)
-        lc = None if _all_none(lc) else lc
-        return form_data, clip_ids, style, caps, lc
-
-    @app.post("/jobs/{job_id}/batch-apply", include_in_schema=False)
-    async def batch_diff(request: Request, job_id: str):
-        """PHASE 1 — the per-key before/after RESOLVED diff (zero state
-        change, no snapshot — m9-13): the fragment renders into
-        `#batch-diff`; the explicit confirm button below it performs
-        PHASE 2."""
-        _form_data, clip_ids, style, caps, lc = await _batch_args(request)
-        cfg, styles, _fonts, safe_zones = _state()
-        with ro._conn(app) as conn:
-            diff = qc_edits.batch_preview(
-                job_id, clip_ids, style, caps, lc, cfg, conn,
-                styles=styles, safe_zones=safe_zones,
-            )
-        return app.state.templates.TemplateResponse(
-            request=request,
-            name="partials/batch_diff.html",
-            context={
-                "job_id": job_id,
-                "diff": diff,
-                "style": style,
-                "caps": caps,
-                "lc": lc,
-            },
-            headers={"HX-Retarget": "#batch-diff"},
-        )
-
-    @app.post("/jobs/{job_id}/batch-apply/confirm", include_in_schema=False)
-    async def batch_confirm(request: Request, job_id: str):
-        """PHASE 2 — explicit confirm (`_confirm=1`): snapshot FIRST
-        (m9-13), then apply exactly the PHASE-1 selection."""
-        form_data, clip_ids, style, caps, lc = await _batch_args(request)
-        if (form_data.get("_confirm") or "").strip() != "1":
-            raise qc_edits.QCEditsError(
-                "batch apply needs the explicit confirm (`_confirm=1`) — "
-                "the diff preview is not an apply"
-            )
-        cfg, styles, fonts, safe_zones = _state()
-        with ro._conn(app) as conn:
-            summary = qc_edits.batch_apply(
-                job_id, clip_ids, style, caps, lc, cfg, conn,
-                styles=styles, fonts=fonts, safe_zones=safe_zones,
-            )
-        return _redirect(
-            f"/jobs/{job_id}",
-            f"batch-apply saved for {len(summary['applied'])} clip(s) — "
-            "one-step undo available",
-        )
-
-    @app.post("/jobs/{job_id}/undo", include_in_schema=False)
-    def undo(request: Request, job_id: str):
-        cfg, *_ = _state()
-        with ro._conn(app) as conn:
-            summary = qc_edits.undo_qc(job_id, cfg, conn)
-        return _redirect(
-            f"/jobs/{job_id}",
-            f"undone — restored {', '.join(summary['restored'])}",
-        )
-
-    # ----------------------------------------------------------------- fonts
-    @app.get("/fonts/{file}", include_in_schema=False)
-    def font_file(request: Request, file: str):
-        """Tier-1 CSS preview: serve ONE installed font file (the
-        `@font-face` source). Read-only; traversal refuses (404, J1)."""
-        base = Path(app.state.assets) / "fonts"
-        path = ro.safe_join(base, file)
-        if not path.is_file():
-            raise HTTPException(status_code=404, detail="font not found")
-        return FileResponse(path, media_type="font/ttf")
+# T1b: the classic route lane (`register`) is DELETED — every route above
+# had a JSON mirror in web/uimutate.py; the apply_*/coercion helpers are
+# the ONE surviving copy (card KEEP list). No exception handlers are
+# registered here anymore: web/uimutate.py owns the JSON-only dispatcher.

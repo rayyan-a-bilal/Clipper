@@ -20,9 +20,10 @@ qc_edits core; routes stay thin"):
   ``{"error": text}`` at the SAME status codes as the HTMX routes
   (404 unknown / 409 lock+dedupe / 422 validation verbatim).
 - **Error dispatch**: this lane RE-REGISTERS the mutation exception
-  types with a dispatcher that answers JSON under ``/api/ui/`` and
-  delegates to the HTMX fragment builder everywhere else — the Jinja
-  contract stays byte-identical (its suite pins are the fence).
+  types with a JSON-ONLY dispatcher — UI-retirement T1b (card
+  ui-retirement-2026-12-12) deleted the classic fragment routes, so
+  there is no second surface to answer: the same exception under ANY
+  path answers ``{"error": text}``.
 - Auth/CSRF/H1 gate are inherited (AuthMiddleware gates ``/api/*``;
   the hardening id-gate prefixes were extended to the new families).
 
@@ -121,28 +122,22 @@ def _batch_args_from_body(body: dict):
 
 
 def _register_error_dispatch(app: FastAPI) -> None:
-    """JSON on /api/ui/*, the HTMX flash fragment everywhere else.
-
-    Registered AFTER mutations.register (app.py order) so these win the
-    Starlette registry; the non-API branch calls mutations._err verbatim.
+    """JSON-ONLY dispatcher (T1b): every mutation exception answers
+    ``{"error": text}`` at its status, under ANY path — the classic
+    fragment branch died with the classic routes, so there is exactly
+    one response shape left.
     """
 
     def _dispatch(status: int):
         def _handler(request: Request, exc: Exception):
-            if request.url.path.startswith(_API_PREFIX):
-                return JSONResponse(
-                    {"error": str(exc)}, status_code=status
-                )
-            return mut._err(str(exc), status)
+            return JSONResponse({"error": str(exc)}, status_code=status)
 
         return _handler
 
     def _qc_actions_handler(request: Request, exc: Exception):
         text = str(exc)
         status = 404 if text.startswith("unknown") else 422
-        if request.url.path.startswith(_API_PREFIX):
-            return JSONResponse({"error": text}, status_code=status)
-        return mut._err(text, status)
+        return JSONResponse({"error": text}, status_code=status)
 
     for exc_type, status in (
         (WorkerError, 409),
@@ -151,10 +146,8 @@ def _register_error_dispatch(app: FastAPI) -> None:
         (qc_edits.QCEditsError, 422),
         (rerender.RerenderError, 422),
         (queue_lane.TaskAlreadyQueued, 409),
-        # T1mirror (G3/G4): the M12 run-lane errors join the path-aware
-        # dispatcher — JSON under /api/ui/*, the runs.py flash fragment
-        # verbatim everywhere else (mut._err and runs._flash are the same
-        # escaped-fragment builder; the classic contract is byte-identical).
+        # T1mirror (G3/G4): the M12 run-lane errors join the dispatcher
+        # (JSON-only since T1b).
         (runsvc.RunUnknownJob, 404),
         (runsvc.RunBusy, 409),
     ):
@@ -162,15 +155,12 @@ def _register_error_dispatch(app: FastAPI) -> None:
     app.add_exception_handler(qc_actions.QCActionsError, _qc_actions_handler)
 
     def _post_worker_handler(request: Request, exc: post_worker.PostWorkerError):
-        """The posting lane's error map, JSON on /api/ui/* (R4) — the
-        classic branch delegates to posts._post_worker_error VERBATIM
-        (same statuses, same redacted text)."""
-        if request.url.path.startswith(_API_PREFIX):
-            msg = posts_lane.redact(str(exc))
-            return JSONResponse(
-                {"error": msg}, status_code=posts_lane.post_error_status(msg)
-            )
-        return posts_lane._post_worker_error(request, exc)
+        """The posting lane's error map (R4) — JSON-only since T1b; the
+        redaction + status mapping stay the ONE copy (posts.py)."""
+        msg = posts_lane.redact(str(exc))
+        return JSONResponse(
+            {"error": msg}, status_code=posts_lane.post_error_status(msg)
+        )
 
     app.add_exception_handler(post_worker.PostWorkerError, _post_worker_handler)
 
@@ -230,7 +220,9 @@ def _clip_row_json(rail: dict, job_id: str) -> dict:
 
 
 def register(app: FastAPI) -> None:
-    """Wire the R2 JSON lane (call AFTER mutations.register)."""
+    """Wire the R2 JSON lane (T1b: the ONLY mutation surface — the
+    classic registrations died; the dispatcher still goes first so the
+    Starlette registry order keeps this lane's handlers winning)."""
     _register_error_dispatch(app)
 
     # ------------------------------------------------------------ reads

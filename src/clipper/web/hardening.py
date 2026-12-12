@@ -47,15 +47,11 @@ ID_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$")
 #: Segment-wise on purpose: checking only the first id would wave through
 #: ``/jobs/<good>/force-select/<bad>`` — EVERY segment after the family
 #: word is validated.
+#: UI-RETIREMENT T1b (card ui-retirement-2026-12-12 §D): the classic
+#: family prefixes (/jobs/, /clips/, /partials/*, /candidates/, /tasks/)
+#: died WITH the classic routes — only the live /api/ui families remain.
 _GATED_PREFIXES = (
-    "/jobs/",
-    "/clips/",
-    "/partials/jobdetail/",
-    "/partials/jobdetail_clips/",
-    "/partials/jobtabs/",  # redesign R1 — job-tab partials (id + tab segment)
-    "/candidates/",
-    "/tasks/",  # Q6 — task-queue ids (cancel route)
-    # ui-react R2 — the JSON mirror families carry the same id segments
+    # ui-react R2 — the JSON mirror families carry the id segments
     # ("ui"/"jobs"/"clips" satisfy the grammar; the id after them is
     # validated like everywhere else).
     "/api/ui/jobs/",
@@ -89,9 +85,9 @@ def id_path_allowed(path: str) -> bool:
     if not path.startswith(_GATED_PREFIXES):
         return True
     segs = [s for s in path.split("/") if s]
-    # segs[0] is the family word; "/partials/jobdetail/<id>" skips two.
-    skip = 2 if segs and segs[0] == "partials" else 1
-    return all(ID_SEGMENT_RE.match(s) for s in segs[skip:])
+    # Every gated family is a 3-word prefix ("api/ui/<family>/") — the id
+    # is whatever follows it.
+    return all(ID_SEGMENT_RE.match(s) for s in segs[3:])
 
 
 class HardeningMiddleware(BaseHTTPMiddleware):

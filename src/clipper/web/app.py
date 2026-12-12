@@ -24,13 +24,13 @@ Access rules (M13 update, 2026-12-08 — docs/spec/m13.md DECIDED):
   on every route (web/authsec.py); users are managed via ``clipper user``.
 - NO signup route: authorized users only (m13-3 amended).
 
-Mutation policy: the classic HTMX **POST** routes DELEGATE to the existing
-services — never re-implemented (M9g ``mutations.py``, M10d ``posts.py``,
-M12 ``runs.py``); the /api/ui JSON mirrors share the SAME service halves
-(``apply_*`` — card KEEP list).  T1mirror/T1b (same card) retire the
-classic POST contracts once every SPA caller has a JSON mirror.
-GET routes stay read-only (a GET route receiving a write method answers
-405 — FastAPI default).
+Mutation policy (UI-retirement T1b, card ui-retirement-2026-12-12): the
+classic HTMX POST routes are DELETED — the /api/ui JSON mirrors are the
+ONLY mutation surface, and they share the service halves that live in the
+lane files (``apply_*`` in mutations.py, ``enqueue_post`` in posts.py,
+``submit_run``/``stop_run`` in runs.py — card KEEP list). One copy of
+every rule; surfaces cannot drift. GET routes stay read-only (a GET route
+receiving a write method answers 405 — FastAPI default).
 """
 
 from __future__ import annotations
@@ -47,11 +47,9 @@ from clipper.config import Config
 from clipper.db import Database
 from clipper.models import FontInventory, StylePreset
 
-from . import mutations, posts, routes
+from . import routes
 from . import queue as queue_lane
 from . import runs as runs_lane
-from . import sources as sourcesweb
-from . import uploads as uploads_lane
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
 
@@ -85,20 +83,18 @@ def _load_best_effort(fn, *args, default):
 def install_error_pages(app: FastAPI) -> None:
     """Audit 2026-12-10 U1 (F10) — designed error pages.
 
-    One contract, three clients (pinned by tests/test_error_pages_2026_12_10.py):
+    One contract, two clients (pinned by tests/test_error_pages_2026_12_10.py;
+    UI-retirement T1b deleted the HX-Request flash-fragment branch — htmx
+    is gone with the classic UI):
     - browser navigation (Accept: text/html)  → ``error.html`` on base.html
       (status kept — never a fake 200);
-    - htmx request (HX-Request)               → flash fragment +
-      ``HX-Retarget: #flash`` (the uniform mutation-lane contract);
     - anything else                           → the FastAPI-default JSON
       ``{"detail": …}`` (API/tooling clients unchanged).
     Unhandled exceptions get the same treatment at 500; the raw exception
     text NEVER renders (message stays generic; the traceback stays in the
     server log — Starlette re-raises after sending, so uvicorn logs it).
     """
-    import html as _html
-
-    from fastapi.responses import HTMLResponse, JSONResponse
+    from fastapi.responses import JSONResponse
     from starlette.exceptions import HTTPException as StarletteHTTPException
 
     templates = app.state.templates
@@ -109,12 +105,6 @@ def install_error_pages(app: FastAPI) -> None:
     async def http_error(request, exc):  # noqa: ANN001
         detail = str(exc.detail)
         status = int(getattr(exc, "status_code", 500))
-        if request.headers.get("hx-request"):
-            return HTMLResponse(
-                f'<p class="flash-err">{_html.escape(detail)}</p>',
-                status_code=status,
-                headers={"HX-Retarget": "#flash"},
-            )
         if _wants_html(request):
             return templates.TemplateResponse(
                 request, "error.html",
@@ -195,25 +185,17 @@ def create_app(
 
     hardening.install(app)
     # Audit 2026-12-10 U1 (F10): designed 404/500 pages — HTML navigations
-    # get error.html, htmx keeps the flash-fragment contract, everything
-    # else keeps JSON. Registered before the mutation lanes so their
-    # explicit fragment responses (which never raise) are unaffected.
+    # get error.html, everything else keeps JSON (T1b dropped the htmx
+    # flash-fragment branch).
     install_error_pages(app)
-    # M9g: interactive mutation POST routes (delegate to the M9d/M9e/M9g
-    # services; M9f GET routes above stay intact).
-    mutations.register(app)
-    # M10d: posting outbox surface (GET /posts + clip posting page +
-    # enqueue/retry/cancel POSTs delegating to post_worker, dry-run
-    # default; the separate post.lock lane — never worker.lock).
-    posts.register(app)
-    # M11: new-job-from-URL lane (POST /jobs/new → sources service under
-    # worker.lock; downloads + M1 ingest, then the job is `queued`).
-    sourcesweb.register(app)
-    # S3U (studio-redesign card, D3): local file upload intake —
-    # POST /jobs/upload spools + validates, then enqueues an `upload`
-    # task that converges with the URL lane at sources._ingest_body.
-    uploads_lane.register(app)
-    # M12: dashboard run lane (POST /jobs/{id}/run|rerun → RunQueue;
+    # UI-RETIREMENT T1b (card ui-retirement-2026-12-12): the classic
+    # mutation routes are DELETED — the registrations for mutations /
+    # posts / sources / uploads / users / queue died here. The lane
+    # files survive as SHARED-HALF modules (apply_*/enqueue_post/
+    # submit_url_job/submit_upload/_guard/cancel_queued) consumed by the
+    # /api/ui JSON mirrors below.
+    # M12: dashboard run lane — /api/shutdown survives; the run
+    # halves (submit_run/stop_run) are consumed by the uimutate mirrors;
     # the pipeline executes OFF-thread via worker.run_job — m12-1…m12-6).
     # 2026-12-08: BEFORE the queue starts, reconcile jobs stranded in
     # `running` by a previous restart (only when worker.lock is free) so
@@ -233,7 +215,6 @@ def create_app(
     # (same discipline as the run reconcile above); queued tasks survive.
     queue_lane.reconcile_orphaned_tasks(cfg)
     app.state.task_queue = queue_lane.TaskQueue(cfg, db=app.state.db)
-    queue_lane.register(app)
     # gpu-roles W3 (docs/spec/cards/gpu-roles-2026-12-10.md): GPU monitor
     # lane. The adapter is INJECTED here — tests swap app.state.gpu_adapter
     # for the CPU-only FixtureGpuAdapter; nothing imports nvidia-smi per
@@ -241,16 +222,13 @@ def create_app(
     # GPU link (cosmetic — the route-level gate is authsec.is_admin).
     from clipper.adapters.gpu import NvidiaSmiGpuAdapter
 
-    from . import authsec
     from . import gpu as gpu_lane
-    from . import users as users_lane
 
     app.state.gpu_adapter = NvidiaSmiGpuAdapter()
     app.state.gpu_cache = None
     gpu_lane.register(app)
-    # gpu-roles W4: users admin lane (admin-gated routes over the SAME M13
-    # accounts table the CLI manages — no new store, no signup, ever).
-    users_lane.register(app)
+    # gpu-roles W4: users admin — T1b: the classic POST routes are gone;
+    # uimutate's /api/ui/users mirrors consume users_lane._guard/_conn.
     # ui-react card R0 (2026-12-10): the React SPA shell + its JSON lanes.
     # UI-RETIREMENT T1a (2026-12-12): the SPA IS the UI — the classic Jinja
     # pages are retired; only login + the designed error pages remain
@@ -259,16 +237,15 @@ def create_app(
 
     uispa.register(app)
     # ui-react card R2 (2026-12-11): JSON parity lane — job-detail reads
-    # + mutation mirrors under /api/ui/*. Registered AFTER the mutation
-    # lanes so its error dispatcher (JSON on /api/ui/*, HTMX fragment
-    # everywhere else) wins the exception registry.
+    # + mutation mirrors under /api/ui/*. T1b: the ONLY mutation surface;
+    # its error dispatcher is JSON-ONLY.
     from . import uimutate
 
     uimutate.register(app)
     # opus-intake O0 (2026-12-12): intake JSON mirrors — /api/ui/jobs/new +
-    # /api/ui/jobs/upload call the SAME shared halves as the classic routes
-    # (sources.submit_url_job / uploads.submit_upload). Registered AFTER
-    # uimutate so its path-aware SourceError/StageError dispatcher wins.
+    # /api/ui/jobs/upload call the SAME shared halves (sources.submit_url_job
+    # / uploads.submit_upload). T1b: the ONLY intake surface; the JSON-only
+    # SourceError/StageError dispatcher lives here.
     from . import uiintake
 
     uiintake.register(app)

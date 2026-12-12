@@ -31,18 +31,13 @@ DURABILITY: queued tasks survive a web restart (they live in sqlite);
 tasks left 'running' by a dead server are reconciled to 'failed' at
 startup (``reconcile_orphaned_tasks``) — never silently re-run.
 
-HTMX contract (same family as M9g/M10d/M11):
-    success        → 200 + HX-Redirect (page navigates; the Activity
-                     tray on the target page shows the queued task)
-    validation     → 422 + HX-Retarget: #flash
-    already queued → 409 + HX-Retarget: #flash (dedupe per clip)
-    unknown task   → 404 + HX-Retarget: #flash (cancel route)
-
-UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the tray partial
-(``GET /partials/tasks``) is RETIRED — the SPA polls its JSON twin
-``GET /api/ui/tasks``. The supervisor THREAD and the cancel POST stay
-(the SPA's Activity dock uses them; the cancel route's JSON mirror is
-gap G5 — T1mirror lane).
+UI-RETIREMENT T1b (card ui-retirement-2026-12-12): the classic
+``POST /tasks/{id}/cancel`` route is DELETED — the SPA cancels through
+the ``/api/ui/tasks/{id}/cancel`` JSON mirror, which calls the SAME
+``cancel_queued`` half below (G5). What survives: the queue SUPERVISOR
+thread + runners, ``cancel_queued`` + ``CANCELLED_MSG``, and the
+orphan reconcile. The supervisor is created in ``create_app`` (it must
+start after the reconcile); this lane file no longer registers routes.
 """
 
 from __future__ import annotations
@@ -54,9 +49,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
-
 from clipper.config import Config
 from clipper.db import Database
 from clipper.worker import worker_lock_held
@@ -64,7 +56,6 @@ from clipper.worker import worker_lock_held
 __all__ = [
     "TaskAlreadyQueued",
     "TaskQueue",
-    "register",
     "reconcile_orphaned_tasks",
 ]
 
@@ -82,8 +73,9 @@ _DEDUPED_PER_CLIP = frozenset({"rerender"})
 #: trim, saw "done", and concluded the re-render "does nothing".
 NOOP_NOTE = "no changes — nothing to re-render"
 
-#: UI-retirement T1mirror (gap G5): the ONE success message the classic
-#: cancel route and the ``/api/ui/tasks/{id}/cancel`` mirror both emit.
+#: UI-retirement T1mirror (gap G5): the ONE success message the
+#: ``/api/ui/tasks/{id}/cancel`` mirror emits (the classic wrapper died
+#: in T1b).
 CANCELLED_MSG = "task cancelled"
 
 
@@ -341,11 +333,11 @@ def reconcile_orphaned_tasks(cfg: Config) -> int:
 
 
 def cancel_queued(db: Database, task_id: str) -> tuple[int, str]:
-    """G5 shared half (T1mirror): cancel a QUEUED task.
+    """G5 shared half: cancel a QUEUED task.
 
     Returns ``(status, message)`` — 200 cancelled / 404 unknown / 409
-    not-queued. The classic flash route and the ``/api/ui`` JSON mirror
-    map the SAME pair (one copy of the rules + the texts)."""
+    not-queued. The ``/api/ui`` JSON mirror maps the SAME pair (one copy
+    of the rules + the texts; the classic flash wrapper died in T1b)."""
     task = db.get_task(task_id)
     if task is None:
         return 404, f"unknown task {task_id!r}"
@@ -358,35 +350,3 @@ def cancel_queued(db: Database, task_id: str) -> tuple[int, str]:
     db.cancel_task(task_id)
     return 200, CANCELLED_MSG
 
-
-def _err(message: str, status: int) -> HTMLResponse:
-    text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return HTMLResponse(
-        f"<p class=\"flash-err\">{text}</p>",
-        status_code=status,
-        headers={"HX-Retarget": "#flash"},
-    )
-
-
-def register(app: FastAPI) -> None:
-    """Wire the Q6 task-queue routes (cancel POST — T1a retired the tray).
-
-    The queue SUPERVISOR itself is created in ``create_app`` (it must
-    start after the orphan reconcile); this lane only registers routes.
-    """
-
-    @app.post("/tasks/{task_id}/cancel", include_in_schema=False)
-    def cancel_task_route(request: Request, task_id: str):
-        """Cancel a QUEUED task. A running task answers 409 (never kill
-        mid-ffmpeg by click); an unknown id answers 404."""
-        status, message = cancel_queued(app.state.db, task_id)
-        if status != 200:
-            return _err(message, status)
-        esc = message.replace("&", "&amp;").replace("<", "&lt;").replace(
-            ">", "&gt;"
-        )
-        return HTMLResponse(
-            f"<p class=\"flash-ok\">{esc}</p>",
-            status_code=200,
-            headers={"HX-Retarget": "#flash"},
-        )

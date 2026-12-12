@@ -1,23 +1,24 @@
-"""M12 — dashboard run lane (docs/spec/m12.md m12-4…m12-6)
-+ 2026-12-07 dashboard controls (user audit):
+"""M12 run lane — shared halves + /api/shutdown (UI-retirement T1b).
 
-    POST /jobs/{job_id}/run     → enqueue(retry=False)
-    POST /jobs/{job_id}/rerun   → enqueue(retry=True)  (CLI --retry semantics)
-    POST /jobs/{job_id}/stop    → RunQueue.request_stop() (honest no-op if idle)
-    POST /jobs/{job_id}/gate-override → `gate_override.json` in the JOB DIR
-    POST /jobs/{job_id}/asr-override  → `asr_override.json` in the JOB DIR (M3d)
-    POST /jobs/{job_id}/reselect      → save gate + reset selection stages + run
-    POST /api/shutdown            → graceful server quit (SIGINT after flush)
+HISTORY (docs/spec/m12.md m12-4…m12-6 + 2026-12-07 dashboard controls):
+the classic POST routes ``/jobs/{id}/run|rerun|stop|gate-override|
+asr-override|reselect`` are DELETED in T1b (card
+ui-retirement-2026-12-12) — the React SPA drives all of them through
+the ``/api/ui/*`` JSON mirrors (``POST /api/ui/jobs/{id}/run|rerun|stop``
++ the R4 gate/asr/reselect mirrors).
 
-UI-RETIREMENT T1a (card ui-retirement-2026-12-12 §D): ``GET /api/status``
-is DELETED — its only consumer was the classic nav's pipewrap.js; the SPA
-polls ``/api/ui/tasks`` + the job/stage envelopes instead.
+What SURVIVES here:
+
+- ``POST /api/shutdown`` — the graceful server quit (the
+  ``clipper web --stop`` CLI + the kept-route contract; the card KEEP
+  list — no SPA caller today, a future exit-control lane may reshape
+  the response);
+- the T1mirror SHARED HALVES (one copy of the logic AND the texts):
+  ``submit_run`` / ``stop_run`` + the ``*_MSG`` constants, the
+  gate/ASR persistence helpers (``_parse_and_save_gate`` /
+  ``_parse_and_save_asr`` / ``_reset_stages``) the R4 mirrors consume.
 
 All runs execute off-thread via `worker.run_job` (see `clipper.runsvc`).
-
-HTMX contract = M9g: run → **200 + `HX-Redirect: /jobs/{job_id}`**; reselect
-→ 200 + `HX-Redirect`; stop/shutdown/gate-override → 200 + `HX-Retarget: #flash`;
-unknown job → **404** + redacted flash; busy → **409** + flash (one job at a time).
 """
 
 from __future__ import annotations
@@ -35,32 +36,6 @@ from clipper.db import Database, get_job
 __all__ = ["register"]
 
 
-def _flash(message: str, status: int) -> HTMLResponse:
-    text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return HTMLResponse(
-        f"<p class=\"flash-err\">{text}</p>",
-        status_code=status,
-        headers={"HX-Retarget": "#flash"},
-    )
-
-
-def _flash_ok(message: str) -> HTMLResponse:
-    """2026-12-07 audit: SUCCESS flashes render green (`.flash-ok`) — the
-    same #flash slot, so the HTMX retarget contract is unchanged."""
-    text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return HTMLResponse(
-        f"<p class=\"flash-ok\">{text}</p>",
-        status_code=200,
-        headers={"HX-Retarget": "#flash"},
-    )
-
-
-def _redirect(job_id: str) -> HTMLResponse:
-    return HTMLResponse(
-        "ok", status_code=200, headers={"HX-Redirect": f"/jobs/{job_id}"}
-    )
-
-
 def _safe_id(job_id: str) -> str:
     """Reject path-odd ids before they reach error messages."""
     clean = "".join(c for c in job_id if c.isalnum() or c in "-_:.")
@@ -71,12 +46,14 @@ def _safe_id(job_id: str) -> str:
 
 # ---------------------------------------------------------------------------
 # UI-retirement T1mirror (card ui-retirement-2026-12-12, gaps G3/G4): the
-# shared halves the classic routes AND the /api/ui JSON mirrors both call —
-# ONE copy of the enqueue/stop logic and of the message texts.
+# shared halves the /api/ui JSON mirrors call — ONE copy of the
+# enqueue/stop logic and of the message texts (the classic wrappers died
+# in T1b; the texts are still the ONE user-facing copy, rendered by the
+# SPA toasts).
 # ---------------------------------------------------------------------------
 
-#: User-facing message texts — the classic flash and the JSON mirror emit
-#: the SAME strings (pinned in tests/test_ui_retirement_t1mirror_*).
+#: User-facing message texts — the JSON mirror emits these strings
+#: (pinned in tests/test_ui_retirement_t1mirror_*).
 RUN_QUEUED_MSG = "Run queued — the pipeline starts when the worker is free."
 RERUN_QUEUED_MSG = "Re-run queued — it resumes from the last completed stage."
 STOP_REQUESTED_MSG = (
@@ -91,8 +68,8 @@ STOP_IDLE_MSG = (
 
 def submit_run(app: FastAPI, job_id: str, *, retry: bool) -> str:
     """G3 shared half: safe id + unknown-job check + enqueue onto the M12
-    RunQueue. Raises ``runsvc.RunUnknownJob`` / ``runsvc.RunBusy`` — each
-    surface maps them to its own contract (flash fragment vs JSON)."""
+    RunQueue. Raises ``runsvc.RunUnknownJob`` / ``runsvc.RunBusy`` — the
+    uimutate dispatcher maps them to JSON 404/409."""
     clean = _safe_id(job_id)
     conn = Database(app.state.cfg).get_connection()
     try:
@@ -106,8 +83,8 @@ def submit_run(app: FastAPI, job_id: str, *, retry: bool) -> str:
 
 def stop_run(app: FastAPI, job_id: str) -> tuple[bool, str]:
     """G4 shared half: unknown-job check + ``RunQueue.request_stop()``.
-    Returns ``(stopped, message)`` — the message is the ONE copy both
-    surfaces render (an idle stop is an honest no-op, never a fake
+    Returns ``(stopped, message)`` — the message is the ONE copy the JSON
+    mirror renders (an idle stop is an honest no-op, never a fake
     success)."""
     clean = _safe_id(job_id)
     conn = Database(app.state.cfg).get_connection()
@@ -121,30 +98,11 @@ def stop_run(app: FastAPI, job_id: str) -> tuple[bool, str]:
 
 
 def register(app: FastAPI) -> None:
-    @app.post("/jobs/{job_id}/run", include_in_schema=False)
-    async def run_job(job_id: str, request: Request):
-        return await _enqueue(request, job_id, retry=False)
-
-    @app.post("/jobs/{job_id}/rerun", include_in_schema=False)
-    async def rerun_job(job_id: str, request: Request):
-        return await _enqueue(request, job_id, retry=True)
-
-    app.add_exception_handler(runsvc.RunUnknownJob, _unknown)
-    app.add_exception_handler(runsvc.RunBusy, _busy)
-
-    # ------------------------------------------------------------------
-    # 2026-12-07 — dashboard controls the user asked for:
-    #   STOP RUN · SHUTDOWN (button + CLI) · PIPELINE STATUS ·
-    #   M5c GATE OVERRIDE (adjust thresholds when the gate keeps failing)
-    # ------------------------------------------------------------------
-
-    @app.post("/jobs/{job_id}/stop", include_in_schema=False)
-    async def stop_job(job_id: str, request: Request):
-        """Ask the in-flight/pending run to stop at the next stage
-        boundary. While a run is NOT in flight this is an honest no-op
-        with a clear message (never a fake success)."""
-        _, message = stop_run(request.app, job_id)
-        return _flash(message, 200)
+    """T1b: the ONLY surviving route of this lane — /api/shutdown (card
+    KEEP list). The classic run/rerun/stop/gate/asr/reselect POSTs died
+    here; their /api/ui mirrors + the shared halves below are the
+    surface. RunUnknownJob/RunBusy are dispatched JSON-only by
+    web/uimutate.py."""
 
     @app.post("/api/shutdown", include_in_schema=False)
     async def shutdown(request: Request):
@@ -166,91 +124,6 @@ def register(app: FastAPI) -> None:
             headers={"HX-Retarget": "#flash"},
         )
 
-    @app.post("/jobs/{job_id}/gate-override", include_in_schema=False)
-    async def gate_override(job_id: str, request: Request):
-        """M5c (user: quality gate must be adjustable from the dashboard).
-
-        Writes `gate_override.json` into the JOB DIR (not the global
-        config — a job-level override, visible on the page). The
-        selection stage reads it on (re-)run. Empty fields keep the
-        defaults. RE-SELECT &amp; RUN applies it (selection + clip_plans
-        are reset so the new gate actually re-selects)."""
-        clean = _safe_id(job_id)
-        c = cfg(request)
-        conn = Database(c).get_connection()
-        try:
-            if get_job(conn, clean) is None:
-                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
-        finally:
-            conn.close()
-
-        form = dict(await request.form())
-        try:
-            changed = _parse_and_save_gate(c, clean, form, required=True)
-        except ValueError as e:
-            return _flash(str(e), 400)
-        return _flash_ok(
-            "Gate override saved: " + (", ".join(changed) or "(defaults)")
-            # raw "&" — _flash_ok escapes for HTML; a pre-escaped "&amp;"
-            # here double-escaped and rendered literally (2026-12-07 audit).
-            + " — press RE-SELECT & RUN to re-select with these gates."
-        )
-
-    @app.post("/jobs/{job_id}/asr-override", include_in_schema=False)
-    async def asr_override(job_id: str, request: Request):
-        """M3d (2026-12-07 audit — docs/spec/m3.md): ASR decode knobs
-        (beam_size / vad_filter) adjustable per job, gate-override precedent.
-
-        Writes `asr_override.json` into the JOB DIR (never the global
-        config). The transcribe stage reads it on the NEXT transcription
-        run — an already-transcribed job keeps its words until the
-        transcribe stage re-runs (the panel says so honestly)."""
-        clean = _safe_id(job_id)
-        c = cfg(request)
-        conn = Database(c).get_connection()
-        try:
-            if get_job(conn, clean) is None:
-                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
-        finally:
-            conn.close()
-
-        form = dict(await request.form())
-        try:
-            changed = _parse_and_save_asr(c, clean, form, required=True)
-        except ValueError as e:
-            return _flash(str(e), 400)
-        return _flash_ok(
-            "ASR override saved: " + (", ".join(changed) or "(defaults)")
-            + " — applies to the next transcription run of this job."
-        )
-
-    @app.post("/jobs/{job_id}/reselect", include_in_schema=False)
-    async def reselect(job_id: str, request: Request):
-        """Apply the current gate form: save any gate values from the form,
-        reset `selection` + `clip_plans` to pending, then enqueue a run.
-        Layout/render stay cached (per-clip)."""
-        clean = _safe_id(job_id)
-        c = cfg(request)
-        conn = Database(c).get_connection()
-        try:
-            if get_job(conn, clean) is None:
-                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
-        finally:
-            conn.close()
-
-        try:
-            _parse_and_save_gate(c, clean, dict(await request.form()),
-                                 required=False)
-        except ValueError as e:
-            return _flash(str(e), 400)
-        _reset_stages(c, clean, ("selection", "clip_plans"))
-        request.app.state.run_queue.enqueue(clean, retry=True)
-        return _redirect(clean)
-
-
-def cfg(request: Request):
-    """Small accessor (route closures can't see each other's locals)."""
-    return request.app.state.cfg
 
 
 def _dump_json(obj) -> str:
@@ -387,14 +260,3 @@ def _reset_stages(c, job_id: str, names: tuple[str, ...]) -> None:
         conn.close()
 
 
-async def _enqueue(request: Request, job_id: str, retry: bool) -> HTMLResponse:
-    clean = submit_run(request.app, job_id, retry=retry)
-    return _redirect(clean)
-
-
-async def _unknown(request: Request, exc: runsvc.RunUnknownJob) -> HTMLResponse:
-    return _flash(str(exc), 404)
-
-
-async def _busy(request: Request, exc: runsvc.RunBusy) -> HTMLResponse:
-    return _flash(str(exc), 409)

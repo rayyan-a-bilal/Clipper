@@ -14,95 +14,33 @@ is the in-dashboard equivalent). Security pins (card S1):
 - NO signup route, NO password-change route, NO self-service anything:
   accounts are created/managed by admins only (m13-3 amended).
 
-UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the classic ``GET
-/users`` page is RETIRED — the SPA admin surface reads/writes through the
-/api/ui JSON mirror. Mutations return the refreshed ``#userstable``
-fragment (hx-target + outerHTML) so the page updates without a reload —
-the classic POST contracts die in T1b.
+UI-RETIREMENT T1b (card ui-retirement-2026-12-12): the classic POST
+routes (``/users/add`` + ``/users/{name}/role|remove``) are DELETED —
+the SPA admin surface writes through the /api/ui JSON mirrors
+(web/uimutate.py). What survives: the ``_guard`` admin gate + ``_conn``
+helper the mirrors call (one copy of the admin check), and the CLI stays
+the primary tool.
 """
 
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
 
 from clipper import auth
 from clipper.web import authsec
 
-__all__ = ["register"]
+__all__: list[str] = []
 
 
 def _conn(app: FastAPI):
     return app.state.db.get_connection()
 
 
-def _table_html(app: FastAPI, request: Request) -> str:
-    conn = _conn(app)
-    try:
-        users = auth.list_users_full(conn)
-    finally:
-        conn.close()
-    return app.state.templates.get_template("partials/usertable.html").render(
-        users=users, current=authsec.current_username(request) or ""
-    )
-
-
 def _guard(app: FastAPI, request: Request, method: str, path: str) -> None:
-    """Admin gate + audit for one mutation (the GET page guards itself)."""
+    """Admin gate + audit for one mutation (the /api/ui mirrors call this
+    — hiding the nav is cosmetic, the gate is here)."""
     if not authsec.is_admin(app, request):
         authsec._audit(
             app.state.cfg, authsec.current_username(request), method, path, 403
         )
         raise HTTPException(403, "Admin only")
-
-
-def register(app: FastAPI) -> None:
-    @app.post("/users/add", include_in_schema=False)
-    async def users_add(request: Request) -> HTMLResponse:
-        _guard(app, request, "POST", "/users/add")
-        form = await request.form()
-        conn = _conn(app)
-        try:
-            try:
-                auth.create_user(
-                    conn,
-                    str(form.get("username", "")),
-                    str(form.get("password", "")),
-                    role=str(form.get("role", "user")),
-                )
-            except auth.AuthError as exc:
-                raise HTTPException(422, str(exc)) from None
-        finally:
-            conn.close()
-        return HTMLResponse(_table_html(app, request))
-
-    @app.post("/users/{username}/role", include_in_schema=False)
-    async def users_role(request: Request, username: str) -> HTMLResponse:
-        _guard(app, request, "POST", f"/users/{username}/role")
-        form = await request.form()
-        conn = _conn(app)
-        try:
-            try:
-                auth.set_user_role(conn, username, str(form.get("role", "")))
-            except auth.AuthError as exc:
-                raise HTTPException(422, str(exc)) from None
-        finally:
-            conn.close()
-        return HTMLResponse(_table_html(app, request))
-
-    @app.post("/users/{username}/remove", include_in_schema=False)
-    async def users_remove(request: Request, username: str) -> HTMLResponse:
-        _guard(app, request, "POST", f"/users/{username}/remove")
-        # S1: no self-deletion through the web — revoke-sessions or CLI
-        # remain the ways to deal with your own account.
-        if authsec.current_username(request) == username:
-            raise HTTPException(403, "you cannot delete your own account")
-        conn = _conn(app)
-        try:
-            try:
-                auth.remove_user(conn, username)
-            except auth.AuthError as exc:
-                raise HTTPException(422, str(exc)) from None
-        finally:
-            conn.close()
-        return HTMLResponse(_table_html(app, request))

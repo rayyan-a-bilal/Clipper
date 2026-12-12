@@ -1,19 +1,21 @@
 """GPU monitor web lane (gpu-roles card W3 — docs/spec/cards/gpu-roles-2026-12-10.md).
 
-Three routes, one adapter (``app.state.gpu_adapter`` — real NvidiaSmi in
+UI-RETIREMENT T1b (card ui-retirement-2026-12-12): the classic
+``POST /api/gpu/power`` HTMX wrapper is DELETED — the SPA's
+``POST /api/ui/gpu/power`` JSON mirror (web/uimutate.py) is the only
+power surface; both call the SAME ``apply_power_limit`` shared half
+below.
+
+One route, one adapter (``app.state.gpu_adapter`` — real NvidiaSmi in
 prod, Fixture in tests; swapped, never imported per-request):
 
 - ``GET  /api/gpu``        — JSON snapshot, ANY signed-in user (S7:
   telemetry is not sensitive). Server-side cache <1 s (S3 DoS).
-- ``GET  /gpu``            — admin-only page (403 designed page otherwise;
-  the gate is authsec.is_admin, hiding nav is cosmetic).
-- ``POST /api/gpu/power``  — admin-only power-limit mutation. Validation
-  (whole watts, inside the driver-reported envelope) runs BEFORE any
-  subprocess (S2); success AND failure are audit-logged with detail (S4).
 
-Security checklist references (card §Security): S1 admin gate per-request,
-S2 argv-list/no-shell + validated ints, S3 cache, S4 audit, S5 the JS
-renders driver strings via textContent only, S6 gate pinned both ways.
+Security checklist references (card §Security): S1 admin gate per-request
+(mirrors), S2 argv-list/no-shell + validated ints, S3 cache, S4 audit,
+S5 the JS renders driver strings via textContent only, S6 gate pinned
+both ways.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from collections import deque
 from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 
 from clipper import hostmon
 from clipper.adapters.gpu import GpuError
@@ -176,11 +178,11 @@ def apply_power_limit(
 ) -> tuple[int, float]:
     """The shared rule half (card R4): parse → validate → apply → audit.
 
-    Both the classic ``/api/gpu/power`` route and the ``/api/ui/gpu/power``
-    JSON mirror call THIS — one copy of the S2 order (validated ints
-    before ANY subprocess) and the S4 detail audit (success AND failure).
-    Raises HTTPException with the real status (422 refusal / 503 driver
-    failure); returns (gpu_index, watts) on success."""
+    The ``/api/ui/gpu/power`` JSON mirror calls THIS (T1b deleted the
+    classic ``/api/gpu/power`` wrapper) — one copy of the S2 order
+    (validated ints before ANY subprocess) and the S4 detail audit
+    (success AND failure). Raises HTTPException with the real status
+    (422 refusal / 503 driver failure); returns (gpu_index, watts)."""
     try:
         gpu_index = int(raw_index)
     except ValueError:
@@ -229,27 +231,3 @@ def register(app: FastAPI) -> None:
             "host": dict(getattr(app.state, "host_last", {}) or {}),
             "host_history": list(_host_history(app)),
         })
-
-    @app.post("/api/gpu/power", include_in_schema=False)
-    async def gpu_power(request: Request) -> HTMLResponse:
-        if not authsec.is_admin(app, request):
-            authsec._audit(
-                app.state.cfg,
-                authsec.current_username(request),
-                "POST",
-                "/api/gpu/power",
-                403,
-            )
-            raise HTTPException(403, "Admin only")
-
-        form = await request.form()
-        user = authsec.current_username(request)
-        # S2: the shared half parses to ints and validates BEFORE any
-        # subprocess — nothing user-supplied reaches argv.
-        gpu_index, watts = apply_power_limit(
-            app, str(form.get("gpu_index", "")), str(form.get("watts", "")), user
-        )
-        msg = f"power limit set — GPU {gpu_index} → {watts} W"
-        return HTMLResponse(
-            f'<p class="flash-ok">{msg}</p>', headers={"HX-Retarget": "#flash"}
-        )

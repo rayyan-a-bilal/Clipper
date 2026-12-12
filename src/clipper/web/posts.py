@@ -1,43 +1,25 @@
-"""M10d — dashboard POSTING surface (docs/spec/m10.md m10-2/m10-3/m10-4/
-m10-6 + the M10d card).
+"""M10d posting lane — shared service halves (UI-retirement T1b).
 
-UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the classic GET pages
-(``GET /posts``, ``GET /clips/{clip_id}/posting``) are RETIRED — the SPA
-reads the same data through the /api/ui JSON mirror (which shares
-``enqueue_post``/``post_lock_state``/``post_error_status``/``_post_row``
-here — one copy). The classic POST routes stay until T1mirror/T1b.
+HISTORY: this file was the M10d dashboard posting surface (docs/spec/m10.md
+m10-2…m10-6): classic GET pages (retired in T1a) + HTMX POST routes
+``POST /clips/{id}/post``, ``/posts/{id}/retry``, ``/posts/{id}/cancel``
+(retired in T1b — card ui-retirement-2026-12-12).
 
-Mutation surface (HTMX POST, like M9g — every state change DELEGATES to
-``clipper.post_worker``; the routes add form parsing + error→HTTP only):
-- ``POST /clips/{clip_id}/post`` — ``enqueue`` (DRY-RUN by default;
-  LIVE requires the explicit two-step confirmation — the separate
-  ``Post LIVE`` button AND the clip id typed into the confirmation
-  field) and then ``process_due`` attempts it right away under
-  ``data/run/post.lock``.
-- ``POST /posts/{post_id}/retry`` — ``retry_post`` (explicit re-attempt,
-  m10-5) + ``process_due``.
-- ``POST /posts/{post_id}/cancel`` — ``cancel_post`` (terminal; a human
-  re-enqueues to post again).
+What SURVIVES is the shared half the R4 JSON mirrors
+(``/api/ui/clips/{id}/posting``, ``/api/ui/posts/{id}/retry|cancel``)
+consume — ONE copy of every rule:
 
-Error → HTTP (the M9g convention, same shape as ``mutations.py``):
-- success            → **200** + ``HX-Redirect: <page>`` (full reload;
-                       the single source of truth is the DB/records);
-- failure            → **4xx** + ``HX-Retarget: #flash`` fragment:
-  * ``post lock held`` (``PostWorkerError``) → **409**, holder info
-    (pid) in the body — never a hang (the lock is NON-BLOCKING);
-  * unknown clip/post/job          → **404**;
-  * ineligible clip / duplicate slot / live without confirmation /
-    invalid platform / illegal retry-canc → **422**, concrete text;
-- unexpected         → **500** (Starlette default).
+- ``enqueue_post`` — the (clip, platform) enqueue rule: DRY-RUN by
+  default (m10-3), LIVE requires the explicit two-step confirmation
+  (``live=1`` + the typed clip id) and fails CLOSED otherwise;
+- ``post_error_status`` + ``redact`` — the error→status map and the
+  second deterministic credential-redaction pass;
+- ``post_lock_state`` / ``_post_row`` / ``_outcome_message`` / ``_adapters``
+  — the read-only lock probe + render-safe row builders.
 
-Credentials: NEVER rendered anywhere. ``last_error`` values are passed
-through ``redact()`` before any template/fragment sees them — the M10b
-adapters already redact their own errors, but rows written by other
-paths (CLI, manual DB) get a second deterministic pass here.
-
-Platform adapters are built LAZILY per request through the
-``get_post_adapter`` factory (the llm/media/M10c monkeypatch pattern —
-tests inject fakes; dry-run issues zero network calls inside).
+Every state change still DELEGATES to ``clipper.post_worker`` under
+``data/run/post.lock`` — NEVER ``worker.lock``. Credentials are NEVER
+rendered anywhere.
 """
 
 from __future__ import annotations
@@ -47,8 +29,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI
 
 from clipper import db, post_worker
 from clipper.adapters.credentials import REDACTED
@@ -57,7 +38,7 @@ from clipper.models import PostRecord
 
 from . import routes as ro
 
-__all__ = ["POST_PLATFORMS", "register", "redact"]
+__all__ = ["POST_PLATFORMS", "redact"]
 
 # The PostPlatform vocabulary (m10-10). Since M10x (T1/I1, 2026-12-10)
 # every platform has a LIVE adapter — the tuple is EMPTY; a platform
@@ -140,28 +121,13 @@ def _adapters(cfg: Any) -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# M9g response conventions (same fragments as mutations.py)
+# error → status map (the R4 JSON mirror dispatches on it; T1b deleted
+# the classic flash-fragment builder + the HTMX exception handler —
+# web/uimutate.py owns the JSON-only PostWorkerError handler)
 # ---------------------------------------------------------------------------
 
-def _err(message: str, status: int) -> HTMLResponse:
-    """The failure fragment (M9g-J2: HX-Retarget #flash — the page stays)."""
-    text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return HTMLResponse(
-        f"<p class=\"flash-err\">{text}</p>",
-        status_code=status,
-        headers={"HX-Retarget": "#flash"},
-    )
-
-
-def _redirect(path: str, message: str = "ok") -> HTMLResponse:
-    """Success (M9g-J2): HTMX full-reloads `path` — state is read fresh
-    from the DB outbox by the reloaded page."""
-    return HTMLResponse(message, status_code=200, headers={"HX-Redirect": path})
-
-
 def post_error_status(msg: str) -> int:
-    """The error→status map for every PostWorkerError failure (shared by
-    the HTML handler below and the R4 /api/ui JSON mirror)."""
+    """The error→status map for every PostWorkerError failure."""
     if "post lock held" in msg:
         return 409
     if msg.startswith(("unknown clip", "unknown post", "unknown job")):
@@ -169,20 +135,9 @@ def post_error_status(msg: str) -> int:
     return 422
 
 
-def _post_worker_error(request: Request, exc: post_worker.PostWorkerError):
-    """Error → HTTP map for every post_worker failure (concrete text in).
-
-    - lock contention → 409 with the holder (never a hang);
-    - unknown clip/post/job → 404;
-    - everything else (ineligible, duplicate slot, live without
-      confirmation, invalid platform, illegal retry/cancel) → 422."""
-    msg = redact(str(exc))
-    return _err(msg, post_error_status(msg))
-
-
 def enqueue_post(app: FastAPI, clip_id: str, data: dict):
-    """ONE (clip, platform) enqueue — the shared rule half (R4): the Jinja
-    route and the /api/ui JSON mirror call THIS, never a copy.
+    """ONE (clip, platform) enqueue — the shared rule half (R4): the
+    /api/ui JSON mirror calls THIS, never a copy.
 
     DRY-RUN by default (m10-3). LIVE requires the explicit two-step
     confirmation (the separate `Post LIVE` button submits `live=1`, AND
@@ -263,39 +218,6 @@ def _truthy(value: str | None) -> bool:
     return (value or "").strip().lower() in ("1", "true", "on", "yes")
 
 
-# ---------------------------------------------------------------------------
-# routes
-# ---------------------------------------------------------------------------
-
-def register(app: FastAPI) -> None:
-    """Wire the M10d posting routes (M9f GET routes untouched)."""
-    app.add_exception_handler(post_worker.PostWorkerError, _post_worker_error)
-
-    # ------------------------------------------------------------ mutations
-    @app.post("/clips/{clip_id}/post", include_in_schema=False)
-    async def post_clip(request: Request, clip_id: str):
-        data = dict(await request.form())
-        fresh = enqueue_post(app, clip_id, data)
-        return _redirect("/posts", _outcome_message(fresh))
-
-    @app.post("/posts/{post_id}/retry", include_in_schema=False)
-    async def post_retry(request: Request, post_id: str):
-        """Explicit retry (m10-5: the ONLY retry surface) + immediate
-        re-attempt under post.lock. `published` is refused by the
-        service (never re-posted)."""
-        cfg = app.state.cfg
-        with ro._conn(app) as conn:
-            record = post_worker.retry_post(conn, post_id)
-            post_worker.process_due(cfg, conn, _adapters(cfg), _now_iso())
-            fresh = db.get_post_by_id(conn, record.id) or record
-        return _redirect("/posts", _outcome_message(fresh))
-
-    @app.post("/posts/{post_id}/cancel", include_in_schema=False)
-    async def post_cancel(request: Request, post_id: str):
-        """Cancel a not-yet-published post (terminal). A published post
-        is refused by the service (m10-5)."""
-        with ro._conn(app) as conn:
-            post_worker.cancel_post(conn, post_id)
-        return _redirect(
-            "/posts", "cancelled (terminal — re-enqueue to post again)"
-        )
+# T1b: the classic posting routes (`register`) are DELETED — the R4
+# /api/ui JSON mirrors in web/uimutate.py are the only posting surface;
+# ``enqueue_post`` above is the ONE surviving copy of the rules.

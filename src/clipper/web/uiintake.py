@@ -8,19 +8,18 @@ this lane adds
     POST /api/ui/jobs/new       JSON twin of POST /jobs/new
     POST /api/ui/jobs/upload    multipart twin of POST /jobs/upload
 
-Contract discipline: BOTH routes call the SHARED halves in the classic lane
-files (``sources.submit_url_job`` / ``uploads.submit_upload``) — one copy of
-every rule (validation, allowlist, size cap, knob parsing, server-derived
-spool names, durable task enqueue), so the surfaces cannot drift. Only the
-response shape differs: ``{"ok": true, "task": <id>, "message", "redirect"}``
-on success; ``{"error": text}`` at the SAME status codes the classic routes
-answer (422 SourceError/StageError — dispatched below; 409
-WorkerError/TaskAlreadyQueued — already dispatched by uimutate's path-aware
-registry).
+Contract discipline: BOTH routes call the SHARED halves in the lane
+files (``sources.submit_url_job`` / ``uploads.submit_upload``) — one copy
+of every rule (validation, allowlist, size cap, knob parsing,
+server-derived spool names, durable task enqueue). UI-retirement T1b
+deleted the classic POST wrappers, so these mirrors are the ONLY intake
+surface; the response shape is ``{"ok": true, "task": <id>, "message",
+"redirect"}`` on success; ``{"error": text}`` at 422 (SourceError /
+StageError — dispatched below).
 
-The SourceError/StageError dispatcher keeps the classic contract
-byte-identical: the non-API branch answers the SAME flash fragment the
-classic lane files register (sources._err, 422, HX-Retarget: #flash).
+The SourceError/StageError dispatcher is JSON-ONLY since T1b — the
+classic flash-fragment branch died with the classic routes (the SPA is
+the only client).
 
 CPU-only, no new dependencies; auth/CSRF inherited (authsec covers every
 unsafe method app-wide; AuthMiddleware gates /api/*).
@@ -39,23 +38,14 @@ from . import uploads as uploads_lane
 
 __all__ = ["register"]
 
-#: The URL family the SPA JSON lane owns (same prefix uimutate dispatches on).
-_API_PREFIX = "/api/ui/"
-
 
 def _register_error_dispatch(app: FastAPI) -> None:
-    """JSON under /api/ui/*, the classic flash fragment everywhere else.
-
-    Registered AFTER sources/uploads register (app.py order) so these win
-    the Starlette registry; the non-API branch delegates to
-    sourcesweb._err VERBATIM (same HTML, status, and HX-Retarget header as
-    the handlers these replace — the classic suite pins are the fence).
+    """JSON-ONLY (T1b): SourceError/StageError answer ``{"error": text}``
+    at 422 under ANY path — the classic fragment branch is gone.
     """
 
     def _handler(request: Request, exc: Exception):
-        if request.url.path.startswith(_API_PREFIX):
-            return JSONResponse({"error": str(exc)}, status_code=422)
-        return sourcesweb._err(str(exc), 422)
+        return JSONResponse({"error": str(exc)}, status_code=422)
 
     for exc_type in (SourceError, StageError):
         app.add_exception_handler(exc_type, _handler)
@@ -68,7 +58,8 @@ def _ok(task_id: str, message: str) -> JSONResponse:
 
 
 def register(app: FastAPI) -> None:
-    """Wire the two intake JSON mirrors (classic routes stay untouched)."""
+    """Wire the two intake JSON mirrors (T1b: the ONLY intake surface —
+    the classic POST wrappers died)."""
     _register_error_dispatch(app)
 
     @app.post("/api/ui/jobs/new", include_in_schema=False)
