@@ -376,6 +376,45 @@ export interface UiClipPosting {
   unimplemented_now: string[];
   redacted_marker: string;
   locks: UiPostLocks;
+  /** Clip output format (FormatPreset value — additive, O1/D-O1-4). */
+  format: string;
+  /** Landscape-only warning copy (the Y2 lesson) — null for every
+   * other format; zero-is-valid, never blocks a post. */
+  format_warning: string | null;
+}
+
+/* -- O1: post-to-all bulk mirror (D-O1-1…3) ---------------------------- */
+
+/** One per-platform outcome of the bulk action. `skipped` = the UNIQUE
+ * guard held (already posted / live slot in use) — a re-click is a
+ * SAFE no-op, never an error. */
+export interface UiPostAllItem {
+  platform: string;
+  status: "queued" | "skipped" | "error";
+  message: string;
+  record: UiPostRow | null;
+}
+
+export interface UiPostAllResult {
+  ok: boolean;
+  live: boolean;
+  /** Echoed so the result view can repeat the warning honestly. */
+  format_warning: string | null;
+  results: UiPostAllItem[];
+  summary: string;
+}
+
+/** O1: the bulk post mirror — form-encoded body like every /api/ui
+ * mutation, but the FULL JSON body (per-platform results) is the
+ * payload. Whole-call failures (404/422/409) surface as ApiError via
+ * guard() — the caller toasts them like any other mirror. */
+export async function postAll(
+  url: string,
+  data: Record<string, string> = {},
+): Promise<UiPostAllResult> {
+  const r = await postRaw(url, data);
+  const text = await guard(r);
+  return JSON.parse(text) as UiPostAllResult;
 }
 
 export interface UiUserRow {

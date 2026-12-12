@@ -86,6 +86,32 @@ TRANSITIONS: dict[PostState, frozenset[PostState]] = {
 }
 
 
+#: O1 (D-O1-4, 2026-12-12): the format warning copy — LANDSCAPE ONLY.
+#: The Y2 live-proof lesson, in user language: YouTube files a 16:9
+#: upload as a REGULAR video even on the shorts platform, and
+#: TikTok/Reels are vertical-first. Every other format (and unknown /
+#: None — zero-is-valid) warns NOTHING; the warning never BLOCKS a post.
+_FORMAT_WARNINGS: dict[str, str] = {
+    "landscape": (
+        "Landscape (16:9) clip: YouTube will file it as a regular "
+        "video instead of a Short, and TikTok/Reels are vertical-first "
+        "— expect letterboxing. Re-render in a portrait format in the "
+        "studio if that matters."
+    ),
+}
+
+
+def format_warning(fmt: Any) -> str | None:
+    """O1 (D-O1-4): additive posting warning for one format value.
+
+    PURE + zero-is-valid: ``None`` for every format except
+    ``landscape`` (and for unknown/None inputs — a missing format is
+    an honest unknown, never a fake warning)."""
+    if fmt is None:
+        return None
+    return _FORMAT_WARNINGS.get(str(fmt))
+
+
 def is_eligible(
     plan: ClipPlan,
     job: Job,

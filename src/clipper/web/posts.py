@@ -31,10 +31,10 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from clipper import db, post_worker
+from clipper import db, post_worker, posting
 from clipper.adapters.credentials import REDACTED
 from clipper.adapters.post import get_post_adapter
-from clipper.models import PostRecord
+from clipper.models import ClipPlan, PostRecord
 
 from . import routes as ro
 
@@ -169,6 +169,152 @@ def enqueue_post(app: FastAPI, clip_id: str, data: dict):
         record = post_worker.enqueue(clip_id, platform, cfg, conn, live=live)
         post_worker.process_due(cfg, conn, _adapters(cfg), _now_iso())
         return db.get_post_by_id(conn, record.id) or record
+
+
+def enqueue_all_post(app: FastAPI, clip_id: str, data: dict) -> dict:
+    """Bulk "post to all eligible platforms" — the O1 shared rule half
+    (D-O1-1…3, 2026-12-12): the `/post-all` JSON mirror calls THIS,
+    never a copy.
+
+    DELEGATION-ONLY: every platform enqueues through the UNCHANGED
+    `post_worker.enqueue` + `process_due` (the exact `enqueue_post`
+    pattern). Whole-call failures propagate for the JSON dispatcher:
+    unknown clip (404), ineligible (ONE 422 — eligibility is
+    clip-level, checked up front via the pure `is_eligible`, never N
+    identical per-platform errors), and a bulk LIVE without the typed
+    confirmation (422, fails CLOSED before ANY row is written —
+    m10-3/m10-7 untouched).
+
+    UNIQUE guard (D-O1-2): per platform, an existing `published` /
+    `dry_run` row is reported `skipped` (never re-posted); any other
+    live state is `skipped` naming the remedy; `cancelled` or absent
+    enqueues normally. The pre-read shapes the RESPONSE only —
+    enforcement stays inside `enqueue` (a lost race is caught and
+    reported verbatim as `error`). Returns the response body dict:
+    `{live, format_warning, results: [{platform, status, message,
+    record}], summary}`."""
+    cfg = app.state.cfg
+    live = _truthy(data.get("live"))
+    if live and (data.get("live_confirm") or "").strip() != clip_id:
+        raise post_worker.PostWorkerError(
+            "LIVE posting requires the explicit two-step confirmation: "
+            "the bulk `Post LIVE` button AND the clip id "
+            f"`{clip_id}` typed into the confirmation field. The "
+            "default action is DRY-RUN (m10-3)."
+        )
+
+    with ro._conn(app) as conn:
+        # Unknown clip ⇒ the SAME 404 the single route raises.
+        row = conn.execute(
+            "SELECT job_id, plan_json FROM clips WHERE clip_id = ?",
+            (clip_id,),
+        ).fetchone()
+        if row is None:
+            raise post_worker.PostWorkerError(
+                f"unknown clip '{clip_id}': no row in the clips table"
+            )
+        job_id_raw = str(row[0])
+        plan = ClipPlan.model_validate_json(row[1])
+        job = post_worker._job_model(conn, job_id_raw)
+        final_path = (
+            cfg.resolved_data_dir / "exports" / job_id_raw / clip_id
+            / "final.mp4"
+        )
+        # Eligibility is CLIP-level: one check, one honest failure.
+        eligible, reasons = posting.is_eligible(
+            plan, job, final_path.is_file(),
+            exports_root=cfg.resolved_data_dir,
+        )
+        if not eligible:
+            raise post_worker.PostWorkerError(
+                "clip not eligible for posting: " + " | ".join(reasons)
+            )
+
+        adapters = _adapters(cfg)
+        results: list[dict] = []
+        for platform in POST_PLATFORMS:
+            existing = db.get_post(conn, clip_id, platform)
+            if existing is not None and existing.state in ("published", "dry_run"):
+                results.append({
+                    "platform": platform,
+                    "status": "skipped",
+                    "message": (
+                        f"already '{existing.state}' (id {existing.id}) — "
+                        "never re-posted; the posts table is the "
+                        "authority (m10-5)"
+                    ),
+                    "record": _post_row(existing),
+                })
+                continue
+            if existing is not None and existing.state != "cancelled":
+                results.append({
+                    "platform": platform,
+                    "status": "skipped",
+                    "message": (
+                        f"existing post is '{existing.state}' (id "
+                        f"{existing.id}) — retry it for failed/blocked, "
+                        "or cancel it to free the slot; never "
+                        "double-post (m10-5)"
+                    ),
+                    "record": _post_row(existing),
+                })
+                continue
+            try:
+                # Delegate per platform — the UNCHANGED enqueue rules.
+                record = post_worker.enqueue(clip_id, platform, cfg, conn, live=live)
+                try:
+                    post_worker.process_due(cfg, conn, adapters, _now_iso())
+                except post_worker.PostWorkerError as exc:
+                    if "post lock held" in str(exc):
+                        # Rows commit per write — an honest deferral,
+                        # not a rollback (the next sweep drains it).
+                        results.append({
+                            "platform": platform,
+                            "status": "queued",
+                            "message": (
+                                "queued; processing deferred — post lock "
+                                "held by another worker"
+                            ),
+                            "record": _post_row(
+                                db.get_post_by_id(conn, record.id) or record
+                            ),
+                        })
+                        continue
+                    raise
+                results.append({
+                    "platform": platform,
+                    "status": "queued",
+                    "message": _outcome_message(
+                        db.get_post_by_id(conn, record.id) or record
+                    ),
+                    "record": _post_row(
+                        db.get_post_by_id(conn, record.id) or record
+                    ),
+                })
+            except post_worker.PostWorkerError as exc:
+                # A lost race (or a per-platform refusal) — verbatim,
+                # never silently double-queued (D-O1-2).
+                results.append({
+                    "platform": platform,
+                    "status": "error",
+                    "message": redact(str(exc)),
+                    "record": None,
+                })
+
+    queued = sum(1 for r in results if r["status"] == "queued")
+    skipped = sum(1 for r in results if r["status"] == "skipped")
+    errored = sum(1 for r in results if r["status"] == "error")
+    parts = [f"{queued} queued"]
+    if skipped:
+        parts.append(f"{skipped} skipped")
+    if errored:
+        parts.append(f"{errored} failed")
+    return {
+        "live": live,
+        "format_warning": posting.format_warning(plan.format),
+        "results": results,
+        "summary": " · ".join(parts),
+    }
 
 
 # ---------------------------------------------------------------------------

@@ -834,6 +834,10 @@ def register(app: FastAPI) -> None:
                 "unimplemented_now": list(posts_lane.UNIMPLEMENTED_NOW),
                 "redacted_marker": REDACTED,
                 "locks": posts_lane.post_lock_state(cfg),
+                # O1 (D-O1-4): additive format + the landscape-only
+                # warning (zero-is-valid: None for every other format).
+                "format": str(plan.format),
+                "format_warning": posting_lane.format_warning(plan.format),
             }
         )
 
@@ -850,6 +854,16 @@ def register(app: FastAPI) -> None:
                 "record": posts_lane._post_row(record),
             }
         )
+
+    @app.post("/api/ui/clips/{clip_id}/post-all", include_in_schema=False)
+    async def api_post_all(request: Request, clip_id: str):
+        """O1 bulk mirror (D-O1-1…3) — delegates to the shared
+        posts.enqueue_all_post half; whole-call failures (404 unknown
+        clip / 422 ineligible / 422 LIVE-without-confirm) propagate to
+        the JSON dispatcher like every other mirror."""
+        data = dict(await request.form())
+        body = posts_lane.enqueue_all_post(app, clip_id, data)
+        return JSONResponse({"ok": True, **body})
 
     @app.post("/api/ui/posts/{post_id}/retry", include_in_schema=False)
     def api_post_retry(post_id: str):

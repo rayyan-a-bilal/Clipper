@@ -1,17 +1,21 @@
-/** Clip posting sheet (card ui-react-2026-12-10, lane R4) — the classic
- * /clips/{id}/posting page: eligibility reasons (concrete), the payload
- * preview (payload only — no credentials, m10-10), existing rows, and
- * the enqueue controls.
+/** Clip posting sheet (card ui-react-2026-12-10, lane R4) — the
+ * per-clip posting surface: eligibility reasons (concrete), the
+ * payload preview (payload only — no credentials, m10-10), existing
+ * rows, and the enqueue controls. O1 (lane C3) ADDS the bulk
+ * post-to-all action + the landscape format warning — the individual
+ * per-platform controls below are untouched.
  *
  * The LIVE two-step is NOT negotiable here either (m10-3): DRY-RUN is
  * the default button; LIVE requires the clip id typed into the confirm
  * field, and the server fails CLOSED without it (422, no row). */
-import { Send, ShieldCheck } from "lucide-react";
+import { Send, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   getJson,
+  postAll,
   postApi,
   type UiClipPosting,
+  type UiPostAllResult,
 } from "../lib/api";
 import { StateBadge } from "../components/bits";
 import { useNotify } from "../lib/notify";
@@ -30,6 +34,8 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
   const [platform, setPlatform] = useState("youtube_shorts");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [bulkConfirm, setBulkConfirm] = useState("");
+  const [bulkResult, setBulkResult] = useState<UiPostAllResult | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +70,30 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
     }
   }
 
+  /** O1 bulk action — delegates to the post-all mirror; the result view
+   * below reports per-platform queued/skipped/error honestly. */
+  async function enqueueAll(live: boolean) {
+    setBusy(live ? "bulk-live" : "bulk-dry");
+    try {
+      const r = await postAll(`/api/ui/clips/${encodeURIComponent(clipId)}/post-all`, {
+        ...(live ? { live: "1", live_confirm: clipId } : {}),
+      });
+      setBulkResult(r);
+      toast(r.summary, "ok");
+      await load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "post-to-all failed", "err");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const itemTone: Record<string, string> = {
+    queued: "text-ok",
+    skipped: "text-ink-soft",
+    error: "text-err",
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
@@ -76,6 +106,18 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
 
       {env && (
         <>
+          {/* O1 format warning — landscape clips get filed as regular
+              videos by YouTube; the warning NEVER blocks a post. */}
+          {env.format_warning && (
+            <p
+              data-role="format-warning"
+              className="flex items-start gap-2 rounded border border-warn/40 bg-card px-3 py-2 text-xs text-warn"
+            >
+              <TriangleAlert size={15} aria-hidden className="mt-0.5 shrink-0" />
+              <span>{env.format_warning}</span>
+            </p>
+          )}
+
           {/* eligibility — concrete reasons, never a vague "no" */}
           <section className="rounded border border-line bg-card p-4">
             <h2 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
@@ -158,6 +200,80 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
               </ul>
             </section>
           )}
+
+          {/* O1: post-to-all — the ADDITIVE bulk shortcut (the
+              per-platform controls below stay exactly as they are).
+              Re-clicks are safe: the UNIQUE guard reports skips. */}
+          <section className="rounded border border-line bg-card p-4" data-role="post-all">
+            <h2 className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
+              Post to all platforms
+            </h2>
+            <p className="mb-3 text-xs text-ink-soft">
+              Queues every platform for this clip in one action
+              (dry-run by default). Platforms that already have a post
+              are skipped — the posts table is the authority, so this
+              is safe to re-click.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy !== null || !env.eligible || env.locks.held}
+                onClick={() => void enqueueAll(false)}
+                className={btnPrimary}
+                title="validate every platform end-to-end with zero network calls (the default)"
+              >
+                <Send size={13} aria-hidden /> Post to all (dry-run)
+              </button>
+              <span className="text-xs text-ink-soft">
+                {env.platforms.join(" · ")}
+              </span>
+            </div>
+            <div className="mt-3 rounded border border-line bg-paper p-3">
+              <p className="mb-2 text-xs font-semibold text-ink">
+                LIVE post-to-all — two-step confirmation (m10-3)
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-ink-soft">
+                  type the clip id to confirm
+                  <input
+                    value={bulkConfirm}
+                    onChange={(e) => setBulkConfirm(e.target.value)}
+                    placeholder={clipId}
+                    className={inputCls}
+                    autoComplete="off"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={
+                    busy !== null || !env.eligible || bulkConfirm.trim() !== clipId
+                  }
+                  onClick={() => void enqueueAll(true)}
+                  className={btnCls}
+                  title="publishes for real on every platform without an existing post — requires the exact clip id above"
+                >
+                  Post to all LIVE
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-ink-soft">
+                Without the confirmation the server fails CLOSED (422, no
+                rows) — a live bulk request is never silently downgraded.
+              </p>
+            </div>
+            {bulkResult && (
+              <ul className="mt-3 space-y-1.5" data-role="post-all-results">
+                {bulkResult.results.map((item) => (
+                  <li key={item.platform} className="flex flex-wrap items-baseline gap-2 text-xs">
+                    <span className={`font-semibold ${itemTone[item.status] ?? "text-ink-soft"}`}>
+                      {item.status}
+                    </span>
+                    <span className="font-mono">{item.platform}</span>
+                    <span className="min-w-0 break-words text-ink-soft">{item.message}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           {/* enqueue controls */}
           <section className="rounded border border-line bg-card p-4">
