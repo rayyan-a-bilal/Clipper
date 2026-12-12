@@ -1408,3 +1408,42 @@ design). Merged `--ff-only` to `main` + pushed under the standing GO.
 **PHASE B of the loop queue is COMPLETE** — NEXT lane: **C1 P5c multi-job
 dashboard awareness**. Prod viewing of everything from S4a on still needs
 `clipwebrestart` (user-managed).
+
+## 2026-12-12 (session 5f) — multigpu P5c SHIPPED: multi-job dashboard awareness (branch `multigpu-p5c-2026-12-12`, loop lane C1, standing merge GO)
+
+Spec-first: decisions **D-C1-1…3** recorded in `docs/spec/cards/multigpu-2026-12-10.md`
+§P5c BEFORE code (`a3a1df1`): (1) queue-state visibility is an ADDITIVE `runq` field on
+the EXISTING `GET /api/ui/jobs` envelope — `{slots, running, pending, busy}`, a
+state-locked `RunQueue` snapshot, `null` when unwired, idle = zero-is-valid (S7
+additive-envelope precedent, zero new endpoint families); (2) per-job run state is
+DERIVED client-side from `runq` membership — RUN hidden while enqueued is honest
+UI (re-enqueue is a guaranteed RunBusy 409), no autoscheduling, and the stale "one
+job at a time" copy is corrected (P5b made `max_concurrent_jobs`, default 2, the
+truth); (3) the jobs-page poll trigger becomes `dbBusy || runq.busy` (the
+enqueue → state-flip window); the job-detail head poller is untouched (already
+per-job). The QC-mutation-lock overlap (`qc_edits`/`qc_actions` take the GLOBAL
+worker.lock, free in mode 2 while per-job locks are held) is RECORDED-not-fixed per
+the lane's own rule — fixing it changes the lock model; it stays a card §5 residual
+for its own lane.
+
+Code (`fc96b2b`): `RunQueue.snapshot()` in `runsvc.py` (new `_running` set narrows
+the enqueued set to worker-pulled jobs, maintained under `_state_lock` in the worker
+start/finally blocks; `busy` semantics unchanged, max==1 contract untouched);
+`uispa.py` jobs endpoint ships `runq`; `lib/api.ts` gains `UiRunQueue`;
+`JobsPage.tsx` gains the queue summary line (`data-role="runq-summary"`, renders
+NOTHING when idle — M12-5 quiet-when-idle), per-row "starting" / "waiting for a
+slot" badges + "pipeline running" tooltip naming the slot count + hidden RUN while
+enqueued, and the extended poll trigger.
+
+Evidence: 6 red-first pins `tests/test_multijob_p5c_2026_12_12.py`; suite
+**1895 passed / 1 skipped**; ruff + ban-guard + tsc + build clean (dist rebuilt);
+**CDP 19/19** on a seeded throwaway server driving a REAL RunQueue with a fake
+gated `run_fn` — idle envelope + quiet line → RUN A/B → both slots filled +
+per-row states → queue line "2 running — 2 concurrent slots" → RUN C → "waiting
+for a slot" + hidden RUN → drain hand-off to C and HELD → all runs finish → line
+gone + RE-RUN offered on failed rows → 390px no overflow → console clean. (One
+mid-session console failure was traced to an ORPHANED chrome from a crashed harness
+run polling a dead server — harness artifact; kill + rerun = 19/19.) Pre-landing
+review: 0 hard / 0 spec-missing. Loop plan C1 flipped + ledger line; multigpu card
+§P5c status block + checklist. Prod viewing needs `clipwebrestart` (user-managed).
+**NEXT lane: C2 P5d GPU-page occupancy.**
