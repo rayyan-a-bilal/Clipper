@@ -231,3 +231,34 @@ service disabled, leave the mask off.
 
 **If bus numbers change** (hardware swap): `lspci -t` to re-find the
 root port and update the script.
+
+## 9. Unattended lane loop (scripts/loop/run-loop.sh)
+
+The ordered work queue lives in `docs/spec/loop-plan-2026-12-12.md` (the ONLY
+authority for "what's next"). The driver runs headless `pi -p` sessions — one
+lane per session, each self-merging to `main` under the standing merge GO:
+
+```bash
+# start (detached; runtime state lives OUTSIDE the repo at ~/lane-loop/)
+mkdir -p ~/lane-loop/logs
+cd /home/rbilal/clipper
+setsid nohup bash scripts/loop/run-loop.sh >> ~/lane-loop/logs/driver.log 2>&1 &
+
+# watch
+tail -30 ~/lane-loop/STATUS.md
+
+# stop early (kills the driver, not a running session)
+pkill -f run-loop.sh
+```
+
+Guards baked into the driver: never starts on a dirty tree or a `main` that is
+behind origin; 3 h timeout per session; `DEADLINE` (default 23:59 UTC) stops
+launching new sessions; stops on exact-line `LOOP-DONE` (queue exhausted) or
+`LOOP-STOP` (guard tripped) — substring matching once false-positived and
+ended a run early (2026-12-12, after B4). Model pin:
+`strata/qwen4-35b-a3b-ud-q4_k_xl:high`. Overrides: `MAX_ITER`,
+`PER_SESSION_TIMEOUT`, `DEADLINE`, `LOOP_STATE_DIR` (env).
+
+Pins for all of this: `tests/test_loop_tooling.py` (driver exists/executable,
+guards intact, loop-plan checkbox/ledger grammar parseable, README/runbook
+accurate).

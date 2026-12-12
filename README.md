@@ -1,8 +1,8 @@
 # Clipper — Local, Headless Video Clipping Pipeline + QC Dashboard
 
-Clipper turns long-form video into short vertical clips. It runs a fully local, headless pipeline — ingest → transcription → scene analysis → candidate generation → LLM scoring → selection → GPU reframe/caption render — and ships a server-hosted **QC dashboard**: a React 18 + TypeScript + Vite + Tailwind single-page app at `/ui` (served by FastAPI, no Node in production) where clips are reviewed, edited, re-rendered, and queued for posting. The legacy Jinja2/HTMX surface remains as a fallback. **Dark mode by default**, one-click light toggle. No cloud services: ASR (faster-whisper), face tracking (YuNet/ONNX), rendering (ffmpeg NVDEC/NVENC), and the LLM (managed ephemeral Ollama) all run on the local GPUs.
+Clipper turns long-form video into short vertical clips. It runs a fully local, headless pipeline — ingest → transcription → scene analysis → candidate generation → LLM scoring → selection → GPU reframe/caption render — and ships a server-hosted **QC dashboard**: a React 18 + TypeScript + Vite + Tailwind single-page app at `/ui` (served by FastAPI, no Node in production) where clips are reviewed, edited, re-rendered, and queued for posting. The legacy Jinja2/HTMX surface was **deleted 2026-12-12** (ui-retirement T1a/T1b) — the SPA is the entire UI; login and error pages remain server-rendered. **Dark mode by default**, one-click light toggle. No cloud services: ASR (faster-whisper), face tracking (YuNet/ONNX), rendering (ffmpeg NVDEC/NVENC), and the LLM (managed ephemeral Ollama) all run on the local GPUs.
 
-## 📍 Current Status (2026-12-11)
+## 📍 Current Status (2026-12-12)
 
 | Area | State |
 |---|---|
@@ -19,11 +19,15 @@ Clipper turns long-form video into short vertical clips. It runs a fully local, 
 | M14 — state-change motion & feedback | ✅ complete |
 | M10x — social posting platform adapters (YouTube LIVE ✅; TikTok/Instagram/R2 adapters shipped, live proofs pending accounts) | 🔶 in progress |
 | Quickclip card (Q1–Q6) — quick mode, format presets, **durable background task queue + Activity tray** | ✅ complete (2026-12-09) |
-| React dashboard (R1–R5) — app shell, jobs list, job detail + all mutations, player-first clip editor with live karaoke captions, outbox, GPU monitor, users; **full functional parity with the classic UI + dark mode** | ✅ complete (2026-12-11) |
-| Video-editor card (V0–V4) — source-player vision: clip windows on a scrubber, per-format crop, crop-track steering | 📝 planned |
+| React dashboard (R1–R5) — app shell, jobs list, job detail + all mutations, player-first clip editor with live karaoke captions, outbox, GPU monitor, users; **the entire UI since ui-retirement T1a/T1b** | ✅ complete (2026-12-11) |
+| Studio redesign (S0–S7) + Opus-style intake (O0–O2) — glass design system, six-stage studio workspace, recipe-driven intake pill, direct-to-studio handoff | ✅ complete (2026-12-12) |
+| UI retirement (T0, T1a, T1b, T1mirror, T2) — classic Jinja/HTMX UI deleted; JSON mirrors for every classic route | ✅ complete (2026-12-12) |
+| Dashboard evolution (Home / My Projects / Asset Library IA + loop-tooling vendoring) | 📝 planned → `docs/spec/dashboard-evolution-2026-12-12.md` |
+| Video-editor card (V0–V4) — V0 shipped (absorbed as loop lane B1); V1–V4 absorbed into studio-redesign lanes | ✅ complete |
+| Unattended lane loop — ordered queue `docs/spec/loop-plan-2026-12-12.md`, vendored driver `scripts/loop/run-loop.sh` | 🔶 running (see OPS-RUNBOOK §9) |
 | Perf card (L1 long-segment mode, query/index/caching/lazy-image/optimistic-UI lanes) | 📝 drafted, not started |
 
-Suite: **1891 CPU-only tests green** · ruff clean · DB schema v9 · production runs as a systemd service behind a tailnet with auth on. Full history: `AGENTS.md` (authoritative log) and `docs/spec/milestones.md`.
+Suite: **1866 CPU-only tests green** · ruff clean · DB schema v9 · production runs as a systemd service behind a tailnet with auth on. Full history: `AGENTS.md` (authoritative log) and `docs/spec/milestones.md`.
 
 ## 🚀 Features
 
@@ -87,7 +91,7 @@ clipper post <clip-id> --platform youtube_shorts   # dry-run by default
 ## 🧪 Testing
 
 ```bash
-python -m pytest -m "not gpu"   # 1891 CPU-only tests
+python -m pytest -m "not gpu"   # 1866 CPU-only tests
 python -m ruff check .
 ```
 Tests never require GPU, CUDA, a live LLM, model downloads, or root — every adapter has a CPU-only fixture.
@@ -99,7 +103,7 @@ Clipper/
 ├── src/clipper/
 │   ├── cli.py               # typer CLI (ingest/download/run/web/user/post/...)
 │   ├── config.py            # pydantic-settings config (CLIPPER_ env + config.yaml)
-│   ├── db.py                # sqlite WAL, additive migrations v1–v8 (jobs/clips/tasks/posts/...)
+│   ├── db.py                # sqlite WAL, additive migrations v1–v9 (jobs/clips/tasks/posts/...)
 │   ├── models/              # all data contracts (schema_version=1)
 │   ├── adapters/            # ALL external I/O: media/ASR/vision/faces/LLM/download/render/post
 │   ├── stages/              # pipeline stages (ingest → render + quick_split)
@@ -107,13 +111,13 @@ Clipper/
 │   ├── layouts.py, tracking.py, cuts.py, captions.py  # pure logic, no I/O
 │   ├── worker.py, runsvc.py, post_worker.py           # execution lanes + locks
 │   ├── rerender.py, qc_edits.py, overrides.py         # QC service layer
-│   └── web/                 # FastAPI dashboard: React SPA at /ui + classic Jinja/HTMX fallback
+│   └── web/                 # FastAPI dashboard: React SPA at /ui (classic Jinja/HTMX UI deleted 2026-12-12)
 │       ├── ui/              # React 18 + TS + Vite + Tailwind v4 (dist/ committed; prod runs no Node)
 │       ├── routes.py, mutations.py, posts.py, runs.py, sources.py, uimutate.py (JSON API mirrors)
 │       ├── queue.py         # durable task queue supervisor + Activity tray
 │       ├── auth.py / authsec.py  # accounts, sessions, CSRF, audit
 │       └── templates/, static/
-├── tests/                   # 1891 CPU-only tests
+├── tests/                   # 1866 CPU-only tests
 ├── scripts/                 # per-stage runners, benches, installers, preflights
 ├── deploy/                  # Caddyfile, clipper-web.service (reference + installed)
 ├── docs/

@@ -1233,3 +1233,27 @@ Loop lane B4 of `docs/spec/loop-plan-2026-12-12.md` (studio-redesign card `docs/
 - **Evidence:** 22 pins red-first (`tests/test_studio_s5a_2026_12_12.py` — loader validation, D-S5a-1 knob fence, installed-font fence, distinctness fence, refs committed @1080×1920, refs-don't-leak-into-loader, junk zero-is-valid, `/api/styles` + editor-envelope exposure); TWO library-completeness pins RE-AIMED equality→superset (m9a/m9c — recorded deviation, the library grew additively); suite **1861 passed / 1 skipped** (+22), ruff + ban-guard clean (no frontend change). Pre-landing review: Standards 1 hard (sys.path in the assay script — FIXED to repo convention) / 2 judgements (private `_ass_text` reuse deliberate; source-level envelope pin per repo pattern). Spec 0 missing / 0 creep.
 - **S5b handoff facts (in the card §S5a block):** editor envelope already ships `styles` (item 8 verified+pinned); refs available for miniatures; Effects tab must label the non-burn knobs preview-only (D-S5a-1) or keep presets clean via the fence; `margin_v` ≤900 + bottom-center alignment caps "high placement" at the upper-middle third.
 - **NEXT lane: B5 — S5b caption studio UI** (preset browser + Font/Effects tabs + commit carrying all 20 knobs). Prod viewing needs merge + `clipwebrestart` (user-managed) — S5a is data-only, nothing new to view yet.
+
+## 2026-12-12 (session 5a) — dashboard-evolution plan APPROVED + D5 SHIPPED: loop-tooling vendored into the repo (branch `dashboard-evolution-d5`, standing merge GO)
+User reviewed the discovery plan (`docs/spec/dashboard-evolution-2026-12-12.md`,
+committed `807ba3a`) and directed: vendor the loop tooling NOW ("the loop
+vendoring determines quality of the next lanes"), then continue with the
+remaining lanes per plan. **D5 SHIPPED:** the unattended driver moved from
+`~/lane-loop/run-loop.sh` (unversioned home-dir file) into the repo at
+`scripts/loop/run-loop.sh` — executable, repo root derived from BASH_SOURCE,
+runtime state (logs/STATUS.md) stays OUTSIDE the repo at `~/lane-loop/` so the
+lanes' clean-tree baseline gate is never dirtied. 5 red-first pins
+`tests/test_loop_tooling.py`: driver vendored+executable; safety guards intact
+(exact-line `grep -qx "LOOP-DONE"` — the substring-grep false positive that
+ended the first run after B4 is now pinned; dirty-tree refusal; no sudo in
+command position); loop-plan checkbox/ledger grammar machine-checked (the
+living-doc rule is now enforced by tests); README false-claim sweep; runbook
+pointer. **README accuracy:** the "legacy Jinja2/HTMX surface remains as a
+fallback" lie is gone (deleted at T1a/T1b), status table rebuilt (studio
+redesign + Opus intake O0–O2 + ui-retirement rows added; dashboard-evolution
+row; video-editor V0 shipped/absorbed, V1–V4 absorbed; suite count 1866).
+OPS-RUNBOOK §9 documents start/watch/stop + guards + env overrides.
+**Plan APPROVED:** Phase D (D0 sidebar IA → D1 My Projects → D2 Home → D3
+Asset Library; D4 Brand Kit roadmap-only, no lane) appended to the loop plan;
+B5–B8/C1–C4 stay ahead of it. Suite **1866 passed / 1 skipped**, ruff clean.
+Driver relaunched from the vendored script.

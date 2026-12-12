@@ -604,3 +604,27 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
   change — verify first).
 
 - **STUDIO-REDESIGN S5a SHIPPED 2026-12-12 (session 4i, branch `studio-redesign-s5a`, loop lane B4 — PHASE B continues):** caption preset library — 6 original presets (`boldkar`/`cleanlower`/`podstack`/`hookfirst`/`broadcast`/`quiet`) over the BURN-CONSUMED knob space only + burned assay refs for all 8 (`assets/styles/refs/`, `scripts/style_assay.py`). Key audit **D-S5a-1**: the M7a burn engine consumes only font/size/margins/max_words/max_chars/max_lines — color/bold/outline/shadow/karaoke/safe_top resolve but never burn (fence-pinned). **D-S5a-4 discovery (OPEN, future pipeline card):** first-render path ignores the style/override stack; only rerender applies it. Zero code change for the loader; default/compact frozen byte-identical. 22 pins, suite **1861/1**, ruff+ban-guard clean. Card `docs/spec/cards/studio-redesign-2026-12-11.md` §S5a = the S5b handoff. **NEXT: loop lane B5 = S5b caption studio UI.**
+
+## Status addendum (2026-12-12 session 5a — dashboard-evolution plan APPROVED; D5 SHIPPED: loop tooling VENDORED)
+
+- **DASHBOARD-EVOLUTION PLAN APPROVED (user, 2026-12-12):** the discovery/plan doc
+  `docs/spec/dashboard-evolution-2026-12-12.md` (Home / My Projects / Asset Library
+  IA on the existing glass SPA; job==project 1:1, zero new tables; "loop coding"
+  finding = the agent session loop, no such product feature) is APPROVED. Phase D
+  queued in `docs/spec/loop-plan-2026-12-12.md`: **D0** sidebar IA/nav refresh →
+  **D1** My Projects (`#/projects`) → **D2** Home (recipe quick-start over the O0/O1
+  mirrors + recent projects/clips; ≤1 tiny read-only backend addition) → **D3** Asset
+  Library (`#/assets`, read-only `GET /api/ui/assets` over on-disk artifacts) →
+  **D4 Brand Kit = roadmap record only, NO lane, no fake nav item.** B5–B8/C1–C4 run
+  BEFORE Phase D.
+- **LOOP TOOLING VENDORED (D5, this session):** the unattended driver now lives in
+  the repo at **`scripts/loop/run-loop.sh`** (was an unversioned `~/lane-loop/`
+  file). Runtime state stays OUTSIDE the repo (`~/lane-loop/` = logs + STATUS.md;
+  override `LOOP_STATE_DIR`). Start/watch/stop + guards + env overrides:
+  `docs/OPS-RUNBOOK.md` §9. Pins: `tests/test_loop_tooling.py` (5) — driver
+  vendored+executable, guards intact (exact-line `grep -qx "LOOP-DONE"`; dirty-tree
+  refusal; no sudo in command position), loop-plan checkbox/ledger grammar
+  machine-checked, README false-claim sweep, runbook pointer. README's stale
+  "Jinja fallback remains" claim is GONE; status table rebuilt (suite 1866).
+- **NEXT: loop lane B5 = S5b caption studio UI.** Prod is still pre-O1 — every
+  Phase A–D lane is invisible until the user runs `clipwebrestart`.

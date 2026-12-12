@@ -1,11 +1,13 @@
 # ClipperQC — Dashboard Evolution & Product Architecture Plan (2026-12-12)
 
-**Status: PLANNED — NOT APPROVED, NOTHING IMPLEMENTED.** Discovery + planning
-only, per the task card. Every finding below was verified against source code
-on `main` @ `1fd1f59` (post overnight-lane-loop, which shipped A1–B4: T1b,
-T2-audio, T2-hook, T2-ssd, T3, V0, S4a, S4b, S5a). Uncertainties are flagged
-explicitly. Reference product: Opus Clip (descriptions from the task card —
-no image interpretation used).
+**Status: APPROVED 2026-12-12 (user: "continue with the plan for the other
+lanes"); D5 SHIPPED same day (branch `dashboard-evolution-d5`). D0–D3 queued
+as Phase D in `docs/spec/loop-plan-2026-12-12.md`; D4 remains roadmap-only.**
+Discovery + planning per the task card. Every finding below was verified
+against source code on `main` @ `1fd1f59` (post overnight-lane-loop, which
+shipped A1–B4: T1b, T2-audio, T2-hook, T2-ssd, T3, V0, S4a, S4b, S5a).
+Uncertainties are flagged explicitly. Reference product: Opus Clip
+(descriptions from the task card — no image interpretation used).
 
 ---
 
