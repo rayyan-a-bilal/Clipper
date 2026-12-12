@@ -89,8 +89,9 @@ def test_ass_to_events_round_trip_karaoke():
     assert parsed["play_res"] == [
         cfg.render.output_width, cfg.render.output_height,
     ]
-    # both styles parsed (tiktok geometry from captions.py)
-    assert set(parsed["styles"]) >= {"Caption", "Hook"}
+    # styles: M7i-1 (2026-12-12) removed the Hook style — Caption only
+    assert set(parsed["styles"]) >= {"Caption"}
+    assert "Hook" not in parsed["styles"]
     cap = parsed["styles"]["Caption"]
     assert cap["font"] == cfg.captions.font
     assert cap["alignment"] == 2  # bottom-center
@@ -99,9 +100,10 @@ def test_ass_to_events_round_trip_karaoke():
     # (matching captions.py's own "yellow" comment)
     assert cap["primary"] == "#FFFFFF"
     assert cap["secondary"] == "#FFFF00"
-    # events: hook first (top style), then caption groups in order
-    assert parsed["events"][0]["style"] == "Hook"
-    assert parsed["events"][0]["lines"][0][0]["text"] == "Big hook!"
+    # events: caption groups in word order — M7i-1 removed the hook event
+    # (plan.hook_overlay is no longer auto-burned)
+    assert all(e["style"] == "Caption" for e in parsed["events"])
+    assert "Big hook!" not in _ass()
     captions = [e for e in parsed["events"] if e["style"] == "Caption"]
     assert captions, "caption events missing"
     all_words = [w for e in captions for line in e["lines"] for w in line]

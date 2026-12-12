@@ -172,6 +172,9 @@ class ClipsConfig(BaseSettings):
     min_duration: float = 30.0
     max_duration: float = 180.0
     overlap_threshold: float = 0.3
+    # M7i-1 (docs/spec/m7.md, 2026-12-12): the hook overlay is no longer
+    # auto-burned — this knob is RETIRED FROM CONSUMPTION (kept for a
+    # future studio S5 opt-in; `hook_overlay` stays as metadata data).
     hook_overlay_duration: float = 2.5
     # M4a — niche -> keywords; empty by default (niche score falls back to
     # neutral 0.5). Backward compatible: existing configs load unchanged.

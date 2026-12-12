@@ -290,13 +290,18 @@ class TestAssTextBurnIn:
         zones = m9_assets.load_safe_zones(rer._REPO_ROOT / "assets" / "safe_zones.json")
         return resolve_caption(cfg.captions, None, None, clip_ovr, zones)
 
-    def test_full_keeps_hook_and_captions(self, tmp_path: Path):
+    def test_full_keeps_captions_no_hook_m7i(self, tmp_path: Path):
+        # M7i-1 (docs/spec/m7.md, 2026-12-12): words_to_ass emits NO hook
+        # event anymore, so "full" burn-in keeps captions only; the m9-11
+        # hook_enabled switch below is now a no-op filter (kept as data).
         cfg = self._cfg(tmp_path)
         plan = _base_plan()
         resolved = self._resolve(cfg, CaptionOverrides(burn_in="full"))
         text = rer._ass_text(cfg, plan, self._words(), resolved)
         assert "Dialogue:" in text
-        assert len([ln for ln in text.split("\n") if ln.startswith("Dialogue:")]) >= 2
+        assert len([ln for ln in text.split("\n") if ln.startswith("Dialogue:")]) >= 1
+        assert not any(ln.split(",")[4].strip() == "Hook"
+                       for ln in text.split("\n") if ln.startswith("Dialogue:"))
 
     def test_none_drops_all_dialogues(self, tmp_path: Path):
         cfg = self._cfg(tmp_path)
@@ -305,6 +310,9 @@ class TestAssTextBurnIn:
         assert not any(ln.startswith("Dialogue:") for ln in text.split("\n"))
 
     def test_captions_only_drops_hook_keeps_words(self, tmp_path: Path):
+        # M7i-1 note: the "drops hook" half is now trivially true (no hook
+        # lines exist); the pin that word captions REMAIN under
+        # captions_only is the load-bearing one.
         cfg = self._cfg(tmp_path)
         resolved = self._resolve(cfg, CaptionOverrides(burn_in="captions_only"))
         text = rer._ass_text(cfg, _base_plan(), self._words(), resolved)
@@ -313,6 +321,8 @@ class TestAssTextBurnIn:
         assert not any(ln.split(",")[4].strip() == "Hook" for ln in lines)
 
     def test_hook_enabled_false_drops_hook(self, tmp_path: Path):
+        # M7i-1 note: hook_enabled=False is a no-op switch now (words_to_ass
+        # emits no Hook events); the pin that captions REMAIN still holds.
         cfg = self._cfg(tmp_path)
         resolved = self._resolve(cfg, CaptionOverrides(hook_enabled=False))
         text = rer._ass_text(cfg, _base_plan(), self._words(), resolved)

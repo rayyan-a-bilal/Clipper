@@ -328,7 +328,9 @@ def test_renders_all_outputs_center_crop_faces_zero(tmp_path):
     ):
         assert os.path.exists(path), f"{label} file missing"
 
-    # captions.ass: deterministic M7a doc, clip content, karaoke + hook
+    # captions.ass: deterministic M7a doc, clip content, karaoke
+    # (M7i-1: the hook overlay is no longer auto-burned — "Hook text"
+    # stays as metadata data and must NOT appear in the ASS)
     ass = (_job_dir(cfg) / "clips" / cid / "captions.ass"
            ).read_text(encoding="utf-8")
     assert "[Script Info]" in ass and "[V4+ Styles]" in ass
@@ -336,7 +338,7 @@ def test_renders_all_outputs_center_crop_faces_zero(tmp_path):
     assert "honest," in ass
     assert "I" in ass and "don't" in ass and "care" in ass and "about" in ass
     assert "\\kf" in ass and "&H00FFFF&" in ass and "&HFFFFFF&" in ass
-    assert "Hook text" in ass
+    assert "Hook text" not in ass
     # pre-cut and post-cut words excluded
     assert "before" not in ass
     assert "after" not in ass

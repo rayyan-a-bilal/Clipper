@@ -96,20 +96,16 @@ def test_event_lines_use_spec_conformant_dialogue_tag():
     words = [W(10.5, 11.0, "hello"), W(12.0, 13.0, "world")]
     out = captions.words_to_ass(words, make_plan(), cfg_default())
     lines = out.splitlines()
-    assert sum(1 for line in lines if line.startswith("Dialogue:")) >= 2
+    # M7i-1: the hook event used to pad this count; captions-only is >= 1
+    assert sum(1 for line in lines if line.startswith("Dialogue:")) >= 1
     assert not any(line.startswith("dialogue") for line in lines)
 
 
-def test_hook_style_top_and_safe_zone():
+def test_hook_style_not_emitted_m7i():
+    # M7i-1 (docs/spec/m7.md, 2026-12-12): the auto-burned hook overlay is
+    # GONE — no Hook style line even when plan.hook_overlay is non-empty.
     out = captions.words_to_ass([W(10.0, 11.0, "hello")], make_plan(), cfg_default())
-    s = style_fields(out, "Hook")
-    assert s["alignment"] == "8"       # top center
-    assert s["size"] == "72"           # HOOK_FONT_SIZE
-    assert s["margin_v"] == "220"      # top safe zone respected
-    assert s["margin_r"] == "150"
-    assert s["bold"] == "1"
-    assert s["outline"] == "4"
-    assert s["shadow"] == "0"
+    assert not [ln for ln in out.splitlines() if ln.startswith("Style: Hook,")]
 
 
 def test_clip_relative_times_multiple_groups():
@@ -219,23 +215,17 @@ def test_min_display_0_6_seconds():
     assert evs[0]["end"] - evs[0]["start"] == pytest.approx(0.6)
 
 
-def test_hook_overlay_first_2_5s_only():
+def test_hook_event_not_emitted_m7i():
+    # M7i-1: previously this pinned a Hook event 0→2.5s with the overlay
+    # text; now NO hook event is emitted regardless of hook_overlay.
     evs = [e for e in events(captions.words_to_ass(
         [W(10.0, 11.0, "x")], make_plan(start=10.0, end=22.0,
                                         hook="Watch this"), cfg_default()))
         if e["style"] == "Hook"]
-    assert len(evs) == 1
-    assert evs[0]["start"] == 0.0
-    assert evs[0]["end"] == pytest.approx(2.5)
-    assert evs[0]["text"] == "Watch this"
-
-
-def test_hook_overlay_capped_at_clip_duration():
-    evs = [e for e in events(captions.words_to_ass(
-        [W(10.0, 11.0, "x")], make_plan(start=10.0, end=11.5,
-                                        hook="Watch this"), cfg_default()))
-        if e["style"] == "Hook"]
-    assert evs[0]["end"] == pytest.approx(1.5)
+    assert evs == []
+    assert "Watch this" not in captions.words_to_ass(
+        [W(10.0, 11.0, "x")], make_plan(hook="Watch this"), cfg_default()
+    )
 
 
 def test_hook_absent_when_empty():
@@ -251,7 +241,6 @@ def test_empty_words_valid_ass_no_caption_events():
     assert "[V4+ Styles]" in out
     assert "[Events]" in out
     assert style_fields(out, "Caption")
-    assert style_fields(out, "Hook")
     assert events(out) == []
 
 
@@ -278,6 +267,5 @@ def test_cfg_drives_style_values():
     assert s["margin_v"] == "100"
     assert s["margin_l"] == "60"
     assert s["margin_r"] == "60"
-    h = style_fields(out, "Hook")
-    assert h["margin_v"] == "90"
-    assert h["margin_r"] == "60"
+    # M7i-1: the Hook style (which used to carry safe_zone_top here) is gone
+    assert not [ln for ln in out.splitlines() if ln.startswith("Style: Hook,")]

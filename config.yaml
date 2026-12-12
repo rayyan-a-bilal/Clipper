@@ -59,6 +59,8 @@ clips:
   min_duration: 15.0
   max_duration: 75.0
   overlap_threshold: 0.3
+  # M7i-1 (docs/spec/m7.md, 2026-12-12): retired from consumption — the
+  # hook overlay is no longer auto-burned; kept for a future studio opt-in.
   hook_overlay_duration: 2.5
   # M4a — niche-specific keyword lists used by the candidate "niche" feature.
   # Empty by default (the niche feature falls back to a neutral 0.5).

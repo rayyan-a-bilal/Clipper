@@ -16,7 +16,9 @@ from .models import FormatPreset
 MIN_DISPLAY_S = 0.6
 HIGHLIGHT_COLOR = "&H00FFFF&"  # yellow (ASS BGR hex) — unsung karaoke
 SUNG_COLOR = "&HFFFFFF&"  # white — sung karaoke
-HOOK_FONT_SIZE = 72  # separate top style (judgment note, docs/spec/m7.md)
+# M7i-1 (docs/spec/m7.md, 2026-12-12): the hook overlay is no longer
+# emitted — HOOK_FONT_SIZE removed with it. `plan.hook_overlay` stays as
+# metadata DATA for a future studio (S5) opt-in.
 
 _SCRIPT_INFO = (
     "[Script Info]\n"
@@ -168,9 +170,9 @@ def words_to_ass(words: list, plan, cfg) -> str:
     - per-word `\\kf` karaoke, each word ONCE (M7h); colors from the
       Caption style: unsung yellow `&H00FFFF&` (SecondaryColour) -> sung
       white `&HFFFFFF&` (PrimaryColour)
-    - hook overlay: separate top style, first
-      `min(cfg.clips.hook_overlay_duration, clip duration)` seconds, only
-      when `plan.hook_overlay` is non-empty
+    - NO hook overlay (M7i-1, 2026-12-12): `plan.hook_overlay` is no
+      longer auto-burned — it stays as metadata data for a future studio
+      (S5) opt-in; the old top style + event are gone for every format
     - empty `words` -> valid ASS with ZERO caption events
     """
     cap = cfg.captions
@@ -194,8 +196,6 @@ def words_to_ass(words: list, plan, cfg) -> str:
         cap_margin_lr = _sc(cap.safe_zone_right)
         cap_chars = cap.max_chars_per_line
         cap_words = cap.max_words_per_group
-        hook_font = _sc(HOOK_FONT_SIZE)
-        hook_margin_v = _sc(cap.safe_zone_top)
     else:
         px, py = fmt.dims
         # Lower-third subtitle geometry (C1): subtitle-scale type in a
@@ -207,8 +207,6 @@ def words_to_ass(words: list, plan, cfg) -> str:
             (px - 2 * cap_margin_lr) / (0.6 * cap_font)
         )))
         cap_words = max(cap.max_words_per_group, cap_chars // 6)
-        hook_font = max(32, round(py * 0.075))    # hook stays punchy
-        hook_margin_v = cap_margin_v
 
     selected = _select_words(words, plan)
 
@@ -216,16 +214,9 @@ def words_to_ass(words: list, plan, cfg) -> str:
         selected, cap_words, cap_chars, cap.max_lines
     )
 
+    # M7i-1: the hook overlay event is intentionally NOT emitted here —
+    # `plan.hook_overlay` is metadata data only (docs/spec/m7.md).
     events: list[str] = []
-    duration = plan.end - plan.start
-    hook_text = " ".join((plan.hook_overlay or "").split())
-    if hook_text:
-        hook_end = min(cfg.clips.hook_overlay_duration, max(0.0, duration))
-        if hook_end > 0.0:
-            events.append(
-                f"Dialogue: 0,{_fmt_time(0.0)},{_fmt_time(hook_end)},"
-                f"Hook,,0,0,0,,{hook_text}"
-            )
 
     for i, group in enumerate(groups):
         start = group[0][0][0]
@@ -247,19 +238,12 @@ def words_to_ass(words: list, plan, cfg) -> str:
         primary=SUNG_COLOR,          # sung (M7h: karaoke colors are STYLE colors)
         secondary=HIGHLIGHT_COLOR    # unsung yellow highlight
     )
-    hook_style = _style_line(
-        "Hook", cap.font, hook_font, alignment=8,
-        margin_l=cap_margin_lr, margin_r=cap_margin_lr,
-        margin_v=hook_margin_v
-    )
-
     parts = [
         _SCRIPT_INFO.format(px=px, py=py),
         "\n",
         "[V4+ Styles]\n",
         _V4_STYLES_FORMAT + "\n",
         caption_style + "\n",
-        hook_style + "\n",
         "\n",
         "[Events]\n",
         _EVENTS_FORMAT + "\n",

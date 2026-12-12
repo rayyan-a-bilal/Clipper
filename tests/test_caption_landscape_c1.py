@@ -17,7 +17,8 @@ derived from the frame itself:
   - MarginV ≈ 5% of height         (54px — a bottom band, not mid-frame)
   - MarginL/R ≈ 6% of width        (115px @ 1920)
   - line width from the REAL margins (~42 chars @ 1920, capped 42; ~31 @ 1080²)
-  - hook stays a top overlay, scaled to the frame
+  - ~~hook stays a top overlay, scaled to the frame~~ — hook overlay REMOVED
+    for every format by M7i-1 (2026-12-12, docs/spec/m7.md)
 
 TIKTOK output must stay BYTE-IDENTICAL (frozen snapshot below).
 Karaoke (\\kf, yellow→white) is untouched — M7h signature.
@@ -28,9 +29,12 @@ from clipper.config import Config
 from clipper.models import ClipPlan, Layout, Word
 
 # Frozen tiktok snapshot — captured from the PRE-C1 code with the exact
-# inputs below (2026-12-10). If this test fails, tiktok output changed and
-# every rendered short in the archive is now different. Q4 byte-pinned it;
-# C1 must not.
+# inputs below (2026-12-10); UPDATED 2026-12-12 by M7i-1 (docs/spec/m7.md,
+# lane A3): the Hook style line + Hook Dialogue line were REMOVED BY
+# DECISION (the auto-burned hook overlay is gone; `hook_overlay` stays as
+# metadata data). If this test fails for any OTHER reason, tiktok output
+# changed and every rendered short in the archive is now different. Q4
+# byte-pinned it; C1 must not.
 _TIKTOK_SNAPSHOT = (
     "[Script Info]\n"
     "ScriptType: v4.00+\n"
@@ -45,13 +49,10 @@ _TIKTOK_SNAPSHOT = (
     "MarginL, MarginR, MarginV, Encoding\n"
     "Style: Caption,Montserrat ExtraBold,88,&HFFFFFF&,&H00FFFF&,&H80000000&,"
     "&H00000000&,1,0,0,0,100,100,0,0,1,4,0,2,150,150,450,1\n"
-    "Style: Hook,Montserrat ExtraBold,72,&HFFFFFF&,&HFFFFFF&,&H80000000&,"
-    "&H00000000&,1,0,0,0,100,100,0,0,1,4,0,8,150,150,220,1\n"
     "\n"
     "[Events]\n"
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, "
     "Effect, Text\n"
-    "Dialogue: 0,0:00:00.00,0:00:02.50,Hook,,0,0,0,,THIS CHANGES EVERYTHING\n"
     "Dialogue: 0,0:00:00.50,0:00:03.50,Caption,,0,0,0,,"
     "{\\kf50}hello {\\kf60}wide {\\kf50}world {\\kf40}and\n"
     "Dialogue: 0,0:00:03.50,0:00:04.10,Caption,,0,0,0,,{\\kf50}again\n"
@@ -157,12 +158,14 @@ def test_landscape_lines_use_the_real_width():
     assert "\\kf" in joined
 
 
-def test_landscape_hook_stays_top():
-    st = _style(captions.words_to_ass(_words(), _plan(format="landscape"),
-                                      Config()), "Hook")
-    assert st["alignment"] == "8"          # top-center
-    assert int(st["margin_v"]) < 80        # near the top edge
-    assert int(st["size"]) > 60            # hook stays punchy
+def test_landscape_hook_not_emitted_m7i():
+    # M7i-1 (was test_landscape_hook_stays_top): the hook overlay is gone
+    # for EVERY format — landscape included.
+    ass = captions.words_to_ass(_words(), _plan(format="landscape"),
+                                Config())
+    assert not [ln for ln in ass.splitlines()
+                if ln.startswith("Style: Hook,")]
+    assert "THIS CHANGES EVERYTHING" not in ass
 
 
 # -------------------------------------------------------------- square sanity --
