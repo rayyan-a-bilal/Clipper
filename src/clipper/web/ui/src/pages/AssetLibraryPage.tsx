@@ -61,7 +61,7 @@ function sortAssets(list: UiAsset[], sort: SortKey): UiAsset[] {
         : (a.mtime ?? "\uffff").localeCompare(b.mtime ?? "\uffff"),
     );
   }
-  ordered.sort((a, b) => Number(a.exists) - Number(b.exists));
+  ordered.sort((a, b) => Number(b.exists) - Number(a.exists));
   return ordered;
 }
 
