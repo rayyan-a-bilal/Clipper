@@ -6,7 +6,7 @@
  *
  * Cadence: 5 s poll ONLY while a non-terminal row exists (the worker
  * flips rows under us — same discipline as the Activity dock). */
-import { RotateCcw, Send, XCircle } from "lucide-react";
+import { ExternalLink, RotateCcw, Send, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getJson, postApi, type UiPostsEnvelope } from "../lib/api";
 import { StateBadge } from "../components/bits";
@@ -39,6 +39,9 @@ export function PostsPage() {
   }, [load]);
 
   const records = env?.records ?? [];
+  // D-O2-3: the headline carries real counts (D2 rule) — pending =
+  // non-terminal (not published/cancelled); hidden when empty.
+  const pending = records.filter((r) => !TERMINAL.has(r.state)).length;
   const active = records.some((r) => !TERMINAL.has(r.state));
   useEffect(() => {
     if (!active) return;
@@ -61,8 +64,14 @@ export function PostsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-lg font-semibold text-ink">Posting outbox</h1>
+        {records.length > 0 && (
+          <p className="text-xs tabular-nums text-ink-soft" data-role="outbox-counts">
+            {records.length} {records.length === 1 ? "post" : "posts"} · {pending}{" "}
+            pending
+          </p>
+        )}
       </div>
 
       {env?.locks.held && (
@@ -157,6 +166,20 @@ export function PostsPage() {
                           {r.state === "published" ? "done" : "closed"}
                         </span>
                       )}
+                      {/* D-O2-3: published rows link out — platform_post_id
+                          is the adapter's post_url; http(s) only, and
+                          absent is a valid state (never a dead link). */}
+                      {r.state === "published" &&
+                        /^https?:\/\//i.test(r.platform_post_id ?? "") && (
+                          <a
+                            href={r.platform_post_id!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[0.6875rem] text-accent-deep hover:opacity-80"
+                          >
+                            <ExternalLink size={11} aria-hidden /> view post
+                          </a>
+                        )}
                     </div>
                   </td>
                 </tr>

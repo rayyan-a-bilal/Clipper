@@ -144,7 +144,13 @@ def enqueue_post(app: FastAPI, clip_id: str, data: dict):
     the clip id typed into `live_confirm`) — a live request without the
     confirmation fails CLOSED (PostWorkerError → 422, no row): never
     silently downgraded, never live. Raises PostWorkerError on any
-    refusal (ineligible, duplicate slot, unknown ids)."""
+    refusal (ineligible, duplicate slot, unknown ids).
+
+    O2 (D-O2-2, 2026-12-12): optional `title`/`description` overrides
+    ride the SAME body through the UNCHANGED m10-13 channel
+    (`post_worker.enqueue(title=, description=)` → `PostingOverrides`
+    precedence). Strip; empty/whitespace-only ⇒ `None` = no override —
+    the resolved M4 metadata stands. No new pure surface."""
     cfg = app.state.cfg
 
     platform = (data.get("platform") or "").strip() or "youtube_shorts"
@@ -166,7 +172,12 @@ def enqueue_post(app: FastAPI, clip_id: str, data: dict):
         # Delegate: enqueue (eligibility + identity + payload), then
         # process_due (acquires post.lock NON-BLOCKING; contention
         # → PostWorkerError → 409 with the holder).
-        record = post_worker.enqueue(clip_id, platform, cfg, conn, live=live)
+        title = (data.get("title") or "").strip() or None
+        description = (data.get("description") or "").strip() or None
+        record = post_worker.enqueue(
+            clip_id, platform, cfg, conn, live=live,
+            title=title, description=description,
+        )
         post_worker.process_due(cfg, conn, _adapters(cfg), _now_iso())
         return db.get_post_by_id(conn, record.id) or record
 
@@ -192,7 +203,11 @@ def enqueue_all_post(app: FastAPI, clip_id: str, data: dict) -> dict:
     enforcement stays inside `enqueue` (a lost race is caught and
     reported verbatim as `error`). Returns the response body dict:
     `{live, format_warning, results: [{platform, status, message,
-    record}], summary}`."""
+    record}], summary}`.
+
+    O2 (D-O2-2): optional `title`/`description` overrides are parsed
+    ONCE and ride every per-platform enqueue through the UNCHANGED
+    m10-13 channel (empty/whitespace-only ⇒ `None` = no override)."""
     cfg = app.state.cfg
     live = _truthy(data.get("live"))
     if live and (data.get("live_confirm") or "").strip() != clip_id:
@@ -231,6 +246,10 @@ def enqueue_all_post(app: FastAPI, clip_id: str, data: dict) -> dict:
             )
 
         adapters = _adapters(cfg)
+        # O2 (D-O2-2): parsed ONCE — the same overrides apply to every
+        # platform enqueued (empty/whitespace-only ⇒ None = no override).
+        bulk_title = (data.get("title") or "").strip() or None
+        bulk_description = (data.get("description") or "").strip() or None
         results: list[dict] = []
         for platform in POST_PLATFORMS:
             existing = db.get_post(conn, clip_id, platform)
@@ -260,8 +279,12 @@ def enqueue_all_post(app: FastAPI, clip_id: str, data: dict) -> dict:
                 })
                 continue
             try:
-                # Delegate per platform — the UNCHANGED enqueue rules.
-                record = post_worker.enqueue(clip_id, platform, cfg, conn, live=live)
+                # Delegate per platform — the UNCHANGED enqueue rules
+                # (the O2 overrides ride the same m10-13 channel).
+                record = post_worker.enqueue(
+                    clip_id, platform, cfg, conn, live=live,
+                    title=bulk_title, description=bulk_description,
+                )
                 try:
                     post_worker.process_due(cfg, conn, adapters, _now_iso())
                 except post_worker.PostWorkerError as exc:

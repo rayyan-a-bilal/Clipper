@@ -36,6 +36,22 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [bulkConfirm, setBulkConfirm] = useState("");
   const [bulkResult, setBulkResult] = useState<UiPostAllResult | null>(null);
+  // O2 (D-O2-2): optional per-enqueue title/description overrides —
+  // they ride the m10-13 PostingOverrides channel on BOTH enqueue
+  // paths; empty = "use the clip's metadata" (placeholders show it).
+  const [overrideTitle, setOverrideTitle] = useState("");
+  const [overrideDesc, setOverrideDesc] = useState("");
+
+  /** The override body fragment shared by the individual + bulk
+   * enqueues — whitespace-only fields are omitted entirely (the
+   * server also treats them as no-override, but not sending them is
+   * the honest payload). */
+  function overrideBody(): Record<string, string> {
+    const body: Record<string, string> = {};
+    if (overrideTitle.trim()) body.title = overrideTitle.trim();
+    if (overrideDesc.trim()) body.description = overrideDesc.trim();
+    return body;
+  }
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +75,7 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
     try {
       const r = await postApi(`/api/ui/clips/${encodeURIComponent(clipId)}/post`, {
         platform,
+        ...overrideBody(),
         ...(live ? { live: "1", live_confirm: clipId } : {}),
       });
       toast(r.message || "queued", "ok");
@@ -76,6 +93,7 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
     setBusy(live ? "bulk-live" : "bulk-dry");
     try {
       const r = await postAll(`/api/ui/clips/${encodeURIComponent(clipId)}/post-all`, {
+        ...overrideBody(),
         ...(live ? { live: "1", live_confirm: clipId } : {}),
       });
       setBulkResult(r);
@@ -219,7 +237,7 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
                 type="button"
                 disabled={busy !== null || !env.eligible || env.locks.held}
                 onClick={() => void enqueueAll(false)}
-                className={btnPrimary}
+                className={btnCls}
                 title="validate every platform end-to-end with zero network calls (the default)"
               >
                 <Send size={13} aria-hidden /> Post to all (dry-run)
@@ -281,6 +299,37 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
               Enqueue
             </h2>
             <div className="flex flex-col gap-3">
+              {/* O2 (D-O2-2): optional overrides — they apply to BOTH
+                  the individual and the bulk enqueue below. Empty =
+                  the resolved clip metadata (shown in the preview /
+                  as the placeholder) — never a silent blank title. */}
+              <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft">
+                title override (optional)
+                <input
+                  data-role="override-title"
+                  value={overrideTitle}
+                  onChange={(e) => setOverrideTitle(e.target.value)}
+                  placeholder={env.payload.title}
+                  className={inputCls}
+                  autoComplete="off"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft">
+                description override (optional)
+                <textarea
+                  data-role="override-description"
+                  value={overrideDesc}
+                  onChange={(e) => setOverrideDesc(e.target.value)}
+                  placeholder={env.payload.description}
+                  rows={2}
+                  className={`${inputCls} resize-y`}
+                />
+              </label>
+              <p className="-mt-1 text-xs text-ink-soft">
+                Leave empty to post the clip&apos;s metadata (shown in the
+                preview above). Overrides apply to the individual and the
+                bulk action alike.
+              </p>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft">
                 platform
                 <select
