@@ -30,6 +30,7 @@ Load `.agents/skills/clipper-project/SKILL.md` for paths, venv ritual, milestone
 | Concurrency/lock ownership | `worker.py` / `post_worker.py` ONLY — one lane one lock |
 | Platform credentials (posting) | 0600 JSON files via `adapters/credentials.py` — `load_youtube` (env triple wins) + `load_tiktok`/`load_instagram`/`load_r2` (`PlatformSecrets`, repr-redacted secrets, M10x 2026-12-10); generic `write_secrets_file` for bootstraps; NEVER env-dump new platform secrets into `/etc/clipper.env` |
 | Crypto/signing primitives | pure top-level modules — see `s3sign.py` (SigV4, proven vs the official AWS get-vanilla vector): caller supplies ALL timestamps, tests pin byte-identical output |
+| Pure serializers over artifacts (API-view shaping) | pure top-level modules — see `overlay.py` (studio S4a, 2026-12-12): `tracking_overlay(ClipLayoutArtifact)` → normalized 0..1 boxes, zero-is-valid, transient view — NEVER a new persisted artifact |
 | Thin CLI + job scripts | `cli.py` / `scripts/*_job.py` |
 | Browser surface | `web/` (see `clipper-ui` skill) |
 
@@ -78,3 +79,5 @@ python -m pytest -m "not gpu" -q     # paste: N passed
 python -m ruff check .              # paste: All checks passed!
 ```
 Plus: card steps 1:1, spec entry if behavior changed, AGENTS.md + milestones.md status line updated, committed on the card's branch, skill files fixed if any long-lived fact changed. STOP at the milestone boundary.
+
+(S4a fact, 2026-12-12: format vocabulary is ENUM-derived — `tuple(f.value for f in FormatPreset)`; adding a preset = one enum member + `dims`/`rational` map entries + additive `ClipLayoutArtifact.format` Literal, and every validation site picks it up automatically. `FormatPreset` now includes `portrait45` = 4:5, 1080×1350.)

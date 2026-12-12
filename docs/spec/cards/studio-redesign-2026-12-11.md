@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`). NEXT: light the S3 upload affordance, then S4a.**
+Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop). NEXT: S4b (reframe stage UI — the first user-visible piece of S4a).**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -688,7 +688,52 @@ dict gains `format` and the envelope gains `tracking_overlay`.
       part of the unified OpusClip intake landing (link pill + upload + recipes),
       with its `/api/ui` mirror as opus-intake lane O0 (absorbing T1mirror G2). See
       `opus-intake-2026-12-12.md`.
-- [ ] S4a — reframe backend
+- [x] S4a — reframe backend (SHIPPED 2026-12-12, session 4g, branch `studio-redesign-s4a`,
+      loop lane B2, off `main` @ `0a24f70` — baseline green first, suite 1809/1 +
+      ruff clean; STANDING MERGE GO). **Spec-first commit `d8aedf3`** recorded
+      D-S4a-1…D-S4a-4 in this card + the contract mirror in
+      `docs/spec/contracts.md` §S4a BEFORE any code. **Shipped (`45945a0` RED →
+      `7bbf852` GREEN):** (1) `FormatPreset.portrait45` = 4:5, 1080×1350, rational
+      (4,5) — additive (D4/Q4 pattern); the allowed-format vocabulary is now
+      DERIVED FROM THE ENUM (`_FORMAT_VALUES = tuple(f.value for f in FormatPreset)`
+      in `sources.py` + `web/mutations.py`; `qc_edits.set_clip_format` already
+      validated via the enum constructor — portrait45 flows through the V0 format
+      mirror with ZERO new code, per the lane's "consume B1's apply-half as-is";
+      `ClipLayoutArtifact.format` Literal gains `"portrait45"` additively — old
+      layout.json files validate unchanged). (2) NEW pure module
+      `src/clipper/overlay.py` — `tracking_overlay(artifact)` →
+      `{source_width, source_height, tracks:[{role, boxes:[{t,x,y,w,h}]}]}`;
+      boxes normalized 0..1 by source dims (FaceDetection convention, no score),
+      rounded to 4dp; zero-is-valid (zero tracks → empty list; non-positive dims
+      → empty overlay, never ZeroDivisionError); transient API view, NOT a
+      persisted artifact. (3) **Envelope wiring:** editor envelope
+      (`GET /api/ui/clips/{id}/editor`) gains `tracking_overlay` (null when
+      layout.json absent/unusable — zero-is-valid); studio envelope regions gain
+      additive `format` (the D-V0-3 assignment — S4b reads it per region); editor
+      clip head gains `format`. (4) **Render (D-S4a-4):** `center_crop` on a
+      PORTRAIT preset CROPS the clip's exact M6e window (first `crop_path` key);
+      empty `crop_path` → clean `MediaError` naming the M6e producer;
+      tiktok `_CENTER_CROP_VF` + landscape/square fit+pad byte-identical
+      (branch condition is `fmt.rational[0] >= fmt.rational[1]`, tiktok excluded
+      by name). **D-S4a-3 deviation honored: NO safe-zone entry for portrait45.**
+      Evidence: 18 pins red-first (`tests/test_studio_s4a_2026_12_12.py` — preset
+      dims/rational, additive contract, enum-derived vocabulary at BOTH validation
+      sites, 4:5 crop math vs the rational-cell helpers + face_track pan law,
+      overlay normalization/zero-is-valid/round-trip, editor + studio envelope
+      wiring, format mirrors accept/reject, render command geometry); suite
+      **1827 passed / 1 skipped**, ruff + ban-guard clean (backend-only — no TS).
+      **Render assay (card acceptance):** real ffmpeg `testsrc` 1920×1080 burn via
+      `FFmpegRenderAdapter(cpu_render=True)` → mezzanine **1080×1350, 60 frames,
+      2.0 s**; `signalstats` YAVG top band 125.5 ≈ whole-frame 123.5 → genuine
+      crop, no letterbox bars. Pre-landing review: **0 hard / 3 judgements**
+      (all accepted + recorded here: (a) `_FORMAT_VALUES` derived in TWO modules —
+      both from the enum, drift impossible, single-sourcing into `models/` deferred;
+      (b) the walrus in the editor envelope's return dict is slightly clever —
+      single use, kept; (c) `int()`-cast crop keys can be odd mid-crop — absorbed
+      by the downstream scale to even 1080×1350, assay-proven). Spec 0 missing /
+      0 creep (D-S4a-3 is a RECORDED deviation, not creep). **NEXT: S4b (B3)** —
+      the reframe stage UI is the first user-visible S4a surface; prod viewing
+      needs merge + `clipwebrestart` (user-managed), nothing new to SEE yet.)
 - [ ] S4b — Experience B (reframe stage)
 - [ ] S5a — caption preset library
 - [ ] S5b — Experience D (caption studio)

@@ -406,10 +406,12 @@ generation studio; S3U upload backend rides with it) via
 
 Long-lived facts the plan relies on: no upload endpoint (URL-only
 intake); no prompt-conditioned discovery (Exp. A = real new stage, investigate →
-evaluate → build); FormatPreset = tiktok/landscape/square only; tracking-overlay
-data exists per clip in `layout.json` (`RegionTrack.keys`) with no JSON endpoint;
-style presets = default+compact only; posting platforms = youtube_shorts (live)/
-tiktok/instagram (proofs pending)/manual — no LinkedIn/FB/X.
+evaluate → build); ~~FormatPreset = tiktok/landscape/square only~~ (S4a 2026-12-12:
+**tiktok/landscape/square/portrait45** — the vocabulary is enum-derived, never hardcode);
+~~tracking-overlay data ... with no JSON endpoint~~ (S4a: editor envelope ships
+`tracking_overlay` via pure `clipper.overlay`); style presets = default+compact only;
+posting platforms = youtube_shorts (live)/tiktok/instagram (proofs pending)/manual —
+no LinkedIn/FB/X.
 
 ## Status addendum (2026-12-11 session 3r)
 **Studio-redesign lane S3 SHIPPED** (branch `studio-redesign-s3`, off `main` @
@@ -551,3 +553,33 @@ required before any change) — `/next-lane` (queue authority:
 `docs/spec/loop-plan-2026-12-12.md`).
 
 (prior addendum, session 3y: T1mirror @ `0663127` — G1–G7 all closed.)
+
+## Status addendum (2026-12-12 session 4g — studio-redesign S4a SHIPPED; reframe backend)
+**S4a SHIPPED** (session 4g, branch `studio-redesign-s4a` off `main` @ `0a24f70`,
+merged under the STANDING MERGE GO; lane = loop-plan B2). Long-lived facts for
+future sessions:
+- `FormatPreset` = **tiktok / landscape / square / portrait45** (4:5, 1080×1350,
+  rational (4,5) — additive member; `dims`/`rational` properties). The allowed-format
+  vocabulary is **enum-derived** (`_FORMAT_VALUES = tuple(f.value for f in
+  FormatPreset)` in `sources.py` + `web/mutations.py`; `qc_edits.set_clip_format`
+  validates via the enum constructor) — NEVER hardcode a format tuple again.
+  `ClipLayoutArtifact.format` Literal gained `"portrait45"` additively.
+- NEW pure module **`src/clipper/overlay.py`** — `tracking_overlay(artifact)` maps a
+  `ClipLayoutArtifact` to `{source_width, source_height, tracks:[{role, boxes:
+  [{t,x,y,w,h}]}]}`: boxes normalized 0..1 by source dims, 4dp, zero-is-valid.
+  Contract mirror in `docs/spec/contracts.md` §S4a. Transient API view — NOT a
+  persisted artifact.
+- Envelopes: `GET /api/ui/clips/{id}/editor` ships `tracking_overlay` (null when
+  layout.json absent/unusable) + `clip.format`; `GET /api/ui/jobs/{id}/studio`
+  regions ship additive `format` (the D-V0-3 assignment for S4b).
+- Render: `center_crop` on a PORTRAIT preset **CROPS** the clip's exact M6e window
+  (first `crop_path` key; empty → clean `MediaError` naming the M6e producer);
+  tiktok `_CENTER_CROP_VF` + landscape/square fit+pad unchanged. NO safe-zone entry
+  for portrait45 (D-S4a-3 — C1 frame-derived geometry).
+- Evidence: 18 pins `tests/test_studio_s4a_2026_12_12.py`; suite **1827/1**, ruff +
+  ban-guard clean (backend-only); render assay: real ffmpeg burn → 1080×1350, no
+  letterbox. Review 0 hard / 3 judgements (studio-redesign card S4a block).
+
+**NEXT lane: loop B3 = S4b reframe stage UI** (aspect selector bound to the V0 format
+mirror; crop overlay + safe-area guides + preview-crop; tracking visibility off
+`tracking_overlay`) — `/next-lane` (queue authority: `docs/spec/loop-plan-2026-12-12.md`).
