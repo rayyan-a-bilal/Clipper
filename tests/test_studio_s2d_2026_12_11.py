@@ -39,7 +39,8 @@ def _src(rel: str) -> str:
 
 def test_thumb_strip_is_scroll_contained() -> None:
     # D1 (D-D1-3, 2026-12-12): ClipThumbs moved to the shared JobRow
-    # module (JobsPage + ProjectsPage consume one copy) — pin follows.
+    # module (HomePage + ProjectsPage consume one copy — D-D2-1 re-aim) —
+    # pin follows.
     jobs = _src("components/JobRow.tsx")
     assert "flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto" in jobs, (
         "the ClipThumbs strip must be min-w-0 + overflow-x-auto — landscape "

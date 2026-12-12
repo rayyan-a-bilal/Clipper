@@ -40,6 +40,11 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 DIST_DIR = UI_DIR / "dist"
 ASSETS_DIR = DIST_DIR / "assets"
 
+# Dashboard-evolution D2 (D-D2-2, 2026-12-12): cap for the Home page's
+# recent-clips strip on the jobs envelope. Zero new endpoints — the
+# accumulation rides the _clip_rail read the thumb strips already do.
+RECENT_CLIPS_CAP = 8
+
 
 def _dist_ready() -> bool:
     return (DIST_DIR / "index.html").is_file() and ASSETS_DIR.is_dir()
@@ -75,7 +80,15 @@ def register(app: FastAPI) -> None:
         reads — the R1 polling contract learned the hard way in the B1
         fix). The thumbnail strip (user ask 2026-12-11) reuses
         ``routes._clip_rail`` — the SAME rendered verdict the Jinja list
-        renders — and ships only {clip_id, url} pairs, capped at 5."""
+        renders — and ships only {clip_id, url} pairs, capped at 5.
+        D-D2-2 (2026-12-12) adds ``recent_clips`` — newest RENDERED clips
+        across jobs (cap ``RECENT_CLIPS_CAP``, job-recency order, plan order
+        within a job) — accumulated inside the same per-job ``_clip_rail``
+        read, so the field costs zero extra artifact I/O. Real data only:
+        the plan title, the real M5 ``weighted_score``, the job ``mode``
+        (quick carries 0.0 by construction — the client gates the badge),
+        render.json ``duration_s`` (null until rendered) and the cut window
+        for the honest fallback. Stale servers just lack the field."""
         with ro._conn(app) as conn:
             jobs = [
                 dict(r)
@@ -101,6 +114,7 @@ def register(app: FastAPI) -> None:
         # null (zero-is-valid); an idle queue answers busy=false + empty lists.
         rq = getattr(request.app.state, "run_queue", None)
         runq = rq.snapshot() if rq is not None and hasattr(rq, "snapshot") else None
+        recent_clips: list[dict] = []
         for d in jobs:
             # Same normalisation as routes._jobs_rows: pre-v6 rows have no
             # mode; pre-v7 rows have no format. The CURRENT schema always
@@ -122,7 +136,35 @@ def register(app: FastAPI) -> None:
                 }
                 for r in rendered[:5]
             ]
-        return JSONResponse({"schema_version": 1, "jobs": jobs, "runq": runq})
+            # D-D2-2: accumulate the recent-clips strip (rendered clips
+            # only — the same rendered verdict above). jobs are already in
+            # created_at DESC order, so first-8-wins IS the recency order.
+            for r in rendered:
+                if len(recent_clips) >= RECENT_CLIPS_CAP:
+                    break
+                plan = r["plan"]
+                recent_clips.append(
+                    {
+                        "clip_id": plan.clip_id,
+                        "job_id": d["job_id"],
+                        "title": plan.title,
+                        "weighted_score": plan.weighted_score,
+                        "mode": d["mode"],
+                        "duration_s": r["render"].duration_s if r["render"] else None,
+                        "start": plan.start,
+                        "end": plan.end,
+                        "thumbnail_url": f"/media/jobs/{d['job_id']}"
+                        f"/clips/{plan.clip_id}/thumbnail.jpg",
+                    }
+                )
+        return JSONResponse(
+            {
+                "schema_version": 1,
+                "jobs": jobs,
+                "runq": runq,
+                "recent_clips": recent_clips,
+            }
+        )
 
     # The tray renders exactly these fields (partials/tasktray.html); the
     # ordering matches web/queue.py (active first, recent history last).

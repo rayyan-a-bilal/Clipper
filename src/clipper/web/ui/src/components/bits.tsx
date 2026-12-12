@@ -55,6 +55,18 @@ export function stateTone(state: string): Tone {
   }
 }
 
+/** D-D2-5 (2026-12-12): the ONE score-tone vocabulary, moved here from
+ * JobDetailPage so the registry pill and the Home recent-clips strip can
+ * never disagree. Honest quick-gate (S3 card §2): a quick clip ALWAYS
+ * carries weighted_score 0.0 by construction — callers gate the BADGE on
+ * that (never dress up a quick clip), thresholds below are for real smart
+ * scores only. ≥7.2 ok · ≥5.5 warn · below = dim. */
+export function scoreTone(score: number): string {
+  if (score >= 7.2) return "border-ok/40 text-ok";
+  if (score >= 5.5) return "border-warn/40 text-warn";
+  return "border-line text-ink-soft";
+}
+
 export function StateBadge({ state }: { state: string }) {
   const tone = stateTone(state);
   return (

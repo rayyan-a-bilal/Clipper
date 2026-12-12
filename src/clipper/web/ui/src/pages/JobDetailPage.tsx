@@ -33,7 +33,7 @@ import {
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
 import { ago, fmtTime, prettyTitle } from "../lib/util";
-import { QuietBadge, StateBadge, TONE_DOT } from "../components/bits";
+import { QuietBadge, StateBadge, TONE_DOT, scoreTone } from "../components/bits";
 import { JobSettingsPanel } from "../components/JobSettingsPanel";
 import { BatchApplyPanel } from "../components/BatchApplyPanel";
 
@@ -450,19 +450,10 @@ function BackLink() {
   );
 }
 
-/** The ONE score-threshold vocabulary (classic registry parity:
- * ≥7.2 emerald / ≥5.5 amber / neutral) — ScorePill AND the gallery
- * badge read this, so the two surfaces can never disagree. */
-function scoreTone(weighted: number): string {
-  return weighted >= 7.2
-    ? "border-ok/40 text-ok"
-    : weighted >= 5.5
-      ? "border-warn/40 text-warn"
-      : "border-line text-ink-soft";
-}
-
 /** Score pill — same thresholds as the classic registry vocabulary
- * (≥7.2 emerald / ≥5.5 amber / neutral). */
+ * (≥7.2 emerald / ≥5.5 amber / neutral). The tone vocabulary lives in ONE
+ * shared scoreTone() (components/bits, D-D2-5) so the Home strip and the
+ * registry can never disagree — never re-inlined here. */
 function ScorePill({ weighted }: { weighted: number | null }) {
   if (weighted === null) {
     return <span className="font-mono text-xs text-ink-soft">—</span>;

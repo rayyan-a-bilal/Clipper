@@ -1,6 +1,7 @@
 /** Shared job-row surface (dashboard-evolution D1, D-D1-3, 2026-12-12).
  *
- * ONE copy of the jobs-list behavior consumed by BOTH JobsPage (`#/`) and
+ * ONE copy of the jobs-list behavior consumed by BOTH the Home landing
+ * (`#/`, D-D2-1) and
  * ProjectsPage (`#/projects`): the row, the rendered-clip thumbnail strip,
  * the RUN/RE-RUN/delete action hook (C1/P5c runq derivation, R-a delete
  * animation → dock inbox, the T1mirror JSON endpoints), the pure RUN-gating

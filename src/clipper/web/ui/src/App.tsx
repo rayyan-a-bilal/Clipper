@@ -10,7 +10,7 @@ import { ClipEditorPage } from "./pages/ClipEditorPage";
 import { ClipPostingPage } from "./pages/ClipPostingPage";
 import { GpuPage } from "./pages/GpuPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
-import { JobsPage } from "./pages/JobsPage";
+import { HomePage } from "./pages/HomePage";
 import { PostsPage } from "./pages/PostsPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { StudioPage } from "./pages/StudioPage";
@@ -23,8 +23,10 @@ import { UsersPage } from "./pages/UsersPage";
  * Router: deliberately hand-rolled — the card approved React/Vite/
  * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
  * in a real router only if a lane ever needs nested routes. Routes:
- *   #/            jobs list (the D0 "Home" nav slot — stays the jobs page
- *                 until D2 reworks this route into the real Home; D-D1-1)
+ *   #/            the real Home (D2, D-D2-1: create panel + quick-start
+ *                 recipes + needs-you + recent projects/clips; the old
+ *                 jobs list is retired — project management lives at
+ *                 #/projects)
  *   #/projects    my projects — the project view layer (D1: grid/list,
  *                 search, state filters, sort over the same jobs envelope)
  *   #/assets      asset library (honest under-construction stub until D3)
@@ -36,8 +38,8 @@ import { UsersPage } from "./pages/UsersPage";
  *   #/gpu         GPU monitor (lane R4)
  *   #/users       users admin (lane R4, admin-gated server-side)
  *   #/studio-preview  dev-only glass-primitive gallery (studio-redesign S0)
- * anything else renders the jobs page (UI-RETIREMENT T1a: the classic UI
- * fallback notice is gone — there is nothing left to fall back to). */
+ * anything else renders Home (UI-RETIREMENT T1a: the classic UI fallback
+ * notice is gone — there is nothing left to fall back to). */
 function useHashRoute(): string {
   const [hash, setHash] = useState(() => window.location.hash || "#/");
   useEffect(() => {
@@ -100,8 +102,8 @@ function Shell() {
           ) : clipId ? (
             <ClipEditorPage key={clipId} clipId={clipId} />
           ) : route === "#/projects" ? (
-            /* D1 (D-D1-1): the dedicated project view — the jobs list
-               stays at #/ until D2 reworks that route into the Home. */
+            /* D1 (D-D1-1): the dedicated project view — the absorption
+               point promised in D-D1-1 shipped in D2 (D-D2-1). */
             <ProjectsPage />
           ) : route === "#/assets" ? (
             <AssetLibraryStub />
@@ -114,7 +116,7 @@ function Shell() {
           ) : route === "#/studio-preview" ? (
             <StudioPreviewPage />
           ) : (
-            <JobsPage />
+            <HomePage />
           )}
         </main>
       </div>

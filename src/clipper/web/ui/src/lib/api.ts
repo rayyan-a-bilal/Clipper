@@ -53,10 +53,31 @@ export interface UiRunQueue {
   busy: boolean;
 }
 
+/** Dashboard-evolution D2 (D-D2-2, 2026-12-12): one recent RENDERED clip,
+ * across jobs, on the EXISTING jobs envelope. Real data only — the plan
+ * title, the real M5 weighted_score (quick jobs carry 0.0 by construction;
+ * the mode rides so a consumer can gate the badge exactly like the S3
+ * gallery), render.json duration_s (null until rendered — the cut window
+ * below is the honest fallback), and the cut window. */
+export interface UiRecentClip {
+  clip_id: string;
+  job_id: string;
+  title: string;
+  weighted_score: number;
+  mode: string;
+  duration_s: number | null;
+  start: number;
+  end: number;
+  thumbnail_url: string;
+}
+
 export interface JobsEnvelope {
   schema_version: number;
   jobs: UiJob[];
   runq?: UiRunQueue | null;
+  /** D-D2-2: absent on stale servers → the recent-clips strip omits
+   * itself (zero-is-valid). */
+  recent_clips?: UiRecentClip[] | null;
 }
 
 export interface UiTask {

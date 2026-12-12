@@ -2,7 +2,8 @@
 
 Pins the D1 decisions (card `docs/spec/dashboard-evolution-2026-12-12.md`
 §D1, D-D1-1…5): `#/projects` upgrades to a dedicated ProjectsPage while
-`#/` stays the (unchanged) JobsPage until D2; the ONE sanctioned additive
+`#/` was the JobsPage until D2 reworked it into Home (D-D2-1 re-aimed
+these pins); the ONE sanctioned additive
 envelope field (`client`, D-D1-2); the shared JobRow/actions module
 (D-D1-3 — no second behavior copy); the client-side filter/sort vocabulary
 (D-D1-4); and the committed-dist freshness guard (prod runs no Node).
@@ -20,7 +21,9 @@ from clipper.web import create_app
 
 UI_SRC = Path("src/clipper/web/ui/src")
 DIST_DIR = Path("src/clipper/web/ui/dist")
-JOBS_PAGE = (UI_SRC / "pages" / "JobsPage.tsx").read_text(encoding="utf-8")
+# D-D2-1: JobsPage.tsx is retired — the landing absorbed its Create
+# panel + Needs-you sections; the shared-module pins follow HomePage.
+JOBS_PAGE = (UI_SRC / "pages" / "HomePage.tsx").read_text(encoding="utf-8")
 APP = (UI_SRC / "App.tsx").read_text(encoding="utf-8")
 API = (UI_SRC / "lib" / "api.ts").read_text(encoding="utf-8")
 JOB_ROW = (UI_SRC / "components" / "JobRow.tsx").read_text(encoding="utf-8")
@@ -66,8 +69,8 @@ def test_uijob_type_carries_client_optionally():
 def test_projects_route_renders_projects_page_and_root_stays_jobs():
     assert '"#/projects"' in APP
     assert "<ProjectsPage" in APP, "App.tsx must render ProjectsPage at #/projects"
-    # D-D1-1: the root fallback keeps the JobsPage until D2 reworks it.
-    assert "<JobsPage" in APP
+    # D-D2-1 (re-aim): the root fallback is now the real Home.
+    assert "<HomePage" in APP
 
 
 # ---------------------------------------------------------------- D-D1-3 shared module
@@ -81,12 +84,12 @@ def test_job_row_is_one_shared_copy():
     assert "export function useJobActions" in JOB_ROW
     assert 'from "../components/JobRow"' in JOBS_PAGE
     assert 'from "../components/JobRow"' in PROJECTS_PAGE
-    # the old inline copies are GONE from JobsPage:
+    # the old inline copies are GONE from the consuming pages:
     assert "function JobRow(" not in JOBS_PAGE
     assert "function ClipThumbs(" not in JOBS_PAGE
     # the delete mirror endpoint exists in exactly the shared module:
     assert "/delete" in JOB_ROW
-    assert "jobs/${job.job_id}/delete" not in JOBS_PAGE
+    assert "jobs/${encodeURIComponent(job.job_id)}/delete" not in JOBS_PAGE
 
 
 def test_run_action_state_is_shared():
@@ -107,7 +110,8 @@ def test_projects_page_view_toggle_persists():
 
 def test_projects_page_filter_vocabulary():
     # D-D1-4: the attention groups become filters — same state-set
-    # vocabulary as JobsPage's groupJobs (unknown states stay under All).
+    # vocabulary as the old jobs-list groupJobs (unknown states stay under
+    # All — the D2 re-aim kept the discipline).
     for label in ("All", "Needs you", "In flight", "Done", "Failed"):
         assert label in PROJECTS_PAGE, f"missing filter chip {label!r}"
     for state in ("awaiting_qc", "failed", "queued", "running", "done"):

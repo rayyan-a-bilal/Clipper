@@ -40,7 +40,8 @@ type View = "grid" | "list";
 type SortKey = "newest" | "oldest" | "clips";
 
 /* D-D1-4: the jobs-list attention groups BECOME filter chips — same
- * state-set vocabulary as JobsPage's groupJobs. An unknown state matches
+ * state-set vocabulary as the old jobs-list groupJobs (retired in D2).
+ * An unknown state matches
  * only "All" (the Other-group rule: never invisible). */
 const FILTERS: { key: string; label: string; states: string[] | null }[] = [
   { key: "all", label: "All", states: null },

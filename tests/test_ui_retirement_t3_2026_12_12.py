@@ -105,7 +105,8 @@ def test_ambient_is_studio_only():
     """The card scopes T3 to the studio workspace — no other page may
     grow the ambient layer in this lane (write only what the card says).
     """
-    for page in ("JobsPage.tsx", "JobDetailPage.tsx", "GpuPage.tsx", "UsersPage.tsx"):
+    # D-D2-1 re-aim: JobsPage.tsx is retired — HomePage inherits its slot.
+    for page in ("HomePage.tsx", "JobDetailPage.tsx", "GpuPage.tsx", "UsersPage.tsx"):
         text = (UI_SRC / "pages" / page).read_text()
         assert "StudioAmbient" not in text, f"{page} must not mount the ambient layer"
     app = (UI_SRC / "App.tsx").read_text()

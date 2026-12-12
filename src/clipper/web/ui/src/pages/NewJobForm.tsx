@@ -57,12 +57,19 @@ function fmtSize(bytes: number): string {
 export function NewJobForm({
   onQueued,
   prominent,
+  recipeRequest,
 }: {
   onQueued: () => void;
   /** Zero-state layout: the options disclosure starts open so the
    * first job can be configured without a hunt (Jinja jobs-page
    * discipline — the create-form leads in the zero state). */
   prominent: boolean;
+  /** D-D2-3 (dashboard-evolution): the Home quick-start recipe cards
+   * re-trigger the recipe pill through this channel — each click bumps
+   * the nonce and the form routes it through ``applyRecipe`` (the ONLY
+   * applier; a card never writes knobs itself). Optional: absent = the
+   * form owns its own recipe pill, untouched (every existing caller). */
+  recipeRequest?: { id: string; nonce: number } | null;
 }) {
   const { toast, note } = useNotify();
   const [open, setOpen] = useState(prominent);
@@ -76,6 +83,9 @@ export function NewJobForm({
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  /* D-D2-3: nonce bookkeeping so the SAME recipe clicked twice still
+   * re-applies (React skips identical state; the nonce never repeats). */
+  const lastRequest = useRef(0);
   /* O2 (D1=A): the submitted task we are handing off to the studio.
    * While set, the pill is in its processing state and the watcher
    * polls /api/ui/tasks for this exact task id. */
@@ -99,6 +109,15 @@ export function NewJobForm({
     if (r.knobs.captions) setCaptions(r.knobs.captions);
     if (r.knobs.format) setFormat(r.knobs.format);
   }
+
+  /* D-D2-3: the recipe-card channel rides the SAME applier — one copy
+   * of preset semantics, the cards carry zero knob logic. */
+  useEffect(() => {
+    if (!recipeRequest || recipeRequest.nonce === lastRequest.current) return;
+    lastRequest.current = recipeRequest.nonce;
+    applyRecipe(recipeRequest.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipeRequest]);
 
   function pickFile(f: File | null | undefined) {
     if (!f) return;

@@ -36,7 +36,9 @@ from clipper.db import Database
 from clipper.web import create_app
 
 REPO = Path(__file__).resolve().parent.parent
-JOBS_PAGE = REPO / "src/clipper/web/ui/src/pages/JobsPage.tsx"
+# D-D2-1 re-aim: JobsPage.tsx is retired — HomePage carries the
+# runq-consuming landing (same additive field, same trigger discipline).
+JOBS_PAGE = REPO / "src/clipper/web/ui/src/pages/HomePage.tsx"
 # D1 (D-D1-3, 2026-12-12): the row/actions machinery moved to the shared
 # module — the run-state derivation lives there now (one behavior copy).
 JOB_ROW = REPO / "src/clipper/web/ui/src/components/JobRow.tsx"
@@ -188,6 +190,7 @@ def test_jobs_envelope_reflects_busy_queue_then_drains(tmp_path):
 
 
 def test_jobs_page_derives_run_state_from_runq():
+    # D-D2-1: "jobs page" = the Home landing that absorbed it.
     src = JOBS_PAGE.read_text()
     assert "runq" in src, "jobs page must consume the additive runq field"
     # D-C1-2: per-job state derived from runq membership. D-D1-3 moved the

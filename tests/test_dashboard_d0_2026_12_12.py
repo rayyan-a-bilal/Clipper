@@ -43,11 +43,12 @@ def test_sidebar_nav_items_and_hrefs():
 
 
 def test_app_routes_projects_and_assets_and_keeps_root():
-    # D-D0-1: new routes live; the root fallback (jobs page) stays valid.
+    # D-D0-1: new routes live; the root fallback stays valid — D-D2-1
+    # reworked it from the jobs list into the real Home (re-aimed).
     assert '"#/projects"' in APP, "App.tsx must route #/projects"
     assert '"#/assets"' in APP, "App.tsx must route #/assets"
-    # the catch-all still renders the jobs page (redirect-free #/)
-    assert "<JobsPage" in APP
+    # the catch-all renders Home (redirect-free #/, D2)
+    assert "<HomePage" in APP
 
 
 def test_no_fake_opus_nav_items():
