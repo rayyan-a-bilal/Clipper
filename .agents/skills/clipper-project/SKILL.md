@@ -392,3 +392,26 @@ evaluate → build); FormatPreset = tiktok/landscape/square only; tracking-overl
 data exists per clip in `layout.json` (`RegionTrack.keys`) with no JSON endpoint;
 style presets = default+compact only; posting platforms = youtube_shorts (live)/
 tiktok/instagram (proofs pending)/manual — no LinkedIn/FB/X.
+
+## Status addendum (2026-12-11 session 3r)
+**Studio-redesign lane S3 SHIPPED** (branch `studio-redesign-s3`, off `main` @
+`b5a8e4e`, 5 commits, **NOT merged — user merge call**): Experience C on REAL
+data only. (1) Envelope (`_clip_row_json`, uimutate.py) now ships
+`weighted_score` (real M5 score; quick 0.0 = honest data, UI gates the badge on
+job mode), `duration_s` (render.json truth, null until rendered) and `platforms`
+(`posts.POST_PLATFORMS`) — NO new endpoint (card §8's extend-the-envelope rule).
+(2) **Intake pill**: NewJobForm restyled on the S0 PillInput — "Drop a video
+link…", Get clips (smart) / Auto-edit (quick), options disclosure,
+`POST /jobs/new` unchanged; **URL-only until lane S3U** (D3) with an honest
+label. (3) **Gallery** on the job page: explicit-col responsive grid (S0
+implicit-grid lesson), aspect-preserving media, quick-gated score badge (shared
+`scoreTone()` — one copy of the 7.2/5.5 thresholds), duration chip (rendered
+truth / honest cut-window fallback), platform marks = yt/tiktok/ig/manual only.
+Suite **1941/1**; ruff/ban-guard/tsc/build clean; **CDP 14/14** (intake
+end-to-end incl. dock + real yt-dlp ingest, real scores/durations/aspect dims,
+quick gating, failed-run RE-RUN, 390px, console clean). CDP caught 2 real
+defects: missing `platforms` key; 390px pill overflow (Chrome input floor +
+125%-scale buttons → field full-row below `sm`). 8 pins
+`tests/test_studio_s3_2026_12_11.py`. **NEXT lane: S3U** (upload backend per D3
+— must land before S3's upload affordance lights), then S4a. Viewing needs
+merge + `clipper-web` restart (user-managed).

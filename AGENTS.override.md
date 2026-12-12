@@ -82,7 +82,27 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3q — **studio-redesign lane S2 SHIPPED + FF-MERGED to `main`** @ `a035d19`)
+## Current status (2026-12-11 session 3r — **studio-redesign lane S3 SHIPPED, branch `studio-redesign-s3`, NOT merged (user merge call)**)
+**S3 (Experience C: intake pill + generated-clip gallery) SHIPPED** (5 commits `cd69ffe` → `2ca3e29`,
+off `main` @ `b5a8e4e`): (1) **envelope, no new endpoint** (card §8) — `_clip_row_json`
+ships `weighted_score` (real M5 score; quick 0.0 stays honest data), `duration_s`
+(render.json truth, null until rendered) and `platforms` (`posts.POST_PLATFORMS` — CDP-caught:
+the key was missing, marks rendered nothing). (2) **Intake pill** — NewJobForm restyled on the
+S0 PillInput: "Drop a video link…", **Get clips** (smart) / **Auto-edit** (quick), options
+disclosure, `POST /jobs/new` UNCHANGED; URL-only honest label until **S3U** (D3). (3)
+**Gallery** — explicit-col grid (S0 lesson), aspect-preserving media, quick-gated score badge
+(one shared `scoreTone()`), duration chip (rendered truth / honest fallback), platform marks =
+yt/tiktok/ig/manual only. 8 pins `tests/test_studio_s3_2026_12_11.py`; suite **1941/1**, ruff +
+ban-guard + tsc + build clean; **CDP 14/14** (intake end-to-end incl. dock + yt-dlp ingest,
+real scores/durations/aspect dims, quick gating, failed-run RE-RUN, 390px sw==cw, console
+clean). CDP caught 2 real defects (missing platforms key; 390px pill overflow → field
+full-row below sm). Pre-landing review: Standards 0 hard / 1 judgement (fixed), Spec 0 missing
+/ 2 flagged (glass-gallery = established chrome on the glass shell; platforms key §8-sanctioned).
+**NEXT lane: S3U** (upload backend per D3 — must ship before S3's upload affordance lights)
+then S4a — start with `/next-lane studio-redesign-2026-12-11 s3u`. Merge is the user's call;
+viewing needs merge + `clipper-web` restart (user-managed).
+
+(prior, session 3q — **studio-redesign lane S2 SHIPPED + FF-MERGED to `main`** @ `a035d19`)
 **S1 was FF-merged to `main`** (main @ `70bf340` when this session branched). **S2 (studio
 shell IA + source stage) SHIPPED** (3 commits `ba0b725` → `98d022b` → `43b4e50`):
 the four experiences are now STAGES of one `#/job/<id>/studio` workspace (audit §4

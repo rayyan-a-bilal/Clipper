@@ -345,3 +345,22 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   six: `source|discover|candidates|reframe|captions|export`; unknown stage →
   source. (5) The workspace player plays the PROXY via the `/media` route —
   never the data API. Suite 1919/1; CDP 13/13.
+- **Studio-redesign S3 SHIPPED (2026-12-11, branch `studio-redesign-s3`; S2
+  merged to `main` first; S3 itself NOT merged yet):** Experience C. Long-lived
+  facts: (1) the clip-row envelope (`_clip_row_json`, uimutate.py) ships
+  `weighted_score` + `duration_s` + `platforms` — the gallery reads THESE, never
+  fabricates: score badges are **quick-gated** (quick jobs carry 0.0 by
+  construction), duration chips fall back to the cut window with an honest
+  title, and platform marks render only `posts.POST_PLATFORMS` (yt/tiktok/ig/
+  manual — never LinkedIn/FB/X tokens anywhere in SPA source; the bundle pin
+  scans for "linkedin"/"twitter" only because React's production banner
+  legally contains "Facebook"). (2) Score tone lives in ONE `scoreTone()`
+  (JobDetailPage.tsx) — registry pill + gallery badge; never re-inline the
+  7.2/5.5 thresholds. (3) The intake pill (`NewJobForm.tsx`) posts to the
+  UNCHANGED `POST /jobs/new`; it is **URL-only until lane S3U** ships the
+  upload backend (D3) — do not add a file affordance before S3U. (4) Phone
+  lesson (CDP): Chrome keeps a ~42px floor on an `input`, so a pill row with
+  two buttons needs `flex-wrap` + `basis-full` field below `sm` at the 125%
+  root scale. (5) Gallery grid uses EXPLICIT cols (`grid-cols-1 sm:grid-cols-2
+  xl:grid-cols-3`) — the S0 implicit-grid overflow trap applies to every grid.
+  Suite 1941/1; CDP 14/14. Pins: `tests/test_studio_s3_2026_12_11.py`.
