@@ -12,6 +12,7 @@ import { GpuPage } from "./pages/GpuPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobsPage } from "./pages/JobsPage";
 import { PostsPage } from "./pages/PostsPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
 import { StudioPage } from "./pages/StudioPage";
 import { StudioPreviewPage } from "./pages/StudioPreviewPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -22,10 +23,10 @@ import { UsersPage } from "./pages/UsersPage";
  * Router: deliberately hand-rolled — the card approved React/Vite/
  * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
  * in a real router only if a lane ever needs nested routes. Routes:
- *   #/            jobs list (the D0 "Home" nav slot — redirect-free until
- *                 the D2 home page reworks this route; D-D0-1)
- *   #/projects    my projects (D0 route alias of the jobs list until the
- *                 D1 project view lands — D-D0-1)
+ *   #/            jobs list (the D0 "Home" nav slot — stays the jobs page
+ *                 until D2 reworks this route into the real Home; D-D1-1)
+ *   #/projects    my projects — the project view layer (D1: grid/list,
+ *                 search, state filters, sort over the same jobs envelope)
  *   #/assets      asset library (honest under-construction stub until D3)
  *   #/job/<id>    job detail (mutation parity, lane R2)
  *   #/job/<id>/studio[/<stage>]  studio workspace (studio-redesign S2)
@@ -99,9 +100,9 @@ function Shell() {
           ) : clipId ? (
             <ClipEditorPage key={clipId} clipId={clipId} />
           ) : route === "#/projects" ? (
-            /* D-D0-1 interim mapping: the jobs list IS the project list
-               until the D1 project view upgrades this route. */
-            <JobsPage />
+            /* D1 (D-D1-1): the dedicated project view — the jobs list
+               stays at #/ until D2 reworks that route into the Home. */
+            <ProjectsPage />
           ) : route === "#/assets" ? (
             <AssetLibraryStub />
           ) : route === "#/posts" ? (

@@ -1,0 +1,371 @@
+/** My Projects page (dashboard-evolution D1, D-D1-1…5, 2026-12-12).
+ *
+ * A job IS a project (verified 1:1 — zero new tables, zero new endpoint
+ * families): the SAME `/api/ui/jobs` envelope the jobs list polls, re-
+ * presented as project management — grid (default) / list views with a
+ * persisted toggle, client-side search over title/client/niche, the
+ * attention groups as filter chips, and sort. All view machinery is
+ * client-side (corpus is dozens of jobs; server search = over-
+ * engineering, revisit >500 jobs — D-D1-4).
+ *
+ * Discipline carried from the jobs list:
+ *  - the SAME shared row/actions module (D-D1-3 — one behavior copy:
+ *    C1/P5c runq derivation, R-a delete animation → dock inbox, mirrors);
+ *  - polls every 2.5 s ONLY while a run is in flight (M12-5);
+ *  - the queue summary line is quiet-when-idle;
+ *  - unknown states stay visible under "All" — no project can vanish.
+ * Intake lives at `#/` (Home, D2) — this page is management-only. */
+import { LayoutGrid, List } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  getJson,
+  type JobsEnvelope,
+  type UiJob,
+  type UiRunQueue,
+} from "../lib/api";
+import { ago, prettyTitle } from "../lib/util";
+import {
+  ClipThumbs,
+  JobActions,
+  JobRow,
+  RunqSummary,
+  useJobActions,
+} from "../components/JobRow";
+import { GlassCard, QuietBadge, StateBadge } from "../components/bits";
+
+const POLL_MS = 2500;
+const VIEW_KEY = "clipper.ui.projectsview";
+
+type View = "grid" | "list";
+type SortKey = "newest" | "oldest" | "clips";
+
+/* D-D1-4: the jobs-list attention groups BECOME filter chips — same
+ * state-set vocabulary as JobsPage's groupJobs. An unknown state matches
+ * only "All" (the Other-group rule: never invisible). */
+const FILTERS: { key: string; label: string; states: string[] | null }[] = [
+  { key: "all", label: "All", states: null },
+  { key: "attention", label: "Needs you", states: ["awaiting_qc", "failed"] },
+  { key: "inflight", label: "In flight", states: ["queued", "running"] },
+  { key: "done", label: "Done", states: ["done"] },
+  { key: "failed", label: "Failed", states: ["failed"] },
+];
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "newest", label: "Newest" },
+  { key: "oldest", label: "Oldest" },
+  { key: "clips", label: "Most clips" },
+];
+
+export function ProjectsPage() {
+  const [jobs, setJobs] = useState<UiJob[] | null>(null);
+  const [runq, setRunq] = useState<UiRunQueue | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<View>(() =>
+    localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
+  );
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState<SortKey>("newest");
+  const [q, setQ] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const env = await getJson<JobsEnvelope>("/api/ui/jobs");
+      setJobs(env.jobs);
+      setRunq(env.runq ?? null);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "could not load projects");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Same M12-5 polling discipline as the jobs list (D-C1-3 trigger).
+  const dbBusy = (jobs ?? []).some(
+    (j) => j.state === "queued" || j.state === "running",
+  );
+  const shouldPoll = dbBusy || (runq?.busy ?? false);
+  useEffect(() => {
+    if (!shouldPoll) return;
+    const t = setInterval(() => void load(), POLL_MS);
+    return () => clearInterval(t);
+  }, [shouldPoll, load]);
+
+  const { act, busyId, leaving } = useJobActions(
+    (job) => setJobs((js) => (js ? js.filter((j) => j.job_id !== job.job_id) : js)),
+    () => void load(),
+  );
+
+  function toggleView(next: View) {
+    setView(next);
+    localStorage.setItem(VIEW_KEY, next);
+  }
+
+  const visible = useMemo(() => {
+    let list = jobs ?? [];
+    const f = FILTERS.find((x) => x.key === filter);
+    if (f?.states) list = list.filter((j) => f.states!.includes(j.state));
+    const needle = q.trim().toLowerCase();
+    if (needle) {
+      list = list.filter((j) =>
+        [prettyTitle(j.source_path) || j.job_id, j.client ?? "", j.niche ?? ""]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle),
+      );
+    }
+    const sorted = [...list];
+    if (sort === "newest") {
+      sorted.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    } else if (sort === "oldest") {
+      sorted.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    } else {
+      sorted.sort(
+        (a, b) =>
+          b.clip_count - a.clip_count ||
+          b.created_at.localeCompare(a.created_at),
+      );
+    }
+    return sorted;
+  }, [jobs, filter, q, sort]);
+
+  const total = (jobs ?? []).length;
+  const awaiting = (jobs ?? []).filter((j) => j.state === "awaiting_qc").length;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4" data-role="projects-page">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-medium tracking-tight">Projects</h1>
+        {jobs && total > 0 && (
+          <p className="text-sm text-ink-soft">
+            {total} project{total === 1 ? "" : "s"}
+            {awaiting > 0 && <> · {awaiting} awaiting review</>}
+          </p>
+        )}
+      </header>
+
+      <RunqSummary runq={runq} />
+
+      {error && jobs === null && (
+        <div className="rounded border border-err/40 bg-card p-4 text-sm text-err">
+          could not load projects — {error}
+        </div>
+      )}
+
+      {jobs !== null && total === 0 && (
+        <div className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
+          No projects yet — drop a video link or file on the{" "}
+          <a href="#/" className="font-medium text-ink hover:text-accent-deep">
+            home page
+          </a>{" "}
+          to start one.
+        </div>
+      )}
+
+      {jobs !== null && total > 0 && (
+        <>
+          {/* control bar: search + filters + sort + view toggle (D-D1-4) */}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search title, client, niche…"
+                aria-label="Search projects"
+                className="w-full min-w-0 rounded border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft/60 sm:w-64"
+              />
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                aria-label="Sort projects"
+                className="rounded border border-line bg-paper px-2 py-2 text-sm text-ink"
+              >
+                {SORTS.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <span
+                className="ml-auto flex shrink-0 items-center gap-1"
+                role="group"
+                aria-label="View mode"
+              >
+                <button
+                  type="button"
+                  aria-pressed={view === "grid"}
+                  title="Grid view"
+                  onClick={() => toggleView("grid")}
+                  className="glass-ctl rounded-r1 border border-glass-edge p-2 text-ink-soft"
+                >
+                  <LayoutGrid size={14} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={view === "list"}
+                  title="List view"
+                  onClick={() => toggleView("list")}
+                  className="glass-ctl rounded-r1 border border-glass-edge p-2 text-ink-soft"
+                >
+                  <List size={14} aria-hidden />
+                </button>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="State filter">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={filter === f.key}
+                  onClick={() => setFilter(f.key)}
+                  className={`glass-ctl rounded-pill border px-3 py-1 text-xs font-medium ${
+                    filter === f.key
+                      ? "border-accent/40 text-ink"
+                      : "border-line text-ink-soft"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {visible.length === 0 ? (
+            /* honest filter-miss state — never a blank page */
+            <div className="flex flex-col items-center gap-2 rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
+              No projects match the current search or filter.
+              <button
+                type="button"
+                onClick={() => {
+                  setQ("");
+                  setFilter("all");
+                }}
+                className="glass-ctl rounded-pill border border-line px-3 py-1 text-xs font-medium text-ink"
+              >
+                clear search &amp; filters
+              </button>
+            </div>
+          ) : view === "grid" ? (
+            /* explicit-col grid (S0 lesson: implicit grids overflow) */
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {visible.map((job) => (
+                <ProjectCard
+                  key={job.job_id}
+                  job={job}
+                  runq={runq}
+                  leaving={leaving.has(job.job_id)}
+                  busy={busyId === job.job_id}
+                  onAct={(a) => void act(job, a)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {visible.map((job) => (
+                <JobRow
+                  key={job.job_id}
+                  job={job}
+                  runq={runq}
+                  leaving={leaving.has(job.job_id)}
+                  busy={busyId === job.job_id}
+                  onAct={(a) => void act(job, a)}
+                />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Grid card (D-D1-5): media leads when it exists (rendered thumbs), the
+ * clip-count tile otherwise; badges/chips on real envelope fields only;
+ * actions = parity with the row + the named open-studio link. */
+function ProjectCard({
+  job,
+  runq,
+  leaving,
+  busy,
+  onAct,
+}: {
+  job: UiJob;
+  runq: UiRunQueue | null;
+  leaving: boolean;
+  busy: boolean;
+  onAct: (action: "run" | "rerun" | "delete") => void;
+}) {
+  const title = prettyTitle(job.source_path) || job.job_id;
+  const detail = `#/job/${job.job_id}`;
+  const rendered = job.rendered_count ?? 0;
+  return (
+    <li
+      className={`transform-gpu transition-all duration-150 ${
+        leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
+      }`}
+    >
+      <GlassCard className="flex h-full min-w-0 flex-col gap-2 p-4">
+        {job.thumbs && job.thumbs.length > 0 ? (
+          <a href={detail} title={`open ${title}`} className="min-w-0">
+            <ClipThumbs thumbs={job.thumbs} renderedCount={rendered} />
+          </a>
+        ) : (
+          <a
+            href={detail}
+            title={`open ${title}`}
+            className="flex w-14 flex-col items-center rounded bg-paper py-1.5"
+          >
+            <b className="text-lg font-semibold tabular-nums leading-none">
+              {job.clip_count}
+            </b>
+            <span className="text-[0.6875rem] uppercase tracking-wide text-ink-soft">
+              clip{job.clip_count === 1 ? "" : "s"}
+            </span>
+          </a>
+        )}
+        <a
+          href={detail}
+          title={title}
+          className="truncate text-sm font-medium text-ink hover:text-accent-deep"
+        >
+          {title}
+        </a>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <StateBadge state={job.state} />
+          {job.mode === "quick" && (
+            <QuietBadge text="quick" title="Quick mode — split into clips, no scoring pass" />
+          )}
+          {job.format && job.format !== "tiktok" && (
+            <QuietBadge text={job.format} title={`Output format: ${job.format}`} />
+          )}
+        </span>
+        <span className="text-xs text-ink-soft">
+          {(job.client || job.niche) && (
+            <>
+              {[job.client, job.niche || "general"].filter(Boolean).join(" · ")}
+              {" · "}
+            </>
+          )}
+          {ago(job.created_at)}
+        </span>
+        <span className="text-xs tabular-nums text-ink-soft">
+          {job.clip_count} clip{job.clip_count === 1 ? "" : "s"}
+          {rendered > 0 && <> · {rendered} rendered</>}
+        </span>
+        <span className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2">
+          <a
+            href={`#/job/${job.job_id}/studio`}
+            className="text-xs font-medium text-ink-soft hover:text-accent-deep"
+            title="open the studio workspace for this project"
+          >
+            open studio →
+          </a>
+          <JobActions job={job} runq={runq} busy={busy} onAct={onAct} vertical={false} />
+        </span>
+      </GlassCard>
+    </li>
+  );
+}

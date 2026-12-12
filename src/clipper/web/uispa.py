@@ -80,7 +80,7 @@ def register(app: FastAPI) -> None:
             jobs = [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT job_id, source_path, niche, state, mode, format, "
+                    "SELECT job_id, source_path, client, niche, state, mode, format, "
                     "created_at, updated_at FROM jobs ORDER BY created_at DESC"
                 )
             ]

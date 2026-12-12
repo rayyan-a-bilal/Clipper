@@ -23,6 +23,11 @@ export interface UiThumb {
 export interface UiJob {
   job_id: string;
   source_path: string;
+  /** D-D1-2 (dashboard evolution, 2026-12-12): the ONE sanctioned additive
+   * envelope field — the jobs table always had the column; the projects
+   * grid chips + search need it. Optional so a stale server degrades to
+   * no-chip, never a blank page. */
+  client?: string | null;
   niche: string | null;
   state: string;
   mode: string;
