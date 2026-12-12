@@ -175,6 +175,19 @@ export interface UiStudioRegion {
   /** The clip's CURRENT output-format preset (S4a D-V0-3 — additive;
    * optional so a stale server degrades to no chip, never a blank). */
   format?: string | null;
+  /* -- S7 (D-S7-1, additive): the export stage's fields — same values
+     as the job-detail clip row; optional so a stale server degrades to
+     the window-length fallback, never a blank. ------------------------ */
+  /** The rendered clip file over /media (the D1 `?download=1` route
+   * serves the server-derived filename). Shipped regardless of
+   * `rendered` — the flag gates the UI. */
+  video_url?: string;
+  thumbnail_url?: string;
+  /** render.json truth — null until the clip is rendered
+   * (zero-is-valid; the export stage falls back to the window length). */
+  duration_s?: number | null;
+  /** The shipped platform vocabulary (posts.POST_PLATFORMS). */
+  platforms?: string[];
 }
 
 export interface UiStudioEnvelope {

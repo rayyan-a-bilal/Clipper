@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
 import { CaptionsStage } from "../components/CaptionsStage";
+import { ExportStage } from "../components/ExportStage";
 import { ReframeStage } from "../components/ReframeStage";
 import { StudioAmbient } from "../components/StudioAmbient";
 import { TrackingBoundary, type TrackingHostState } from "../components/TrackingBoundary";
@@ -197,6 +198,8 @@ export function StudioPage({
         />
       ) : stage === "captions" ? (
         <CaptionsStage jobId={jobId} regions={data.clips} />
+      ) : stage === "export" ? (
+        <ExportStage regions={data.clips} onMutated={load} />
       ) : (
         <StageStub jobId={jobId} stage={stage} />
       )}
@@ -324,10 +327,6 @@ const STUBS: Record<string, { title: string; body: string }> = {
   candidates: {
     title: "Candidates",
     body: "The candidate registry and scores live on the job page today.",
-  },
-  export: {
-    title: "Export",
-    body: "The consolidated export and posting flow arrives with the final studio pass. Per-clip posting sheets exist today.",
   },
 };
 

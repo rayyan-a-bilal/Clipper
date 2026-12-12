@@ -327,6 +327,21 @@ def register(app: FastAPI) -> None:
                     if r["effective_cut"]
                     else None
                 ),
+                # S7 (D-S7-1): the export stage's fields — the SAME
+                # values ``_clip_row_json`` computes (one artifact
+                # reader, no new endpoints). duration_s is render.json
+                # truth: null until the clip is rendered (zero-is-valid).
+                "video_url": (
+                    f"/media/jobs/{job_id}/clips/{r['plan'].clip_id}/final.mp4"
+                ),
+                "thumbnail_url": (
+                    f"/media/jobs/{job_id}/clips/{r['plan'].clip_id}/"
+                    "thumbnail.jpg"
+                ),
+                "duration_s": (
+                    r["render"].duration_s if r["render"] else None
+                ),
+                "platforms": list(posts_lane.POST_PLATFORMS),
             }
             for r in ro._clip_rail(app, job)
         ]

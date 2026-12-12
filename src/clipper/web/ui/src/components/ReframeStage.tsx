@@ -40,7 +40,7 @@ import { fmtTime } from "../lib/util";
  * drift-fence pin in tests/test_studio_s4b_2026_12_12.py fails if this
  * list drifts in either direction). Labels = the card's ratio chips;
  * ratio = the CSS aspect-ratio of the crop preview box. */
-const ASPECTS = [
+export const ASPECTS = [
   { id: "tiktok", label: "9:16", ratio: "9 / 16" },
   { id: "portrait45", label: "4:5", ratio: "4 / 5" },
   { id: "square", label: "1:1", ratio: "1 / 1" },
