@@ -532,13 +532,41 @@ class FFmpegRenderAdapter:
         vf: str | None = None
         fit_pad: str | None = None
         if graph is None:
-            if resolved is Layout.center_crop and fmt != FormatPreset.tiktok:
-                # Q4: no portrait crop — fit the WHOLE source into the
-                # preset frame, centered on black (landscape/square).
+            if (
+                resolved is Layout.center_crop
+                and fmt != FormatPreset.tiktok
+                and fmt.rational[0] >= fmt.rational[1]
+            ):
+                # Q4: landscape/square keep NO crop — fit the WHOLE
+                # source into the preset frame, centered on black
+                # (byte-identical to Q4).
                 fit_pad = (
                     f"scale={width}:{height}:"
                     "force_original_aspect_ratio=decrease,"
                     f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black"
+                )
+            elif (
+                resolved is Layout.center_crop
+                and fmt != FormatPreset.tiktok
+            ):
+                # S4a D-S4a-4 (studio-redesign card): PORTRAIT presets
+                # (4:5) CROP — a letterboxed portrait reframe defeats
+                # the reframe stage's purpose. The window is the clip's
+                # EXACT M6e center_crop cell (first crop_path key,
+                # guaranteed to fit); empty crop_path -> clean MediaError
+                # naming the producer (the _face_track_first_key
+                # discipline).
+                if not plan.crop_path:
+                    raise MediaError(
+                        f"{fmt.value} center_crop layout needs "
+                        "plan.crop_path (the M6e main-track keys starting "
+                        "at t=0) — produced by the M6e layout stage "
+                        "(scripts/layout_job.py)"
+                    )
+                first = plan.crop_path[0]
+                crop_vf = (
+                    f"crop=w={int(first.w)}:h={int(first.h)}:"
+                    f"x={int(first.x)}:y={int(first.y)}"
                 )
             elif resolved is Layout.center_crop:
                 crop_vf = _CENTER_CROP_VF

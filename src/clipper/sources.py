@@ -19,7 +19,12 @@ from clipper.adapters import download as download_adapters
 from clipper.adapters import media as media_adapters
 from clipper.config import Config
 from clipper.db import Database
+from clipper.models import FormatPreset
 from clipper.stages.ingest import run_ingest
+
+#: The allowed output-format vocabulary — DERIVED FROM THE ENUM (S4a,
+#: D-S4a-1): one source, no drifting hardcoded tuples.
+_FORMAT_VALUES = tuple(f.value for f in FormatPreset)
 
 __all__ = [
     "SourceTargetError",
@@ -159,7 +164,7 @@ def parse_job_knobs(data: dict) -> dict:
         mode = "smart"
     captions = (data.get("captions") or "yes").strip() != "no"
     fmt = (data.get("format") or "tiktok").strip()
-    if fmt not in ("tiktok", "landscape", "square"):
+    if fmt not in _FORMAT_VALUES:
         fmt = "tiktok"
     return {
         "client": (data.get("client") or "").strip(),
@@ -262,7 +267,7 @@ def _ingest_body(
             mode=mode if mode in ("smart", "quick") else "smart",
             captions=captions,
             format=(
-                format if format in ("tiktok", "landscape", "square")
+                format if format in _FORMAT_VALUES
                 else "tiktok"
             ),
         )

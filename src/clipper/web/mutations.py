@@ -25,9 +25,18 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 
 from clipper import qc_actions, qc_edits
-from clipper.models import CaptionOverrides, ClipPlan, LayoutOverrides
+from clipper.models import (
+    CaptionOverrides,
+    ClipPlan,
+    FormatPreset,
+    LayoutOverrides,
+)
 
 from . import routes as ro
+
+#: The allowed output-format vocabulary — DERIVED FROM THE ENUM (S4a,
+#: D-S4a-1): one source, no drifting hardcoded tuples.
+_FORMAT_VALUES = tuple(f.value for f in FormatPreset)
 
 # Caption knobs by parse kind (m9-1 field set — mirrors CaptionOverrides).
 _CAPTION_INT = (
@@ -222,7 +231,7 @@ def apply_layout(app: FastAPI, clip_id: str, data: dict) -> str:
         #    cached forms; tiktok keeps the pre-Q4 behaviour). A
         #    change dirties the layout pass via overrides.dirty_set.
         fmt = (data.get("format") or "").strip()
-        if fmt and fmt in ("tiktok", "landscape", "square"):
+        if fmt and fmt in _FORMAT_VALUES:
             qc_edits.set_clip_format(clip_id, fmt, cfg, conn)
     return "style / layout saved (re-render to apply)"
 
@@ -236,9 +245,10 @@ def apply_job_format(app: FastAPI, job_id: str, data: dict) -> str:
     flow, no new machinery)."""
     cfg = _picker_state(app)[0]
     fmt = (data.get("format") or "tiktok").strip()
-    if fmt not in ("tiktok", "landscape", "square"):
+    if fmt not in _FORMAT_VALUES:
         raise qc_edits.QCEditsError(
-            f"unknown format {fmt!r} — expected tiktok / landscape / square"
+            "unknown format "
+            f"{fmt!r} — expected {' / '.join(_FORMAT_VALUES)}"
         )
     restamp = (data.get("restamp") or "").strip().lower() in (
         "true", "on", "1", "yes",
@@ -332,7 +342,8 @@ def apply_clip_format(app: FastAPI, clip_id: str, data: dict) -> str:
     fmt = (data.get("format") or "").strip()
     if not fmt:
         raise qc_edits.QCEditsError(
-            "format is required — expected tiktok / landscape / square"
+            "format is required — expected "
+            + " / ".join(_FORMAT_VALUES)
         )
     with ro._conn(app) as conn:
         qc_edits.set_clip_format(clip_id, fmt, cfg, conn)

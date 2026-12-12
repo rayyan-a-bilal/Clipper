@@ -82,5 +82,7 @@ class ClipLayoutArtifact(BaseModel):
     layout_source: Literal["auto", "manual"]
     # Q4 (quickclip card): the output-format preset the crop geometry was
     # built for. Additive default (tiktok) — pre-Q4 artifacts validate
-    # and the skip rule treats a mismatch as stale (rebuild).
-    format: Literal["tiktok", "landscape", "square"] = "tiktok"
+    # and the skip rule treats a mismatch as stale (rebuild). S4a
+    # (D-S4a-1): the Literal is ADDITIVE — "portrait45" joins the Q4
+    # trio; old layout.json files validate unchanged.
+    format: Literal["tiktok", "landscape", "square", "portrait45"] = "tiktok"

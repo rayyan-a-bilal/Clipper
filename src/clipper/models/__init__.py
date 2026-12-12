@@ -80,6 +80,10 @@ class FormatPreset(StrEnum):
     tiktok = "tiktok"          # 9:16 portrait — 1080x1920 (the default)
     landscape = "landscape"    # 16:9 — 1920x1080
     square = "square"          # 1:1 — 1080x1080
+    portrait45 = "portrait45"  # 4:5 portrait — 1080x1350 (S4a, D4 —
+    # additive member; the Q4 additive-default pattern holds, everything
+    # pre-portrait45 reads back tiktok. D-S4a-1: the allowed-format
+    # vocabulary is DERIVED from this enum at every validation site.)
 
     @property
     def dims(self) -> tuple[int, int]:
@@ -101,11 +105,13 @@ _FORMAT_DIMS: dict[FormatPreset, tuple[int, int]] = {
     FormatPreset.tiktok: (1080, 1920),
     FormatPreset.landscape: (1920, 1080),
     FormatPreset.square: (1080, 1080),
+    FormatPreset.portrait45: (1080, 1350),
 }
 _FORMAT_RATIONAL: dict[FormatPreset, tuple[int, int]] = {
     FormatPreset.tiktok: (9, 16),
     FormatPreset.landscape: (16, 9),
     FormatPreset.square: (1, 1),
+    FormatPreset.portrait45: (4, 5),
 }
 
 class CropKey(BaseModel):

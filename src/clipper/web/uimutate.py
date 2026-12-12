@@ -54,7 +54,14 @@ from clipper.adapters import qc as qc_adapters
 from clipper.adapters.credentials import REDACTED
 from clipper.captions import ass_to_events
 from clipper.cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S
-from clipper.models import ClipPlan, JobReport, ProbeResult, ShotsArtifact
+from clipper.models import (
+    ClipLayoutArtifact,
+    ClipPlan,
+    JobReport,
+    ProbeResult,
+    ShotsArtifact,
+)
+from clipper.overlay import tracking_overlay
 from clipper.worker import WorkerError
 
 from . import authsec
@@ -311,6 +318,10 @@ def register(app: FastAPI) -> None:
                 "rendered": r["rendered"],
                 "start": r["plan"].start,
                 "end": r["plan"].end,
+                # S4a (video-editor D-V0-3 assigned it here): the
+                # clip's CURRENT output-format preset — the reframe
+                # stage (S4b) reads it per region. Additive.
+                "format": r["plan"].format.value,
                 "effective_cut": (
                     [float(r["effective_cut"][0]), float(r["effective_cut"][1])]
                     if r["effective_cut"]
@@ -420,6 +431,10 @@ def register(app: FastAPI) -> None:
                     "style_id": plan.style_id,
                     "title": plan.title,
                     "hook_overlay": plan.hook_overlay,
+                    # S4a (D-S4a-1): the clip's CURRENT output-format
+                    # preset — the reframe stage (S4b) shows + commits
+                    # it via the V0 format mirror. Additive.
+                    "format": plan.format.value,
                     "caption_overrides": (
                         plan.caption_overrides.model_dump(mode="json")
                         if plan.caption_overrides
@@ -434,6 +449,19 @@ def register(app: FastAPI) -> None:
                 "window": {"start": plan.start, "end": plan.end},
                 "gate": {"min_s": floor, "max_s": MAX_CLIP_S},
                 "captions": captions,
+                # S4a (D-S4a-2): the tracking overlay — the PURE
+                # serializer over the clip's layout.json (normalized
+                # boxes per role track). Null when the artifact is
+                # absent or unusable (zero-is-valid — the reframe stage
+                # hides the boundary honestly).
+                "tracking_overlay": (
+                    tracking_overlay(layout_artifact)
+                    if (layout_artifact := ro._read_model(
+                        clip_dir / "layout.json", ClipLayoutArtifact
+                    ))
+                    is not None
+                    else None
+                ),
                 "markers": markers,
                 "shots_total": shots_total,
                 "video_url": f"/media/jobs/{job_id}/clips/{clip_id}/final.mp4",

@@ -67,6 +67,21 @@ def client(env):
         yield c
 
 
+def _faceless_summary() -> TrackSummary:
+    return TrackSummary(
+        dominant_track_id=None, persistent_track_ids=[],
+        facecam_candidate_track_ids=[], side_by_side_pair=None,
+        dominant_persistence=0.0,
+    )
+
+
+def _dominant_summary() -> TrackSummary:
+    return TrackSummary(
+        dominant_track_id=1, persistent_track_ids=[1],
+        facecam_candidate_track_ids=[], side_by_side_pair=None,
+        dominant_persistence=0.8,
+    )
+
 # ---------------------------------------------------------------------------
 # 1. D-S4a-1 — the preset + additive contract
 # ---------------------------------------------------------------------------
@@ -115,7 +130,7 @@ def test_center_crop_45_window_math_landscape_source():
     # 1920x1080 source, exact 4:5 cell: k = min(1920//4, 1080//5) = 216
     # -> an 864x1080 window centered at x=528, y=0.
     tracks = build_tracks(
-        Layout.center_crop, TrackSummary(None, [], [], None, 0.0),
+        Layout.center_crop, _faceless_summary(),
         1920, 1080, 30.0, 1.0, [], [], aspect=(4, 5),
     )
     assert len(tracks) == 1 and tracks[0].role == "main"
@@ -128,7 +143,7 @@ def test_center_crop_45_window_math_landscape_source():
 def test_center_crop_45_window_math_portrait_source():
     # 1080x1920 source: k = min(270, 384) = 270 -> 1080x1350 at y=285.
     tracks = build_tracks(
-        Layout.center_crop, TrackSummary(None, [], [], None, 0.0),
+        Layout.center_crop, _faceless_summary(),
         1080, 1920, 30.0, 1.0, [], [], aspect=(4, 5),
     )
     k = tracks[0].keys[0]
@@ -142,7 +157,7 @@ def test_face_track_45_pan_law_stays_inside_source():
     boxes = [(i / 30.0, 0.2 + 0.01 * i, 0.3, 0.1, 0.2) for i in range(31)]
     track = FaceTrack(track_id=1, boxes=boxes, persistence=0.8,
                       corner_affinity=None)
-    summary = TrackSummary(1, [1], [], None, 0.8)
+    summary = _dominant_summary()
     tracks = build_tracks(
         Layout.face_track, summary, 1920, 1080, 30.0, 1.0, [], [track],
         aspect=(4, 5),
@@ -160,18 +175,19 @@ def test_face_track_45_pan_law_stays_inside_source():
 
 
 def _artifact(**over) -> ClipLayoutArtifact:
-    base = dict(
-        schema_version=1, clip_id="cx", layout=Layout.center_crop,
-        source_width=1920, source_height=1080, native_fps=30.0,
-        tracks=[
+    base = {
+        "schema_version": 1, "clip_id": "cx",
+        "layout": Layout.center_crop,
+        "source_width": 1920, "source_height": 1080, "native_fps": 30.0,
+        "tracks": [
             RegionTrack(role="main", keys=[
                 CropKey(t=0.0, x=528, y=0, w=864, h=1080),
                 CropKey(t=0.5, x=600, y=0, w=864, h=1080),
             ]),
         ],
-        face_track_count=0, detector="yunet-cpu", layout_source="auto",
-        format="tiktok",
-    )
+        "face_track_count": 0, "detector": "yunet-cpu",
+        "layout_source": "auto", "format": "tiktok",
+    }
     base.update(over)
     return ClipLayoutArtifact.model_validate(base)
 
@@ -217,7 +233,7 @@ def test_tracking_overlay_from_real_build_tracks():
     # center_crop 4:5 artifact serializes to boxes that re-expand to the
     # exact source-pixel window.
     tracks = build_tracks(
-        Layout.center_crop, TrackSummary(None, [], [], None, 0.0),
+        Layout.center_crop, _faceless_summary(),
         1920, 1080, 30.0, 2.0, [], [], aspect=(4, 5),
     )
     art = _artifact(tracks=tracks)
