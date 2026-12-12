@@ -17,6 +17,7 @@ import { ArrowLeft, Download, ExternalLink, Film, MonitorPlay } from "lucide-rea
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
+import { StudioAmbient } from "../components/StudioAmbient";
 import { VideoPreview } from "../components/VideoPreview";
 import {
   ApiError,
@@ -93,6 +94,10 @@ export function StudioPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {/* T3 (D-T3-1): ambient proxy video behind the glass — zero-is-valid
+          (no proxy, no layer). Studio-only scope; other pages keep the
+          static S1 washes. */}
+      {data.has_proxy && data.proxy_url && <StudioAmbient src={data.proxy_url} />}
       <GlassPanel className="min-w-0 p-4 sm:p-6">
         {/* head */}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
