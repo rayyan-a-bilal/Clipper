@@ -113,22 +113,26 @@ def test_gpu_procs_table_uses_fixed_layout():
 # ---------------------------------------------------------------------------
 
 
-def test_users_table_marks_current_user(tmp_path):
-    """T1a re-aim: the classic /users page is retired — the self-marking
-    contract lives in the usertable FRAGMENT, which now ships via the
-    POST mutation response (same template, same marker)."""
+def test_users_envelope_marks_current_user(tmp_path):
+    """T1b re-aim: the usertable FRAGMENT died with the classic routes —
+    the self-marking contract lives in the /api/ui/users JSON envelope,
+    which ships the ``current`` username the SPA marks rows with."""
     cfg, client = _app(tmp_path, auth=True)
     _add(cfg, "boss", role="admin")
     _add(cfg, "peer")
     _login(client, "boss")
     r = client.post(
-        "/users/peer/role", data={"role": "admin"}, headers=_csrf(client)
+        "/api/ui/users/peer/role", data={"role": "admin"},
+        headers=_csrf(client),
     )
     assert r.status_code == 200
-    html = r.text
-    assert "boss <span class=\"dim\" title=\"this is you\">· you</span>" in html
-    # the peer row is NOT marked
-    assert html.count("· you") == 1
+    assert r.json()["ok"] is True
+    # the refreshed envelope (GET twin — what the SPA re-renders from)
+    # identifies the signed-in user exactly once.
+    r = client.get("/api/ui/users")
+    body = r.json()
+    assert body["current"] == "boss"
+    assert sum(1 for u in body["users"] if u["username"] == "boss") == 1
 
 
 # UI-RETIREMENT T1a: test_role_option_names_unchanged died with the classic

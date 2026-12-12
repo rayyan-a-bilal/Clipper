@@ -150,30 +150,21 @@ def test_run_mirror_busy_is_409_json(web):
     }
 
 
-def test_run_mirror_classic_flash_contract_unchanged(web):
-    """The classic route keeps its M12 contract through the shared half
-    (200 + HX-Redirect; 404/409 flash fragments)."""
+def test_run_classic_route_is_gone(web):
+    """T1b: the classic /jobs/{id}/run route is DELETED — the JSON mirror
+    above is the only run surface now (flash-fragment contract retired)."""
     r = web["client"].post("/jobs/j-run/run")
-    assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == "/jobs/j-run"
-    r2 = web["client"].post("/jobs/nope-999/run")
-    assert r2.status_code == 404
-    assert r2.headers.get("HX-Retarget") == "#flash"
-    assert "unknown job" in r2.text
+    assert r.status_code == 404
 
 
 # ------------------------------------------------- G4: stop mirror
 
 
-def test_stop_mirror_idle_is_honest_and_matches_classic(web):
+def test_stop_mirror_idle_is_honest(web):
     r = web["client"].post("/api/ui/jobs/j-run/stop")
     assert r.status_code == 200
     assert r.json()["message"] == STOP_IDLE_MSG
     assert web["queue"].stop_calls == 1
-    # the classic flash carries the SAME sentence (one copy — the constant)
-    r2 = web["client"].post("/jobs/j-run/stop")
-    assert r2.status_code == 200
-    assert "flash-err" in r2.text and "nothing to stop" in r2.text
 
 
 def test_stop_mirror_busy_message(web):
@@ -218,14 +209,11 @@ def test_cancel_mirror_unknown_is_404(web):
     assert r.json() == {"error": "unknown task 'tnosuch'"}
 
 
-def test_cancel_mirror_classic_contract_unchanged(web):
-    """The classic cancel route keeps its Q6 contract through the shared
-    half (200 + flash-ok; 409 running; 404 unknown)."""
+def test_cancel_classic_route_is_gone(web):
+    """T1b: the classic /tasks/{id}/cancel route is DELETED — the JSON
+    mirror above (Q6 contract, flash-free) is the only cancel surface."""
     tid = web["db"].create_task("download", {"url": "https://x/v"})
-    r = web["client"].post(f"/tasks/{tid}/cancel")
-    assert r.status_code == 200
-    assert r.headers.get("HX-Retarget") == "#flash"
-    assert "flash-ok" in r.text and "cancelled" in r.text
+    assert web["client"].post(f"/tasks/{tid}/cancel").status_code == 404
     assert web["client"].post("/tasks/tnosuch/cancel").status_code == 404
 
 

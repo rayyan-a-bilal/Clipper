@@ -396,12 +396,14 @@ def test_download_runner_writes_progress_to_task_row(tmp_path, monkeypatch):
 
 
 def test_rerender_route_enqueues_and_dedupes(client, env):  # noqa: F811
+    # T1b re-aim: the /api/ui rerender mirror is the only surface (the
+    # classic POST died) — same task semantics, JSON contract.
     app = env["app"]
     app.state.task_queue.stop()  # deterministic: no supervisor race
-    r = client.post(f"/clips/{CLIP01}/rerender", data={"relayout": "true"})
+    r = client.post(f"/api/ui/clips/{CLIP01}/rerender", data={"relayout": "true"})
     assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == f"/clips/{CLIP01}"
-    assert "queued" in r.text
+    assert r.json()["redirect"] == f"/clips/{CLIP01}"
+    assert "queued" in r.json()["message"]
     db = Database(env["cfg"])
     tasks = db.list_tasks()
     assert len(tasks) == 1
@@ -410,55 +412,57 @@ def test_rerender_route_enqueues_and_dedupes(client, env):  # noqa: F811
     assert t["clip_id"] == CLIP01 and t["job_id"] == JOB_A
     assert json.loads(t["payload"]) == {"relayout": True, "cpu_render": False}
     # dedupe: a second enqueue of the SAME clip is a 409 …
-    r2 = client.post(f"/clips/{CLIP01}/rerender", data={})
+    r2 = client.post(f"/api/ui/clips/{CLIP01}/rerender", data={})
     assert r2.status_code == 409
-    assert r2.headers.get("HX-Retarget") == "#flash"
-    assert "already queued" in r2.text
+    assert "already queued" in r2.json()["error"]
     # … a different clip queues fine
-    r3 = client.post(f"/clips/{CLIP02}/rerender", data={})
+    r3 = client.post(f"/api/ui/clips/{CLIP02}/rerender", data={})
     assert r3.status_code == 200
     assert len(Database(env["cfg"]).list_tasks()) == 2
 
 
 def test_rerender_route_unknown_clip_is_404(client):  # noqa: F811
-    r = client.post("/clips/nope-999/rerender", data={})
+    r = client.post("/api/ui/clips/nope-999/rerender", data={})
     assert r.status_code == 404
 
 
 def test_cancel_route_contract(client, env):  # noqa: F811
+    # T1b re-aim: the /api/ui/tasks cancel mirror (the G5 half) is the
+    # only cancel surface — 200/404/409 + identical texts, JSON shape.
     app = env["app"]
     app.state.task_queue.stop()
     db = Database(env["cfg"])
     tid = db.create_task("download", {"url": "https://x/v"})
-    r = client.post(f"/tasks/{tid}/cancel")
+    r = client.post(f"/api/ui/tasks/{tid}/cancel")
     assert r.status_code == 200
-    assert r.headers.get("HX-Retarget") == "#flash"
-    assert "flash-ok" in r.text and "cancelled" in r.text
+    assert r.json()["ok"] is True and "cancelled" in r.json()["message"]
     assert db.get_task(tid)["status"] == "cancelled"
     # a RUNNING task answers 409 — never kill mid-flight by click
     running = db.create_task("download", {"url": "u2"})
     db.claim_next_task()
-    r2 = client.post(f"/tasks/{running}/cancel")
+    r2 = client.post(f"/api/ui/tasks/{running}/cancel")
     assert r2.status_code == 409
-    assert "running" in r2.text
+    assert "running" in r2.json()["error"]
     # unknown id → 404
-    assert client.post("/tasks/tnosuch/cancel").status_code == 404
+    assert client.post("/api/ui/tasks/tnosuch/cancel").status_code == 404
 
 
 def test_jobs_new_still_validates_before_enqueue(client, env):  # noqa: F811
     app = env["app"]
     app.state.task_queue.stop()
-    r = client.post("/jobs/new", data={"client": "X"})
+    r = client.post("/api/ui/jobs/new", json={"client": "X"})
     assert r.status_code == 422
     assert Database(env["cfg"]).list_tasks() == []
 
 
 def test_hardening_gates_task_ids():
+    # T1b re-aim: /tasks/ died with the classic route — the gate now
+    # protects the /api/ui/tasks mirror family (same contract).
     from clipper.web.hardening import id_path_allowed
 
-    assert id_path_allowed("/tasks/tabc123def456789/cancel") is True
-    assert id_path_allowed("/tasks/../etc/cancel") is False
-    assert id_path_allowed("/tasks/t bad/cancel") is False
+    assert id_path_allowed("/api/ui/tasks/tabc123def456789/cancel") is True
+    assert id_path_allowed("/api/ui/tasks/../etc/cancel") is False
+    assert id_path_allowed("/api/ui/tasks/t bad/cancel") is False
 
 
 def test_runner_waits_for_worker_lock_instead_of_failing(tmp_path, monkeypatch):

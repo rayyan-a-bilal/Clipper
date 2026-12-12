@@ -534,16 +534,17 @@ class TestWeb:
 
     # UI-RETIREMENT T1a: the classic form-markup pin died with the jobs
     # page — the route contract (format rides the payload, lands on the
-    # row) is pinned by test_post_new_job_records_format below.
+    # row) is pinned by test_post_new_job_records_format below. T1b:
+    # every route here is its /api/ui JSON mirror (classic POSTs gone).
 
     def test_post_new_job_records_format(self, web):
-        r = web["client"].post("/jobs/new", data={
+        r = web["client"].post("/api/ui/jobs/new", json={
             "url": "https://x/v", "format": "landscape",
         })
         assert r.status_code == 200
-        # Q6: instant redirect; format rides the task payload and lands
-        # on the job row when the download task runs.
-        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
+        # Q6: instant answer with the task id; format rides the task
+        # payload and lands on the job row when the download task runs.
+        assert r.json()["redirect"] == "/"
         web["app"].state.task_queue.run_pending()
         row = self._db(web).get_connection().execute(
             "SELECT format FROM jobs"
@@ -551,10 +552,10 @@ class TestWeb:
         assert row["format"] == "landscape"
 
     def test_post_new_job_bad_format_falls_back_to_tiktok(self, web):
-        r = web["client"].post("/jobs/new", data={
+        r = web["client"].post("/api/ui/jobs/new", json={
             "url": "https://x/v", "format": "portrait",
         })
-        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
+        assert r.json()["redirect"] == "/"
         web["app"].state.task_queue.run_pending()
         row = self._db(web).get_connection().execute(
             "SELECT format FROM jobs"
@@ -588,11 +589,11 @@ class TestWeb:
         db = self._db(web)
         self._seed_clip(web, "jobq4w", "jobq4w-clip01")
         r = web["client"].post(
-            "/jobs/jobq4w/format",
+            "/api/ui/jobs/jobq4w/format",
             data={"format": "square", "restamp": "on"},
         )
         assert r.status_code == 200
-        assert "restamped" in r.headers.get("HX-Redirect", "") + r.text
+        assert "restamped" in r.json()["message"]
         row = db.get_connection().execute(
             "SELECT format FROM jobs WHERE job_id = 'jobq4w'"
         ).fetchone()
@@ -606,7 +607,7 @@ class TestWeb:
         db = self._db(web)
         self._seed_clip(web, "jobq4n", "jobq4n-clip01")
         web["client"].post(
-            "/jobs/jobq4n/format", data={"format": "landscape"})
+            "/api/ui/jobs/jobq4n/format", data={"format": "landscape"})
         row = db.get_connection().execute(
             "SELECT plan_json FROM clips WHERE clip_id = 'jobq4n-clip01'"
         ).fetchone()
@@ -619,7 +620,7 @@ class TestWeb:
     def test_clip_layout_form_saves_format(self, web):
         db = self._db(web)
         self._seed_clip(web, "jobq4c", "jobq4c-clip01")
-        r = web["client"].post("/clips/jobq4c-clip01/layout", data={
+        r = web["client"].post("/api/ui/clips/jobq4c-clip01/layout", data={
             "format": "landscape",
         })
         assert r.status_code == 200

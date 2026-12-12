@@ -203,7 +203,8 @@ class TestDownloadAndIngest:
 
 # ----------------------------------------------------------------------- web
 class TestWeb:
-    """M11 web lane (m11-6) + Q6 rewire: POST /jobs/new ENQUEUES a
+    """M11 web lane (m11-6) + Q6 rewire — T1b RE-AIM: the classic
+    POST /jobs/new is deleted; POST /api/ui/jobs/new ENQUEUES a
     `download` task (docs/spec/cards/quickclip-2026-12-09.md) instead of
     downloading inside the request.
 
@@ -259,11 +260,11 @@ class TestWeb:
 
     def test_new_job_enqueues_download_task_and_redirects(self, web):
         r = web["client"].post(
-            "/jobs/new",
-            data={"url": "  https://x/v ", "client": "Acme", "niche": "talks"})
+            "/api/ui/jobs/new",
+            json={"url": "  https://x/v ", "client": "Acme", "niche": "talks"})
         assert r.status_code == 200
-        # Q6: instant redirect to the list — the job does not exist yet.
-        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
+        # Q6: instant answer with the task id — the job does not exist yet.
+        assert r.json()["redirect"] == "/" and r.json()["task"]
         # Nothing ran inside the request (that was the whole point).
         assert web["box"]["dl"].calls == []
         tasks = self._tasks(web)
@@ -278,8 +279,8 @@ class TestWeb:
 
     def test_new_job_task_runs_end_to_end(self, web):
         web["client"].post(
-            "/jobs/new",
-            data={"url": "  https://x/v ", "client": "Acme", "niche": "talks"})
+            "/api/ui/jobs/new",
+            json={"url": "  https://x/v ", "client": "Acme", "niche": "talks"})
         assert web["app"].state.task_queue.run_pending() is True
         assert web["box"]["dl"].calls == [
             ("https://x/v", str(Path(str(web["cfg"].sources.dir)).resolve()))
@@ -292,11 +293,12 @@ class TestWeb:
         conn.close()
         assert len(rows) == 1 and rows[0][0] == "Acme" and rows[0][1] == "talks"
 
-    def test_new_job_missing_url_is_422_flash_and_no_task(self, web):
-        r = web["client"].post("/jobs/new", data={"client": "Acme"})
+    def test_new_job_missing_url_is_422_json_and_no_task(self, web):
+        r = web["client"].post("/api/ui/jobs/new", json={"client": "Acme"})
         assert r.status_code == 422
-        assert r.headers.get("HX-Retarget") == "#flash"
-        assert "flash-err" in r.text and "url is empty" in r.text
+        # T1b: the dispatcher is JSON-only — the shared half's text rides
+        # verbatim in {"error": …}.
+        assert "url is empty" in r.json()["error"]
         assert web["box"]["dl"].calls == []
         assert self._tasks(web) == []  # bad URLs are NEVER tasks
         conn = Database(web["cfg"]).get_connection()
@@ -307,7 +309,7 @@ class TestWeb:
         web["box"]["dl"] = dl.FixtureDownloader(
             raise_error=dl.SourceDownloadError(
                 "download failed for https://x/v: HTTP 403"))
-        r = web["client"].post("/jobs/new", data={"url": "https://x/v"})
+        r = web["client"].post("/api/ui/jobs/new", json={"url": "https://x/v"})
         assert r.status_code == 200  # enqueue always succeeds…
         web["app"].state.task_queue.run_pending()  # …execution may not
         t = dict(self._tasks(web)[0])
@@ -322,9 +324,9 @@ class TestWeb:
         refuses the request — the task simply WAITS for the lock inside
         the task instead. The route answers 200 + redirect either way."""
         with worker_lock(web["cfg"]):
-            r = web["client"].post("/jobs/new", data={"url": "https://x/v"})
+            r = web["client"].post("/api/ui/jobs/new", json={"url": "https://x/v"})
         assert r.status_code == 200
-        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
+        assert r.json()["redirect"] == "/" and r.json()["task"]
         t = dict(self._tasks(web)[0])
         assert t["kind"] == "download" and t["status"] == "queued"
         assert web["box"]["dl"].calls == []  # refused BEFORE any download

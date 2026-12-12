@@ -281,7 +281,7 @@ class TestCsrfAndOrigin:
         _add_user(cfg)
         _session(client)
         job = self._job(cfg)
-        resp = client.post(f"/jobs/{job}/stop")  # no CSRF header
+        resp = client.post(f"/api/ui/jobs/{job}/stop")  # no CSRF header
         assert resp.status_code == 422
         assert resp.headers.get("hx-retarget") == "#flash"
 
@@ -291,7 +291,7 @@ class TestCsrfAndOrigin:
         cookies = _session(client)
         job = self._job(cfg)
         resp = client.post(
-            f"/jobs/{job}/stop",
+            f"/api/ui/jobs/{job}/stop",
             headers={"X-CSRF-Token": cookies["clipper_csrf"]},
         )
         # Idle queue → honest no-op 200 (the CSRF gate let it through).
@@ -303,7 +303,7 @@ class TestCsrfAndOrigin:
         _session(client)
         job = self._job(cfg)
         resp = client.post(
-            f"/jobs/{job}/stop", headers={"X-CSRF-Token": "not-the-token"}
+            f"/api/ui/jobs/{job}/stop", headers={"X-CSRF-Token": "not-the-token"}
         )
         assert resp.status_code == 422
 
@@ -313,7 +313,7 @@ class TestCsrfAndOrigin:
         cookies = _session(client)
         job = self._job(cfg)
         resp = client.post(
-            f"/jobs/{job}/stop",
+            f"/api/ui/jobs/{job}/stop",
             headers={
                 "X-CSRF-Token": cookies["clipper_csrf"],
                 "Origin": "https://evil.example.com",
@@ -327,7 +327,7 @@ class TestCsrfAndOrigin:
         cookies = _session(client)
         job = self._job(cfg)
         resp = client.post(
-            f"/jobs/{job}/stop",
+            f"/api/ui/jobs/{job}/stop",
             headers={
                 "X-CSRF-Token": cookies["clipper_csrf"],
                 "Origin": "http://testserver",
@@ -350,7 +350,7 @@ class TestAuditAndLimits:
         db = Database(cfg)
         db.create_job(job, "/tmp/x.mp4", "c", "n")
         client.post(
-            f"/jobs/{job}/stop",
+            f"/api/ui/jobs/{job}/stop",
             headers={"X-CSRF-Token": cookies["clipper_csrf"]},
             data={"password": "DO-NOT-LOG-ME"},
         )
@@ -361,7 +361,7 @@ class TestAuditAndLimits:
         assert post_lines, "POST must be audited"
         entry = post_lines[-1]
         assert entry["user"] == "op"
-        assert entry["path"] == f"/jobs/{job}/stop"
+        assert entry["path"] == f"/api/ui/jobs/{job}/stop"
         assert "DO-NOT-LOG-ME" not in log.read_text()  # never bodies
 
     def test_anonymous_post_is_audited_as_anon(self, tmp_path):

@@ -281,7 +281,9 @@ def test_delete_clip_refused_while_post_unfinished(tmp_path):
         conn.close()
 
 
-def test_delete_clip_route_redirects_to_job_and_maps_errors(tmp_path):
+def test_delete_clip_route_maps_errors(tmp_path):
+    """T1b re-aim: the classic /clips/{id}/delete is deleted — the
+    /api/ui mirror keeps the SAME error mapping (200/404/409)."""
     from fastapi.testclient import TestClient
 
     from clipper.web import create_app
@@ -290,13 +292,13 @@ def test_delete_clip_route_redirects_to_job_and_maps_errors(tmp_path):
     _mkclip(cfg)
     client = TestClient(create_app(cfg))
 
-    r = client.post(f"/clips/{CLIP}/delete")
+    r = client.post(f"/api/ui/clips/{CLIP}/delete")
     assert r.status_code == 200
-    assert r.headers.get("HX-Redirect") == f"/jobs/{JOB}"
+    assert r.json()["redirect"] == f"/jobs/{JOB}"
     assert not _clip_dir(cfg).exists()
 
     # unknown clip → 404; unfinished post → 409
-    assert client.post("/clips/nope/delete").status_code == 404
+    assert client.post("/api/ui/clips/nope/delete").status_code == 404
     _mkclip(cfg, clip_id="clip-2")
     conn = Database(cfg).get_connection()
     try:
@@ -308,4 +310,4 @@ def test_delete_clip_route_redirects_to_job_and_maps_errors(tmp_path):
         conn.commit()
     finally:
         conn.close()
-    assert client.post("/clips/clip-2/delete").status_code == 409
+    assert client.post("/api/ui/clips/clip-2/delete").status_code == 409

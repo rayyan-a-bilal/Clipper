@@ -180,7 +180,9 @@ def test_delete_job_keeps_source_outside_sources_dir(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_delete_job_route_redirects_to_jobs_and_maps_errors(tmp_path):
+def test_delete_job_route_maps_errors(tmp_path):
+    """T1b re-aim: the classic /jobs/{id}/delete is deleted — the
+    /api/ui mirror keeps the SAME error mapping (200/404)."""
     from fastapi.testclient import TestClient
 
     from clipper.web import create_app
@@ -189,10 +191,10 @@ def test_delete_job_route_redirects_to_jobs_and_maps_errors(tmp_path):
     _mkjob_full(cfg)
     client = TestClient(create_app(cfg))
 
-    r = client.post(f"/jobs/{JOB}/delete")
+    r = client.post(f"/api/ui/jobs/{JOB}/delete")
     assert r.status_code == 200
-    assert r.headers.get("HX-Redirect") == "/"  # 2026-12-10 bugfix: jobs list is "/"
+    assert r.json()["redirect"] == "/"  # jobs list
     assert not (cfg.resolved_data_dir / "jobs" / JOB).exists()
 
-    r = client.post("/jobs/nope/delete")
+    r = client.post("/api/ui/jobs/nope/delete")
     assert r.status_code == 404

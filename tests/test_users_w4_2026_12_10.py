@@ -81,27 +81,25 @@ def test_users_page_admin_only(tmp_path):
     assert "op" in names and "root" in names
 
 
-def test_role_buttons_carry_declarative_role_vals(tmp_path):
-    """The role buttons live outside any <form> — the role rides hx-vals
-    (declarative JSON). Pins the bug the live probe caught: a bare
-    hx-post with no role field answered 'role must be one of admin, user'."""
+def test_role_change_survives_via_json_mirror(tmp_path):
+    """T1b re-aim: the classic role BUTTONS (hx-vals) died with the
+    classic page — the SPA sends the role as a plain form field to the
+    /api/ui mirror. Pins the bug the live probe caught: a role mutation
+    with no role value answered 'role must be one of admin, user'."""
     cfg, client = _app(tmp_path, auth=True)
     _add(cfg, "root", role="admin")
     _add(cfg, "op")
-    _add(cfg, "peer")  # stays a user — keeps a "make admin" row in the table
     _login(client, "root")
-    # T1a: the table fragment now ships via the POST mutation response
-    # (the classic page that rendered it is retired) — same template,
-    # same declarative hx-vals contract.
     r = client.post(
-        "/users/op/role", data={"role": "admin"}, headers=_csrf(client)
+        "/api/ui/users/op/role", data={"role": "admin"}, headers=_csrf(client)
     )
     assert r.status_code == 200
-    html = r.text
-    assert "hx-vals" in html
-    # demote (for the admin rows) and make-admin (for user rows) both pinned
-    assert '{"role": "user"}' in html
-    assert '{"role": "admin"}' in html
+    assert r.json()["ok"] is True
+    # a role mutation with NO role value is a real 422, never a fake 200
+    r2 = client.post(
+        "/api/ui/users/op/role", data={}, headers=_csrf(client)
+    )
+    assert r2.status_code == 422
 
 
 def test_users_page_auth_off_dev_parity(tmp_path):
@@ -136,7 +134,8 @@ def test_identity_is_per_request_not_cached(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# mutations: add / role / remove — all admin-gated, all re-render the table
+# mutations: add / role / remove — all admin-gated (T1b: the /api/ui
+# JSON mirrors are the only surface)
 # ---------------------------------------------------------------------------
 
 
@@ -145,12 +144,12 @@ def test_add_user_via_web(tmp_path):
     _add(cfg, "root", role="admin")
     _login(client, "root")
     r = client.post(
-        "/users/add",
+        "/api/ui/users/add",
         data={"username": "newop", "password": "long enough pw", "role": "user"},
         headers=_csrf(client),
     )
     assert r.status_code == 200
-    assert "newop" in r.text  # refreshed table fragment
+    assert "newop" in r.text  # refreshed users envelope
     conn = _conn(cfg)
     try:
         assert auth_mod.get_user_role(conn, "newop") == "user"
@@ -163,13 +162,13 @@ def test_add_user_validation_errors_are_real_status(tmp_path):
     _add(cfg, "root", role="admin")
     _login(client, "root")
     r = client.post(
-        "/users/add",
+        "/api/ui/users/add",
         data={"username": "root", "password": "long enough pw", "role": "user"},
         headers=_csrf(client),
     )
     assert r.status_code == 422  # duplicate — never a fake 200
     r2 = client.post(
-        "/users/add",
+        "/api/ui/users/add",
         data={"username": "BAD NAME", "password": "long enough pw", "role": "user"},
         headers=_csrf(client),
     )
@@ -182,19 +181,19 @@ def test_role_change_and_last_admin_guard(tmp_path):
     _add(cfg, "op")
     _login(client, "root")
     r = client.post(
-        "/users/op/role", data={"role": "admin"}, headers=_csrf(client)
+        "/api/ui/users/op/role", data={"role": "admin"}, headers=_csrf(client)
     )
     assert r.status_code == 200 and "admin" in r.text
     # self-demote is allowed WHILE another admin exists (two admins now):
     r2 = client.post(
-        "/users/root/role", data={"role": "user"}, headers=_csrf(client)
+        "/api/ui/users/root/role", data={"role": "user"}, headers=_csrf(client)
     )
     assert r2.status_code == 200
     # …but with op now the ONLY admin, op cannot demote themself (core guard):
     client2 = TestClient(client.app)
     _login(client2, "op")
     r3 = client2.post(
-        "/users/op/role",
+        "/api/ui/users/op/role",
         data={"role": "user"},
         headers={"X-CSRF-Token": client2.cookies.get("clipper_csrf", "")},
     )
@@ -206,9 +205,9 @@ def test_remove_user_and_self_delete_refusal(tmp_path):
     _add(cfg, "root", role="admin")
     _add(cfg, "op")
     _login(client, "root")
-    r = client.post("/users/op/remove", headers=_csrf(client))
-    assert r.status_code == 200 and "op" not in r.text
-    r2 = client.post("/users/root/remove", headers=_csrf(client))
+    r = client.post("/api/ui/users/op/remove", headers=_csrf(client))
+    assert r.status_code == 200 and "\"op\"" not in r.text
+    r2 = client.post("/api/ui/users/root/remove", headers=_csrf(client))
     assert r2.status_code in (403, 422)  # admins cannot delete themself
     conn = _conn(cfg)
     try:
@@ -223,7 +222,7 @@ def test_mutations_require_admin_even_with_valid_csrf(tmp_path):
     _add(cfg, "op")
     _login(client, "op")
     r = client.post(
-        "/users/add",
+        "/api/ui/users/add",
         data={"username": "sneak", "password": "long enough pw", "role": "admin"},
         headers=_csrf(client),
     )

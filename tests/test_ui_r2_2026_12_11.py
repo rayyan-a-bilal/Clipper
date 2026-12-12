@@ -143,29 +143,25 @@ def test_approve_json_mirror_round_trip(env, client):  # noqa: ANN001
     assert _clip_row(env, C2)["status"] == "rejected"
 
 
-def test_unknown_clip_json_404_text_matches_htmx(env, client):  # noqa: ANN001
+def test_unknown_clip_json_404_text(env, client):  # noqa: ANN001
+    # T1b: the htmx twin is retired — the JSON surface IS the contract.
     json_r = client.post("/api/ui/clips/ghost-clip/approve")
-    htmx_r = client.post("/clips/ghost-clip/approve")
-    assert json_r.status_code == htmx_r.status_code == 404
-    assert json_r.json()["error"] == _fragment_text(htmx_r.text)
+    assert json_r.status_code == 404
     assert json_r.json()["error"].startswith("unknown")
 
 
-def test_trim_validation_parity_verbatim(env, client):  # noqa: ANN001
-    # missing end — same concrete text on BOTH surfaces
+def test_trim_validation_errors_verbatim(env, client):  # noqa: ANN001
+    # T1b: JSON-only surface — validation texts still surface VERBATIM
+    # (no clamping); the parity-with-htmx pin retired with the route.
     json_r = client.post(f"/api/ui/clips/{C1}/trim", data={"start": "30"})
-    htmx_r = client.post(f"/clips/{C1}/trim", data={"start": "30"})
-    assert json_r.status_code == htmx_r.status_code == 422
-    assert json_r.json()["error"] == _fragment_text(htmx_r.text)
+    assert json_r.status_code == 422
+    assert "end" in json_r.json()["error"]
     # out-of-gate trim — the CutError text surfaces VERBATIM (no clamping)
     json_r = client.post(
         f"/api/ui/clips/{C1}/trim", data={"start": "30", "end": "31"}
     )
-    htmx_r = client.post(
-        f"/clips/{C1}/trim", data={"start": "30", "end": "31"}
-    )
-    assert json_r.status_code == htmx_r.status_code == 422
-    assert json_r.json()["error"] == _fragment_text(htmx_r.text)
+    assert json_r.status_code == 422
+    assert "too short" in json_r.json()["error"]  # CutError text verbatim
 
 
 def test_caption_mirror_saves_knob(env, client):  # noqa: ANN001
@@ -266,18 +262,15 @@ def test_worker_lock_conflict_is_409_json(env, client):  # noqa: ANN001
 
 
 # ---------------------------------------------------------------------------
-# 4. Legacy HTMX routes keep their contract (dispatcher must not leak)
+# 4. Classic mutation routes are gone (T1b) — dispatcher answers JSON
 # ---------------------------------------------------------------------------
 
 
-def test_legacy_htmx_contract_unchanged(env, client):  # noqa: ANN001
-    r = client.post(f"/clips/{C1}/approve")
-    assert r.status_code == 200
-    assert r.headers.get("HX-Redirect") == f"/clips/{C1}"
-    bad = client.post(f"/clips/{C1}/trim", data={"start": "x"})
-    assert bad.status_code == 422
-    assert bad.headers.get("HX-Retarget") == "#flash"
-    assert "<p" in bad.text  # fragment, not JSON
+def test_legacy_htmx_routes_are_gone(env, client):  # noqa: ANN001
+    # T1b: the classic mutation surface is DELETED. 404s stay JSON for
+    # every /api path (no htmx fragment branch exists any more).
+    assert client.post(f"/clips/{C1}/approve").status_code == 404
+    assert client.post(f"/clips/{C1}/trim", data={"start": "x"}).status_code == 404
 
 
 # ---------------------------------------------------------------------------

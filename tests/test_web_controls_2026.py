@@ -74,16 +74,17 @@ def test_api_status_shape_and_states(tmp_path):
 # --------------------------------------------------------------------------
 
 def test_stop_idle_is_honest_noop(tmp_path):
+    # T1b re-aim: the /api/ui stop mirror carries the shared-half text.
     cfg, client = _app(tmp_path)
     _mkjob(cfg, "j-stop")
-    r = client.post("/jobs/j-stop/stop")
+    r = client.post("/api/ui/jobs/j-stop/stop")
     assert r.status_code == 200
-    assert "in flight" in r.text
+    assert "in flight" in r.json()["message"]
 
 
 def test_stop_unknown_job(tmp_path):
     _, client = _app(tmp_path)
-    assert client.post("/jobs/nope/stop").status_code == 404
+    assert client.post("/api/ui/jobs/nope/stop").status_code == 404
 
 
 def test_request_stop_busy_vs_idle(tmp_path):
@@ -172,8 +173,9 @@ def test_gate_override_save_and_reselect_resets_stages(tmp_path):
     finally:
         conn.close()
 
+    # T1b re-aim: the /api/ui gate/reselect mirrors (same shared halves).
     r = client.post(
-        "/jobs/j-gate/gate-override",
+        "/api/ui/jobs/j-gate/gate-override",
         data={"weighted": "5.5", "hook": "4", "self_contained": "5",
               "target_count": "2"},
     )
@@ -183,9 +185,9 @@ def test_gate_override_save_and_reselect_resets_stages(tmp_path):
     assert payload["gate"]["weighted"] == 5.5
     assert payload["target_count"] == 2
 
-    assert client.post("/jobs/j-gate/gate-override", data={}).status_code == 400
+    assert client.post("/api/ui/jobs/j-gate/gate-override", data={}).status_code == 400
 
-    r = client.post("/jobs/j-gate/reselect")
+    r = client.post("/api/ui/jobs/j-gate/reselect")
     assert r.status_code == 200
     conn = Database(cfg).get_connection()
     try:

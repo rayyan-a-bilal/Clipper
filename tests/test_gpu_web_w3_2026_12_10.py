@@ -130,18 +130,22 @@ def test_api_gpu_driver_error_is_503_with_driver_text(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# POST /api/gpu/power — admin-only mutation, validated, audited (S2, S4)
+# POST /api/ui/gpu/power — admin-only mutation, validated, audited
+# (S2, S4; T1b re-aim — the classic wrapper died).
 # ---------------------------------------------------------------------------
 
 
 def test_power_post_admin_ok_and_audited(tmp_path):
     cfg, client, fx = _app_with_fixture(tmp_path, auth=False)
     client.get("/api/gpu")  # warm the cache so the envelope is known
-    r = client.post("/api/gpu/power", data={"gpu_index": "0", "watts": "220"})
+    r = client.post("/api/ui/gpu/power", data={"gpu_index": "0", "watts": "220"})
     assert r.status_code == 200
     assert fx.power_calls == [(0, 220)]
     audit = Path(cfg.resolved_data_dir) / "run" / "audit.log"
     lines = [json.loads(x) for x in audit.read_text().splitlines()]
+    # the audit path constant lives in apply_power_limit (T1b: the
+    # shared half still records the classic path string — one audit
+    # vocabulary for both the dead wrapper's history and the mirror).
     pw = [x for x in lines if x.get("path") == "/api/gpu/power"]
     assert pw and pw[-1]["status"] == 200
     assert "gpu=0" in pw[-1].get("detail", "") and "220" in pw[-1]["detail"]
@@ -151,7 +155,7 @@ def test_power_post_out_of_envelope_rejected_before_adapter(tmp_path):
     """S2/S3: validation happens BEFORE any subprocess — 300 W > 250 max."""
     _, client, fx = _app_with_fixture(tmp_path, auth=False)
     client.get("/api/gpu")
-    r = client.post("/api/gpu/power", data={"gpu_index": "0", "watts": "300"})
+    r = client.post("/api/ui/gpu/power", data={"gpu_index": "0", "watts": "300"})
     assert r.status_code == 422
     assert fx.power_calls == []
 
@@ -161,7 +165,7 @@ def test_power_post_non_admin_denied(tmp_path):
     _add_user(cfg, "op", role="user")
     _login(client, "op")
     r = client.post(
-        "/api/gpu/power", data={"gpu_index": "0", "watts": "220"},
+        "/api/ui/gpu/power", data={"gpu_index": "0", "watts": "220"},
         headers=_csrf(client),
     )
     assert r.status_code in (403,)
@@ -172,7 +176,7 @@ def test_power_post_driver_failure_surfaced_verbatim(tmp_path):
     fx = FixtureGpuAdapter(gpu_csv=GPU_CSV, power_error="Insufficient Permissions")
     _, client, _ = _app_with_fixture(tmp_path, auth=False, fx=fx)
     client.get("/api/gpu")
-    r = client.post("/api/gpu/power", data={"gpu_index": "0", "watts": "220"})
+    r = client.post("/api/ui/gpu/power", data={"gpu_index": "0", "watts": "220"})
     assert r.status_code == 503
     assert "Insufficient Permissions" in r.text
 

@@ -80,13 +80,16 @@ def test_default_accept_keeps_the_json_contract(app):
     assert r.json()["detail"] == "Not Found"
 
 
-def test_htmx_request_keeps_the_flash_fragment_contract(app):
+def test_htmx_header_no_longer_gets_a_flash_fragment(app):
+    """UI-retirement T1b: htmx is gone — the HX-Request special case is
+    deleted from install_error_pages, so an HX-Requesting client is just
+    an ordinary client (JSON default, designed HTML for browsers, and NO
+    HX-Retarget header anywhere)."""
     client = TestClient(app)
     r = client.get("/jobs/nope-none", headers=HX_HEADERS)
     assert r.status_code == 404
-    assert r.headers.get("HX-Retarget") == "#flash"
-    assert "flash-err" in r.text
-    assert "Not Found" in r.text
+    assert r.headers.get("HX-Retarget") is None
+    assert "flash-err" not in r.text
 
 
 def test_unhandled_exception_renders_designed_500_for_browsers(app):

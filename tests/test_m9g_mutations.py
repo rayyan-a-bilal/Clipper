@@ -306,38 +306,41 @@ def _clip_row(env_env: dict, clip_id: str) -> dict:
 def _undo_snapshot_path(env_env: dict) -> Path:
     return env_env["data"] / "jobs" / JOB / qc_adapters.QC_UNDO_FILENAME
 
-# == Card item 1 — clip routes: status codes + HX contract + state round-trips ==
+# == Card item 1 — clip routes: status codes + JSON contract + state round-trips ==
+# T1b: every route below is re-aimed at the /api/ui JSON mirror — the
+# classic mutation routes (and their HX-Redirect / flash-fragment
+# contracts) are DELETED; these tests keep the SERVICE-level guarantees.
 
 # UI-RETIREMENT T1a: test_GET_pages_still_ok retired with the pages —
 # the 404 contract for /jobs/<id> + /clips/<id> is pinned by
 # tests/test_ui_retirement_t1a_2026_12_12.py.
 
 def test_approve_and_reject_round_trip(env, client):
-    r = client.post(f"/clips/{C1}/approve")
+    r = client.post(f"/api/ui/clips/{C1}/approve")
     assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == f"/clips/{C1}"
+    assert r.json()["ok"] is True
     assert _clip_row(env, C1)["status"] == "approved"
     assert _plans(env)[C1].status == "approved"
 
-    r = client.post(f"/clips/{C1}/reject")
+    r = client.post(f"/api/ui/clips/{C1}/reject")
     assert r.status_code == 200
     assert _clip_row(env, C1)["status"] == "rejected"
 
 def test_trim_valid_saves_manual_cut(env, client):
-    r = client.post(f"/clips/{C1}/trim", data={"start": "30", "end": "62"})
+    r = client.post(f"/api/ui/clips/{C1}/trim",
+                    data={"start": "30", "end": "62"})
     assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == f"/clips/{C1}"
+    assert r.json()["ok"] is True
     plan = _plans(env)[C1]
     assert (plan.manual_start, plan.manual_end) == (30.0, 62.0)
 
 def test_trim_invalid_is_422_with_concrete_text(env, client):
-    too_short = client.post(f"/clips/{C1}/trim",
+    too_short = client.post(f"/api/ui/clips/{C1}/trim",
                             data={"start": "40", "end": "42"})
     assert too_short.status_code == 422
-    assert too_short.headers.get("HX-Retarget") == "#flash"
-    assert "too short" in too_short.text
+    assert "too short" in too_short.json()["error"]
 
-    not_a_number = client.post(f"/clips/{C1}/trim",
+    not_a_number = client.post(f"/api/ui/clips/{C1}/trim",
                                data={"start": "abc", "end": "45"})
     assert not_a_number.status_code == 422
     # a rejected trim must not leave the plan modified
@@ -345,20 +348,20 @@ def test_trim_invalid_is_422_with_concrete_text(env, client):
 
 def test_unknown_clip_is_404_on_clip_routes(env, client):
     for path, body in (
-        (f"/clips/{JOB}-nope/approve", {}),
-        (f"/clips/{JOB}-nope/trim",
+        (f"/api/ui/clips/{JOB}-nope/approve", {}),
+        (f"/api/ui/clips/{JOB}-nope/trim",
          {"start": "1", "end": "2"}),  # invalid form: 404 still wins
-        (f"/clips/{JOB}-nope/caption", {}),
-        (f"/clips/{JOB}-nope/layout", {}),
-        (f"/clips/{JOB}-nope/metadata/regen", {}),
-        (f"/clips/{JOB}-nope/preview", {"at": "10"}),
+        (f"/api/ui/clips/{JOB}-nope/caption", {}),
+        (f"/api/ui/clips/{JOB}-nope/layout", {}),
+        (f"/api/ui/clips/{JOB}-nope/metadata/regen", {}),
+        (f"/api/ui/clips/{JOB}-nope/preview", {"at": "10"}),
     ):
-        r = client.post(path, data=body)
+        r = client.post(path, json=body)
         assert r.status_code == 404, (path, r.text[:200])
-        assert r.headers.get("HX-Retarget") == "#flash"
+        assert "error" in r.json()
 
 def test_caption_knobs_persist_and_reset_to_inherit(env, client):
-    r = client.post(f"/clips/{C1}/caption",
+    r = client.post(f"/api/ui/clips/{C1}/caption",
                     data={"size": "96", "karaoke": "true"})
     assert r.status_code == 200
     caps = _plans(env)[C1].caption_overrides
@@ -367,24 +370,24 @@ def test_caption_knobs_persist_and_reset_to_inherit(env, client):
     # RESET-TO-INHERIT: an empty form clears the whole clip layer —
     # represented as plan.caption_overrides=None or an all-None object
     # (either resolves to pure inheritance, m9-9)
-    r = client.post(f"/clips/{C1}/caption", data={"size": ""})
+    r = client.post(f"/api/ui/clips/{C1}/caption", data={"size": ""})
     assert r.status_code == 200
     caps = _plans(env)[C1].caption_overrides
     assert caps is None or all(v is None for v in caps.model_dump().values())
 
 def test_caption_rejects_out_of_bounds_and_unknown_font(env, client):
-    r = client.post(f"/clips/{C1}/caption", data={"size": "10"})
+    r = client.post(f"/api/ui/clips/{C1}/caption", data={"size": "10"})
     assert r.status_code == 422
-    assert "size" in r.text
+    assert "size" in r.json()["error"].lower()
 
-    r = client.post(f"/clips/{C1}/caption",
+    r = client.post(f"/api/ui/clips/{C1}/caption",
                     data={"font": "Not-Installed Family"})
     assert r.status_code == 422
-    assert "font" in r.text or "font" in r.text.lower()
+    assert "font" in r.json()["error"].lower()
 
 def test_layout_style_and_face_knobs_persist(env, client):
     r = client.post(
-        f"/clips/{C1}/layout",
+        f"/api/ui/clips/{C1}/layout",
         data={"style": "default", "face_follow_enabled": "true",
               "score_threshold": "0.9"},
     )
@@ -395,27 +398,29 @@ def test_layout_style_and_face_knobs_persist(env, client):
     assert plan.layout_overrides.face_follow_enabled is True
     assert plan.layout_overrides.score_threshold == 0.9
 
-    r = client.post(f"/clips/{C1}/layout", data={"style": "not-installed"})
+    r = client.post(f"/api/ui/clips/{C1}/layout",
+                    data={"style": "not-installed"})
     assert r.status_code == 422
-    assert "not-installed" in r.text
+    assert "not-installed" in r.json()["error"]
 
 def test_metadata_regen_fallback_does_not_fail_the_job(env, client):
     """LLM off → deterministic fallback path (m9-6); the route must 200."""
-    r = client.post(f"/clips/{C1}/metadata/regen")
+    r = client.post(f"/api/ui/clips/{C1}/metadata/regen")
     assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == f"/clips/{C1}"
-    assert "fallback" in r.text.lower() or "metadata" in r.text.lower()
+    assert r.json()["ok"] is True
+    assert "fallback" in r.json()["message"].lower() \
+        or "metadata" in r.json()["message"].lower()
     # job still awaiting_qc — a fallback is NOT a failure
     assert _plans(env)[C1].status == "pending_qc"
 
 def test_preview_route_requires_at(env, client):
-    r = client.post(f"/clips/{C1}/preview", data={})
+    r = client.post(f"/api/ui/clips/{C1}/preview", json={})
     assert r.status_code == 422
-    assert "at" in r.text
+    assert "at" in r.json()["error"]
 
 def test_worker_lock_conflict_is_409(env, client):
     with worker_lock(env["cfg"]) as _lock:
-        r = client.post(f"/clips/{C1}/approve")
+        r = client.post(f"/api/ui/clips/{C1}/approve")
     assert r.status_code == 409
 
 def test_legacy_get_routes_still_refuse_writes(env, client):
@@ -431,28 +436,27 @@ def _batch_form(clip: str, size: str = "80") -> dict:
     return {"clip_ids": clip, "size": size}
 
 def test_batch_diff_is_zero_state_change(env, client):
+    # T1b: the JSON mirror ships the SAME resolved diff dict as JSON.
     before_plans = _plans(env)
     before_undo = _undo_snapshot_path(env)
 
-    r = client.post(f"/jobs/{JOB}/batch-apply", data=_batch_form(C1))
+    r = client.post(f"/api/ui/jobs/{JOB}/batch-apply",
+                    json={"clip_ids": [C1], "caption": {"size": "80"}})
     assert r.status_code == 200
-    assert r.headers.get("HX-Retarget") == "#batch-diff"
-    body = r.text
+    body = json.dumps(r.json())
     assert C1 in body
-    assert "caption.size" in body and "70" in body and "80" in body
-    # the PHASE-2 confirm form is rendered (explicit confirm required)
-    assert "APPLY TO 1 CLIP(S)" in body
-    assert 'name="_confirm"' in body and 'value="1"' in body
+    # the resolved diff carries the size key with before/after values
+    assert "size" in body and "70" in body and "80" in body
 
     # zero state change: plans byte-identical, no snapshot written (m9-13)
     assert _plans(env) == before_plans
     assert not before_undo.exists()
 
 def test_batch_second_phase_without_confirm_is_rejected(env, client):
-    r = client.post(f"/jobs/{JOB}/batch-apply/confirm",
-                    data=_batch_form(C1))
+    r = client.post(f"/api/ui/jobs/{JOB}/batch-apply/confirm",
+                    json={"clip_ids": [C1], "caption": {"size": "80"}})
     assert r.status_code == 422
-    assert "confirm" in r.text
+    assert "confirm" in r.json()["error"]
     # nothing written, no snapshot
     assert _plans(env)[C1].caption_overrides.size == 70
     assert not _undo_snapshot_path(env).exists()
@@ -460,10 +464,11 @@ def test_batch_second_phase_without_confirm_is_rejected(env, client):
 def test_batch_apply_then_undo_round_trip(env, client):
     before = _plans(env)
 
-    r = client.post(f"/jobs/{JOB}/batch-apply/confirm",
-                    data={**_batch_form(C1, size="96"), "_confirm": "1"})
+    r = client.post(f"/api/ui/jobs/{JOB}/batch-apply/confirm",
+                    json={"clip_ids": [C1], "caption": {"size": "96"},
+                          "confirm": True})
     assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == f"/jobs/{JOB}"
+    assert r.json()["redirect"] == f"/jobs/{JOB}"
     after = _plans(env)
     assert after[C1].caption_overrides.size == 96
     # C2 untouched (not in the selection)
@@ -474,32 +479,34 @@ def test_batch_apply_then_undo_round_trip(env, client):
     assert _undo_snapshot_path(env).exists()
 
     # ONE-STEP undo restores the exact before-state, then conflicts
-    r = client.post(f"/jobs/{JOB}/undo")
+    r = client.post(f"/api/ui/jobs/{JOB}/undo")
     assert r.status_code == 200
     assert _plans(env) == before
     assert not _undo_snapshot_path(env).exists()
-    assert client.post(f"/jobs/{JOB}/undo").status_code == 409
+    assert client.post(f"/api/ui/jobs/{JOB}/undo").status_code == 409
 
 def test_batch_invalid_after_writes_nothing(env, client):
     """PHASE 2 with an invalid AFTER (size out of bounds): no plan writes,
     no snapshot — atomic (m9-13)."""
     before = _plans(env)
-    r = client.post(f"/jobs/{JOB}/batch-apply/confirm",
-                    data={**_batch_form(C1, size="10"), "_confirm": "1"})
+    r = client.post(f"/api/ui/jobs/{JOB}/batch-apply/confirm",
+                    json={"clip_ids": [C1], "caption": {"size": "10"},
+                          "confirm": True})
     assert r.status_code == 422
     assert _plans(env) == before
     assert not _undo_snapshot_path(env).exists()
 
 def test_batch_apply_requires_selection(env, client):
-    r = client.post(f"/jobs/{JOB}/batch-apply/confirm",
-                    data={"clip_ids": "", "size": "80", "_confirm": "1"})
+    r = client.post(f"/api/ui/jobs/{JOB}/batch-apply/confirm",
+                    json={"clip_ids": [], "caption": {"size": "80"},
+                          "confirm": True})
     assert r.status_code == 422
-    assert "clip" in r.text.lower()
+    assert "clip" in r.json()["error"].lower()
 
 def test_unknown_job_is_404(env, client):
-    assert client.post("/jobs/no-such-job/undo").status_code == 404
-    r = client.post("/jobs/no-such-job/batch-apply",
-                    data={"clip_ids": C1, "size": "80"})
+    assert client.post("/api/ui/jobs/no-such-job/undo").status_code == 404
+    r = client.post("/api/ui/jobs/no-such-job/batch-apply",
+                    json={"clip_ids": [C1], "caption": {"size": "80"}})
     assert r.status_code == 404
 
 # == Card item 3 — force-select from the job page ==
@@ -508,10 +515,11 @@ def test_force_select_reason_optional_defaults_manual_pick(env, client):
     # Q2 (quickclip card): one-click "make clip" — an empty reason is no
     # longer a 422; the server records "manual pick" for the audit trail.
     r = client.post(
-        f"/jobs/{JOB}/force-select/{CAND_GATED}", data={"reason": ""}
+        f"/api/ui/jobs/{JOB}/force-select/{CAND_GATED}",
+        data={"reason": ""},
     )
     assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == f"/jobs/{JOB}"
+    assert r.json()["ok"] is True
     plans = _plans(env)
     assert len(plans) == 3
     new = [p for c, p in plans.items() if c not in (C1, C2)][0]
@@ -521,11 +529,11 @@ def test_force_select_reason_optional_defaults_manual_pick(env, client):
 
 def test_force_select_creates_pending_clip(env, client):
     r = client.post(
-        f"/jobs/{JOB}/force-select/{CAND_GATED}",
+        f"/api/ui/jobs/{JOB}/force-select/{CAND_GATED}",
         data={"reason": "client request (2026-11-28)"},
     )
     assert r.status_code == 200
-    assert r.headers["HX-Redirect"] == f"/jobs/{JOB}"
+    assert r.json()["ok"] is True
     plans = _plans(env)
     assert len(plans) == 3
     new = [p for c, p in plans.items() if c not in (C1, C2)][0]
@@ -534,7 +542,7 @@ def test_force_select_creates_pending_clip(env, client):
     assert new.status == "pending_qc"
 
 def test_force_select_unknown_candidate_is_404(env, client):
-    r = client.post(f"/jobs/{JOB}/force-select/{JOB}-ghost",
+    r = client.post(f"/api/ui/jobs/{JOB}/force-select/{JOB}-ghost",
                     data={"reason": "x"})
     assert r.status_code == 404
 
@@ -542,11 +550,12 @@ def test_force_select_unknown_candidate_is_404(env, client):
 
 
 
-def test_font_asset_serving_and_traversal_refused(env, client):
+def test_font_asset_route_is_gone_and_no_traversal(env, client):
+    # T1b: the /fonts/{file} orphan (T0 §D) is DELETED — the SPA never
+    # consumed it (font inventories ride /api/fonts). Nothing may serve
+    # files out of the asset tree any more.
     ok = client.get("/fonts/Montserrat-ExtraBold.ttf")
-    assert ok.status_code == 200
-    assert ok.content == b"\x00\x01\x02FAKETTF"
-    # traversal: normalized path escapes the fonts dir → refused
+    assert ok.status_code == 404
     bad = client.get("/fonts/../../../../clipper.db", follow_redirects=False)
     assert bad.status_code in (400, 404)
     assert bad.content != (env["data"] / "clipper.db").read_bytes()

@@ -10,8 +10,9 @@ runner hands the file to the SAME M1 `run_ingest` path the URL lane uses.
 Pinned here:
 1. config knobs + defaults (`sources.upload_max_mb`, `upload_extensions`);
 2. the pure validator (`validate_upload_name`);
-3. the route contract — success 200+HX-Redirect, oversized/wrong-type 422
-   with actionable text and NOTHING left behind (no staged file, no task);
+3. the route contract (T1b re-aim — POST /api/ui/jobs/upload) — success
+   200 JSON {ok, task, redirect}, oversized/wrong-type 422 with
+   actionable text and NOTHING left behind (no staged file, no task);
 4. server-derived storage names (hostile filenames contained);
 5. end-to-end: task runner → job queued → ingest via the fixture media
    adapter; knobs (mode/format) ride the task payload like the URL lane;
@@ -100,8 +101,11 @@ def web(tmp_path, monkeypatch):
 
 
 def _upload(tc, filename="talk.mp4", payload=b"\x00fake-video", **form_fields):
+    """T1b re-aim: the classic POST /jobs/upload is deleted — the JSON
+    mirror POST /api/ui/jobs/upload (same multipart passthrough) is the
+    only upload surface."""
     return tc.post(
-        "/jobs/upload",
+        "/api/ui/jobs/upload",
         files={"file": (filename, payload, "video/mp4")},
         data=form_fields,
     )
@@ -120,7 +124,7 @@ def _tasks(app):
 
 
 class TestUploadRoute:
-    def test_success_redirects_and_spools_with_server_derived_name(self, web):
+    def test_success_answers_json_and_spools_with_server_derived_name(self, web):
         r = _upload(
             web["client"],
             filename="my movie (final) v2.MP4",  # hostile-ish name, allowed ext
@@ -128,7 +132,8 @@ class TestUploadRoute:
             niche="talks",
         )
         assert r.status_code == 200
-        assert r.headers["HX-Redirect"] == "/"
+        body = r.json()
+        assert body["ok"] is True and body["redirect"] == "/" and body["task"]
         staged = _staged(web["cfg"])
         assert len(staged) == 1
         # server-derived name ONLY — the user-supplied name never lands
@@ -141,25 +146,26 @@ class TestUploadRoute:
         monkeypatch.setattr(web["cfg"].sources, "upload_max_mb", 1, raising=False)
         r = _upload(web["client"], payload=b"x" * (2 * 1024 * 1024))
         assert r.status_code == 422
-        assert "cap" in r.text.lower() or "large" in r.text.lower()
+        err = r.json()["error"]
+        assert "cap" in err.lower() or "large" in err.lower()
         assert _staged(web["cfg"]) == []
         assert _tasks(web["app"]) == []
 
     def test_wrong_type_rejected_422_actionable_nothing_left(self, web):
         r = _upload(web["client"], filename="evil.exe")
         assert r.status_code == 422
-        assert "mp4" in r.text  # names the allowed set
+        assert "mp4" in r.json()["error"]  # names the allowed set
         assert _staged(web["cfg"]) == []
         assert _tasks(web["app"]) == []
 
     def test_missing_file_part_rejected_422(self, web):
-        r = web["client"].post("/jobs/upload", data={"client": "x"})
+        r = web["client"].post("/api/ui/jobs/upload", data={"client": "x"})
         assert r.status_code == 422
         assert _tasks(web["app"]) == []
 
     def test_end_to_end_task_runner_creates_ingested_job(self, web):
         r = _upload(web["client"], mode="quick", captions="no", format="square")
-        assert r.headers["HX-Redirect"] == "/"
+        assert r.json()["redirect"] == "/"
         rows = _tasks(web["app"])
         assert len(rows) == 1 and rows[0]["kind"] == "upload"
         web["app"].state.task_queue.run_pending()

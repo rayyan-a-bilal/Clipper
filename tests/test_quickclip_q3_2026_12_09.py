@@ -405,12 +405,13 @@ class TestWebQuickMode:
 
     # UI-RETIREMENT T1a: the classic form-markup pin died with the jobs
     # page — the SPA intake ships the same controls; the ROUTE contract
-    # (mode/captions ride the task payload) is pinned below.
+    # (mode/captions ride the task payload) is pinned below. T1b: the
+    # intake route is the /api/ui mirror (classic POST /jobs/new gone).
 
     def test_post_quick_no_captions_records_on_job(self, web):
         r = web["client"].post(
-            "/jobs/new",
-            data={
+            "/api/ui/jobs/new",
+            json={
                 "url": "https://x/v",
                 "client": "Acme",
                 "niche": "talks",
@@ -419,9 +420,9 @@ class TestWebQuickMode:
             },
         )
         assert r.status_code == 200
-        # Q6: instant redirect to the list; mode/captions ride the TASK
+        # Q6: instant answer with the task id; mode/captions ride the TASK
         # payload and land on the job row when the task runs.
-        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
+        assert r.json()["redirect"] == "/"
         web["app"].state.task_queue.run_pending()
         conn = self._db(web)
         row = conn.execute("SELECT mode, captions FROM jobs").fetchone()
@@ -431,9 +432,9 @@ class TestWebQuickMode:
 
     def test_post_defaults_stay_smart_captions_on(self, web):
         r = web["client"].post(
-            "/jobs/new", data={"url": "https://x/v"}
+            "/api/ui/jobs/new", json={"url": "https://x/v"}
         )
-        assert r.headers["HX-Redirect"] == "/"  # 2026-12-10 bugfix: jobs list is "/"
+        assert r.json()["redirect"] == "/"
         web["app"].state.task_queue.run_pending()
         conn = self._db(web)
         row = conn.execute("SELECT mode, captions FROM jobs").fetchone()

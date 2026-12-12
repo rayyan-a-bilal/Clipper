@@ -181,16 +181,17 @@ def _mkjob(cfg, job_id: str) -> None:
     (cfg.resolved_data_dir / "jobs" / job_id).mkdir(parents=True, exist_ok=True)
 
 
-def test_asr_override_saves_file_and_flashes_ok(tmp_path):
+def test_asr_override_saves_file_and_answers_ok(tmp_path):
+    # T1b re-aim: the /api/ui asr-override mirror is the only surface —
+    # the SAME shared parse/persist half (runs._parse_and_save_asr).
     cfg, client = _app(tmp_path)
     _mkjob(cfg, "j-asr")
     r = client.post(
-        "/jobs/j-asr/asr-override",
+        "/api/ui/jobs/j-asr/asr-override",
         data={"beam_size": "1", "vad_filter": "off"},
     )
     assert r.status_code == 200
-    assert r.headers["HX-Retarget"] == "#flash"
-    assert "flash-ok" in r.text
+    assert r.json()["ok"] is True and "beam_size=1" in r.json()["message"]
     payload = json.loads(
         (cfg.resolved_data_dir / "jobs" / "j-asr" / "asr_override.json").read_text()
     )
@@ -203,16 +204,16 @@ def test_asr_override_validation(tmp_path):
     cfg, client = _app(tmp_path)
     _mkjob(cfg, "j-asr")
     # empty SAVE → honest 400 (same rule as the gate form)
-    assert client.post("/jobs/j-asr/asr-override", data={}).status_code == 400
+    assert client.post("/api/ui/jobs/j-asr/asr-override", data={}).status_code == 400
     # bounds + types
     assert client.post(
-        "/jobs/j-asr/asr-override", data={"beam_size": "99"}
+        "/api/ui/jobs/j-asr/asr-override", data={"beam_size": "99"}
     ).status_code == 400
     assert client.post(
-        "/jobs/j-asr/asr-override", data={"beam_size": "abc"}
+        "/api/ui/jobs/j-asr/asr-override", data={"beam_size": "abc"}
     ).status_code == 400
     assert client.post(
-        "/jobs/j-asr/asr-override", data={"vad_filter": "maybe"}
+        "/api/ui/jobs/j-asr/asr-override", data={"vad_filter": "maybe"}
     ).status_code == 400
     # nothing was written by the failures
     assert not (cfg.resolved_data_dir / "jobs" / "j-asr" / "asr_override.json").exists()
@@ -220,7 +221,7 @@ def test_asr_override_validation(tmp_path):
 
 def test_asr_override_unknown_job_404(tmp_path):
     _cfg, client = _app(tmp_path)
-    r = client.post("/jobs/nope/asr-override", data={"beam_size": "1"})
+    r = client.post("/api/ui/jobs/nope/asr-override", data={"beam_size": "1"})
     assert r.status_code == 404
 
 
@@ -233,7 +234,7 @@ def test_job_page_renders_asr_panel_with_override(tmp_path):
     body = client.get("/api/ui/jobs/j-asr").json()
     # no override yet → defaults from config, not overridden
     assert body["asr"]["overridden"] is False
-    client.post("/jobs/j-asr/asr-override", data={"beam_size": "2"})
+    client.post("/api/ui/jobs/j-asr/asr-override", data={"beam_size": "2"})
     body2 = client.get("/api/ui/jobs/j-asr").json()
     assert body2["asr"]["overridden"] is True
     assert "beam_size=2" in body2["asr"]["summary"]

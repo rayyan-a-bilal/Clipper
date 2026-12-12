@@ -91,19 +91,20 @@ def test_gate_rejects_ids_violating_the_charset_contract(tmp_path):
     a 404 at the edge, on GET and POST alike."""
     cfg, client = _app(tmp_path)
     _mkjob(cfg)
+    # T1b re-aim: the classic families (/jobs/, /clips/, /partials/*,
+    # /candidates/) died WITH their routes — the gate now protects the
+    # live /api/ui families (same charset contract, same 404-at-the-edge).
     bad = {
-        "/jobs/" + "z" * 49: "49 chars exceeds the 48-char contract",
-        "/jobs/-leading-dash": "must start alnum",
-        "/jobs/_leading-underscore": "must start alnum",
-        "/jobs/quote'id": "quote not in charset",
-        "/jobs/semi%3Bcolon": "semicolon (encoded) not in charset",
-        "/jobs/back%5Cslash": "backslash not in charset",
-        "/jobs/tab%0Ax": "newline (encoded) not in charset",
-        "/jobs/pct%25encoding": "percent-encoding not in charset",
-        "/clips/" + "c" * 49: "oversize clip id",
-        "/partials/jobdetail/" + "f" * 49: "oversize jobdetail id",
-        "/partials/jobdetail_clips/" + "f" * 49: "oversize clips-partial id",
-        "/candidates/" + "h" * 49: "oversize candidates hash",
+        "/api/ui/jobs/" + "z" * 49: "49 chars exceeds the 48-char contract",
+        "/api/ui/jobs/-leading-dash": "must start alnum",
+        "/api/ui/jobs/_leading-underscore": "must start alnum",
+        "/api/ui/jobs/quote'id": "quote not in charset",
+        "/api/ui/jobs/semi%3Bcolon": "semicolon (encoded) not in charset",
+        "/api/ui/jobs/back%5Cslash": "backslash not in charset",
+        "/api/ui/jobs/tab%0Ax": "newline (encoded) not in charset",
+        "/api/ui/jobs/pct%25encoding": "percent-encoding not in charset",
+        "/api/ui/clips/" + "c" * 49: "oversize clip id",
+        "/api/ui/tasks/" + "t" * 49: "oversize task id",
     }
     for url, why in bad.items():
         r = client.get(url, follow_redirects=False)
@@ -114,11 +115,13 @@ def test_gate_rejects_ids_violating_the_charset_contract(tmp_path):
 def test_gate_rejects_violating_ids_on_post_routes_too(tmp_path):
     cfg, client = _app(tmp_path)
     _mkjob(cfg)
+    # T1b re-aim: the run/delete/force-select MIRRORS carry the same
+    # id-segment gate (every segment after the family word is validated).
     for url in (
-        "/jobs/" + "z" * 49 + "/run",
-        "/jobs/bad'id/delete",
-        "/jobs/" + JOB + "/force-select/" + "z" * 49,
-        "/jobs/" + JOB + "/force-select/x'y",
+        "/api/ui/jobs/" + "z" * 49 + "/run",
+        "/api/ui/jobs/bad'id/delete",
+        "/api/ui/jobs/" + JOB + "/force-select/" + "z" * 49,
+        "/api/ui/jobs/" + JOB + "/force-select/x'y",
     ):
         r = client.post(url)
         assert r.status_code == 404, f"{url} -> {r.status_code}"
@@ -151,9 +154,10 @@ def test_gate_lets_valid_ids_and_literal_routes_through(tmp_path):
     # the well-formed-but-unknown clip passes the gate, 404s in the handler
     r = client.get(f"/api/ui/clips/{JOB}-clip99/editor")
     assert r.status_code == 404 and not r.headers.get(GATE_HEADER)
-    # POST /jobs/new is a literal route, NOT an id — must reach the handler
-    # (empty form -> the sources validation answers 422, never the gate)
-    r = client.post("/jobs/new", data={})
+    # POST /api/ui/jobs/new is a literal route, NOT an id — must reach
+    # the handler (empty body -> the sources validation answers 422,
+    # never the gate). T1b: the classic /jobs/new is gone.
+    r = client.post("/api/ui/jobs/new", json={})
     assert r.status_code == 422 and not r.headers.get(GATE_HEADER)
     # ungated families stay untouched
     assert client.get("/api/ui/tasks").status_code in (200, 401)
