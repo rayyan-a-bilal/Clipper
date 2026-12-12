@@ -8,7 +8,10 @@
 > the studio with kind of everything." · "One really cool effect would be having the
 > video play in the background so the glassmorphism looks even cooler like opus clip
 > does." · "We should probably be ensuring SSD doesn't have high writes." ·
-> "There is no audio in the source" (fix-as-we-go list).
+> "There is no audio in the source" + "I want audio available as well"
+> (fix-as-we-go list). · "In our layouts we have been putting this title above the
+> clips that I also want gone. That should be handled by the user at studio time if
+> they want." (→ the hook overlay, T2 item a2).
 
 ## Context
 
@@ -46,11 +49,23 @@ sweep until user validation — this card IS that sweep, now user-ordered.
       lane is BLOCKED on `s3u-ui`); exception-handler rewiring (JSON-only errors);
       hardening-gate re-pin.
 - [ ] **T2 — fix-as-we-go list (user: "we will fix things as we go").** Seed items:
-      (a) **source-stage audio** — DIAGNOSED 2026-12-12: the studio player is silent
-      BY M1 DESIGN (`adapters/media.py make_proxy` uses `-an`; audio lives in the
-      separate `audio.wav`). Options to investigate (senior-debugging first):
+      (a) **source-stage audio — USER-CONFIRMED WANTED ("I want audio available as
+      well")**. DIAGNOSED 2026-12-12: the studio player is silent BY M1 DESIGN
+      (`adapters/media.py make_proxy` uses `-an`; audio lives in the separate
+      `audio.wav`). Options to investigate (senior-debugging first):
       player-side synced `<audio>` from audio.wav vs a spec decision to put audio in
       the proxy (M1 is COMPLETE → dated spec entry REQUIRED before any change);
+      (a2) **REMOVE THE AUTO-BURNED TITLE OVER HOOK CLIPS (user, same turn: "this
+      title above the clips … I also want gone. That should be handled by the user
+      at studio time if they want").** Identified: the M5/M7 **hook overlay** —
+      `captions.build_ass_document` emits a separate top style + events for the
+      first `cfg.clips.hook_overlay_duration` s whenever `plan.hook_overlay` is
+      non-empty. Scope: stop AUTO-burning it (the metadata field may stay as data —
+      a future studio text/caption lane, S5, is where the user opts IN). Shipped
+      behavior → dated spec decision in `docs/spec/m7.md` FIRST (old values
+      recorded), then the change + the M7 render assay (burn ASS on a solid frame,
+      eyeball: no hook line) + QC-surface pins that reference the hook (grep
+      templates/tests before deleting anything). NOT a silent config flip.
       (b) **SSD write discipline** — data root `/mnt/rai-storage` is `/dev/sda1`
       (good); `/` + `/tmp` are NVMe: audit write hot paths that land on NVMe
       (upload spool uses Python tempfile → `/tmp`; journal; web.log is already on
