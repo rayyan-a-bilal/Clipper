@@ -208,12 +208,12 @@ the existing retryable/blocked vocabulary.
       instagram_content_publish (self-review, own accounts). Recommend
       a bucket lifecycle rule (expire objects after 1 d) so a failed
       cleanup can't leak the URL forever.
-- [ ] **O1 — post-to-all + individual control**: "post to all eligible
-      platforms" on the clip page (delegation-only route per the M10d
-      layering rule; N outbox records; UNIQUE guard makes re-clicks
-      safe) + format warnings (landscape clip → Shorts/Reels). The
-      per-platform posting page STAYS as-is — individual control is a
-      user requirement, bulk is additive.
+- [x] **O1 — post-to-all + individual control** — **SHIPPED 2026-12-12
+      (session 7, loop lane C3, branch `social-o1-post-to-all`, commits
+      `c86ae12` spec-first → `c51ebad` feat; standing merge GO)**: see the
+      §O1 lane status block below (D-O1-1…4; `posts.enqueue_all_post` +
+      `/post-all` mirror + bulk section & landscape warning on the posting
+      sheet; suite 1918/1; CDP 13/13; individual controls untouched).
 
 ### O1 lane decisions (D-O1-1…4, dated 2026-12-12, loop lane C3 — recorded BEFORE code)
 
@@ -263,6 +263,48 @@ T1a/T1b, so O1 lands as JSON mirror + SPA, not a Jinja change.
   shows a warning banner on the sheet (single AND bulk paths) and
   echoes it in the bulk response. The warning NEVER blocks a post —
   the user may knowingly want a landscape post.
+
+#### O1 lane status (SHIPPED 2026-12-12, session 7, loop lane C3, branch `social-o1-post-to-all`)
+
+Commits: `c86ae12` spec-first (D-O1-1…4 above, recorded BEFORE code) →
+`c51ebad` feat. Shipped:
+- **Backend** — `posting.format_warning` (pure, landscape-only, `None`
+  otherwise); `posts.enqueue_all_post(app, clip_id, data)` — the ONE
+  delegation-only shared half: LIVE-without-confirm fails CLOSED before
+  any row; unknown clip → 404; eligibility checked ONCE up front via the
+  pure `posting.is_eligible` (same path convention as `enqueue`, one
+  honest 422); per platform the UNCHANGED `post_worker.enqueue` +
+  `process_due`; UNIQUE-guard rows (`published`/`dry_run`) and live
+  non-cancelled slots reported `skipped` naming the remedy; lost race /
+  per-platform refusal → `error` verbatim (redacted); post-lock
+  contention → honest `queued; processing deferred`. Response:
+  `{live, format_warning, results, summary}`. Mirror
+  `POST /api/ui/clips/{clip_id}/post-all` (form body like every
+  /api/ui mutation; 404/422/409 via the existing JSON dispatcher).
+  Envelope gains additive `format` + `format_warning`.
+- **Frontend** — `BulkPostSection` on `ClipPostingPage`
+  (`data-role="post-all"` + `post-all-results`): dry-run default button,
+  LIVE two-step (clip id typed), per-platform queued/skipped/error list;
+  landscape `TriangleAlert` warning banner (`data-role="format-warning"`).
+  The individual per-platform controls are UNTOUCHED (user requirement).
+- **Evidence** — 11 red-first pins `tests/test_social_o1_2026_12_12.py`;
+  suite **1918 passed / 1 skipped** (baseline 1907 + 11); ruff +
+  ban-guard + tsc + build clean; **CDP 13/13** on a seeded throwaway
+  server (real ffmpeg export, dry-run adapters = zero network): sheet
+  boots + warning banner → bulk dry-run 4 queued → 4 dry-run rows →
+  re-click 4 skipped "never re-posted" → LIVE disabled until typed →
+  enables → ineligible clip honest reasons + all buttons disabled →
+  390px no overflow → console clean.
+- **Review** — 0 hard / 2 judgements: (1) the up-front eligibility check
+  duplicates `post_worker.enqueue`'s internal check BY DESIGN (D-O1-1's
+  one-422-zero-rows contract; the duplicate is fail-closed);
+  (2) the final.mp4 path convention is copied verbatim from `enqueue`
+  rather than refactored into a helper (same line in two places —
+  acceptable duplication, noted).
+- **Harness lessons (recorded, not product defects)**: CDP `innerText`
+  reflects CSS `uppercase` — probes must lowercase; smoke runs need
+  FRESH seed data — post rows survive a re-seed and the UNIQUE guard
+  then correctly skips, which reads as a false "queued" failure.
 - [ ] **O2 — outbox design pass**: `/posts` + clip posting page audited
       against the `clipper-ui` skill contract (design system tokens,
       type-scale floor, one-primary-per-region, meaningful dense data,

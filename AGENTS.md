@@ -1491,3 +1491,46 @@ in the pytest pins and the CDP seed script; reconcile is CORRECT, seed
 order is the lesson. Prod viewing needs `clipwebrestart` (user-managed).
 Loop plan C2 flipped + ledger line; multigpu card §P5d status block +
 checklist. **NEXT lane: C3 social O1 post-to-all.**
+
+### 2026-12-12 — session 7 — loop lane C3: social O1 post-to-all SHIPPED
+
+Branch `social-o1-post-to-all` off `0ce3bee`. Baseline gate first: suite
+1907/1 + ruff green. Spec-first commit `c86ae12` recorded decisions
+**D-O1-1…4** in `docs/spec/cards/social-posting-2026-12-10.md` §O1 BEFORE
+code: (1) bulk = ONE delegation-only shared half `posts.enqueue_all_post`
+(clip-level eligibility checked ONCE = one 422 zero rows, then the
+UNCHANGED `post_worker.enqueue` + `process_due` per platform — no copy of
+any enqueue rule); (2) UNIQUE guard ⇒ re-clicks are `skipped` never
+failures (pre-read shapes the RESPONSE only; enforcement stays inside
+`enqueue`; lost race reported verbatim as `error`); (3) bulk LIVE = the
+same two-step (`live_confirm == clip_id`) failing CLOSED before any row,
+post-lock contention = honest "queued, processing deferred" (rows commit
+per write); (4) `format_warning` pure + LANDSCAPE-ONLY (the Y2 lesson —
+YouTube files a 16:9 upload as a regular video; TikTok/Reels
+vertical-first), `None` otherwise = zero-is-valid, NEVER blocking;
+envelope gains additive `format` + `format_warning`.
+
+Code `c51ebad`: `posting.format_warning` + `posts.enqueue_all_post` +
+mirror `POST /api/ui/clips/{clip_id}/post-all` (form body like every
+/api/ui mutation; 404/422/409 via the existing JSON dispatcher) +
+`BulkPostSection` on `ClipPostingPage` (`data-role="post-all"` —
+dry-run default, LIVE two-step confirm, per-platform
+queued/skipped/error results) + landscape `TriangleAlert` warning banner
+(`data-role="format-warning"`); the individual per-platform controls are
+UNTOUCHED (user requirement). 11 red-first pins
+`tests/test_social_o1_2026_12_12.py`. Suite **1918 passed / 1 skipped**,
+ruff + ban-guard + tsc + build clean, **CDP 13/13** on a seeded
+throwaway server (real ffmpeg export, dry-run adapters = zero network:
+sheet + warning banner → bulk dry-run 4 queued → 4 dry-run rows →
+re-click 4 skipped "never re-posted" → LIVE gated until typed →
+ineligible clip honest + buttons disabled → 390px → console clean).
+Review 0 hard / 2 judgements (up-front eligibility duplicates
+`enqueue`'s internal check by design — fail-closed; final-path
+convention copied verbatim from `enqueue`). Harness lessons recorded:
+CDP `innerText` reflects CSS `uppercase` (lowercase the probes); smoke
+seeds must be FRESH — post rows survive a re-seed and the UNIQUE guard
+then correctly skips, reading as a false "queued" failure. Merged
+`--ff-only` to `main` + pushed (standing GO). Prod viewing needs
+`clipwebrestart` (user-managed). Loop plan C3 flipped + ledger; card §O1
+status block; milestones pointer. **NEXT lane: C4 social O2 outbox
+design pass.**

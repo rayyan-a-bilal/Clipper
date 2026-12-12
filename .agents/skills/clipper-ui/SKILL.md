@@ -390,6 +390,22 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   rides ONLY on a stage match. Pins: `tests/test_gpu_occupancy_p5d_2026_12_12.py`.
   (4) Smoke-seed lesson: seed DB rows AFTER `create_app` — seeding before trips the startup
   `reconcile_orphaned_runs` (correct behavior, wrong order in the harness).
+- **Social O1 post-to-all SHIPPED (2026-12-12 session 7, branch `social-o1-post-to-all`):**
+  long-lived facts: (1) bulk posting = ONE delegation-only shared half
+  **`posts.enqueue_all_post`** — never re-implement enqueue rules in a route;
+  clip-level eligibility is checked ONCE up front (one 422, zero rows) via the
+  pure `posting.is_eligible`, then the UNCHANGED `post_worker.enqueue` +
+  `process_due` per platform. (2) The UNIQUE (clip, platform) guard makes
+  re-clicks SAFE no-ops reported `skipped` (pre-read shapes the response only;
+  enforcement stays inside `enqueue`; lost race → `error` verbatim). (3)
+  `posting.format_warning` is pure + LANDSCAPE-ONLY (Y2 lesson: YouTube files
+  16:9 as a regular video) — `None` for every other format (zero-is-valid),
+  rendered as a `TriangleAlert` banner, NEVER blocking. (4) Mirror
+  `POST /api/ui/clips/{id}/post-all` (form body like every /api/ui mutation);
+  bulk LIVE reuses the m10-3 two-step (`live_confirm == clip_id`), fails
+  CLOSED; post-lock contention = honest "queued, processing deferred".
+  Individual per-platform controls are user-required — bulk is strictly
+  additive. Pins: `tests/test_social_o1_2026_12_12.py`.
 - **S3U backend landed (2026-12-12 session 3s, branch `studio-redesign-s3u`):
   `POST /jobs/upload` (`web/uploads.py`). SUPERSEDED for the SPA by opus-intake
   O0/O1:** the SPA posts multipart to the JSON mirror `/api/ui/jobs/upload`
