@@ -1732,3 +1732,69 @@ artifact feeds the rail, not the count); recency = newest FIRST so the cap
 drops the OLDEST job (probe direction). Merged `--ff-only` to `main` +
 pushed. **Prod viewing needs `clipwebrestart` (user-managed).**
 skills synced. **NEXT lane: D3 Asset Library.**
+
+## 2026-12-12 (session 12) — dashboard-evolution D3 SHIPPED: Asset Library — `#/assets` goes real, `GET /api/ui/assets` lands (branch `dashboard-evolution-d3`, loop lane D3, standing merge GO)
+
+Spec-first commit `7a87cf4` recorded **D-D3-1…4** in
+`docs/spec/dashboard-evolution-2026-12-12.md` BEFORE code: (1) the lane's
+ONE new read-only endpoint `GET /api/ui/assets` (uispa.py) — `type` ∈
+all/source/proxy/clip/thumbnail/caption + `q` (title/client/clip_id/job_id)
++ `sort` ∈ recent/oldest/largest, unknown vocabulary = 422 `{"error": …}`
+(the /api/ui JSON posture), empty index = `{"schema_version":1,"assets":[]}`;
+(2) DISK-TRUTH rows — the jobs+clips tables + per-job `clip_plans.json`
+titles are the census, `stat` votes on existence: ids
+`source:<jid>`/`proxy:<jid>`/`<type>:<jid>:<cid>`; db-claims-rendered +
+file-gone → `exists:false` (the missing badge, never a silent vanish);
+never-rendered clips emit NO row; **exports are never separate assets** —
+an additive `exported` bool on clip rows; source `url` only when the
+resolved path is under the data root (else `null` — path discipline,
+traversal-pinned); (3) `AssetLibraryPage` replaces the D0 stub — ONE fetch
++ client-side chips-WITH-COUNTS/search/sort (D-D1-4 precedent; the server
+params stay the pinned API contract), explicit-column grid (S0 lesson),
+lazy `preload="none"` video previews with the clip thumbnail as poster,
+captions listed-never-previewed, G7 `?download=1` anchors, missing →
+QuietBadge never a broken player; stub DELETED, D0 pins re-aimed;
+(4) acceptance = disk-vs-API parity + traversal + 422 + empty + exported
++ dist-freshness + ban-guard + 390px CDP.
+
+Code: `832defa` backend (`ASSET_TYPES`/`ASSET_SORTS`, `_stat_row`/
+`_media_rel`/`_clip_asset_row`/`_collect_assets`/`_sort_assets` — three
+STABLE sorts, missing rows always last, id-asc tie-break; the route),
+`c132bf0` frontend (`pages/AssetLibraryPage.tsx` + `UiAsset`/
+`AssetsEnvelope` in api.ts + rebuilt dist), **`59cfb85` CDP-caught fix —
+the client `sortAssets` comparator was inverted (missing rows sorted FIRST
+while the server puts them last; CDP's sort probe caught the disagreement)**.
+12 red-first pins `tests/test_dashboard_d3_2026_12_12.py` (disk-vs-API
+parity · missing-file flip · outside-root source → `url: null` · missing
+source row · type/q/sort · 422 ×2 · empty index · proxy-only-when-exists ·
+page source pins · route/stub-gone · api.ts types · dist freshness).
+
+Suite **1970 passed / 1 skipped**, ruff + ban-guard + tsc + build clean,
+**CDP 18/18** on a fresh-seeded throwaway server (:8571, `/tmp/d3data`,
+2 jobs / 3 rendered clips + 1 unrendered + 1 db-claimed render with
+`final.mp4` deleted, auth off): envelope 12 assets + unrendered-clip
+byproducts absent + missing row present · chips counts (All=12/Clips=3/
+Captions=3) · grid 12 · clip filter 2 video + 1 missing · caption filter
+3 file rows zero players · missing badge · exported mark once · download
+anchors · project+editor links · search bravo=4 · sort=largest reorders ·
+`preload=none` · 390px no overflow · console clean.
+
+Review: **0 hard / 3 judgements** (card §D3 lane outcome): `_clip_asset_row`
+8-param Data Clump accepted (module-level extraction is what keeps ruff
+B023 green in the collect loop); dual sort implementation sanctioned by
+D-D3-3 (server contract vs client re-sort — CDP now proves they agree);
+`mtime` ISO is server-local without offset (fine for display + single-host
+sort). Harness lessons: throwaway smoke servers need `CLIPPER_WEB_AUTH=0`
+(repo config.yaml is `auth: true`; the env override beats the yaml — a bare
+launch auth-locked the whole CDP run); seed realism — unrendered clips must
+NOT carry thumbnail/caption artifacts (disk truth indexed the invented
+files); `pkill -f` patterns must not match the launcher's own command line
+(it SIGTERMs the invoking shell). Ops: the stale throwaway `clipper web`
+from a prior session (:8493) is STILL running — left untouched, flagged
+again for cleanup. Merged `--ff-only` to `main` + pushed. **Prod viewing
+needs `clipwebrestart` (user-managed).**
+
+**PHASE D OF THE LOOP QUEUE IS COMPLETE** — every lane in
+`docs/spec/loop-plan-2026-12-12.md` is checked (D4 = roadmap-only, no
+lane). SKIP list unchanged (S6a eval = user-supervised GPU session).
+skills synced. **NEXT: no unchecked lanes — await user direction / new card.**

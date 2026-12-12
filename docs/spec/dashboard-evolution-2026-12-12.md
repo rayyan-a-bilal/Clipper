@@ -799,4 +799,53 @@ visible until then. NEXT lane: D3 Asset Library.
   flag pin; auth gate inherited (AuthMiddleware pins cover `/api/*`);
   dist-freshness pin; ban-guard on the built CSS; 390px no-overflow (CDP).
 
-### Lane outcome — (filled at ship)
+### Lane outcome — SHIPPED 2026-12-12 (session 12, branch `dashboard-evolution-d3`)
+
+Off `main` @ `f3144ec`. Commits: `7a87cf4` spec-first (D-D3-1…4 recorded
+BEFORE code) → `832defa` backend (`GET /api/ui/assets` in uispa.py:
+`ASSET_TYPES`/`ASSET_SORTS` vocabulary + 422 on unknown values, disk-truth
+collection over the jobs+clips tables + per-job plan titles + `stat`,
+missing-file degradation for db-claimed renders, source `url` only under the
+data root, exports as an additive `exported` flag, three stable sorts with
+missing rows always last) → `c132bf0` frontend (`AssetLibraryPage` replaces
+the D0 stub — chips-with-counts + search + sort client-side over ONE fetch
+per D-D3-3, explicit-column GlassCard grid, lazy `preload="none"` video with
+thumbnail poster, captions listed-never-previewed, G7 `?download=1`
+anchors, missing → QuietBadge, used-in links; stub DELETED; `UiAsset`/
+`AssetsEnvelope` in api.ts; rebuilt dist) → `59cfb85` **CDP-caught fix**:
+the client `sortAssets` comparator was inverted — missing rows sorted FIRST
+while the server puts them last (the two sorts must agree; FE now matches).
+
+12 red-first pins `tests/test_dashboard_d3_2026_12_12.py` (disk-vs-API
+parity · missing-file flip · outside-root source → `url: null` · missing
+source row · type/q/sort filters · 422 pins · empty index · proxy-only-
+when-exists · page source pins · route/stub-gone · api.ts types · dist
+freshness). Suite **1970 passed / 1 skipped**, ruff + ban-guard + tsc +
+build clean, **CDP 18/18** on a fresh-seeded throwaway server (:8571,
+`/tmp/d3data`, 2 jobs / 3 rendered clips + 1 unrendered + 1 db-claimed
+render with `final.mp4` deleted, auth off): envelope 12 assets + unrendered
+byproducts absent + missing row · chips counts · grid · clip filter (2 video
++ 1 missing) · caption filter (3 file rows, zero players) · missing badge ·
+exported mark once · download anchors · used-in links · search · sort
+reorder · `preload=none` · 390px no-overflow · console clean.
+
+Review: **0 hard / 3 judgements** — (a) `_clip_asset_row`'s 8-param list
+(Data Clump) accepted: module-level extraction is what keeps ruff B023
+green in the collect loop; (b) dual sort implementation (server params =
+pinned API contract, page re-sorts client-side over one fetch) sanctioned
+by D-D3-3 — drift risk noted, both now provably agree (CDP sort probe);
+(c) `mtime` ISO strings carry server-local time without offset — fine for
+display + single-host sort, revisit if assets ever sync across hosts.
+
+Harness lessons: (1) the throwaway smoke server needed `CLIPPER_WEB_AUTH=0`
+— the repo `config.yaml` sets `auth: true` and the env override beats the
+yaml (M13 precedence), so a bare launch 401/redirects the whole CDP run;
+(2) seed realism: unrendered clips must NOT carry thumbnail/caption
+artifacts — the disk-truth contract correctly indexed the invented files
+and broke the expected counts; (3) `pkill -f` patterns must not match the
+launcher's own command line (it SIGTERMs the invoking shell — use the
+`85[7]1` bracket trick or a separate call).
+
+Ops note: a stale throwaway `clipper web` from a PRIOR session is still
+running on :8493 — left untouched, flagged for cleanup (recurrence of the
+session 4a/4b note). Prod viewing needs `clipwebrestart` (user-managed).

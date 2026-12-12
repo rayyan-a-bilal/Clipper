@@ -841,6 +841,45 @@ Branch `dashboard-evolution-d0` (standing merge GO). Card
   **CDP 20/20** (throwaway :8547, auth off — `me` empty username + admin true
   exercises the brand-only chip path live).
 
+## Dashboard-evolution D3 SHIPPED (2026-12-12, session 12 — Asset Library, loop lane D3)
+Branch `dashboard-evolution-d3` (standing merge GO). Long-lived facts:
+- **`GET /api/ui/assets` (uispa.py) is the Asset Library's ONE endpoint** —
+  read-only, disk-truth: the jobs+clips tables + per-job `clip_plans.json`
+  titles are the census; `stat` votes on existence. Row ids
+  `source:<jid>` / `proxy:<jid>` / `<type>:<jid>:<cid>`; db-claims-rendered
+  (`rendered`/`approved`) + file-gone → `exists:false` (the missing badge —
+  never a silent vanish, never a broken player); never-rendered clips emit
+  NO row; **exports are never separate assets** — additive `exported` bool
+  on clip rows; source `url` only when the resolved path is under the data
+  root (else `null` — traversal-pinned; `/media` stays root-only). Params:
+  `type` ∈ all/source/proxy/clip/thumbnail/caption, `q` (title/client/
+  clip_id/job_id), `sort` ∈ recent/oldest/largest — unknown vocabulary = 422
+  `{"error": …}`. Server sorts: three STABLE passes, missing rows always
+  last, id-asc tie-break.
+- **`#/assets` renders `pages/AssetLibraryPage.tsx`** (the D0 stub is DELETED).
+  ONE fetch of the whole index; chips-WITH-COUNTS/search/sort are
+  CLIENT-SIDE (D-D1-4 precedent — the server params stay the pinned API
+  contract). Explicit-column grid (S0 lesson): `grid-cols-1 sm:grid-cols-2
+  lg:grid-cols-3`. Video previews are lazy (`preload="none"`, clip thumbnail
+  as poster); thumbnails lazy `<img>` with onError-hide; captions are
+  download-only file rows (listed, never previewed); downloads use the G7
+  `?download=1` anchors. CDP hooks: `data-role="assets-page"` /
+  `"asset-filters"` / `"asset-card"`.
+- **Client sort must mirror the server's missing-rows-last rule** — the
+  inverted comparator (`Number(a.exists) - Number(b.exists)`) was a real
+  CDP-caught bug (`59cfb85`). If you touch `sortAssets`, re-run the sort
+  probe.
+- **Throwaway smoke servers need `CLIPPER_WEB_AUTH=0`** — the repo
+  `config.yaml` sets `web.auth: true` and the env override beats the yaml;
+  a bare launch auth-locks the whole CDP run. Also: seeds must be realistic
+  (unrendered clips carry NO thumbnail/caption artifacts — disk truth
+  indexes whatever the seed writes), and `pkill -f` patterns must not match
+  the launcher's own command line.
+- Evidence: 12 pins `tests/test_dashboard_d3_2026_12_12.py` (disk-vs-API
+  parity, missing flip, traversal, 422 ×2, empty, exported, page/route/types,
+  dist freshness), suite **1970/1**, ruff+ban-guard+tsc+build clean,
+  **CDP 18/18** (throwaway :8571, `/tmp/d3data`, auth off).
+
 ## Dashboard-evolution D1 SHIPPED (2026-12-12, session 10 — My Projects page, loop lane D1)
 Branch `dashboard-evolution-d1` (standing merge GO). Long-lived facts for
 future dashboard lanes:
