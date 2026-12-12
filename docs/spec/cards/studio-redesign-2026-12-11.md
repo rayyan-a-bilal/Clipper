@@ -624,6 +624,11 @@ this card, override status, both SKILL.md) before the lane ends; merge = user GO
       (content-type deliberately ignored; S3 pill affordance is the NEXT step —
       card scopes S3U backend-only). NEXT: light the S3 upload affordance
       (picker/drag-drop → this route + an `/api/ui` JSON error mirror), then S4a.
+      **AMENDED 2026-12-12 (user: "plan both together"): the upload affordance lane
+      (`s3u-ui`) is CLOSED HERE and absorbed into opus-intake lane O1** — it ships as
+      part of the unified OpusClip intake landing (link pill + upload + recipes),
+      with its `/api/ui` mirror as opus-intake lane O0 (absorbing T1mirror G2). See
+      `opus-intake-2026-12-12.md`.
 - [ ] S4a — reframe backend
 - [ ] S4b — Experience B (reframe stage)
 - [ ] S5a — caption preset library

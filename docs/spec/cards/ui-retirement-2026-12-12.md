@@ -215,13 +215,15 @@ flags the files so nothing is deleted blind.
       `/candidates/`) + their 3 gate-test rows — harmless (dead prefixes) but sweep
       them with the T1b hardening re-pin.
 - [ ] **T1mirror — JSON mirrors for the classic POSTs the SPA still calls (T0 §G; new
-      2026-12-12).** G1 `POST /jobs/new`, G3 `run`/`rerun`, G4 `stop`, G5
-      `tasks/{id}/cancel` mirrors + G6 caller switch (jobs-delete already mirrored).
-      G2 (upload) stays with `s3u-ui`. Candidate: same session as s3u-ui. Branch
-      `ui-retirement-t1mirror`. T1b is BLOCKED until this lands. **T1a addendum:
-      consider the G7 download-anchor gap here (or in the S-lane that owns clip cards)
-      — the SPA lost no capability at T1a, but D2's download affordances were never
-      ported and the classic markup that pinned them is gone.**
+      2026-12-12; AMENDED 2026-12-12).** **G1 + G2 MOVED to opus-intake lane O0**
+      (user directive: intake planned together — the O1 landing ships link pill +
+      upload + recipes as one component and must not land on classic POST calls; see
+      `opus-intake-2026-12-12.md` §Lanes). Remaining here: G3 `run`/`rerun`, G4
+      `stop`, G5 `tasks/{id}/cancel` mirrors + G6 caller switch (jobs-delete already
+      mirrored). Branch `ui-retirement-t1mirror`. T1b is BLOCKED until this lands.
+      **T1a addendum: consider the G7 download-anchor gap here (or in the S-lane that
+      owns clip cards) — the SPA lost no capability at T1a, but D2's download
+      affordances were never ported and the classic markup that pinned them is gone.**
 - [ ] **T1b — delete classic POST/HTMX routes.** mutations/posts/runs/sources/
       uploads classic contracts (the S3U `POST /jobs/upload` classic form is one of
       these — its SPA JSON mirror + pill affordance ship in the SAME session or this

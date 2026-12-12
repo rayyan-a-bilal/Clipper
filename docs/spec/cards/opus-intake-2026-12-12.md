@@ -66,22 +66,48 @@ backend concept, no lying: a recipe may only set knobs the server already honors
   the user's layout: `+ | Drop video link` LEFT, recipe pill RIGHT).
 
 ## Lanes (one per fresh session)
-- [ ] **O1 — intake landing + recipe rail (UI).** Jobs-page landing restructured to
-      the OpusClip anatomy: "+ Drop video link" pill (left) + recipe pill dropdown
-      (right, D1–D3 table above); recipe selection presets the knob state (visible in
-      the disclosure); submit rides the existing intake route; studio glass paradigm
-      applied to the landing (S0 primitives, ban-guard clean). Pins: recipe→knob
-      mapping table (source-level), honesty pins (COMING recipes cannot submit),
-      dist freshness. Depends on nothing; pairs naturally with T1mirror-G1 (if that
-      lands first, submit through the JSON mirror instead — one copy of validation).
+
+**2026-12-12 amendment (user: "plan both of those together"):** the S3U upload
+affordance (`s3u-ui`, studio-redesign card) is FOLDED INTO this card — the intake
+landing ships link pill + upload + recipes as ONE component, and the two intake
+JSON mirrors (ui-retirement T1mirror gaps **G1** `/jobs/new` + **G2** `/jobs/upload`)
+move HERE as lane O0 so the new landing never lands on classic POST calls that a
+later lane must migrate. T1mirror keeps G3/G4/G5 (+G6 caller switch) + G7.
+
+- [ ] **O0 — intake JSON mirrors (backend, absorbs T1mirror G1+G2).** New
+      `/api/ui/jobs/new` + `/api/ui/jobs/upload` (multipart passthrough — FastAPI
+      serves multipart on the JSON lane fine): ONE copy of every rule — classic
+      `POST /jobs/new` / `POST /jobs/upload` become thin wrappers over the shared
+      handler (the mutations.py `apply_*` pattern), `parse_job_knobs` stays the single
+      knob vocabulary, CSRF + the `/api/ui/*` hardening gate already cover the new
+      paths, errors answer `{"error": text}` under `/api/ui/*`. Pins: contract
+      equivalence (mirror vs classic: same task id shape, same knob coercion,
+      same 4xx bodies), upload allowlist/size cap unchanged, authz unchanged.
+- [ ] **O1 — unified intake landing (UI).** Jobs-page landing restructured to the
+      OpusClip anatomy: "+ Drop video link" pill (left) **plus the upload affordance**
+      (file picker + drag-drop onto the pill, S3U UX: name+size feedback, honest
+      "uploading…" state) and the recipe pill dropdown (right, D1–D3 table above);
+      recipe selection presets the knob state (visible in the disclosure); submit goes
+      through the O0 mirrors (never the classic routes); studio glass paradigm
+      (S0 primitives, ban-guard clean). Pins: recipe→knob mapping table
+      (source-level), honesty pins (COMING recipes cannot submit; upload affordance
+      uses the same allowlist story), dist freshness. Stacks on the T1a amend branch
+      (`ui-retirement-t1a-amend` — escape-hatch removal must merge first).
 - [ ] **O2 — direct-to-studio handoff (D1=A).** Processing state on the pill; task
-      watcher navigates to the studio when the job lands; failed-ingest resets the
-      pill honestly (dock carries the error). Verify `job_id` surfacing on download
-      tasks first (may be zero backend change; may be a minimal envelope fix).
+      watcher navigates to the studio when the job lands (works for BOTH intake lanes
+      — download tasks and upload tasks); failed-ingest resets the pill honestly
+      (dock carries the error). Verify `job_id` surfacing on download tasks first
+      (may be zero backend change; may be a minimal envelope fix).
 - Roadmap (NOT lanes — need pipeline spec decisions + user GO): AI b-roll, clean-up-
   recording, translate/dub. Each is its own milestone-scale card when the user picks.
 
 ## Acceptance
 Suite + ruff + ban-guard + tsc + build green; CDP on a throwaway server (recipe
 dropdown opens/selects, presets land in the knob state, COMING recipes refuse,
-390px no-overflow, zero console errors); docs sync per the standing rule.
+upload picker + drag-drop reachable at 390px, zero console errors); O0 pins prove
+mirror/classic contract equivalence; docs sync per the standing rule.
+
+## Branch/merge order (recorded 2026-12-12)
+`ui-retirement-t1a-amend` (0b20164, UNMERGED — user's call) → merge first; O0/O1/O2
+stack on it in order. `s3u-ui` lane of studio-redesign is CLOSED by O1 (its backend
+already shipped; the affordance lands here).
