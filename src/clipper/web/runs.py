@@ -7,8 +7,11 @@
     POST /jobs/{job_id}/gate-override → `gate_override.json` in the JOB DIR
     POST /jobs/{job_id}/asr-override  → `asr_override.json` in the JOB DIR (M3d)
     POST /jobs/{job_id}/reselect      → save gate + reset selection stages + run
-    GET  /api/status              → pipeline activity feed (nav dropdown)
     POST /api/shutdown            → graceful server quit (SIGINT after flush)
+
+UI-RETIREMENT T1a (card ui-retirement-2026-12-12 §D): ``GET /api/status``
+is DELETED — its only consumer was the classic nav's pipewrap.js; the SPA
+polls ``/api/ui/tasks`` + the job/stage envelopes instead.
 
 All runs execute off-thread via `worker.run_job` (see `clipper.runsvc`).
 
@@ -126,87 +129,6 @@ def register(app: FastAPI) -> None:
             '<p class="flash-ok">Server is shutting down…</p>',
             headers={"HX-Retarget": "#flash"},
         )
-
-    _gpu_cache: dict = {"at": 0.0, "data": None}
-
-    def _gpu_health(c, request: Request) -> dict:
-        """Free/required VRAM on the LLM GPU (10s TTL cache; never raises
-        — a broken nvidia-smi just reports unavailable)."""
-        import time
-
-        from clipper import llm_runtime
-
-        now = time.monotonic()
-        if _gpu_cache["data"] is not None and now - _gpu_cache["at"] < 10.0:
-            return _gpu_cache["data"]
-        out: dict = {"available": False}
-        try:
-            rows = llm_runtime.gpu_memory_rows(c.devices.nvidia_smi)
-            idx = int(c.llm.gpu_index)
-            row = rows.get(idx)
-            if row is not None:
-                out = {
-                    "available": True,
-                    "gpu_index": idx,
-                    "free_mib": int(row["free"]),
-                    "required_mib": llm_runtime.MIN_FREE_VRAM_MIB,
-                    "ok": int(row["free"]) >= llm_runtime.MIN_FREE_VRAM_MIB,
-                }
-        except Exception:
-            pass
-        _gpu_cache["data"] = out
-        _gpu_cache["at"] = now
-        return out
-
-    @app.get("/api/status", include_in_schema=False)
-    async def status(request: Request):
-        """Pipeline activity feed (polled by the nav dropdown, 2026-12-07):
-        run-queue state + every job with its state — ongoing / pending /
-        failed / passed — plus the failed reason when present."""
-        c = cfg(request)
-        conn = Database(c).get_connection()
-        try:
-            jobs = conn.execute(
-                "SELECT job_id, state, updated_at, created_at FROM jobs"
-                " ORDER BY updated_at DESC LIMIT 40"
-            ).fetchall()
-        finally:
-            conn.close()
-        out_jobs = []
-        for jid, state, updated_at, created_at in jobs:
-            entry = {
-                "job_id": jid,
-                "state": state,
-                "updated_at": updated_at,
-                "created_at": created_at,
-                "error": None,
-            }
-            if state in ("failed", "running"):
-                try:
-                    jobdir = c.resolved_data_dir / "jobs" / jid
-                    rep = jobdir / "report.json"
-                    if rep.is_file():
-                        import json as _json
-
-                        data = _json.loads(rep.read_text(encoding="utf-8"))
-                        if data.get("error"):
-                            entry["error"] = str(data["error"])[:300]
-                except Exception:
-                    pass
-            out_jobs.append(entry)
-        return {
-            "busy": request.app.state.run_queue.is_busy(),
-            "stop_requested": bool(runsvc._stop_evt and runsvc._stop_evt.is_set()),
-            "jobs": out_jobs,
-            # 2026-12-09: can the pipeline actually run RIGHT NOW? Scoring
-            # spawns a managed Ollama that refuses to start unless the
-            # configured GPU has >= MIN_FREE_VRAM_MIB free (another app —
-            # e.g. a desktop model server — holding that VRAM is the #1
-            # silent stall cause). Surfaced in the status dropdown so the
-            # answer is visible BEFORE pressing RUN. TTL-cached: nvidia-smi
-            # costs 100-300ms and this feed is polled every 2.5s.
-            "gpu": _gpu_health(c, request),
-        }
 
     @app.post("/jobs/{job_id}/gate-override", include_in_schema=False)
     async def gate_override(job_id: str, request: Request):

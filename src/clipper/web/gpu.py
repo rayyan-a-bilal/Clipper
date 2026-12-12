@@ -230,22 +230,6 @@ def register(app: FastAPI) -> None:
             "host_history": list(_host_history(app)),
         })
 
-    @app.get("/gpu", response_class=HTMLResponse, include_in_schema=False)
-    async def gpu_page(request: Request) -> HTMLResponse:
-        if not authsec.is_admin(app, request):
-            authsec._audit(
-                app.state.cfg,
-                authsec.current_username(request),
-                "GET",
-                "/gpu",
-                403,
-            )
-            # U1 contract: designed 403 page for HTML, flash for htmx.
-            raise HTTPException(403, "Admin only")
-        return app.state.templates.TemplateResponse(
-            request=request, name="gpu.html", context={"active": "gpu"}
-        )
-
     @app.post("/api/gpu/power", include_in_schema=False)
     async def gpu_power(request: Request) -> HTMLResponse:
         if not authsec.is_admin(app, request):

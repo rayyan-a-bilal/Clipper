@@ -38,9 +38,11 @@ HTMX contract (same family as M9g/M10d/M11):
     already queued → 409 + HX-Retarget: #flash (dedupe per clip)
     unknown task   → 404 + HX-Retarget: #flash (cancel route)
 
-The tray partial (``GET /partials/tasks``) is signature-gated
-(``data-sig``) so livepoll's beforeSwap gate cancels no-op swaps and the
-cancel button is never destroyed while idle.
+UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the tray partial
+(``GET /partials/tasks``) is RETIRED — the SPA polls its JSON twin
+``GET /api/ui/tasks``. The supervisor THREAD and the cancel POST stay
+(the SPA's Activity dock uses them; the cancel route's JSON mirror is
+gap G5 — T1mirror lane).
 """
 
 from __future__ import annotations
@@ -333,40 +335,8 @@ def _err(message: str, status: int) -> HTMLResponse:
     )
 
 
-def _register_tray(app: FastAPI) -> None:
-    """The Activity tray partial — polled by base.html on every page."""
-
-    @app.get("/partials/tasks", include_in_schema=False)
-    def tasks_partial(request: Request):
-        db: Database = app.state.db
-        active = db.list_tasks(statuses=("queued", "running"), limit=20)
-        recent = db.list_tasks(
-            statuses=("done", "failed", "cancelled"), limit=5
-        )
-        tasks = active + recent
-        # Signature = (id, status, progress) triples ONLY — stable while
-        # nothing changes, so livepoll's data-sig gate cancels the idle
-        # swap and the cancel button is never destroyed underneath a
-        # click. Progress IS in the signature: a download advancing
-        # 42%→43% must swap the row (that is the point of the tray).
-        # PLAIN TEXT, NOT JSON: Jinja would escape the quotes to &#34;
-        # and livepoll's regex compares RAW response text — the gate
-        # would never match and every poll would swap (found by the
-        # Q6 CDP check, 2026-12-09).
-        sig = ";".join(
-            f"{t['id']}:{t['status']}:{t.get('progress') or ''}"
-            for t in tasks
-        )
-        return app.state.templates.TemplateResponse(
-            request=request,
-            name="partials/tasktray.html",
-            context={"tasks": tasks, "sig": sig, "has_active": bool(active)},
-            headers={"HX-Retarget": "#tasktray"},
-        )
-
-
 def register(app: FastAPI) -> None:
-    """Wire the Q6 task-queue routes (GET partial + cancel POST).
+    """Wire the Q6 task-queue routes (cancel POST — T1a retired the tray).
 
     The queue SUPERVISOR itself is created in ``create_app`` (it must
     start after the orphan reconcile); this lane only registers routes.
@@ -396,5 +366,3 @@ def register(app: FastAPI) -> None:
             status_code=200,
             headers={"HX-Retarget": "#flash"},
         )
-
-    _register_tray(app)

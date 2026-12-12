@@ -14,8 +14,11 @@ is the in-dashboard equivalent). Security pins (card S1):
 - NO signup route, NO password-change route, NO self-service anything:
   accounts are created/managed by admins only (m13-3 amended).
 
-Mutations return the refreshed ``#userstable`` fragment (hx-target +
-outerHTML) so the page updates without a reload.
+UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the classic ``GET
+/users`` page is RETIRED — the SPA admin surface reads/writes through the
+/api/ui JSON mirror. Mutations return the refreshed ``#userstable``
+fragment (hx-target + outerHTML) so the page updates without a reload —
+the classic POST contracts die in T1b.
 """
 
 from __future__ import annotations
@@ -54,27 +57,6 @@ def _guard(app: FastAPI, request: Request, method: str, path: str) -> None:
 
 
 def register(app: FastAPI) -> None:
-    @app.get("/users", response_class=HTMLResponse, include_in_schema=False)
-    async def users_page(request: Request) -> HTMLResponse:
-        if not authsec.is_admin(app, request):
-            authsec._audit(
-                app.state.cfg, authsec.current_username(request), "GET", "/users", 403
-            )
-            raise HTTPException(403, "Admin only")
-        conn = _conn(app)
-        try:
-            users = auth.list_users_full(conn)
-        finally:
-            conn.close()
-        return app.state.templates.TemplateResponse(
-            request=request,
-            name="users.html",
-            context={
-                "users": users,
-                "current": authsec.current_username(request) or "",
-            },
-        )
-
     @app.post("/users/add", include_in_schema=False)
     async def users_add(request: Request) -> HTMLResponse:
         _guard(app, request, "POST", "/users/add")

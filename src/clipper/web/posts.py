@@ -1,15 +1,11 @@
 """M10d — dashboard POSTING surface (docs/spec/m10.md m10-2/m10-3/m10-4/
 m10-6 + the M10d card).
 
-Read surface (GET, like M9f):
-- ``GET /posts`` — the OUTBOX: every ``posts`` row with state, platform,
-  attempts, ``next_attempt_at``, ``last_error`` (redacted), and a
-  DRY-RUN / LIVE mode badge (m10-3: dry-run must be visibly distinct).
-- ``GET /clips/{clip_id}/posting`` — eligibility (concrete reasons,
-  pure ``posting.is_eligible`` — the same rule half ``enqueue`` uses),
-  the clip's existing post row(s), and the payload PREVIEW
-  (title/description/hashtags/privacy/media — the payload ONLY; no
-  credential surface exists in v1, m10-10/NN-5).
+UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the classic GET pages
+(``GET /posts``, ``GET /clips/{clip_id}/posting``) are RETIRED — the SPA
+reads the same data through the /api/ui JSON mirror (which shares
+``enqueue_post``/``post_lock_state``/``post_error_status``/``_post_row``
+here — one copy). The classic POST routes stay until T1mirror/T1b.
 
 Mutation surface (HTMX POST, like M9g — every state change DELEGATES to
 ``clipper.post_worker``; the routes add form parsing + error→HTTP only):
@@ -51,13 +47,13 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 
-from clipper import db, post_worker, posting
+from clipper import db, post_worker
 from clipper.adapters.credentials import REDACTED
 from clipper.adapters.post import get_post_adapter
-from clipper.models import ClipPlan, PostRecord
+from clipper.models import PostRecord
 
 from . import routes as ro
 
@@ -274,91 +270,6 @@ def _truthy(value: str | None) -> bool:
 def register(app: FastAPI) -> None:
     """Wire the M10d posting routes (M9f GET routes untouched)."""
     app.add_exception_handler(post_worker.PostWorkerError, _post_worker_error)
-
-    # --------------------------------------------------------------- outbox
-    @app.get("/posts", response_class=HTMLResponse, include_in_schema=False)
-    def posts_page(request: Request):
-        """The outbox table (M10d card): state, platform, attempts,
-        next_attempt_at, last_error (redacted), dry-run badge."""
-        with ro._conn(app) as conn:
-            records = db.list_posts(conn)
-        context = {
-            "records": [_post_row(r) for r in records],
-            "states": list(POST_STATES),
-            "redacted_marker": REDACTED,
-            "postlocks": post_lock_state(app.state.cfg),
-        }
-        return app.state.templates.TemplateResponse(
-            request=request, name="posts.html", context=context
-        )
-
-    # -------------------------------------------------------- clip posting
-    @app.get(
-        "/clips/{clip_id}/posting",
-        response_class=HTMLResponse,
-        include_in_schema=False,
-    )
-    def clip_posting(request: Request, clip_id: str):
-        """Eligibility reasons (concrete), the existing post row(s),
-        and the payload preview (payload only — no credentials)."""
-        cfg = app.state.cfg
-        with ro._conn(app) as conn:
-            row = conn.execute(
-                "SELECT job_id, plan_json FROM clips WHERE clip_id = ?",
-                (clip_id,),
-            ).fetchone()
-            if row is None:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"unknown clip '{clip_id}': no row in the "
-                    "clips table",
-                )
-            job_id_raw = str(row[0])
-            try:
-                plan = ClipPlan.model_validate_json(row[1])
-            except Exception as exc:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"invalid clip row for '{clip_id}': {exc}",
-                ) from exc
-            # Same rule half as enqueue (single source of truth in the
-            # service — missing job row → PostWorkerError → 404 handler).
-            job = post_worker._job_model(conn, job_id_raw)
-            # m10-1 media check — the SAME expression post_worker.enqueue
-            # uses (the export final is the only media source).
-            final_path = (
-                cfg.resolved_data_dir / "exports" / job_id_raw / clip_id
-                / "final.mp4"
-            )
-            eligible, reasons = posting.is_eligible(
-                plan, job, final_path.is_file(),
-                exports_root=cfg.resolved_data_dir,
-            )
-            records = db.list_posts(conn, clip_id=clip_id)
-        payload = posting.build_payload(
-            plan, "youtube_shorts", None, None,
-            exports_root=cfg.resolved_data_dir,
-        )
-        context = {
-            "clip_id": clip_id,
-            "job_id": job_id_raw,
-            "plan": plan,
-            "job_state": job.state,
-            "eligible": eligible,
-            "reasons": reasons,
-            "posts": [_post_row(r) for r in records],
-            # Payload preview (m10-1: the export's metadata IS the
-            # posting metadata; `privacy` hard-defaults "private").
-            "payload": payload,
-            "payload_media_path": final_path,
-            "platforms": POST_PLATFORMS,
-            "unimplemented_now": UNIMPLEMENTED_NOW,
-            "redacted_marker": REDACTED,
-            "postlocks": post_lock_state(app.state.cfg),
-        }
-        return app.state.templates.TemplateResponse(
-            request=request, name="clip_posting.html", context=context
-        )
 
     # ------------------------------------------------------------ mutations
     @app.post("/clips/{clip_id}/post", include_in_schema=False)

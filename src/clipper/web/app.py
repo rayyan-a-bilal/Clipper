@@ -1,14 +1,19 @@
-"""M9f — server-hosted READ-ONLY QC dashboard (docs/spec/m9.md m9-7).
+"""Server-hosted QC dashboard — app factory.
 
-Stack (m9-7, approved): FastAPI + Jinja2 + HTMX.  HTMX is a VENDORED static
-asset (``static/htmx.min.js``), NOT a pip dependency.  The package lives in
-``src/clipper/web/`` (the empty M0 placeholder is consumed by this package).
+Stack: FastAPI + Jinja2 (login + error pages only) + the React SPA at
+``/ui`` (``web/ui`` → committed ``dist/``).  UI-RETIREMENT T1a
+(card ui-retirement-2026-12-12, 2026-12-12): the classic Jinja pages and
+the vendored HTMX asset are RETIRED — the SPA is the only UI; login and
+the designed error pages stay server-rendered by design.
 
-Surface (M9f, read-only):
-- ``create_app(cfg) -> FastAPI`` with GET-only routes (``routes.py``);
-- a read-only media route (``/media/<path>`` under the data dir, Range
-  support for ``<video>`` seeking) — NEVER serves files outside the data dir;
-- ``/static`` — the vendored ``htmx.min.js`` + ``app.css``.
+Surface:
+- ``create_app(cfg) -> FastAPI`` — ``GET /`` redirects to ``/ui``;
+  ``routes.py`` carries ``/media/<path>`` (Range support for ``<video>``
+  seeking, NEVER serves files outside the data dir) + the inventory JSON
+  APIs + the shared envelope helpers;
+- ``/ui`` + ``/api/ui/*`` — the SPA and its JSON lanes;
+- ``/static`` — the few assets the kept pages serve (app.css, auth.js,
+  favicons).
 
 Access rules (M13 update, 2026-12-08 — docs/spec/m13.md DECIDED):
 - The app binds ``127.0.0.1`` (the ``clipper web`` CLI default); PUBLIC
@@ -19,11 +24,11 @@ Access rules (M13 update, 2026-12-08 — docs/spec/m13.md DECIDED):
   on every route (web/authsec.py); users are managed via ``clipper user``.
 - NO signup route: authorized users only (m13-3 amended).
 
-Mutation policy: mutation actions are HTMX **POST** routes that DELEGATE
-to the existing services — never re-implemented (M9g ``mutations.py``:
-QC approvals/trims/edits over the M9d/M9e services under ``worker.lock``;
-M10d ``posts.py``: posting enqueue/retry/cancel over the M10c
-``post_worker`` under the SEPARATE ``post.lock`` lane, dry-run default).
+Mutation policy: the classic HTMX **POST** routes DELEGATE to the existing
+services — never re-implemented (M9g ``mutations.py``, M10d ``posts.py``,
+M12 ``runs.py``); the /api/ui JSON mirrors share the SAME service halves
+(``apply_*`` — card KEEP list).  T1mirror/T1b (same card) retire the
+classic POST contracts once every SPA caller has a JSON mirror.
 GET routes stay read-only (a GET route receiving a write method answers
 405 — FastAPI default).
 """
@@ -46,7 +51,6 @@ from . import mutations, posts, routes
 from . import queue as queue_lane
 from . import runs as runs_lane
 from . import sources as sourcesweb
-from . import tabs as tabs_lane
 from . import uploads as uploads_lane
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
@@ -175,7 +179,8 @@ def create_app(
     app.state.db = Database(cfg)  # opens its connection per request
     app.state.templates = Jinja2Templates(directory=str(PACKAGE_DIR / "templates"))
 
-    # Vendored HTMX + stylesheet (m9-7: HTMX is static, not a pip dep).
+    # Vendored static assets the kept pages serve (app.css, auth.js,
+    # favicons — T1a deleted the classic-UI JS).
     app.mount(
         "/static",
         StaticFiles(directory=str(PACKAGE_DIR / "static")),
@@ -183,10 +188,6 @@ def create_app(
     )
 
     routes.register(app)
-    # Redesign R1 (docs/spec/cards/redesign-2026-12-09.md): job-page tab
-    # partials — lazy per-tab segments behind /partials/jobtabs/<job>/<tab>.
-    # GET-only lane file; R2 wires the page's tab bar onto it.
-    tabs_lane.register(app)
     # Hardening (2026-12-09, second security pass): ALWAYS-on edge defenses
     # — the URL ID-format gate + CSP. Independent of web.auth so the
     # loopback/tunnel deployment is hardened too.
@@ -250,9 +251,10 @@ def create_app(
     # gpu-roles W4: users admin lane (admin-gated routes over the SAME M13
     # accounts table the CLI manages — no new store, no signup, ever).
     users_lane.register(app)
-    # ui-react card R0 (2026-12-10): the React SPA shell + its first JSON
-    # endpoint. Jinja pages stay the live UI until R4 parity — this is
-    # additive only.
+    # ui-react card R0 (2026-12-10): the React SPA shell + its JSON lanes.
+    # UI-RETIREMENT T1a (2026-12-12): the SPA IS the UI — the classic Jinja
+    # pages are retired; only login + the designed error pages remain
+    # server-rendered.
     from . import uispa
 
     uispa.register(app)
@@ -263,9 +265,6 @@ def create_app(
     from . import uimutate
 
     uimutate.register(app)
-    app.state.templates.env.globals["is_admin"] = (
-        lambda request: authsec.is_admin(app, request)
-    )
     # M13 (DECIDED 2026-12-08, docs/spec/m13.md): accounts + CSRF + audit
     # log, installed ONLY when web.auth is true — with the knob false the
     # loopback/tunnel behaviour is byte-identical to the M12 surface.
