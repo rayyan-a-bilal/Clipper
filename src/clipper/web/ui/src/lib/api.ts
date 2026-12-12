@@ -503,6 +503,44 @@ export async function postApi(
   return { message, redirect };
 }
 
+/* ------------------------------- O1: intake mirrors (opus-intake) ------------------------------- */
+
+/** O0 mirror success shape: {ok, task, message, redirect}. */
+export interface UiIntakeResult {
+  ok: boolean;
+  task: string;
+  message: string;
+  redirect: string | null;
+}
+
+/** O1: multipart POST for the upload mirror (`/api/ui/jobs/upload`).
+ * The browser sets the multipart boundary — never set Content-Type by
+ * hand. CSRF echoes the cookie like every other unsafe method; errors
+ * are {"error": text} via the shared guard (same toast discipline). */
+export async function postMultipart(
+  url: string,
+  form: FormData,
+): Promise<UiIntakeResult> {
+  const headers: Record<string, string> = {};
+  const csrf = cookie("clipper_csrf");
+  if (csrf) headers["X-CSRF-Token"] = csrf;
+  const r = await fetch(url, {
+    method: "POST",
+    body: form,
+    headers,
+    credentials: "same-origin",
+  });
+  // guard() CONSUMES the body (text() is one-shot) — parse its return.
+  const text = await guard(r);
+  const body = JSON.parse(text) as Partial<UiIntakeResult>;
+  return {
+    ok: body.ok === true,
+    task: body.task ?? "",
+    message: body.message ?? "",
+    redirect: body.redirect ?? null,
+  };
+}
+
 /* ------------------------------- R5: JSON-body mirrors ------------------------------- */
 
 /** R5: the batch mirrors take a JSON body (nested knob groups) — the

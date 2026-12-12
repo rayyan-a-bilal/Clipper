@@ -96,23 +96,21 @@ def test_clip_row_ships_weighted_score_and_rendered_duration(env, client):  # no
 # ------------------------------------------------- frontend source pins
 
 
-def test_intake_pill_exists_and_stays_url_only_until_s3u():
-    """Card §5 + D3: the intake bar exists ("Get clips" primary,
-    "Auto-edit" = the existing quick mode) on the S0 PillInput primitive,
-    and — until lane S3U ships the upload backend — there is NO file
-    affordance anywhere in the SPA (honest URL-only labelling)."""
+def test_intake_pill_keeps_the_s3_anatomy_after_o1():
+    """Card §5 + D3 anatomy SURVIVES the opus-intake O1 rewrite (the
+    2026-12-12 amendment folded the S3U affordance into O1): "Get
+    clips"/"Auto-edit" (the quick knob), the S0 PillInput primitive, and
+    mode reaching the server through the existing knob. The OLD
+    url-only contract ("/jobs/new" classic + no file input anywhere) is
+    SUPERSEDED — O1 submits through the /api/ui mirrors WITH a file
+    affordance; the O1 pins (tests/test_opus_intake_o1_2026_12_12.py)
+    own that contract now."""
     form = (UI_SRC / "pages" / "NewJobForm.tsx").read_text(encoding="utf-8")
     assert "Get clips" in form
     assert "Auto-edit" in form
     assert "PillInput" in form  # the S0 primitive, not a hand-rolled input
-    assert '"/jobs/new"' in form  # the EXISTING contract — unchanged
     # mode reaches the server through the existing knob (card §7).
     assert '"quick"' in form and '"smart"' in form
-    # No upload surface until S3U: a file input would be a lying affordance.
-    for p in _ui_sources():
-        assert 'type="file"' not in p.read_text(encoding="utf-8"), (
-            f"{p.name} grew a file input before lane S3U shipped"
-        )
 
 
 def test_gallery_score_and_duration_overlays_are_quick_gated():

@@ -157,7 +157,7 @@ export function JobsPage() {
       {jobs !== null && jobs.length === 0 && (
         <div className="flex flex-col gap-4">
           <p className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
-            No jobs yet — queue the first one from a URL.
+            No jobs yet — queue the first one from a link or a video file.
           </p>
           <NewJobForm prominent onQueued={() => void load()} />
         </div>
