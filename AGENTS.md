@@ -1667,3 +1667,68 @@ Card §D1 lane outcome + loop plan checkbox/ledger + milestones pointer +
 skills synced. **NEXT lane: D2 Home page** (recipe quick-start cards over
 the O0/O1 intake mirrors + recent projects/clips; `#/` reworked from
 JobsPage — D-D1-1's promised absorption point).
+
+## 2026-12-12 (session 11) — dashboard-evolution D2 SHIPPED: Home page — `#/` reworked into the real Home, JobsPage retired (branch `dashboard-evolution-d2`, loop lane D2, standing merge GO)
+
+Spec-first commit `6809b19` recorded **D-D2-1…5** in
+`docs/spec/dashboard-evolution-2026-12-12.md` BEFORE code: (1) `#/` becomes
+the real Home and `pages/JobsPage.tsx` is DELETED — D-D1-1's promised
+absorption point: the landing takes the Create panel (the EXISTING
+`NewJobForm` reused `prominent` — no second intake implementation) and the
+Needs-you attention group (via the SHARED `components/JobRow.tsx` module);
+the other JobsPage groups live behind the `#/projects` chips (D1), unknown
+routes fall through to Home. (2) Recent clips = **the ONE sanctioned
+additive `recent_clips` field on the EXISTING `GET /api/ui/jobs`** —
+zero new endpoints (S7/C1/C2/D-D1-2 precedent), accumulated INSIDE the
+existing single pass via the per-job `_clip_rail` read the thumb strips
+already do (zero extra artifact I/O); cap 8, job-recency order (the
+SELECT's order), plan order within a job; real data only — plan title,
+real M5 `weighted_score`, job `mode` (client gates the badge exactly like
+the S3 gallery: quick carries 0.0 by construction, never dressed up),
+render.json `duration_s` (null until rendered) + the cut window for the
+honest fallback; stale server → field absent → section omits (optional in
+the TS type). (3) Quick-start recipe cards read `lib/recipes.ts` (the ONE
+list — 5 live + 2 disabled "soon" cards with zero knobs; "custom" is the
+neutral default, not a card) and drive the Create panel through a new
+nonce `recipeRequest` prop on NewJobForm that routes into the form's
+single `applyRecipe` — a card NEVER writes knobs itself. (4) Needs-you
+moves wholesale via the shared hook; quiet-when-idle (section omits when
+nothing needs attention); recent projects = ≤4 newest job cards over the
+shared primitives (ClipThumbs/StateBadge/ago), read-only, "View all
+projects →". (5) Workspace stats computed CLIENT-SIDE from existing
+envelope fields (nothing fabricated, honest zeros, omitted on load
+failure); `scoreTone` MOVES from JobDetailPage to `components/bits.tsx`
+— ONE tone vocabulary.
+
+Feature `a79c943`: NEW `pages/HomePage.tsx` (`data-role="home-page"`;
+sections create → quick start → needs you → recent projects → recent
+clips → workspace, same 2.5 s poll-only-while-busy discipline);
+NewJobForm gains `recipeRequest`; api.ts gains `UiRecentClip` + optional
+`recent_clips` on `JobsEnvelope`; uispa.py `RECENT_CLIPS_CAP = 8` +
+accumulation; scoreTone move; App.tsx fallback → HomePage; JobsPage.tsx
+deleted; rebuilt dist. Test re-aims (re-aimed, NOT deleted): D0 root-route
+pin, D1 shared-module pins (now read HomePage.tsx), P5c run-state pin, T3
+ambient-scope page tuple, S2d comment. Review fix `c75252c` (dead
+eslint-disable comment — no eslint in the repo). 11 red-first pins
+`tests/test_dashboard_d2_2026_12_12.py` (backend: envelope fields/cap/
+ordering/mode honesty · frontend: route swap, shared modules, recipe
+channel, scoreTone one copy, honesty markers, dist freshness). Suite
+**1958 passed / 1 skipped**, ruff + ban-guard + tsc + build clean,
+**CDP 15/15** on a fresh-seeded throwaway server (:8563, /tmp/d2data,
+5 jobs / 7 rendered clips, quick+smart mix, auth off): envelope
+recent_clips order+mode · home boots (h1) · create pill leads · 7 recipe
+cards / 2 disabled · gaming card → select+niche+focus · autoedit → quick
+aria-pressed · needs-you alpha+bravo w/ re-run · recent-projects cap 4 =
+newest 4 (Echo in, Alpha out) + View-all · 7-clip strip with EXACTLY 4
+smart badges (quick never dressed) + editor links + honest duration chip ·
+stats 5/9/1 · O0-mirror intake `{ok,task}` fired from the browser + task
+visible in `/api/ui/tasks` · 390px no overflow · console clean. Review 0
+hard / 3 standards judgements (1 fixed; DurationChip fallback kept per
+spec; ScoreChip/ScorePill gate shapes differ, tone shared) / 1 flagged
+spec addition (RunqSummary carried to Home — inherited from the page it
+replaces). Harness lessons (3 new): placeholder text is NOT innerText
+(probe the attribute); seeds need DB `clips` rows or counts read 0 (plans
+artifact feeds the rail, not the count); recency = newest FIRST so the cap
+drops the OLDEST job (probe direction). Merged `--ff-only` to `main` +
+pushed. **Prod viewing needs `clipwebrestart` (user-managed).**
+skills synced. **NEXT lane: D3 Asset Library.**

@@ -669,7 +669,48 @@ Home — D-D1-1's promised absorption point).
   `components/bits.tsx` (the shared state-vocabulary module) so the Home
   strip and the registry pill/gallery badge can never disagree.
 
-### Lane outcome — (to be filled at ship)
+### Lane outcome — SHIPPED 2026-12-12 (session 11, branch `dashboard-evolution-d2`)
+
+All five decisions shipped as recorded. `pages/HomePage.tsx` (360 lines,
+`data-role="home-page"`): Create panel (NewJobForm `prominent` reused) ·
+Quick start (7 cards over the ONE recipe list, 2 disabled soon; click →
+nonce `recipeRequest` → the form's single applier + scroll/focus) ·
+Needs-you (shared JobRow, quiet-when-idle) · Recent projects (≤4 newest,
+shared primitives, read-only, View-all) · Recent clips (strip over
+`recent_clips`; ScoreChip gated `mode==="smart" && score>0`; DurationChip
+labeled; opens `#/clip/<id>`) · Workspace stats (client-side, shown once
+loaded). `scoreTone` moved to `components/bits.tsx` (JobDetailPage
+imports it — thresholds one copy). `pages/JobsPage.tsx` DELETED; App
+fallback → HomePage; D0/D1/P5c/T3/S2d pins re-aimed. Backend:
+`RECENT_CLIPS_CAP = 8` + accumulation inside the existing single pass
+(uispa.py).
+
+**Evidence**: 11 red-first pins (`tests/test_dashboard_d2_2026_12_12.py`),
+suite **1958 passed / 1 skipped**, ruff + ban-guard + tsc + build clean,
+**CDP 15/15** on a fresh-seeded throwaway server (:8563, /tmp/d2data,
+5 jobs / 7 rendered clips / quick+smart mix — envelope order+mode · home
+boots · create pill leads · 7 cards/2 disabled · gaming → select+niche+
+focus · autoedit → quick aria-pressed · needs-you pair w/ re-run · cap-4
+newest (Echo in, Alpha out) · 7-clip strip / exactly 4 smart badges ·
+editor links + honest duration chip · stats 5/9/1 · O0 mirror
+`{ok,task}` from the browser + task visible · 390px no overflow · console
+clean). Review: **0 hard**; standards judgements — (1) dead
+eslint-disable comment (no eslint in repo) FIXED `c75252c`; (2)
+DurationChip's unrendered fallback unreachable against today's backend
+(rendered-only entries) — kept per D-D2-2's explicit honest-fallback
+requirement + stale-data defense; (3) ScoreChip gate shape differs from
+ScorePill's (server `mode` vs the registry's quick bool) while the TONE
+vocabulary is shared — accepted (data shapes differ; thresholds one copy).
+Spec: 0 missing; 1 flagged addition — RunqSummary carried to Home (not in
+Deliverable 3's list; inherited from the page it replaces — C1/P5c
+discipline, removing it would have been a silent regression).
+Harness lessons (3 new): placeholder text is NOT innerText (probe the
+attribute); the seed needs DB `clips` rows or clip counts read 0 (the
+plans artifact alone feeds the rail, not the count); recency = newest
+FIRST so the cap drops the OLDEST job (probe direction).
+
+**Prod viewing needs `clipwebrestart` (user-managed)** — nothing of D2 is
+visible until then. NEXT lane: D3 Asset Library.
 
 ---
 
