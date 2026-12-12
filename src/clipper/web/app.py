@@ -265,6 +265,13 @@ def create_app(
     from . import uimutate
 
     uimutate.register(app)
+    # opus-intake O0 (2026-12-12): intake JSON mirrors — /api/ui/jobs/new +
+    # /api/ui/jobs/upload call the SAME shared halves as the classic routes
+    # (sources.submit_url_job / uploads.submit_upload). Registered AFTER
+    # uimutate so its path-aware SourceError/StageError dispatcher wins.
+    from . import uiintake
+
+    uiintake.register(app)
     # M13 (DECIDED 2026-12-08, docs/spec/m13.md): accounts + CSRF + audit
     # log, installed ONLY when web.auth is true — with the knob false the
     # loopback/tunnel behaviour is byte-identical to the M12 surface.
