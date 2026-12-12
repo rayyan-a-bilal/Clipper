@@ -565,3 +565,34 @@ Branch `ui-retirement-t2audio` (standing merge GO). Long-lived facts:
   "final.mp4" failed the suite. Keep extension literals OUT of tsx comments.
 - Evidence: suite **1775/1**, ruff + ban-guard + tsc + build clean; CDP 12/12 on
   a throwaway server + REAL ingested job (play/seek/pause/stage-switch sync).
+
+## UI-retirement T3 SHIPPED (2026-12-12, session 4e — video-behind-the-glass, lane A5)
+Branch `ui-retirement-t3` (standing merge GO). Long-lived facts:
+- **Decision D-T3-1 (`docs/spec/liquid-glass.md`, DATED):** the measured perf
+  gate NO-GO'd a full-screen CSS `filter: blur()` over the animating video
+  (14 fps median 66.7 ms @1920×1080 software rasterizer) — **test-fenced**
+  (`tests/test_ui_retirement_t3_2026_12_12.py` fails on a `blur-` utility in
+  `StudioAmbient.tsx`). The GO recipe: ambient video with NO blur of its own
+  (low-res M1 proxy upscaled = intrinsically soft) + the glass panels' own
+  `backdrop-filter` doing the blurring (≤2-stack guard held at 60 fps with
+  the full chrome stack, 390px under 6× CPU throttle). Never "improve" the
+  ambient by adding a CSS blur — the numbers are in D-T3-1.
+- **`components/StudioAmbient.tsx` contract:** fixed `inset-0 -z-20` (BELOW
+  the S1 `-z-10` washes, so washes tint it) + `pointer-events-none` +
+  `aria-hidden` + `data-role="studio-ambient"`; video `muted loop
+  playsInline`, `scale-[1.03] object-cover`, `tabIndex=-1`; ONE solid dim
+  veil `bg-env/60` (theme-aware token, no gradient syntax). Motion policy:
+  plays ONLY while `visibilityState === "visible"` AND NOT
+  `prefers-reduced-motion` — event-driven, no rAF loop; reduced/hidden rests
+  on the first frame (the honest poster mode = the card's fallback
+  semantics). Mounted by `StudioPage` ONLY, gated `has_proxy && proxy_url`
+  (zero-is-valid). Studio-only is PINNED (other pages + App shell must not
+  import it).
+- **Same proxy URL as the workspace player on purpose** — the browser dedupes
+  the media resource (one download). If double bandwidth ever shows up in a
+  profile: `preload="metadata"` + play-on-canplay, NOT a second fetch path.
+- Perf-harness pattern for future glass-over-media work: `/tmp/t3perf`
+  (probe page + zero-dep CDP rAF sampler + `long-animation-frame` observer,
+  sanity-checked throttling) — reuse before debating frame cost.
+- Evidence: 8 pins, suite **1789/1**, ruff + ban-guard + tsc + build clean,
+  CDP 12/12 on a seeded throwaway server with a real proxy.

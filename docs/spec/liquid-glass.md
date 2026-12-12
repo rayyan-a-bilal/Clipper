@@ -230,3 +230,80 @@ only where no existing piece fits:
 - No new npm deps without user approval (same rule as pip).
 - No regression of: dark-default, 125% root scale, reduced-motion,
   ban-guard (as amended), CDP browser check, 390px no-overflow.
+---
+
+## T3 DECISION D-T3-1 — RECORDED 2026-12-12 (session 4e, lane A5) — video-behind-the-glass
+
+The ui-retirement card's T3 lane ("ambient source/clip video playing
+behind the glass panels", user: "opus clip does") carries a HARD perf
+gate: measure `backdrop-filter` over live video BEFORE any visual work;
+fail → static poster-frame blur fallback (shipped, honestly labeled).
+
+### The measurement (the gate, run first, on the project's standard harness)
+Cached chromium headless shell, `--disable-gpu` — SOFTWARE rasterization,
+a deliberately CONSERVATIVE proxy for both targets (the 2080S box's real
+browser composites on GPU; phone Safari is WebKit-optimized). Real
+production proxy video (960×540@15fps), the shipped glass recipe stacked
+over it (glass-1 18px+saturate sidebar/panel, glass-2 32px+dock, both S1
+washes), rAF frame-interval sampling over 6 s windows + long-animation-
+frame observer. Sanity-verified: CPU throttling real (43 ms → 234 ms
+busy-loop at 6×), video advancing (`currentTime` 0.2→3.2 over 3 s).
+
+| profile | none | poster | live, no CSS blur | live + full-screen CSS blur(24px) |
+|---|---|---|---|---|
+| 1280×800 dpr1 | 60 fps | 60 fps | 54.8 fps (p95 33 ms) | 44.5 fps (p95 33 ms) |
+| **1920×1080 dpr1** | 60 fps | — | **52.2 fps (p95 33 ms)** | **14 fps (median 66.7 ms) — FAIL** |
+| 390×844 dpr2, 4× throttle | 60 fps | 60 fps | 60 fps | 60 fps |
+| 390×844 dpr2, 6× throttle | 60 fps | 60 fps | 60 fps | 60 fps |
+
+Zero long-animation-frames >100 ms in every live row.
+
+### The verdict
+- **NO-GO: a full-screen CSS `filter: blur()` over the animating video.**
+  Collapses at 1080p on the software rasterizer (14 fps). Real-hardware
+  GPU behaviour is unverifiable from this host, and the gate is judged on
+  MEASURED evidence, not hope — the recipe is fenced out by a test
+  (`tests/test_ui_retirement_t3_2026_12_12.py`) so nobody reintroduces it
+  from a snippet.
+- **GO: the ambient video WITHOUT its own CSS blur.** The M1 proxy is
+  already low-res; upscaling to cover + a dim overlay is intrinsically
+  soft, and the glass panels' own `backdrop-filter` (the ≤2-stacked-layer
+  guard) does the blurring where the video shows through chrome. Passes
+  every measured profile; the ≤2-stack guard held (the probe reproduced
+  the full shipped chrome stack over the video at 60 fps).
+- **The card's fallback semantics survive as the a11y mode:**
+  `prefers-reduced-motion: reduce` (or a hidden tab) rests the ambient
+  video on its first frame — the static-poster look, by policy, not by
+  degradation.
+
+### Shipped form (`StudioAmbient.tsx`, studio-only)
+Fixed `inset-0 -z-20` layer — BELOW the S1 env washes (`-z-10`), so the
+washes tint it — containing the muted/looped/playsinline proxy video
+(`scale-[1.03] object-cover`, `tabIndex=-1`, `pointer-events-none`,
+`aria-hidden`) + ONE solid token-tinted dim overlay (`bg-env/60` — theme-
+aware via the token, no gradient syntax; the D1 sheen whitelist is
+untouched). Same proxy URL as the workspace player — the browser dedupes
+the media resource, so no second download. Mounted by `StudioPage` ONLY,
+gated on `has_proxy && proxy_url` (zero-is-valid: no proxy → no layer).
+
+### Judgements recorded (pre-landing review, flagged not missing)
+1. **Scope = studio workspace only.** The card says "source/clip video";
+   liquid-glass §3 reserves glass for the studio/workspace experience, and
+   the R3 clip editor retires at S7 — extending the ambient layer there
+   would build on a scheduled corpse. Job-detail/other pages keep the
+   static washes (pinned studio-only).
+2. **One dim veil for both themes** (`bg-env/60`): the mechanism is the
+   same token in both scopes (dark = near-black veil, light = light veil);
+   the CDP pass verified the dark default — per-theme contrast on busy
+   frames is a user-view check item (like everything else unviewed since
+   S2).
+3. **`preload="auto"` on the ambient video** — it shares the player's
+   media resource (same URL), so the "extra" fetch is the one the studio
+   page already makes; if that ever shows up as double bandwidth in a
+   profile, the fix is `preload="metadata"` + play-on-canplay, not a
+   second fetch path.
+
+Real-hardware verification (2080S browser, iPhone Safari) rides the
+standing user-managed `clipwebrestart` view — everything since S2 is
+unviewed in prod until then; the gate numbers above are the honest
+evidence in the meantime.

@@ -399,11 +399,29 @@ flags the files so nothing is deleted blind.
       `authsec.py` (authsec is KEEP-list — needs the user's explicit OK for even a
       dead-branch deletion); optionally reshape `/api/shutdown`'s flash response once
       its contract can change.
-- [ ] **T3 — video-behind-the-glass effect (user: "opus clip does").** Ambient
-      source/clip video playing behind the glass panels. HARD perf gate BEFORE any
-      visual work: `backdrop-filter` over live video on the phone (390px Safari) +
-      the 2080S box; if the computed-frame cost fails, fall back to a static
-      poster-frame blur. Design-reference note in `docs/spec/liquid-glass.md`.
+- [x] **T3 — video-behind-the-glass effect — SHIPPED 2026-12-12 (session 4e,
+      lane A5, branch `ui-retirement-t3`, standing merge GO).** Ambient proxy
+      video plays behind the studio glass (`StudioAmbient.tsx`, fixed `-z-20`
+      below the S1 washes, muted/looped, `bg-env/60` dim veil, same proxy URL
+      as the player — one media resource). **PERF GATE RUN FIRST, as the card
+      demands** — decision **D-T3-1** (dated) in `docs/spec/liquid-glass.md`:
+      measured on the project's headless-chromium harness (software
+      rasterizer = conservative proxy for the 2080S box + phone; real iPhone
+      Safari is unverifiable from this host, recorded honestly).
+      **NO-GO: full-screen CSS blur over the animating video** (14 fps,
+      median 66.7 ms @1920×1080; test-fenced against reintroduction).
+      **GO: no-CSS-blur recipe** — worst measured profile 52 fps @1080p,
+      60 fps @390px under 6× CPU throttle; the ≤2-stacked-blur guard held
+      with the full shipped chrome stack. The card's fallback semantics
+      survive as the a11y mode: `prefers-reduced-motion` / hidden tab rests
+      the video on its first frame (the static-poster look, by policy).
+      Studio-only scope + 3 flagged judgements recorded in D-T3-1.
+      Evidence: 8 pins `tests/test_ui_retirement_t3_2026_12_12.py` (red-first),
+      suite **1789/1**, ruff + ban-guard + tsc + build clean, **CDP 12/12** on
+      a seeded throwaway server with a REAL proxy (plays/muted/z-order/one-
+      media-resource/click-through/stage-switch-survival/reduced-motion
+      pause+resume/390px/console-clean). Viewing needs `clipwebrestart`
+      (user-managed).
 
 ## Dependencies / queue position
 
@@ -426,4 +444,4 @@ UI; docs sync (this card, AGENTS.md, override, milestones, skills); branch per l
 - [x] T1mirror JSON mirrors + caller switch + G7 anchors (SHIPPED 2026-12-12 session 3y)
 - [x] T1b classic POST routes (SHIPPED 2026-12-12 session 4a — classic mutation surface DELETED; JSON mirrors are the only surface)
 - [ ] T2 fix-as-we-go — **item (a) audio SHIPPED 2026-12-12 (session 4b, D-T2A-1)**; **item (a2) hook-overlay removal SHIPPED 2026-12-12 (session 4c, lane A3, M7i-1)**; **item (b) SSD audit SHIPPED 2026-12-12 (session 4d, lane A4 — verdict NO ACTION, knob unbuilt by the card's own rule)**; (c) user findings, (d) htmx remnants remain
-- [ ] T3 video-behind-glass (perf-gated)
+- [x] T3 video-behind-glass (SHIPPED 2026-12-12 session 4e, lane A5 — perf gate run first: D-T3-1; blur recipe NO-GO + test-fenced, no-blur recipe GO; reduced-motion = poster mode)
