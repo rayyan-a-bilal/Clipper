@@ -343,11 +343,54 @@ flags the files so nothing is deleted blind.
       recorded), then the change + the M7 render assay (burn ASS on a solid frame,
       eyeball: no hook line) + QC-surface pins that reference the hook (grep
       templates/tests before deleting anything). NOT a silent config flip.
-      (b) **SSD write discipline** — data root `/mnt/rai-storage` is `/dev/sda1`
-      (good); `/` + `/tmp` are NVMe: audit write hot paths that land on NVMe
-      (upload spool uses Python tempfile → `/tmp`; journal; web.log is already on
-      rai-storage). Candidate: route upload spooling to the data root (TMPDIR-style
-      knob) if the audit shows real NVMe wear; (c) whatever the user finds after the
+      (b) **SSD write discipline — SHIPPED 2026-12-12 (session 4d, loop lane A4,
+      branch `ui-retirement-t2ssd`, docs-only, standing merge GO). VERDICT:
+      NO ACTION — no real NVMe wear; the TMPDIR-style knob is NOT built** (the
+      card's decision rule: route upload spooling to the data root ONLY IF the
+      audit shows real NVMe wear). Audit evidence (all probed on the host,
+      2026-12-12):
+      - **Topology confirmed:** `/` + `/tmp` = `nvme0n1p2` (931.5G NVMe, 22%
+        used); data root `/mnt/rai-storage` = `/dev/sda1` (1.8T, ROTA=1 — HDD).
+      - **Every clipper production write already lands on the HDD:** SQLite DB +
+        WAL (`clipper.db`), job artifacts, sources downloads, `run/web.log`,
+        `run/audit.log` (11 KB total), all locks — under
+        `/mnt/rai-storage/clips`. The atomic-write helpers
+        (`adapters/assets.py::write_job_overrides`, `adapters/qc.py::_write_atomic`)
+        both `mkstemp(dir=<job dir>)` — temp files never leave the data root.
+        yt-dlp writes straight to `sources.dir` (no temp leg).
+      - **The one NVMe leg that EXISTS (mechanism confirmed):** Starlette 1.10
+        `MultiPartParser` spools any uploaded file >1 MB via
+        `SpooledTemporaryFile(max_size=1MB)` → default tempdir → `/tmp` (NVMe);
+        `uploads.submit_upload` then chunk-copies it to the sources root (HDD) —
+        a full double write per upload. PROBE-VERIFIED: the rolled spool file
+        lands in `/tmp` (`/proc/self/fd` readlink), AND
+        `tempfile.tempdir = <dir>` DOES redirect it (verified on this host's
+        Python 3.11) — so the future one-line fix, IF ever needed, is proven:
+        point `tempfile.tempdir` (or TMPDIR for the service) at a clipper-managed
+        dir on the data root at app start.
+      - **Why that is NOT real wear:** the upload lane has NEVER been used in
+        prod (sources dir contains only yt-dlp downloads — zero `upload_*`
+        files; the lane isn't even live until the pending `clipwebrestart`).
+        Cap is 4 GB/upload (`sources.upload_max_mb`); even a heavy future habit
+        (~20 uploads/week × 4 GB worst case ≈ 4 TB/yr) is ≈0.7% of a typical
+        1 TB consumer TLC drive's ~600 TBW rating. URL intake (the actually-used
+        path) never touches `/tmp` at all.
+      - **journald:** persistent journal lives on NVMe (`/var/log/journal`,
+        225 MB TOTAL for ALL services since boot) and `clipper-web.service`
+        logs there via systemd. System-wide, root-owned unit config — out of
+        lane scope (no sudo), and 225 MB over ~2 months is noise, not wear.
+        RECORDED, not acted on.
+      - **/tmp contents (2.9G):** all dev/agent artifacts (bench scripts,
+        `p3proof` 1.7G, `pytest-of-rbilal` 204M, gstack 147M) — NOT clipper
+        runtime writes. Cleanup candidates for the user/agent, but deleting
+        them is not this lane's call (never delete user work unasked).
+      - **~/.cache** (NVMe home): 1.1G, dominated by the one-time HuggingFace
+        model cache — written once, not a hot path.
+      - **Conclusion recorded honestly:** clipper's production footprint on the
+        NVMe is currently ≈0 (journal log lines only, MBs/month). The card's
+        conditional knob stays UNBUILT by design; if upload usage ever makes the
+        double-write worth removing, the probe-verified `tempfile.tempdir`
+        one-liner above is the lane. (c) whatever the user finds after the
       restart (S3 gallery / GPU monitor / upload backend are all still unviewed in
       prod).
       (d) **T1b carry-over (2026-12-12)**: sweep the htmx-era remnants in
@@ -382,5 +425,5 @@ UI; docs sync (this card, AGENTS.md, override, milestones, skills); branch per l
 - [x] T1a classic GET pages (SHIPPED 2026-12-12 session 3u — status list was stale; the §Lanes row carried it)
 - [x] T1mirror JSON mirrors + caller switch + G7 anchors (SHIPPED 2026-12-12 session 3y)
 - [x] T1b classic POST routes (SHIPPED 2026-12-12 session 4a — classic mutation surface DELETED; JSON mirrors are the only surface)
-- [ ] T2 fix-as-we-go — **item (a) audio SHIPPED 2026-12-12 (session 4b, D-T2A-1)**; **item (a2) hook-overlay removal SHIPPED 2026-12-12 (session 4c, lane A3, M7i-1)**; (b) SSD audit, (c) user findings, (d) htmx remnants remain
+- [ ] T2 fix-as-we-go — **item (a) audio SHIPPED 2026-12-12 (session 4b, D-T2A-1)**; **item (a2) hook-overlay removal SHIPPED 2026-12-12 (session 4c, lane A3, M7i-1)**; **item (b) SSD audit SHIPPED 2026-12-12 (session 4d, lane A4 — verdict NO ACTION, knob unbuilt by the card's own rule)**; (c) user findings, (d) htmx remnants remain
 - [ ] T3 video-behind-glass (perf-gated)
