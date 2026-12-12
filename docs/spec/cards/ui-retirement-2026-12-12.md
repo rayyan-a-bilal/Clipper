@@ -191,8 +191,11 @@ flags the files so nothing is deleted blind.
       first). Output: this card's T0 section filled in + any mirror gaps queued.
 - [x] **T1a — delete classic GET pages + partials — SHIPPED 2026-12-12** (branch
       `ui-retirement-t1a`, commits `d088632`→`fbcc876`, stacked on merged T0 @ `e852bee`,
-      **FF-MERGED to `main` @ `fbcc876` + pushed 2026-12-12 (user GO)**. Prod restart
-      PENDING — `clipwebrestart` (user; sudo password required, agent-side sudo blocked). What went: classic `register()` body (8 GET pages),
+      **FF-MERGED to `main` @ `fbcc876` + pushed 2026-12-12 (user GO)**. **DEPLOYED
+      2026-12-12 03:37 UTC** (user ran `clipwebrestart`; agent sudo stays locked — by
+      design): MainPID 4151959 → 64275, journal clean, `/static/htmx.min.js` → 404,
+      `/static/auth.js` + `app.css` → 200, `/login` 200, `/` + `/ui` → 303 login gate
+      (auth ON), `/api/status` → 401 (route gone; auth answers first). What went: classic `register()` body (8 GET pages),
       `tabs.py`, partial GETs in posts/gpu/users/queue/runs (incl. `/api/status` per §D),
       8 pages + 11 partials, htmx.min.js + 10 classic JS files, dead `_clips_sig`.
       Judgment calls: `GET /` survives as a pure 307→`/ui` (front door, not a page);
