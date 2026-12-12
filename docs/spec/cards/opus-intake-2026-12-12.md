@@ -1,0 +1,87 @@
+# Card: OpusClip-style intake + recipes (PLANNED 2026-12-12, session 3u)
+
+> USER DIRECTIVES (verbatim gist, 2026-12-12):
+> "The opusClip starts with the link with a + | Drop video link. On the right of that
+> button we have a recipe pill box with a drop down to select different recipes, one of
+> them is Clip gaming streams, clip long video, Auto-edit talking videos, add captions,
+> Reframe Social Edits, AI b roll, clean up recording and maybe translate and dub in
+> the future. This should directly link to the studio, I am trying to make an opusCLIP
+> clone." · "The design paradigm you follow for the studio is exactly the quality I want
+> applied to the jobs and basically each thing we are adding to clipping service." ·
+> "Make sure it fits in our current path right now."
+> (Sidebar "Classic UI" button removal: SHIPPED as the T1a amendment, branch
+> `ui-retirement-t1a-amend` — dead escape hatches swept, not part of this card.)
+
+## Standing design directive (BINDS every lane here + all future web work)
+The **studio glass paradigm is the quality bar** for the jobs page and everything
+added to the service: S0 glass tokens/primitives, D1 rules (backdrop-filter on glass
+tokens only, one `.glass-sheen` gradient, hairline shadows), ban-guard clean, dark
+default. "Everything follows the studio layout" (ui-retirement card) now extends to
+the intake landing.
+
+## The current path (ground truth — the card must not invent around it)
+1. `POST /jobs/new` (classic, Q6): validates the URL, enqueues a durable `download`
+   task, answers INSTANTLY — **the job row does not exist yet** (job is created by
+   ingest when the file lands). Same convergence for uploads (`POST /jobs/upload`,
+   S3U) at `sources._ingest_body` → `run_ingest`.
+2. `GET /api/ui/tasks` ALREADY carries `job_id` on tasks whose job exists (the
+   ActivityDock renders a job link from it) — the SPA can correlate task → job with
+   NO backend change (verify in-lane; if a download task never gets `job_id` before
+   completion, O2 owns the minimal surfacing fix).
+3. Knobs the backend honors TODAY (`sources.parse_job_knobs`, ONE parser for both
+   intake lanes): `client`, `niche`, `mode` (smart|quick), `captions` (yes/no),
+   `format` (tiktok 9:16 | landscape | square). Nothing else exists.
+4. Studio lives at `#/job/<id>/studio` (S2); reframe/captions/discover stages are
+   honest COMING-LATER stubs (S4b/S5b/S6b).
+
+## Recipes → what they can ACTUALLY do today (honesty table)
+| Recipe (user list)         | Maps to today                                | Verdict |
+|----------------------------|----------------------------------------------|---------|
+| Clip gaming streams        | mode=smart + niche="gaming"                  | LIVE |
+| Clip long video            | mode=smart (long-source input)               | LIVE |
+| Auto-edit talking videos   | mode=quick (literally the shipped Auto-edit) | LIVE |
+| Add captions               | captions=yes preset (karaoke ASS ships M7)   | LIVE (as preset; the knob stays separately reachable) |
+| Reframe social edits       | format preset (tiktok/square/landscape)      | PARTIAL — smart reframe = S4b stage; recipe presets output format only, honest label |
+| AI b-roll                  | NOT IN PIPELINE                              | COMING — visible, disabled, "soon" badge (no lying control) |
+| Clean up recording         | NOT IN PIPELINE (no filler/dead-air removal) | COMING — same treatment |
+| Translate + dub (future)   | NOT IN PIPELINE                              | ROADMAP ONLY — user said "maybe in the future"; do not show until a pipeline lane exists |
+
+A recipe is a **client-side preset over the existing knob vocabulary** — it rides the
+SAME `POST /jobs/new` contract (or the T1mirror G1 JSON mirror once it lands). No new
+backend concept, no lying: a recipe may only set knobs the server already honors.
+
+## Decisions to confirm with the user (defaults recommended)
+- **D1 — "directly link to the studio" mechanics.** RECOMMENDED **A**: submit → the
+  pill shows an honest processing state ("downloading + ingest in progress — watch
+  Activity") → the intake watches `/api/ui/tasks` for the new `job_id` and **navigates
+  to `#/job/<id>/studio` the moment the job lands** (OpusClip's processing→editor feel
+  on the current path). Alternative **B** (create the job row AT submit for an instant
+  deep link) changes Q6/M11 semantics — job exists before its source file; needs a
+  dated spec decision; NOT recommended now.
+- **D2 — COMING recipes visible?** RECOMMENDED: visible-but-disabled with a "soon"
+  badge (OpusClip shows the full menu; the badge keeps it honest). Alternative: hide.
+- **D3 — recipe vs individual knobs.** RECOMMENDED: recipe = preset; the "more options"
+  disclosure keeps niche/captions/format individually reachable (today's S3 pill
+  anatomy survives; the recipe sits BETWEEN the link field and the submit button, per
+  the user's layout: `+ | Drop video link` LEFT, recipe pill RIGHT).
+
+## Lanes (one per fresh session)
+- [ ] **O1 — intake landing + recipe rail (UI).** Jobs-page landing restructured to
+      the OpusClip anatomy: "+ Drop video link" pill (left) + recipe pill dropdown
+      (right, D1–D3 table above); recipe selection presets the knob state (visible in
+      the disclosure); submit rides the existing intake route; studio glass paradigm
+      applied to the landing (S0 primitives, ban-guard clean). Pins: recipe→knob
+      mapping table (source-level), honesty pins (COMING recipes cannot submit),
+      dist freshness. Depends on nothing; pairs naturally with T1mirror-G1 (if that
+      lands first, submit through the JSON mirror instead — one copy of validation).
+- [ ] **O2 — direct-to-studio handoff (D1=A).** Processing state on the pill; task
+      watcher navigates to the studio when the job lands; failed-ingest resets the
+      pill honestly (dock carries the error). Verify `job_id` surfacing on download
+      tasks first (may be zero backend change; may be a minimal envelope fix).
+- Roadmap (NOT lanes — need pipeline spec decisions + user GO): AI b-roll, clean-up-
+  recording, translate/dub. Each is its own milestone-scale card when the user picks.
+
+## Acceptance
+Suite + ruff + ban-guard + tsc + build green; CDP on a throwaway server (recipe
+dropdown opens/selects, presets land in the knob state, COMING recipes refuse,
+390px no-overflow, zero console errors); docs sync per the standing rule.
