@@ -185,3 +185,35 @@ def test_kept_static_on_disk():
 
 def test_tabs_lane_file_is_gone():
     assert not (WEB / "tabs.py").exists()
+
+
+# ---------------------------------------------------------------------------
+# T1a amendment (2026-12-12, user: "Remove Classic UI button on bottom
+# left") — the classic-UI escape hatches are dead loops after the sweep:
+# the sidebar button pointed at "/" (which 307s BACK to /ui), the job
+# page's "classic page" link and the dock's "job" link pointed at
+# retired routes. All three are gone or re-aimed at SPA routes.
+# ---------------------------------------------------------------------------
+
+UI_SRC = WEB / "ui" / "src"
+
+
+def test_no_classic_ui_escape_hatches_in_spa_source():
+    sidebar = (UI_SRC / "components" / "Sidebar.tsx").read_text()
+    assert "Classic UI" not in sidebar
+    job_page = (UI_SRC / "pages" / "JobDetailPage.tsx").read_text()
+    assert "classic page" not in job_page
+    dock = (UI_SRC / "components" / "ActivityDock.tsx").read_text()
+    # the dock's job link now rides the SPA route, not the retired page
+    assert '#/job/' in dock
+    assert "classic UI" not in dock.lower()
+
+
+def test_built_bundle_has_no_classic_ui_links():
+    import glob
+
+    blobs = [open(p, encoding="utf-8", errors="replace").read()
+             for p in glob.glob(str(WEB / "ui" / "dist" / "assets" / "*.js"))]
+    assert blobs, "dist bundle missing — run npm run build"
+    for blob in blobs:
+        assert "Classic UI" not in blob

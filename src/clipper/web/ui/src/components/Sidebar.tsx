@@ -14,7 +14,6 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  ArrowUpRight,
   Send,
   Sun,
   Users,
@@ -111,16 +110,6 @@ export function Sidebar({ route }: { route: string }) {
             <span className="hidden md:inline">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
           )}
         </button>
-        <a
-          href="/"
-          title={collapsed ? "Classic UI" : undefined}
-          className={`flex items-center gap-3 rounded px-3 py-2 text-sm text-ink-soft hover:bg-paper hover:text-ink ${
-            collapsed ? "justify-center px-0" : ""
-          }`}
-        >
-          <ArrowUpRight size={16} aria-hidden className="shrink-0" />
-          {!collapsed && <span className="hidden md:inline">Classic UI</span>}
-        </a>
         <button
           type="button"
           onClick={toggle}

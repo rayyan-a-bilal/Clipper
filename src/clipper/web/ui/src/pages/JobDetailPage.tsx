@@ -252,13 +252,6 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
           >
             <MonitorPlay size={13} aria-hidden /> Open studio →
           </a>
-          <a
-            href={`/jobs/${encodeURIComponent(jobId)}`}
-            className="text-xs text-ink-soft underline decoration-line hover:text-ink"
-            title="open this job in the classic UI"
-          >
-            classic page ↗
-          </a>
           <button
             type="button"
             disabled={busy !== null}

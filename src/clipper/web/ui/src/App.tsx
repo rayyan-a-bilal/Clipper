@@ -29,7 +29,8 @@ import { UsersPage } from "./pages/UsersPage";
  *   #/gpu         GPU monitor (lane R4)
  *   #/users       users admin (lane R4, admin-gated server-side)
  *   #/studio-preview  dev-only glass-primitive gallery (studio-redesign S0)
- * anything else falls back to the classic UI notice. */
+ * anything else renders the jobs page (UI-RETIREMENT T1a: the classic UI
+ * fallback notice is gone — there is nothing left to fall back to). */
 function useHashRoute(): string {
   const [hash, setHash] = useState(() => window.location.hash || "#/");
   useEffect(() => {
@@ -42,7 +43,6 @@ function useHashRoute(): string {
 
 function Shell() {
   const route = useHashRoute();
-  const known = route === "#/" || route === "" || route === "#";
   /* the studio family (job id + optional stage suffix) must be matched
      BEFORE the bare job route consumes the path (R4 /posting lesson).
      The bare-job regex is anchored `$`, so this is belt-and-braces —
@@ -100,23 +100,8 @@ function Shell() {
             <UsersPage />
           ) : route === "#/studio-preview" ? (
             <StudioPreviewPage />
-          ) : known ? (
-            <JobsPage />
           ) : (
-            <div className="rounded border border-line bg-card p-6 text-sm text-ink-soft">
-              <p className="mb-2 font-medium text-ink">
-                Unknown page.
-              </p>
-              <p>
-                The React build covers the jobs list, job detail, clip editor,
-                outbox, posting, GPU monitor and users — anything else is still
-                on the{" "}
-                <a href="/" className="underline decoration-line hover:text-ink">
-                  classic UI
-                </a>
-                .
-              </p>
-            </div>
+            <JobsPage />
           )}
         </main>
       </div>

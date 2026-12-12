@@ -127,8 +127,8 @@ export function ActivityDock() {
                   {t.job_id && (
                     <a
                       className="underline decoration-line hover:text-ink"
-                      href={`/jobs/${t.job_id}`}
-                      title="open in the classic UI (job detail lands in the SPA later)"
+                      href={`#/job/${encodeURIComponent(t.job_id)}`}
+                      title="open this job (UI-RETIREMENT T1a: the classic page is gone — this is the SPA job page)"
                     >
                       job ↗
                     </a>
