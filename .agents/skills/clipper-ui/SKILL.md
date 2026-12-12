@@ -376,3 +376,10 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   (4) glass-2 (level-3: dock/toasts/tabs/pills) alphas eased to 0.76 light / 0.82 dark
   per user ask — the S2b alpha floors pin glass-1/washes/rim, NOT glass-2. Pins:
   `tests/test_gpu_monitor_2026_12_11.py`.
+- **S3U backend landed (2026-12-12 session 3s, branch `studio-redesign-s3u`,
+  NOT merged):** `POST /jobs/upload` (classic HTMX contract, `web/uploads.py`)
+  — the S3 intake pill is still URL-only BY DESIGN until its follow-up lights
+  the affordance: file picker/drag-drop must post multipart to `/jobs/upload`
+  AND a `/api/ui/*` JSON error mirror is needed for the SPA (the classic route
+  answers 422 as an HTMX flash fragment — invisible to fetch()). Reuse
+  `sources.parse_job_knobs()` for any new intake form.

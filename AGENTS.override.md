@@ -82,7 +82,22 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3r — **S3 + GPU monitor BOTH MERGED to `main` @ `9f46736` (user GO ×2; viewing needs one `clipper-web` restart)**)
+## Current status (2026-12-12 session 3s — **S3U upload backend SHIPPED on `studio-redesign-s3u`, NOT merged (user merge call)**)
+**Baseline repair first:** the GPU-monitor lane's 10 test pins had been left UNCOMMITTED
+(working-tree only) and its merge note stranded on a local branch — fixed on `main`
+(`75d3864`, pushed). Lesson recorded in AGENTS.md: `git show --stat` after every feat commit.
+**S3U SHIPPED** (branch `studio-redesign-s3u`, `00f1e4f` + review fix): `POST /jobs/upload`
+(new lane file `web/uploads.py`; routes.py GETs frozen) — extension allowlist + size cap
+(`sources.upload_max_mb`/`upload_extensions` knobs), server-derived `upload_<uuid4>.<ext>`
+staged names (D1), durable `upload` task (Q6) converging with the URL lane at the shared
+`sources._ingest_body` → same M1 `run_ingest`, ONE worker.lock each; failed ingest removes
+the staged file; ONE `parse_job_knobs()` for both intake routes; security review in the
+route docstring + card. 9 pins, suite **1960/1**, ruff + ban-guard clean. **NEXT: light the
+S3 upload affordance** (pill picker/drag-drop + `/api/ui` JSON mirror), then S4a —
+`/next-lane studio-redesign-2026-12-11 s3u-ui`. Prod restart still pending from session 3r
+(S3 + GPU monitor are on `main` but `clipper-web` predates them — user-managed).
+
+(prior, session 3r — S3 + GPU monitor BOTH MERGED to `main` @ `9f46736` (user GO ×2))
 **studio-redesign S3 + glass transparency MERGED + pushed** (`b5a8e4e..42249e7`, FF — user GO;
 viewing needs `clipper-web` restart, user-managed). **GPU monitor SHIPPED same session** (user
 ask: "actual processes on the GPU + CPU/RAM stats, strata-monitor type"; branch

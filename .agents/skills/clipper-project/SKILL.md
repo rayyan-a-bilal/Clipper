@@ -415,3 +415,18 @@ defects: missing `platforms` key; 390px pill overflow (Chrome input floor +
 `tests/test_studio_s3_2026_12_11.py`. **NEXT lane: S3U** (upload backend per D3
 — must land before S3's upload affordance lights), then S4a. Viewing needs
 merge + `clipper-web` restart (user-managed).
+- **S3U upload intake backend SHIPPED (2026-12-12 session 3s, branch
+  `studio-redesign-s3u`, NOT merged):** local file upload at intake —
+  `POST /jobs/upload` (`web/uploads.py`, new lane file). Long-lived facts:
+  (1) knobs `sources.upload_max_mb` (4096) + `sources.upload_extensions`
+  (mp4/mov/mkv/webm/m4v/avi) in config.py + config.yaml; the CLIENT
+  content-type is deliberately IGNORED (untrusted — the ingest probe is
+  the truth). (2) Stored names are ALWAYS server-derived
+  `upload_<uuid4>.<ext>` (D1 discipline — user filenames never touch disk).
+  (3) The route ENQUEUES a durable `upload` task (Q6 — never heavy work in
+  the request); `_run_upload` in `web/queue.py` removes the staged file on
+  failed ingest. (4) Both intake lanes converge at `sources._ingest_body`
+  (caller HOLDS worker.lock — flock is not re-entrant, never nest) and form
+  knobs parse through ONE `sources.parse_job_knobs()`. (5) NEXT step: the
+  S3 pill upload affordance + an `/api/ui` JSON mirror — the classic route
+  alone serves HTMX only.
