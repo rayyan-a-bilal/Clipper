@@ -461,6 +461,64 @@ dict gains `format` and the envelope gains `tracking_overlay`.
 13. **Risks/unknowns:** visual distinctness at 8pt thumbnail scale — verify
     in the CDP pass of S5b, adjust knobs, not names.
 
+### S5a lane status (session 4i, 2026-12-12, branch `studio-redesign-s5a`, loop lane B4)
+
+IN PROGRESS. Spec-first decisions recorded BEFORE code (standing rule 4):
+
+- **D-S5a-1 — presets set ONLY burn-consumed knobs (audit finding, this session).
+  The M7a burn engine (`captions.words_to_ass`, UNCHANGED) consumes exactly:
+  `font`, `size`, `margin_v`, side margins (used when `margin_l == margin_r`;
+  else `safe_right`), `max_words`, `max_line_chars`, `max_lines` — plus
+  `enabled`/`burn_in` on the RERENDER path (event dropping). The ASS style
+  line HARD-CODES the engine constants: bold=1, outline=4, shadow=0, karaoke
+  always on, PrimaryColour = sung white `&HFFFFFF&`, SecondaryColour = unsung
+  yellow `&H00FFFF&` (`overrides.py` M9b-J3 mirrors these as
+  `CFG_BOLD/CFG_OUTLINE/CFG_SHADOW/CFG_KARAOKE`). Therefore `primary`,
+  `highlight`, `outline`, `shadow`, `bold`, `karaoke`, `safe_top` RESOLVE
+  (4-layer stack + provenance + CSS preview) but do NOT reach the burn. New
+  presets therefore set only the consumed identity knobs; the unconsumed ones
+  stay UNSET (inherit) and a fence pin keeps future presets from implying an
+  effect the burn ignores. Making the engine consume the resolved values is
+  a PIPELINE change — out of S5a scope (card §7: "No render-pipeline
+  changes") → candidate for its own future card (S5b's Effects-tab honesty
+  note depends on it).
+- **D-S5a-2 — caption identity ONLY: no `layout` section in new presets.**
+  `StylePreset.layout` is optional; applying a caption-identity preset must
+  not silently move face-tracking knobs. default/compact keep theirs
+  (untouched, byte-identical).
+- **D-S5a-3 — proposed-family adaptations (names were proposals; D6).**
+  *Broadcast* = wide single-line ticker, NOT a bordered box (border_style is
+  engine-fixed; a box is the pipeline change from D-S5a-1). *Minimal Mono*
+  dropped — no monospace family among the 13 installed fonts (new fonts are
+  out of scope). *Hook First* = knob approximation (oversized single line,
+  high placement) — the auto hook overlay is GONE per M7i-1, so it is
+  typography, not a title card. *Sport Pop* accent-bar dropped (colors are
+  unconsumed per D-S5a-1). FINAL SET (6 — within the D6 6–8 band):
+  `boldkar` Bold Karaoke · `cleanlower` Clean Lower · `podstack` Pod Stack ·
+  `hookfirst` Hook First · `broadcast` Broadcast · `quiet` Quiet.
+- **D-S5a-4 — DISCOVERY: the FIRST-render path ignores the style/override
+  stack (pre-existing; recorded, not fixed).** `stages/render.py` burns
+  `words_to_ass(words, plan, cfg)` on the RAW cfg — `plan.style_id`,
+  `caption_overrides` and `job_overrides` are applied ONLY on the rerender
+  path (`rerender._ass_text` shadow-cfg). Mostly benign (styling happens
+  after QC → rerender), but a style_id set BEFORE a first render would not
+  show in that first render. Fix = pipeline change → own future card; S5a
+  must not touch the render pipeline.
+- **D-S5a-5 — portrait-first identity (C1 note).** For non-tiktok formats
+  the C1 geometry derives size/margins from the frame (only font and partly
+  char/word counts survive) — presets assert their identity on 9:16 (the
+  product's primary format); on landscape/square the font is the only
+  differentiator. No change made; recorded so S5b copy stays honest.
+- **Assay design (render assay rule, M7g/M7h pattern):** `scripts/style_assay.py`
+  resolves each preset over the real config + real safe-zone bundles
+  (`overrides.resolve_caption`), builds the ASS through the SAME shadow-cfg
+  mapping as `rerender._ass_text`, burns with real ffmpeg+libass using the
+  SAME filter as `compose_final` (`ass=<path>:fontsdir=assets/fonts`) over a
+  solid dark-grey 1080×1920 lavfi source with a deterministic synthetic word
+  track, and commits one frame per preset under `assets/styles/refs/`
+  (plus the `.ass` for provenance) — refs cover ALL library presets
+  (default/compact included). CPU-only; no GPU.
+
 ---
 
 ## Lane S5b — Experience D: caption styling studio stage
