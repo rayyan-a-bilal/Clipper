@@ -444,6 +444,44 @@ review, docs sync, standing merge GO.
 
 ---
 
+## D0 lane status (2026-12-12, loop session 9, branch `dashboard-evolution-d0`)
+
+### Decisions recorded BEFORE code (dated 2026-12-12)
+
+- **D-D0-1 — full nav grammar now, interim route mapping honest.** The complete
+  section grammar ships in this lane (Create: Home / My Projects / Asset Library
+  · Post: Outbox · System (admin): GPUs / Users), but every nav item must point
+  at a route with REAL content at lane time. Mapping: `#/` keeps rendering the
+  existing jobs page UNCHANGED, redirect-free (deep links stay valid; D2 reworks
+  this route into the real Home); NEW `#/projects` renders the SAME jobs-list
+  page (the card's "jobs content moves to #/projects" is satisfied at route
+  level; D1 upgrades this route to the project view layer); NEW `#/assets`
+  renders an honest under-construction state (D3 builds the real index — the
+  studio "honest COMING-LATER stub" precedent, S2). The temporary Home/Projects
+  content duplication is ACCEPTED and disappears when D1/D2 land.
+- **D-D0-2 — workspace identity chip on real data only.** The brand row gains
+  the signed-in username + role from the EXISTING `/api/ui/me` fetch the sidebar
+  already makes for admin gating (uimutate.py ships `username`/`role`/`admin`).
+  Nothing fabricated: no team count, no plan tier, no fake avatar. Fetch failure
+  → brand-only chip (honest, never a placeholder name). Collapsed rail → icon
+  only (unchanged `w-16`).
+- **D-D0-3 — section headings are expanded-state-only.** Headings (Create / Post /
+  System) use the established micro-label vocabulary (uppercase, `0.6875rem`,
+  `tracking-wide`, `text-ink-soft`) and hide in the collapsed/icon-rail state
+  exactly like nav labels — the 390px + collapsed rail is unchanged (acceptance
+  rule). The System section renders ONLY for admins (same cosmetic gating as the
+  GPU/User items; server re-checks unchanged).
+- **D-D0-4 — back-link re-aim in-lane.** JobDetailPage's back link and
+  ClipEditorPage's error-state "back to jobs" now point at `#/projects` labeled
+  "projects" (the jobs list lives under My Projects from this lane on).
+  `#/` stays valid for old bookmarks — no redirect machinery exists in the hash
+  router and none is added.
+- **Fence:** NO fake Opus nav items — no Calendar / Analytics / Social-accounts /
+  API-access / global-Settings entries anywhere in the sidebar (card §4E rule);
+  a source-level pin fails the suite on any of those tokens in `Sidebar.tsx`.
+
+---
+
 ## Uncertainties / verification notes (honest list)
 
 - Screenshot layouts were taken from the card's text descriptions only (no
