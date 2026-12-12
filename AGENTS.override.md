@@ -82,11 +82,11 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-12 session 3s — **S3U upload backend SHIPPED on `studio-redesign-s3u`, NOT merged (user merge call)**)
+## Current status (2026-12-12 session 3s — **S3U upload backend SHIPPED + FF-MERGED to `main` @ `2120f2d` (user GO; viewing needs the pending `clipper-web` restart)**)
 **Baseline repair first:** the GPU-monitor lane's 10 test pins had been left UNCOMMITTED
 (working-tree only) and its merge note stranded on a local branch — fixed on `main`
 (`75d3864`, pushed). Lesson recorded in AGENTS.md: `git show --stat` after every feat commit.
-**S3U SHIPPED** (branch `studio-redesign-s3u`, `00f1e4f` + review fix): `POST /jobs/upload`
+**S3U SHIPPED + FF-MERGED post-session (user GO)** (branch `studio-redesign-s3u`, `00f1e4f` + review fix): `POST /jobs/upload`
 (new lane file `web/uploads.py`; routes.py GETs frozen) — extension allowlist + size cap
 (`sources.upload_max_mb`/`upload_extensions` knobs), server-derived `upload_<uuid4>.<ext>`
 staged names (D1), durable `upload` task (Q6) converging with the URL lane at the shared
