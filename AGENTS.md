@@ -1617,3 +1617,53 @@ needs `clipwebrestart` (user-managed). Card §D0 lane status + loop plan
 checkbox/ledger + milestones pointer + skills synced. **NEXT lane: D1 My
 Projects page** (grid/list/search/filter/sort over the existing jobs data —
 the `#/projects` route now exists as the landing spot).
+
+## 2026-12-12 (session 10) — dashboard-evolution D1 SHIPPED: My Projects page (branch `dashboard-evolution-d1`, loop lane D1, standing merge GO)
+Baseline green first (1935/1 + ruff) on clean `main` @ `cf7592d`. Spec-first
+commit `b89a7f0` recorded **D-D1-1…5** in
+`docs/spec/dashboard-evolution-2026-12-12.md` BEFORE code: route split
+(`#/projects` upgrades to a dedicated ProjectsPage while `#/` stays the
+UNCHANGED JobsPage until D2 — the D-D0-1 interim duplication ends on the
+projects side; no redirects); **lane-time envelope verification found `client`
+MISSING from `GET /api/ui/jobs`** (the jobs table has the column) → ONE
+sanctioned additive field on the SAME single-pass SELECT (zero new
+queries/endpoints; optional in the TS type so a stale server degrades to
+no-chip); NO per-status clip-count map (`clip_count` + `rendered_count`
+suffice); ONE behavior copy — JobRow/ClipThumbs/job-actions-hook/runq-summary
+extracted wholesale from JobsPage into `components/JobRow.tsx`; client-side
+search/filter/sort only (corpus is dozens of jobs); card actions = parity +
+the one named addition (open studio). Feature `6fce70a`: `client` in uispa +
+`UiJob`; NEW `components/JobRow.tsx` (JobRow + ClipThumbs + JobActions +
+`useJobActions`/`runActionState` + RunqSummary); NEW
+`pages/ProjectsPage.tsx` (grid DEFAULT + list view, persisted toggle
+`clipper.ui.projectsview`, search over title/client/niche, filter chips
+all/needs-you/in-flight/done/failed — unknown states never invisible, sorts
+newest/oldest/most-clips, honest empty + filter-miss states,
+`data-role="projects-page"`); JobsPage rewritten to consume the shared
+module; App.tsx routes `#/projects` → ProjectsPage; rebuilt dist. Test
+re-aims `c20938a` (re-aimed, NOT deleted): R0 envelope pin flips to
+`assert "client" in job` (supersedes the R-d-era "no client identity"
+assertion per D-D1-2 — the R-d FORM decision untouched); P5c run-state pin +
+two S2d source pins follow the extraction. Follow-up `af5bdda`:
+`data-role="project-card"` fence on grid cards + rebuilt dist. 12 red-first
+pins `tests/test_dashboard_d1_2026_12_12.py`. Suite **1947 passed / 1
+skipped**, ruff + ban-guard + tsc + build clean, **CDP 24/24** on a seeded
+throwaway server (:8561, auth off — six projects across states/clients, real
+ffmpeg media + `clip_plans.json` rail artifacts): client envelope · grid
+default + 6 cards · sidebar aria-current · real thumb imgs + "2 rendered / 3
+clips" truth · studio link · RUN/RE-RUN per state · filter chips (needs-you
+→ A+C · failed → C · all → 6 incl. the unknown-state project) · search over
+client AND niche · honest miss + clear · sorts · list view + persisted view
+across reload · delete → animation → mirror → toast · `#/` still the
+unchanged JobsPage · 390px grid + list · console clean. Review 0 hard / 2
+judgements (card §D1 lane outcome: data-role fence landed as a follow-up
+commit; the CDP seed had to write `clip_plans.json` because `_clip_rail`'s
+thumb truth is the artifact, not DB rows — seed-side lesson only). Harness
+lessons: CDP runs need FRESH seed + FRESH browser profile (localStorage view
+prefs and deleted rows survive re-seeds otherwise) and probes must target
+the component's REAL contract (`a.truncate` title anchor, rendered-count
+copy), not assumed markup. Prod viewing needs `clipwebrestart` (user-managed).
+Card §D1 lane outcome + loop plan checkbox/ledger + milestones pointer +
+skills synced. **NEXT lane: D2 Home page** (recipe quick-start cards over
+the O0/O1 intake mirrors + recent projects/clips; `#/` reworked from
+JobsPage — D-D1-1's promised absorption point).

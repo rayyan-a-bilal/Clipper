@@ -820,13 +820,12 @@ Branch `dashboard-evolution-d0` (standing merge GO). Card
   (`Create`/`Post`/`System`) are EXPANDED-STATE-ONLY (`!collapsed` +
   `hidden md:block`) — the collapsed/icon rail is unchanged. CDP hook:
   `data-role="sidebar-nav"` on the `<nav>`.
-- **Interim route mapping (D-D0-1 — D1/D2/D3 lanes consume these):** `#/` stays
-  valid redirect-free (D2 reworks it into the real Home); `#/projects` renders
-  the SAME JobsPage (D1 replaces the route's page with the project view — wire
-  D1 AT `#/projects`, do not add another alias); `#/assets` renders
+- **Interim route mapping (D-D0-1 — UPDATED by D1):** `#/` stays valid
+  redirect-free and still renders JobsPage (D2 reworks it into the real Home);
+  `#/projects` NOW renders the dedicated ProjectsPage (D1 replaced the alias —
+  see the D1 section below); `#/assets` renders
   `AssetLibraryStub` in App.tsx (D3 replaces the stub with the real library —
-  keep the route). `#/` and `#/projects` intentionally show the same content
-  until D1/D2 land.
+  keep the route).
 - **Identity chip (D-D0-2):** brand row = logo + "ClipperQC" + username/role
   from the EXISTING `/api/ui/me` fetch (uimutate.py; `username`/`role`/`admin`).
   Empty username or fetch failure → brand only (honest). No fabricated team/
@@ -841,3 +840,36 @@ Branch `dashboard-evolution-d0` (standing merge GO). Card
   fences, dist freshness), suite **1935/1**, ruff+ban-guard+tsc+build clean,
   **CDP 20/20** (throwaway :8547, auth off — `me` empty username + admin true
   exercises the brand-only chip path live).
+
+## Dashboard-evolution D1 SHIPPED (2026-12-12, session 10 — My Projects page, loop lane D1)
+Branch `dashboard-evolution-d1` (standing merge GO). Long-lived facts for
+future dashboard lanes:
+- **`#/projects` renders `pages/ProjectsPage.tsx`** (the D0 jobs-list alias is
+  gone on the projects side). `#/` STILL renders JobsPage unchanged until D2 —
+  D2 reworks `#/` into the real Home and absorbs/retires JobsPage's sections
+  (D-D1-1's promised absorption point). Grid is the DEFAULT view; the
+  grid/list toggle persists in `localStorage["clipper.ui.projectsview"]`
+  (the sidebar/theme persistence pattern). CDP hooks:
+  `data-role="projects-page"` + `data-role="project-card"` (grid cards).
+- **ONE shared row module — `components/JobRow.tsx`:** JobRow + ClipThumbs +
+  JobActions + `useJobActions`/`runActionState` (RUN/RE-RUN/delete: mirror
+  calls, R-a delete animation → dock inbox) + RunqSummary all live there;
+  JobsPage and ProjectsPage BOTH consume it. NEVER fork a second copy of row
+  behavior — extend the module (the P5c/S2d pins now point at this file).
+- **`GET /api/ui/jobs` ships `client`** (D-D1-2 — the one sanctioned additive
+  field; joined the SAME single-pass SELECT in uispa.py, optional `client?` on
+  `UiJob`). The R0 envelope pin asserts it ships. No per-status clip-count map
+  exists — counts are `clip_count` + `rendered_count`.
+- **Jobs-list thumbs come from `clip_plans.json`, NOT DB rows** —
+  `_clip_rail` reads the artifact; a seed that only inserts `clips` rows gets
+  `rendered_count: 0` + empty `thumbs` (CDP-seed lesson, recorded in the card).
+- **Search/filter/sort are CLIENT-SIDE** (D-D1-4 — revisit server-side only
+  >500 jobs): search = case-insensitive substring over prettyTitle-title /
+  client / niche; filter chips all/needs-you/in-flight/done/failed with
+  unknown states visible under "all" only; sorts newest/oldest/most-clips.
+  Polling discipline unchanged: 2.5 s ONLY while `dbBusy || runq.busy`.
+- Evidence: 12 pins `tests/test_dashboard_d1_2026_12_12.py`, suite **1947/1**,
+  ruff+ban-guard+tsc+build clean, **CDP 24/24** (seeded throwaway :8561, auth
+  off). Harness lessons: CDP runs need a FRESH seed + FRESH browser profile
+  (localStorage prefs + deleted rows survive re-seeds otherwise); probe the
+  component's REAL DOM contract, not assumed markup.

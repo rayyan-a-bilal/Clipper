@@ -1,9 +1,10 @@
 # ClipperQC — Dashboard Evolution & Product Architecture Plan (2026-12-12)
 
 **Status: APPROVED 2026-12-12 (user: "continue with the plan for the other
-lanes"); D5 + D0 SHIPPED 2026-12-12 (branches `dashboard-evolution-d5`,
-`dashboard-evolution-d0` — D0 lane status below). D1–D3 queued as Phase D in
-`docs/spec/loop-plan-2026-12-12.md`; D4 remains roadmap-only.**
+lanes"); D5 + D0 + D1 SHIPPED 2026-12-12 (branches `dashboard-evolution-d5`,
+`dashboard-evolution-d0`, `dashboard-evolution-d1` — lane statuses below).
+D2–D3 queued as Phase D in `docs/spec/loop-plan-2026-12-12.md`; D4 remains
+roadmap-only.**
 Discovery + planning per the task card. Every finding below was verified
 against source code on `main` @ `1fd1f59` (post overnight-lane-loop, which
 shipped A1–B4: T1b, T2-audio, T2-hook, T2-ssd, T3, V0, S4a, S4b, S5a).
@@ -559,6 +560,44 @@ viewing needs `clipwebrestart` (user-managed).
   grid card gets a small secondary studio link; `#/job/<id>` stays the primary
   destination). No other new affordances (no fabricated buttons).
 
+### Lane outcome — SHIPPED 2026-12-12 (session 10, branch `dashboard-evolution-d1`)
+
+Commits: `b89a7f0` spec-first (D-D1-1…5 above) → `6fce70a` feat (`client`
+joins the single-pass SELECT in uispa + optional `client?` on `UiJob`; NEW
+`components/JobRow.tsx` = JobRow + ClipThumbs + JobActions +
+`useJobActions`/`runActionState` + RunqSummary extracted wholesale from
+JobsPage; NEW `pages/ProjectsPage.tsx` grid/list + search/filter/sort +
+honest empty/miss states; JobsPage rewritten to consume the shared module;
+App.tsx routes `#/projects` → ProjectsPage; rebuilt dist) → `c20938a` test
+re-aims (R0 envelope pin flips to `assert "client" in job` — supersedes the
+R-d-era "no client identity" assertion per D-D1-2; the R-d FORM decision is
+untouched; P5c run-state pin + two S2d source pins follow the extraction to
+`components/JobRow.tsx` — re-aimed, not deleted) → `af5bdda` follow-up
+(`data-role="project-card"` fence on grid cards + rebuilt dist). 12 red-first
+pins `tests/test_dashboard_d1_2026_12_12.py`. Suite **1947 passed / 1
+skipped**, ruff + ban-guard + tsc + build clean. **CDP 24/24** on a seeded
+throwaway server (:8561, auth off — six projects across states/clients with
+real ffmpeg media): `client` on the envelope, grid default + 6 cards, sidebar
+`aria-current`, real thumb imgs + "2 rendered / 3 clips" truth, studio link,
+RUN/RE-RUN per state, filter chips (needs-you → A+C · failed → C · all → 6
+incl. the unknown-state project — never invisible), search over client AND
+niche, honest miss state + clear, sorts (most clips / oldest), list view +
+localStorage persistence across reload, delete → animation → mirror → toast,
+`#/` still the unchanged JobsPage, 390px grid + list no overflow, console
+clean. Review: **0 hard / 2 judgements** — (1) the grid `data-role` fence
+landed as a post-feature follow-up commit (CDP convention, no behavior
+change); (2) CDP seed had to write `clip_plans.json` because `_clip_rail`'s
+thumb truth is the artifact, not DB rows — pre-existing behavior, seed-side
+lesson only. Harness lessons (7th/8th recurrence territory): CDP probes must
+run on FRESH seed + FRESH browser profile (localStorage view prefs and
+deleted rows survive re-seeds otherwise); probe text against the component's
+REAL contract (`a.truncate` title anchor, rendered-count copy) not assumed
+markup. Prod viewing needs `clipwebrestart` (user-managed).
+
+**NEXT lane: D2 — Home page** (recipe quick-start cards over the O0/O1 intake
+mirrors + recent projects/clips; `#/` reworked from JobsPage into the real
+Home — D-D1-1's promised absorption point).
+
 ---
 
 ## Uncertainties / verification notes (honest list)
@@ -566,8 +605,9 @@ viewing needs `clipwebrestart` (user-managed).
 - Screenshot layouts were taken from the card's text descriptions only (no
   image interpretation available/used).
 - `/api/ui/jobs` envelope field completeness (created_at/client/niche per row)
-  is believed from `_decorate_job` + R1 history but is a D1 lane-time
-  verification, not a verified-this-session fact.
+  — **VERIFIED at D1 lane time**: created_at/niche shipped; **`client` was
+  MISSING** (jobs table has the column) → added per D-D1-2 (the one sanctioned
+  additive field).
 - The task card's "loop coding feature" was interpreted as the agent session
   loop (the only loop that exists); if the user meant something else, this
   section needs a rewrite — flagged, not assumed.
