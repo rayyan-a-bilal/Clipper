@@ -459,3 +459,32 @@ KEEP-slimmed, not deleted), all `/api/ui/*`, authsec. (3) Orphan judgments at T1
 files), classic `/api/gpu/power` wrapper (the `/api/ui` mirror owns `gpu.apply_power_limit`).
 Baseline 1960/1 + ruff clean on `main` @ `2120f2d`. NEXT: `/next-lane
 ui-retirement-2026-12-12 t1a`.
+
+## Status addendum (2026-12-12 sessions 3v/3w — opus-intake O0 + O1 SHIPPED)
+**O0 SHIPPED** (session 3v, branch `opus-intake-o0`, merged `main` @ `fad1ce4`
+under the STANDING MERGE GO): intake JSON mirrors — shared halves
+`sources.submit_url_job` / `uploads.submit_upload`; classic `POST /jobs/new|upload`
+are thin wrappers; new `web/uiintake.py` serves `POST /api/ui/jobs/new` +
+`POST /api/ui/jobs/upload` (multipart passthrough; JSON errors `{error}` under
+`/api/ui/*`, classic flash fragments byte-identical elsewhere; 422 on
+SourceError/StageError). Success `{ok, task, message, redirect}` — task id rides
+for O2. 9 pins; suite 1687/1.
+**O1 SHIPPED** (session 3w, branch `opus-intake-o1`, commit `4aa2885`, merged by
+the session under the standing GO): the unified intake landing — "+" picker +
+drag-drop upload (NO client allowlist; server `sources.upload_extensions` is the
+single authority, drift-fence pinned), recipe pill (`web/ui/src/lib/recipes.ts`:
+5 LIVE presets over `parse_job_knobs`; AI b-roll/clean-up disabled "soon" with
+zero knobs; translate+dub roadmap words pinned ABSENT), mode control kept in the
+disclosure; submits ONLY via the O0 mirrors (classic intake POST literals pinned
+forbidden in the SPA); `postMultipart` in api.ts. The superseded S3 URL-only pin
+re-aimed. 11 pins; suite **1698/1**, ruff + ban-guard + tsc clean; **CDP 12/12**
+(incl. real upload through the mirror — fake mp4 failed ingest honestly, staged
+file cleaned; 390px clean; zero console errors). Scanner-trap lesson: comments
+count — a roadmap word in a recipes.ts comment failed the honesty pin.
+Skills note: session 3v skipped the SKILL.md sync; this addendum + the
+clipper-ui "Opus-intake O0 + O1" section are the repair.
+**NEXT lane: O2** (direct-to-studio handoff, D1=A — processing state on the pill
++ task watcher navigates to `#/job/<id>/studio` when the job lands, BOTH intake
+lanes; verify `job_id` surfacing on download tasks first) — `/next-lane
+opus-intake-2026-12-12 o2`. Viewing O1 in prod needs merge + `clipwebrestart`
+(user-managed).

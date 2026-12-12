@@ -1,4 +1,4 @@
-# Card: OpusClip-style intake + recipes (PLANNED 2026-12-12, session 3u)
+# Card: OpusClip-style intake + recipes (PLANNED 2026-12-12 session 3u; O0 SHIPPED session 3v, O1 SHIPPED session 3w)
 
 > USER DIRECTIVES (verbatim gist, 2026-12-12):
 > "The opusClip starts with the link with a + | Drop video link. On the right of that
@@ -94,16 +94,30 @@ later lane must migrate. T1mirror keeps G3/G4/G5 (+G6 caller switch) + G7.
       paths, errors answer `{"error": text}` under `/api/ui/*`. Pins: contract
       equivalence (mirror vs classic: same task id shape, same knob coercion,
       same 4xx bodies), upload allowlist/size cap unchanged, authz unchanged.
-- [ ] **O1 — unified intake landing (UI).** Jobs-page landing restructured to the
-      OpusClip anatomy: "+ Drop video link" pill (left) **plus the upload affordance**
-      (file picker + drag-drop onto the pill, S3U UX: name+size feedback, honest
-      "uploading…" state) and the recipe pill dropdown (right, D1–D3 table above);
-      recipe selection presets the knob state (visible in the disclosure); submit goes
-      through the O0 mirrors (never the classic routes); studio glass paradigm
-      (S0 primitives, ban-guard clean). Pins: recipe→knob mapping table
-      (source-level), honesty pins (COMING recipes cannot submit; upload affordance
-      uses the same allowlist story), dist freshness. Stacks on the T1a amend branch
-      (`ui-retirement-t1a-amend` — escape-hatch removal must merge first).
+- [x] **O1 — unified intake landing (UI)** — SHIPPED 2026-12-12, branch
+      `opus-intake-o1` (commit `4aa2885`), STANDING MERGE GO: landing restructured to the
+      OpusClip anatomy on S0 primitives — "+" picker button + "Drop a video link" pill
+      (left) → recipe pill dropdown (right, per D3) → submit. New pure
+      `web/ui/src/lib/recipes.ts`: 5 LIVE presets over `parse_job_knobs` knobs only;
+      AI b-roll + clean-up visible-disabled "— soon" with ZERO knobs (D2); translate+dub
+      roadmap — words pinned ABSENT from the SPA. Recipe selection presets the visible
+      knob state; everything stays individually editable (D3); mode segmented control
+      added in the disclosure (flagged: keeps smart/quick reachable after the Auto-edit
+      button became a recipe). Upload: NO client `accept` filter — server
+      `sources.upload_extensions` is the single authority (drift fence pins it out of
+      every source); drag-drop on the panel (accent outline, child-transition-safe
+      dragleave); chip + size + ✕ clear; URL field disables while a file is selected;
+      honest "Uploading…"/"Queueing…" busy states. Submits ONLY via the O0 mirrors —
+      `postMultipart` added to api.ts; classic intake POST literals pinned forbidden in
+      the SPA. 11 pins `tests/test_opus_intake_o1_2026_12_12.py` (knob-vocabulary
+      fences incl. the `translate-x-*` false-positive exclusion, coming-recipes-cannot-
+      submit, runtime payload pins through both mirrors, dist freshness, ban-guard on
+      the real dist); the superseded S3 URL-only pin re-aimed. Suite **1698/1**, ruff +
+      ban-guard + tsc clean; **CDP 12/12** (anatomy, disabled coming options, gaming→
+      niche preset, drag→chip, real upload submit → mirror 200 `{ok,task}` — the probe's
+      fake mp4 then failed ingest honestly with staged-file cleanup; 390px clean; zero
+      console errors). Review: Standards 0 hard / 2 judgement (accepted); Spec 0 missing
+      / 1 flagged addition (the mode control, justified above).
 - [ ] **O2 — direct-to-studio handoff (D1=A).** Processing state on the pill; task
       watcher navigates to the studio when the job lands (works for BOTH intake lanes
       — download tasks and upload tasks); failed-ingest resets the pill honestly
@@ -122,3 +136,16 @@ mirror/classic contract equivalence; docs sync per the standing rule.
 `ui-retirement-t1a-amend` (0b20164, UNMERGED — user's call) → merge first; O0/O1/O2
 stack on it in order. `s3u-ui` lane of studio-redesign is CLOSED by O1 (its backend
 already shipped; the affordance lands here).
+
+## Status (2026-12-12 session 3w)
+**O0 SHIPPED** (merged `main` @ `fad1ce4`) + **O1 SHIPPED** (branch `opus-intake-o1`,
+commit `4aa2885`, standing merge GO). The intake landing is LIVE: "+" picker +
+drag-drop (no client allowlist — server `upload_extensions` is the single authority),
+recipe pill (5 LIVE presets over the existing knob vocabulary; AI b-roll/clean-up
+disabled "soon" with zero knobs; roadmap words absent), mode control preserved in the
+disclosure, submitting only through the O0 mirrors (classic intake POSTs pinned
+forbidden in the SPA). Suite 1698/1, ruff + ban-guard + tsc clean, CDP 12/12.
+**REMAINING: O2** — direct-to-studio handoff (D1=A: processing state on the pill +
+task watcher navigates to `#/job/<id>/studio` when the job lands; both intake lanes;
+verify `job_id` surfacing on download tasks first).
+Viewing O1 needs merge + `clipwebrestart` (user-managed).

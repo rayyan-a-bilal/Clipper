@@ -357,8 +357,9 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   legally contains "Facebook"). (2) Score tone lives in ONE `scoreTone()`
   (JobDetailPage.tsx) — registry pill + gallery badge; never re-inline the
   7.2/5.5 thresholds. (3) The intake pill (`NewJobForm.tsx`) posts to the
-  UNCHANGED `POST /jobs/new`; it is **URL-only until lane S3U** ships the
-  upload backend (D3) — do not add a file affordance before S3U. (4) Phone
+  UNCHANGED `POST /jobs/new`; it was URL-only until **opus-intake O1
+  (2026-12-12) superseded it** — see the O0+O1 section at the bottom of this
+  skill. (4) Phone
   lesson (CDP): Chrome keeps a ~42px floor on an `input`, so a pill row with
   two buttons needs `flex-wrap` + `basis-full` field below `sm` at the 125%
   root scale. (5) Gallery grid uses EXPLICIT cols (`grid-cols-1 sm:grid-cols-2
@@ -376,13 +377,11 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   (4) glass-2 (level-3: dock/toasts/tabs/pills) alphas eased to 0.76 light / 0.82 dark
   per user ask — the S2b alpha floors pin glass-1/washes/rim, NOT glass-2. Pins:
   `tests/test_gpu_monitor_2026_12_11.py`.
-- **S3U backend landed (2026-12-12 session 3s, branch `studio-redesign-s3u`,
-  NOT merged):** `POST /jobs/upload` (classic HTMX contract, `web/uploads.py`)
-  — the S3 intake pill is still URL-only BY DESIGN until its follow-up lights
-  the affordance: file picker/drag-drop must post multipart to `/jobs/upload`
-  AND a `/api/ui/*` JSON error mirror is needed for the SPA (the classic route
-  answers 422 as an HTMX flash fragment — invisible to fetch()). Reuse
-  `sources.parse_job_knobs()` for any new intake form.
+- **S3U backend landed (2026-12-12 session 3s, branch `studio-redesign-s3u`):
+  `POST /jobs/upload` (`web/uploads.py`). SUPERSEDED for the SPA by opus-intake
+  O0/O1:** the SPA posts multipart to the JSON mirror `/api/ui/jobs/upload`
+  (classic flash fragments are invisible to fetch()) — see the O0+O1 section at
+  the bottom of this skill. Reuse `sources.parse_job_knobs()` for any intake form.
 
 ## UI-retirement T0 inventory (2026-12-12, session 3t — binds T1a/T1b deletions)
 Card `docs/spec/cards/ui-retirement-2026-12-12.md` §T0 is the authoritative KEEP/DELETE
@@ -411,10 +410,12 @@ and routes no longer exist. What binds future lanes:
   exist ONLY for `error.html`), `/media/{path}`, `/api/fonts`, `/api/styles`. The React
   SPA (`/ui`, `web/ui/`, dist committed) is the entire UI.
 - **Classic POST lanes still exist until T1mirror/T1b** (mutations/users/posts/
-  queue-cancel/gpu-power + `/fonts/{file}`) — the SPA still CALLS `/jobs/new`,
-  `/jobs/upload`, `run`/`rerun`, `stop`, `tasks/{id}/cancel` directly (gaps G1–G6;
-  `T1mirror` is the NEXT lane, T1b is BLOCKED on it). Their `apply_*`/service halves
-  are the ONE copy the `/api/ui` mirrors use — never fork a second parser.
+  queue-cancel/gpu-power + `/fonts/{file}`) — gaps G3 (`run`/`rerun`), G4
+  (`stop`), G5 (`tasks/{id}/cancel`), G6 (jobs-delete caller switch) + G7 remain;
+  **G1/G2 (`/jobs/new`, `/jobs/upload`) SHIPPED as opus-intake O0/O1** — the SPA
+  no longer calls the classic intake POSTs (pinned forbidden). `T1mirror` owns
+  G3–G7; T1b is BLOCKED on it. Their `apply_*`/service halves are the ONE copy the
+  `/api/ui` mirrors use — never fork a second parser.
 - **Shared reader helpers live in `routes.py`** (`_job_or_404`, `_decorate_job`,
   `_stage_rows`, `candidate_registry`, `_clip_rail`, `_gate_view`, `_asr_view`,
   `safe_join`, …) — uimutate.py/uimutate lanes consume them; provenance pins enforce it.
@@ -428,3 +429,36 @@ and routes no longer exist. What binds future lanes:
 - Test pattern unchanged (CPU-only TestClient); NEW lane pins:
   `tests/test_ui_retirement_t1a_2026_12_12.py` (classic GETs 404, front-door 307,
   kept surface answers, error page htmx-free, dead files gone from disk).
+
+## Opus-intake O0 + O1 SHIPPED (2026-12-12, sessions 3v/3w — the intake landing)
+Card `docs/spec/cards/opus-intake-2026-12-12.md`. Long-lived facts for every future web lane:
+- **Intake submits go through the O0 JSON mirrors ONLY:** `POST /api/ui/jobs/new`
+  (JSON) + `POST /api/ui/jobs/upload` (multipart, `postMultipart` in api.ts —
+  FormData + CSRF header echo + shared `guard`). Backend: `web/uiintake.py` over
+  shared halves `sources.submit_url_job` / `uploads.submit_upload`; classic
+  `POST /jobs/new|upload` are thin wrappers (one copy of every rule). Success
+  shape `{ok, task, message, redirect}` — the **task id rides for the O2 studio
+  watcher**; errors are `{error: text}` (422) via a path-aware dispatcher.
+- **The upload allowlist is SERVER-ONLY.** `sources.upload_extensions` +
+  `upload_max_mb` are the single authority; the SPA must NEVER grow a client-side
+  `accept` filter or extension list (drift fence pinned in
+  `tests/test_opus_intake_o1_2026_12_12.py` — it scans every SPA source). Server
+  422 text is the user feedback.
+- **Recipes are client-side presets over the existing knob vocabulary —
+  pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
+  reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO
+  knobs, translate+dub ROADMAP — those words are pinned ABSENT from SPA source.
+  Any new recipe must set only knobs `sources.parse_job_knobs` honors (mode
+  smart|quick, captions yes|no, format tiktok|landscape|square, niche, client);
+  a fence test fails on any other literal.
+- **Intake anatomy (NewJobForm.tsx):** "+" picker + drag-drop on the panel
+  (child-transition-safe dragleave; chip w/ name+size+✕; URL field disables
+  while a file is selected) → link pill → recipe dropdown → submit; mode
+  segmented control inside the "more options" disclosure. Studio glass paradigm
+  (S0 primitives), ban-guard clean on the committed dist (prod runs no Node —
+  rebuild dist in-lane).
+- **Scanner trap recurred (comments count):** a recipes.ts comment containing a
+  roadmap word failed the honesty pin — keep banned vocabulary out of .ts/.tsx
+  comments, same as the Tailwind-utility lessons above.
+- Pins: `tests/test_opus_intake_o0_2026_12_12.py` (9) +
+  `tests/test_opus_intake_o1_2026_12_12.py` (11). Suite 1698/1 at O1.
