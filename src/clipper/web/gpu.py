@@ -26,6 +26,7 @@ from datetime import datetime
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from clipper import hostmon
 from clipper.adapters.gpu import GpuError
 from clipper.gpumon import validate_power_watts
 from clipper.web import authsec
@@ -64,6 +65,65 @@ def _record_history(app: FastAPI, payload: dict) -> None:
         ])
 
 
+# Host telemetry (user ask 2026-12-11 — the "strata monitor" addition):
+# CPU/RAM/load ride the SAME cache-miss path as the GPU history (zero extra
+# polls, no background task). cpu_pct is a DELTA between consecutive real
+# samples — the first poll after boot reports null, never a fake 0.
+def _host_state(app: FastAPI) -> dict:
+    if not hasattr(app.state, "host_state"):
+        app.state.host_state = {"last_totals": None}
+    return app.state.host_state
+
+
+def _host_history(app: FastAPI) -> deque:
+    if not hasattr(app.state, "host_hist"):
+        app.state.host_hist = deque(maxlen=_HISTORY_MAX)
+    return app.state.host_hist
+
+
+def _host_snapshot(app: FastAPI) -> dict:
+    """One host sample (cache-miss path only) → the rendered envelope +
+    a history row [ts, cpu_pct, mem_used_mib]."""
+    state = _host_state(app)
+    raw = hostmon.sample()
+    cur = raw.get("stat_totals")
+    cpu_pct = hostmon.cpu_percent(state.get("last_totals"), cur)
+    state["last_totals"] = cur
+    mem = raw.get("mem") or {}
+    load = raw.get("load")
+    host = {
+        "cpu_pct": cpu_pct,
+        "load_1": load[0] if load else None,
+        "load_5": load[1] if load else None,
+        "load_15": load[2] if load else None,
+        **{k: mem.get(k) for k in (
+            "mem_total_mib", "mem_available_mib", "mem_used_mib",
+            "swap_total_mib", "swap_free_mib",
+        )},
+    }
+    _host_history(app).append(
+        [round(time.time(), 3), cpu_pct, mem.get("mem_used_mib")]
+    )
+    app.state.host_last = host
+    return host
+
+
+def _enrich_processes(payload: dict) -> dict:
+    """Copy-with-enrichment: every GPU process gains ``user``/``cmdline``
+    from /proc (best effort — a vanished/unreadable pid stays an honest
+    null). The cached payload is NEVER mutated in place."""
+    gpus = []
+    for gpu in payload.get("gpus", []):
+        procs = []
+        for p in gpu.get("processes", []):
+            info = hostmon.describe_pid(p.get("pid", -1)) or {}
+            procs.append(
+                {**p, "user": info.get("user"), "cmdline": info.get("cmdline")}
+            )
+        gpus.append({**gpu, "processes": procs})
+    return {**payload, "gpus": gpus}
+
+
 def _snapshot_cached(app: FastAPI) -> dict:
     """Snapshot with a <1 s per-process cache (S3). Raises GpuError."""
     cache = getattr(app.state, "gpu_cache", None)
@@ -73,6 +133,7 @@ def _snapshot_cached(app: FastAPI) -> dict:
     payload = app.state.gpu_adapter.snapshot().model_dump()
     app.state.gpu_cache = {"at": now, "payload": payload}
     _record_history(app, payload)
+    _host_snapshot(app)
     return payload
 
 
@@ -160,9 +221,13 @@ def register(app: FastAPI) -> None:
             return JSONResponse({"error": text}, status_code=503)
         # G1: history rides the envelope (web-layer concern — the models and
         # schema_version are untouched). Copied, never mutated in place.
+        # 2026-12-11: + host CPU/RAM/load and the /proc-enriched process
+        # list (same web-layer rule — models untouched).
         return JSONResponse({
-            **payload,
+            **_enrich_processes(payload),
             "history": {u: list(dq) for u, dq in _history(app).items()},
+            "host": dict(getattr(app.state, "host_last", {}) or {}),
+            "host_history": list(_host_history(app)),
         })
 
     @app.get("/gpu", response_class=HTMLResponse, include_in_schema=False)

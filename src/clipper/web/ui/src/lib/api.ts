@@ -335,11 +335,38 @@ export interface UiGpuInfo {
   power_max_limit_w: number | null;
   temp_c: number | null;
   fan_pct: number | null;
-  processes: Array<{ pid: number; name: string; used_mib: number | null }>;
+  /** user/cmdline: /proc enrichment added by the web layer (gpu-monitor
+   * lane, 2026-12-11) — honest nulls when the pid is gone or unreadable. */
+  processes: Array<{
+    pid: number;
+    name: string;
+    used_mib: number | null;
+    user?: string | null;
+    cmdline?: string | null;
+  }>;
 }
 
 /** One observed sample (G1 history): [ts, util, mem, power, temp, fan]. */
 export type UiGpuSample = Array<number | null>;
+
+/** Host CPU/RAM/load (gpu-monitor lane): every field an honest null when
+ * the kernel didn't report it — cpu_pct is null on the first poll (no
+ * delta yet), never a fake zero. */
+export interface UiHostStats {
+  cpu_pct: number | null;
+  load_1: number | null;
+  load_5: number | null;
+  load_15: number | null;
+  mem_total_mib: number | null;
+  mem_available_mib: number | null;
+  mem_used_mib: number | null;
+  swap_total_mib: number | null;
+  swap_free_mib: number | null;
+}
+
+/** Host history row: [ts, cpu_pct, mem_used_mib] — same 30-observed-
+ * samples semantics as the GPU strips. */
+export type UiHostSample = Array<number | null>;
 
 export interface UiGpuEnvelope {
   schema_version?: number;
@@ -348,6 +375,8 @@ export interface UiGpuEnvelope {
   error?: string | null;
   /** Per-uuid window of the last 30 OBSERVED samples (server-side). */
   history?: Record<string, UiGpuSample[]>;
+  host?: UiHostStats;
+  host_history?: UiHostSample[];
 }
 
 export class ApiError extends Error {

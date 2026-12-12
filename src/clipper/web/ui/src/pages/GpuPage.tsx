@@ -14,7 +14,7 @@
  * Power limit: admin-only mirror (POST /api/ui/gpu/power — the server
  * re-checks the gate; the hidden form is cosmetic). Driver strings render
  * as TEXT only (S5 parity). */
-import { Cpu, Zap } from "lucide-react";
+import { Activity, Cpu, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   getJson,
@@ -22,6 +22,7 @@ import {
   type UiGpuEnvelope,
   type UiGpuInfo,
   type UiGpuSample,
+  type UiHostSample,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
 
@@ -29,6 +30,9 @@ const POLL_MS = 2500; /* classic parity: gpumon.js polls every 2.5 s */
 
 /** sample row layout: [ts, util, mem_used, power_draw, temp, fan] */
 const SAMPLE_IDX = { util: 1, mem: 2, power: 3, temp: 4, fan: 5 } as const;
+
+/** host row layout: [ts, cpu_pct, mem_used_mib] */
+const HOST_IDX = { cpu: 1, mem: 2 } as const;
 
 /** Operator-readable memory: MiB is driver-speak (classic gpumon.js rule). */
 function gib(mib: number | null | undefined): string {
@@ -161,6 +165,8 @@ export function GpuPage() {
 
   const gpus = env?.gpus ?? [];
   const history = env?.history ?? {};
+  const host = env?.host;
+  const hostHist: UiHostSample[] = env?.host_history ?? [];
 
   const card = (g: UiGpuInfo) => {
     const hist = history[g.uuid] ?? [];
@@ -214,13 +220,36 @@ export function GpuPage() {
             max={100}
           />
         </div>
-        {g.processes.length > 0 && (
-          <p
-            className="mt-2 truncate text-[0.6875rem] text-ink-soft"
-            title={g.processes.map((p) => `${p.pid} ${p.name}`).join("\n")}
-          >
-            {g.processes.length} process{g.processes.length === 1 ? "" : "es"}
-          </p>
+        {/* the REAL process list (gpu-monitor lane): pid / user / name /
+            MiB, full command line on hover. The driver's name stays the
+            primary label; /proc user+cmdline are additive context and an
+            honest null when the pid is gone. */}
+        {g.processes.length > 0 ? (
+          <div className="mt-2 flex min-w-0 flex-col gap-0.5">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
+              processes on GPU #{g.index}
+            </p>
+            {g.processes.map((p) => (
+              <p
+                key={p.pid}
+                className="flex min-w-0 items-center gap-2 font-mono text-[0.6875rem] text-ink"
+                title={p.cmdline ?? undefined}
+              >
+                <span className="w-16 shrink-0 tabular-nums text-ink-soft">
+                  {p.pid}
+                </span>
+                <span className="w-20 shrink-0 truncate text-ink-soft">
+                  {p.user ?? "—"}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                <span className="shrink-0 tabular-nums text-ink-soft">
+                  {gib(p.used_mib)}
+                </span>
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-[0.6875rem] text-ink-soft">no processes</p>
         )}
       </div>
     );
@@ -248,6 +277,51 @@ export function GpuPage() {
         <p className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
           no GPUs reported by the driver.
         </p>
+      )}
+
+      {/* HOST panel (gpu-monitor lane, 2026-12-11 user ask): CPU / RAM /
+          load in the same envelope + the same server-side 30-sample
+          sparkline discipline. cpu_pct is a DELTA — the first poll after
+          a server restart reports "—", never a fake zero. */}
+      {host && (
+        <section className="min-w-0 rounded border border-line bg-card p-3">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            <Activity size={15} aria-hidden className="text-accent-deep" /> Host
+            — CPU / RAM
+          </h2>
+          <div className="mt-2 flex flex-col gap-1.5">
+            <MetricRow
+              label="host_cpu"
+              value={host.cpu_pct != null ? `${host.cpu_pct}%` : "—"}
+              hist={hostHist}
+              idx={HOST_IDX.cpu}
+              max={100}
+            />
+            <MetricRow
+              label="host_ram"
+              value={
+                host.mem_used_mib != null
+                  ? `${gib(host.mem_used_mib)} / ${gib(host.mem_total_mib)}`
+                  : "—"
+              }
+              hist={hostHist}
+              idx={HOST_IDX.mem}
+              max={host.mem_total_mib ?? null}
+            />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.6875rem] text-ink-soft">
+              <span>
+                load {host.load_1 ?? "—"} / {host.load_5 ?? "—"} /{" "}
+                {host.load_15 ?? "—"}
+              </span>
+              <span>
+                avail {gib(host.mem_available_mib)}
+                {host.swap_total_mib != null && host.swap_total_mib > 0
+                  ? ` · swap ${gib((host.swap_total_mib ?? 0) - (host.swap_free_mib ?? 0))} / ${gib(host.swap_total_mib)}`
+                  : " · no swap"}
+              </span>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* ALL GPUs in one grid — every card carries its full history strip,
