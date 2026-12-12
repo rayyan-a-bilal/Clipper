@@ -110,7 +110,12 @@
       move into the studio page; R3 editor + job-detail edit forms
       retire AFTER user validation (deletion lane, same rule as Jinja).
       — ABSORBED into **S7** (loop-plan B8; deletion stays its own
-      user-GO lane).
+      user-GO lane). S7 SHIPPED 2026-12-12 (session 5e): the wire-half
+      is DONE — subtitles = the S5b caption stage, QC = approve/reject on
+      the ExportStage action bar, posting sheet = the Post… deep-link
+      (`#/clip/<id>/posting`, m10-7 untouched). The retire-half stays
+      open in the user-GO deletion lane (this checkbox stays unchecked
+      until both halves close — studio-redesign card §S7 lane status).
 
 ## 4. Constraints (inherited, non-negotiable)
 

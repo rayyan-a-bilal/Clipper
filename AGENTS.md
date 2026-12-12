@@ -1367,3 +1367,44 @@ rule, this session recorded the skip and did NOT attempt the lane:
 Docs-only: no code, no tests changed; baseline suite 1880/1 green pre/post,
 ruff clean. Merged `--ff-only` to `main` + pushed under the standing GO.
 NEXT lane: **C1 P5c multi-job dashboard awareness**.
+
+### 2026-12-12 — session 5e: loop lane B8 — S7 SHIPPED (consolidation + export/publish; branch `studio-redesign-s7`) — PHASE B QUEUE COMPLETE
+Baseline green first (suite **1880/1** + ruff + ban-guard). **S7 SHIPPED**
+(branch `studio-redesign-s7` off `0ae075c`; spec-first `a0c1d8d` → feat
+`7bc9bad`): the **export stage** closes the unified studio workflow.
+Decisions **D-S7-1…3** recorded in the studio-redesign card BEFORE code:
+(1) one envelope, zero new endpoints — the studio region rows gain additive
+`video_url`/`thumbnail_url`/`duration_s`/`platforms` (same values
+`_clip_row_json` computes; duration = render.json truth, zero-is-valid);
+(2) the level-3 action bar rides EXISTING mirrors only — download = D1
+`?download=1`, Post… = deep-link `#/clip/<id>/posting` (m10-7 two-step
+untouched), re-render + QC approve/reject = existing mirrors (the V4
+absorption: subtitles = the S5b caption stage); (3) platform live-proof
+status is static pinned ops truth — yt LIVE-PROVEN (m10/Y2), tiktok/ig
+PENDING user credentials, manual = local export. Shipped:
+`ExportStage.tsx` (rendered clip front and center; format-derived aspect
+via the shared `ASPECTS`; cache-busted VideoPreview after a queued
+re-render; honest no-clips/unrendered/stale-server states; editor link
+labelled "the finish line, not the workbench") + StudioPage wiring (export
+stub GONE) + additive envelope fields + optional `UiStudioRegion` fields
+(stale-server degrade). **Retirement NOT done BY DESIGN** — loop-plan B8 +
+card item 13 gate it behind user GO ("just wire S7"); recorded as the one
+spec deviation. Evidence: 9 pins red-first (`tests/test_studio_s7_2026_12_12.py`
+— envelope export fields + platforms drift fence + status-map fences +
+dist freshness), suite **1889/1**, ruff + ban-guard + tsc + build clean,
+**CDP 23/23** on a seeded throwaway server: the workflow walk source →
+reframe → captions → export → posting sheet (the card's recorded amendment
+around the skipped Discover stage), real video decode, download anchor,
+posting deep-link with dry-run default, approve badge flip via server
+refetch, clip02 zero-is-valid (placeholder + labelled 0:16 fallback + no
+download anchor), player-node survival, 390px, console clean.
+**Scanner-trap 6th recurrence** — the O1 allowlist pin caught a
+`final.mp4` literal in a tsx COMMENT (the dist-freshness pin then failed
+correctly; both comments reworded). Pre-landing review: **0 hard / 3
+judgements** (duplicate media-URL f-strings; optional `onMutated`; static
+PLATFORM_STATUS — all recorded in the card) + **0 missing / 1 recorded
+deviation** (the acceptance line "retirement redirects pinned" — by
+design). Merged `--ff-only` to `main` + pushed under the standing GO.
+**PHASE B of the loop queue is COMPLETE** — NEXT lane: **C1 P5c multi-job
+dashboard awareness**. Prod viewing of everything from S4a on still needs
+`clipwebrestart` (user-managed).

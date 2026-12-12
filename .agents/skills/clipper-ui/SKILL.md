@@ -748,3 +748,35 @@ every future caption/stage lane:
   UI); the eval is a user-supervised GPU session (BLOCKED.md + doc §6–§8).
   If the verdict is NO-GO, S6b ships only the honest "discovery unavailable"
   state.
+
+## Studio S7 SHIPPED (2026-12-12, session 5e — export/publish stage, lane B8)
+Branch `studio-redesign-s7` (standing merge GO). Long-lived facts for any
+future export/publish UI work:
+- **The export stage's data ships on the studio envelope (D-S7-1).** The
+  region rows of `GET /api/ui/jobs/{id}/studio` carry `video_url`,
+  `thumbnail_url`, `duration_s` (render.json truth — null until rendered,
+  zero-is-valid) and `platforms` (`posts.POST_PLATFORMS`, the ONE shipped
+  vocabulary). Optional fields in `UiStudioRegion` — a stale server degrades
+  to the honest "server has not caught up" state. NO new endpoints.
+- **`ExportStage.tsx` action bar = existing mirrors ONLY (D-S7-2):**
+  download = D1 `/media?...?download=1` (rendered-gated); Post… =
+  `#/clip/<id>/posting` deep-link (the R4 sheet keeps eligibility/dry-run/
+  typed-LIVE — m10-7 two-step untouched); re-render + QC approve/reject =
+  the existing rerender/QC mirrors (`postApi`; envelope refetch via
+  `onMutated` never fakes a badge). Re-render cache-busts the preview
+  (`?v=queuedAt`) so the player refetches the new final.
+- **Platform live-proof status is STATIC pinned ops truth (D-S7-3):**
+  `PLATFORM_STATUS` in ExportStage.tsx — `youtube_shorts` LIVE-PROVEN
+  (m10/Y2, two real uploads 2026-12-10); `tiktok`/`instagram` PENDING user
+  credentials; `manual` = local export. Fence: the status-map key-set ⊆
+  `POST_PLATFORMS` and the status strings are pinned — wiring real proof
+  state from the server is a future lane.
+- **Scanner-trap 6th recurrence:** the O1 upload-allowlist pin
+  (`tests/test_opus_intake_o1_2026_12_12.py`) scans SPA sources for
+  extension literals (`mp4`/`webm`/`mkv`/`m4v`) — even in tsx COMMENTS.
+  Prose in `web/ui/src` must never contain those tokens.
+- Evidence: 9 pins (`tests/test_studio_s7_2026_12_12.py`), suite **1889/1**,
+  ruff + ban-guard + tsc + build clean, **CDP 23/23** (workflow walk source →
+  reframe → captions → export → posting sheet per the card's recorded
+  amendment; real video decode; approve badge flip via server refetch;
+  390px; console clean).

@@ -924,6 +924,77 @@ as `TrackingBoundary`, source-pinned.
   workflow demo therefore walks source → reframe → captions → export →
   posting sheet. No scope change; the discover stub stays untouched.
 
+### S7 lane status — SHIPPED 2026-12-12 (session 5e, loop lane B8)
+
+Branch `studio-redesign-s7` off `0ae075c` — baseline green first (1880/1 +
+ruff + ban-guard). Spec-first commit `a0c1d8d` (D-S7-1…3 above); feat `7bc9bad`.
+
+**Shipped:**
+
+1. **Additive studio-envelope fields (D-S7-1)** — the region rows of
+   `GET /api/ui/jobs/{id}/studio` gain `video_url` / `thumbnail_url` /
+   `duration_s` (render.json truth — null until rendered,
+   zero-is-valid) / `platforms` (`posts.POST_PLATFORMS` — the ONE shipped
+   vocabulary). Same values `_clip_row_json` computes; NO new endpoints.
+   TS side: optional fields on `UiStudioRegion` (stale-server degrade).
+2. **`ExportStage.tsx`** — clip picker; the rendered clip front and
+   center (VideoPreview, format-derived aspect from the shared `ASPECTS`,
+   cache-busted after a queued re-render so the player refetches the new
+   final); the level-3 action bar rides EXISTING mirrors only (D-S7-2):
+   **download** (D1 `?download=1`, rendered-gated), **Post…** (deep-link
+   `#/clip/<id>/posting` — the R4 sheet keeps eligibility/dry-run/typed
+   LIVE, m10-7 untouched), **re-render** (existing mirror, Q6 task),
+   **approve/reject** (existing QC mirrors — the V4 absorption; badge
+   flips via an envelope refetch, never a local fiction). Platform list =
+   the server vocabulary + honest per-platform live-proof status
+   (D-S7-3: yt LIVE-PROVEN; tiktok/ig PENDING user credentials). Honest
+   states: no clips, unrendered clip (window-length fallback LABELLED),
+   stale server (no S7 fields), editor link labelled "the finish line,
+   not the workbench".
+3. **StudioPage wiring** — `stage === "export"` → ExportStage; the export
+   stub is GONE (discover/candidates stubs survive until their lanes).
+
+**V4 absorption accounting:** subtitles = the S5b caption stage (shipped);
+QC actions = approve/reject here (the full R2 edit forms stay on the job
+page — retiring them is the user-GO deletion lane); posting sheet = the
+deep-link the card's UX section names.
+
+**Evidence:** 9 pins red-first (`tests/test_studio_s7_2026_12_12.py` —
+envelope export fields + zero-is-valid + platforms drift fence;
+StudioPage wiring incl. stub-removal; ExportStage existing-surfaces +
+platform-honesty fences (banned tokens, status-map key-set ⊆
+POST_PLATFORMS, yt live-proof vs tiktok/ig-pending); data-role markers;
+dist freshness + ban-guard on the real dist). Suite **1889 passed / 1
+skipped**, ruff + ban-guard + tsc + build clean. **CDP 23/23** on a
+seeded throwaway server (real ffmpeg media + render.json): the amended
+workflow walk source → reframe → captions → export → posting sheet; final
+video DECODES (real bytes); download anchor; Post… reaches the sheet
+(dry-run default visible); approve flips the badge via server refetch;
+clip02 zero-is-valid (placeholder + 0:16 window fallback + no download
+anchor); workspace player node survives stage switches (S2 invariant);
+390px clean; console clean. **Scanner-trap recurrence (6th):** the O1
+allowlist pin caught a `final.mp4` literal in a tsx COMMENT — the pins
+were green while the bundle pin failed; both comments reworded.
+
+**Pre-landing review: 0 hard / 3 judgements** (accepted + recorded: (a)
+the two media-URL f-strings now exist in BOTH `_clip_row_json` and the
+studio region block — same rail row, exact-URL tests pin both, single-
+sourcing deferred; (b) `onMutated` is optional (StudioPage passes `load`)
+— slight speculative generality, documented contract; (c) PLATFORM_STATUS
+is static component data, not server-served — D-S7-3 owns it until a
+lane wires real proof state).
+
+**Spec: 0 missing / 1 recorded deviation / 0 creep** — the acceptance
+line "retirement redirects pinned" is NOT implemented BY DESIGN: the
+loop-plan B8 entry + this card's item 13 gate retirement/deletion behind
+an explicit user GO ("do NOT delete them in this lane, just wire S7"),
+and a redirect IS a retirement act. The retirement lane (user-GO) will
+own the `#/clip/<id>` redirect + the editor/form deletions.
+
+**NEXT (user):** `clipwebrestart` to view S7 in prod (everything from
+S4a on is still unviewed until then). Phase B of the queue is then
+COMPLETE; the loop continues at C1.
+
 ---
 
 ## 2. Cross-cutting acceptance (every lane)
@@ -1092,4 +1163,8 @@ as `TrackingBoundary`, source-pinned.
       `docs/spec/studio-discovery.md` §6–§8), and no fake UI ships over
       hypothetical discovery data. UN-SKIP only on an S6a verdict: GO → the S6a
       BUILD sub-step lands first, then S6b; NO-GO → permanently skipped.
-- [ ] S7 — consolidation + export/publish
+- [x] S7 — consolidation + export/publish — SHIPPED 2026-12-12 (session 5e,
+      loop lane B8, branch `studio-redesign-s7`): the EXPORT stage closes the
+      unified workflow — see the "S7 lane status — SHIPPED" block under the
+      Lane S7 section (with decisions D-S7-1…3). Retirement (editor
+      redirect/deletion) remains user-GO gated and is NOT this lane.
