@@ -727,3 +727,76 @@ visible until then. NEXT lane: D3 Asset Library.
   section needs a rewrite — flagged, not assumed.
 - No production restart has happened since before the overnight loop — prod
   is still pre-O1; every Phase D acceptance needs `clipwebrestart` (user).
+
+---
+
+## D3 lane (2026-12-12, loop session 12, branch `dashboard-evolution-d3`)
+
+### Decisions recorded BEFORE code (dated 2026-12-12)
+
+- **D-D3-1 — the ONE new endpoint: read-only `GET /api/ui/assets`** in
+  `uispa.py` (the read-only SPA index family next to `/api/ui/jobs` +
+  `/api/ui/tasks` — no new module, no mutation family). Query contract per
+  Deliverable 4.2: `type` ∈ {all, source, proxy, clip, thumbnail, caption}
+  (default all), `q` (case-insensitive substring over title/client/clip_id/
+  job_id), `sort` ∈ {recent, oldest, largest} (default recent). Unknown
+  `type`/`sort` → **422 `{"error": …}`** (the JSON-only posture of the
+  `/api/ui` family — returned directly from the route, no dispatcher
+  needed for a GET). Empty index → `{"schema_version": 1, "assets": []}`
+  (honest empty; the chip counts are computed client-side from the list —
+  nothing fabricated server-side beyond the rows). No new tables, no
+  writes, no scanning of arbitrary paths: the index is built ONLY from the
+  `jobs` + `clips` DB tables (one pass) + per-job `clip_plans.json` title
+  reads + `stat` on paths those rows record.
+- **D-D3-2 — asset rows and DISK TRUTH (the card's honest list, exactly):**
+  - `source` — one per job row. `exists` = `isfile(source_path)`; `url`
+    is computed ONLY when the recorded path resolves UNDER the data root
+    (relativized → `/media/<rel>`, served by the EXISTING safe_join route).
+    A source recorded outside the root (e.g. a test path) → `url: null`
+    (path discipline: `/media` never serves outside the root; the row is
+    still listed honestly with its absolute path in `title`/`path`).
+  - `proxy` — per job, ONLY when `jobs/<jid>/proxy.mp4` exists (disk
+    truth; a job without a proxy on disk lists no proxy row).
+  - `clip` — per clip row when `final.mp4` EXISTS, or when the clips-table
+    status is rendered/approved but the file is GONE (`exists: false` →
+    the card's "missing" badge — db row but file gone must degrade
+    honestly, never a broken player). Clips that were never rendered
+    (no file + pending_qc) emit NO clip row — the library indexes what
+    exists, not intentions.
+  - `thumbnail` / `caption` — only when `thumbnail.jpg` / `captions.ass`
+    exist on disk. Captions are LISTED, NOT PREVIEWED (a `url` is shipped
+    for the download anchor only; the FE renders a file row, never a
+    player).
+  - **Exports are NOT separate assets** (Deliverable 4.2): clip rows carry
+    an additive `exported` bool (`exports/<jid>/<cid>/final.mp4` stat) —
+    the duplicate is listed UNDER the clip, never double-counted.
+  - Row shape: `{id, type, job_id, clip_id|null, title, client, url|null,
+    exists, size_bytes|null, mtime|null, exported(clip rows only)}` —
+    `mtime` ISO (stat), `size_bytes` (stat); missing rows carry nulls
+    (zero-is-valid). `id` = `"<type>:<job_id>[:<clip_id>]"` (stable).
+- **D-D3-3 — FE: `AssetLibraryPage` replaces the D0 stub at `#/assets`.**
+  ONE fetch of the index; type filter chips WITH CLIENT-SIDE COUNTS +
+  client-side search + sort (the D-D1-4 precedent — corpus is dozens of
+  assets; the server-side `type`/`q`/`sort` params exist per Deliverable
+  4.2's contract and are pinned, but the page filters the one fetch it
+  already has). GlassCard grid with EXPLICIT column counts (S0 lesson);
+  video assets preview via `<video preload="none">` (lazy, poster = the
+  clip thumbnail where one exists), thumbnails via `<img loading="lazy">`
+  (the ClipThumbs onError-hide pattern), captions as file rows.
+  Missing → QuietBadge "missing". Download anchors reuse the G7
+  `?download=1` pattern (server-derived filenames). "Used in" links:
+  `#/job/<id>` for sources/proxies, `#/clip/<id>` for clip assets.
+  `#/assets` stub (D-D0-1) is DELETED with this lane — the stub pin in
+  the D0 test file is RE-AIMED at the real page (behavior keeps a pin).
+  Re-use-in-new-jobs is NOT built (Deliverable 4.2: needs a backend
+  concept — future decision, recorded there already).
+- **D-D3-4 — acceptance (the card's list, made concrete):** a
+  DISK-VS-API PARITY PIN (seed artifacts on disk → every existing
+  artifact appears in the index with the right type/exists; a deleted
+  file flips its row to `exists: false`, never disappears silently when
+  the db row claims rendered); the outside-root source pin (`url: null`);
+  the 422 pins (unknown type/sort); the empty-index pin; the exported
+  flag pin; auth gate inherited (AuthMiddleware pins cover `/api/*`);
+  dist-freshness pin; ban-guard on the built CSS; 390px no-overflow (CDP).
+
+### Lane outcome — (filled at ship)
