@@ -21,14 +21,27 @@
  *    server's 422 text is the feedback.
  *
  * Honesty states: busy reads "Uploading…" for a file and "Queueing…"
- * for a link; success toasts say the job appears once it lands (the
- * task-watcher handoff to the studio is lane O2). */
+ * for a link. O2 (D1=A) — direct-to-studio handoff: the mirror answers
+ * with the durable TASK id; the pill then shows a processing state and
+ * watches GET /api/ui/tasks for THAT task, navigating to
+ * #/job/<id>/studio the moment the job lands (both intake lanes). A
+ * failed/cancelled intake resets the pill honestly — the Activity dock
+ * carries the error, a toast names it. */
 import { Plus, X } from "lucide-react";
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
-import { postJson, postMultipart } from "../lib/api";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import {
+  getJson,
+  postJson,
+  postMultipart,
+  type TasksEnvelope,
+  type UiIntakeResult,
+} from "../lib/api";
 import { useNotify } from "../lib/notify";
 import { RECIPES, recipeById } from "../lib/recipes";
 import { GlassPanel, PillInput } from "../components/bits";
+
+/** Watcher cadence — the Activity dock's 2.5 s discipline (R1/R-b). */
+const WATCH_POLL_MS = 2500;
 
 const inputCls =
   "w-full rounded border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft/60";
@@ -63,6 +76,15 @@ export function NewJobForm({
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  /* O2 (D1=A): the submitted task we are handing off to the studio.
+   * While set, the pill is in its processing state and the watcher
+   * polls /api/ui/tasks for this exact task id. */
+  const [watch, setWatch] = useState<{
+    taskId: string;
+    label: string;
+  } | null>(null);
+  const [watchProgress, setWatchProgress] = useState<string | null>(null);
+  const disabled = busy || watch !== null;
 
   const activeRecipe = recipeById(recipeId);
 
@@ -86,33 +108,37 @@ export function NewJobForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (disabled) return;
     setBusy(true);
     const knobs = { niche, mode, captions, format };
+    const label = file
+      ? `Upload + ingest — ${file.name}`
+      : mode === "quick"
+        ? "Auto-edit — download + ingest"
+        : "Download + ingest";
     try {
+      let res: UiIntakeResult;
       if (file) {
         const fd = new FormData();
         fd.append("file", file);
         for (const [k, v] of Object.entries(knobs)) fd.append(k, v);
-        await postMultipart("/api/ui/jobs/upload", fd);
-        toast(
-          `Upload queued — ${file.name} (${fmtSize(file.size)}). ` +
-            "The job appears once the video lands. Watch Activity.",
-          "ok",
-        );
-        note(`Upload queued: ${file.name}`, "ok");
+        res = await postMultipart("/api/ui/jobs/upload", fd);
         setFile(null);
       } else {
-        await postJson("/api/ui/jobs/new", { url, ...knobs });
-        toast(
-          mode === "quick"
-            ? "Auto-edit queued — the job appears once the video lands. Watch Activity."
-            : "Download queued — the job appears once the video lands. Watch Activity.",
-          "ok",
-        );
-        note(`${mode === "quick" ? "Auto-edit" : "Get clips"} queued: ${url}`, "ok");
+        res = await postJson<UiIntakeResult>("/api/ui/jobs/new", {
+          url,
+          ...knobs,
+        });
         setUrl("");
       }
+      toast(
+        `Queued — the studio opens when the job lands. ${label}.`,
+        "ok",
+      );
+      note(`Queued: ${label}`, "ok");
+      /* O2: the task id rides the mirror response — start the handoff
+       * watcher (no job_id yet; the job is created by ingest). */
+      if (res.task) setWatch({ taskId: res.task, label });
       onQueued();
     } catch (err) {
       toast(
@@ -127,6 +153,57 @@ export function NewJobForm({
       setBusy(false);
     }
   }
+
+  /* O2 watcher (D1=A): poll the tasks envelope for OUR task. The job
+   * lands when the row carries job_id (the runner surfaces it) → hash-
+   * navigate to the studio. failed/cancelled → reset the pill honestly
+   * (the dock carries the error; the toast names it). done WITHOUT a
+   * job id (stale server) resets too — never spin on a broken contract.
+   * Task not visible yet (window/scroll) → keep watching; poll failure
+   * degrades silently like the dock (next tick retries). */
+  useEffect(() => {
+    if (!watch) return;
+    let alive = true;
+    const poll = async () => {
+      if (document.hidden) return; // wake-on-visible (dock discipline)
+      try {
+        const env = await getJson<TasksEnvelope>("/api/ui/tasks");
+        if (!alive) return;
+        const t = env.tasks.find((x) => x.id === watch.taskId);
+        if (!t) return;
+        if (t.job_id) {
+          window.location.hash = `#/job/${encodeURIComponent(t.job_id)}/studio`;
+          return;
+        }
+        if (t.status === "failed" || t.status === "cancelled") {
+          setWatch(null);
+          setWatchProgress(null);
+          toast(
+            t.status === "cancelled"
+              ? "Intake cancelled — nothing was queued."
+              : `Intake failed — ${t.error ?? "see Activity for the reason"}.`,
+            "err",
+          );
+          return;
+        }
+        if (t.status === "done") {
+          setWatch(null);
+          setWatchProgress(null);
+          toast("Job finished without surfacing an id — check Jobs.", "err");
+          return;
+        }
+        setWatchProgress(t.progress);
+      } catch {
+        /* silent degradation — dock parity */
+      }
+    };
+    void poll();
+    const h = setInterval(poll, WATCH_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(h);
+    };
+  }, [watch]);
 
   function onDragOver(e: DragEvent) {
     e.preventDefault();
@@ -168,7 +245,7 @@ export function NewJobForm({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={busy}
+              disabled={disabled}
               title="Upload a video file — or drag one onto this panel"
               aria-label="Upload a video file"
               onClick={() => fileInput.current?.click()}
@@ -194,7 +271,7 @@ export function NewJobForm({
               aria-label="video URL"
               type="url"
               required={file === null}
-              disabled={file !== null}
+              disabled={file !== null || disabled}
               placeholder={
                 file ? "File selected — remove it to paste a link" : "Drop a video link…"
               }
@@ -211,7 +288,7 @@ export function NewJobForm({
               aria-label="recipe"
               title="Recipe — a preset over the options below"
               value={recipeId}
-              disabled={busy}
+              disabled={disabled}
               onChange={(e) => applyRecipe(e.target.value)}
               className="glass-ctl h-10 w-auto min-w-0 shrink rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-3 text-sm text-ink disabled:opacity-50"
             >
@@ -223,7 +300,7 @@ export function NewJobForm({
             </select>
             <button
               type="submit"
-              disabled={busy}
+              disabled={disabled}
               title={
                 mode === "quick"
                   ? "Auto-edit — split into clips fast, no scoring pass"
@@ -231,13 +308,15 @@ export function NewJobForm({
               }
               className="shrink-0 rounded-pill bg-accent-deep px-4 py-2 text-sm font-semibold text-paper hover:opacity-90 disabled:opacity-50"
             >
-              {busy
-                ? file
-                  ? "Uploading…"
-                  : "Queueing…"
-                : mode === "quick"
-                  ? "Auto-edit"
-                  : "Get clips"}
+              {watch
+                ? "In progress…"
+                : busy
+                  ? file
+                    ? "Uploading…"
+                    : "Queueing…"
+                  : mode === "quick"
+                    ? "Auto-edit"
+                    : "Get clips"}
             </button>
           </div>
 
@@ -261,11 +340,22 @@ export function NewJobForm({
             </div>
           )}
 
-          <p className="text-[0.6875rem] text-ink-soft">
-            {activeRecipe && activeRecipe.status === "live" && recipeId !== "custom"
-              ? `${activeRecipe.label} — ${activeRecipe.hint}`
-              : "Paste a link, or drop a video file on this panel. File types and size limits are enforced server-side."}
-          </p>
+          {watch ? (
+            /* O2 processing state (D1=A): honest pill while the task
+             * runs — the studio opens when the job lands. Static text
+             * only (motion discipline); ◌ is the sanctioned pending
+             * glyph; progress rides the task row's own progress text. */
+            <p className="text-xs text-ink-soft" role="status">
+              ◌ {watch.label} in progress{watchProgress ? ` · ${watchProgress}` : ""} —
+              watch Activity. The studio opens when the job lands.
+            </p>
+          ) : (
+            <p className="text-[0.6875rem] text-ink-soft">
+              {activeRecipe && activeRecipe.status === "live" && recipeId !== "custom"
+                ? `${activeRecipe.label} — ${activeRecipe.hint}`
+                : "Paste a link, or drop a video file on this panel. File types and size limits are enforced server-side."}
+            </p>
+          )}
 
           <details
             open={open}

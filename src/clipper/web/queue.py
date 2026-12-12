@@ -125,7 +125,7 @@ def _run_download(task: dict[str, Any], cfg: Config, conn) -> str:
         except Exception:
             pass
 
-    return source_svc.download_and_ingest(
+    job_id = source_svc.download_and_ingest(
         cfg,
         payload["url"],
         client=payload.get("client", ""),
@@ -135,6 +135,11 @@ def _run_download(task: dict[str, Any], cfg: Config, conn) -> str:
         format=payload.get("format", "tiktok"),
         progress=_progress,
     )
+    # O2 (opus-intake): surface the created job on the task row — the
+    # tasks envelope already ships job_id, and the SPA intake watcher
+    # (NewJobForm) navigates to the studio the moment the job lands.
+    db.set_task_job(task["id"], job_id)
+    return job_id
 
 
 def _run_upload(task: dict[str, Any], cfg: Config, conn) -> str:
@@ -149,8 +154,9 @@ def _run_upload(task: dict[str, Any], cfg: Config, conn) -> str:
 
     payload = json.loads(task["payload"])
     _wait_for_worker(_STOP_EVENT_FOR[task["id"]], cfg)
+    db = Database(cfg)
     try:
-        return source_svc.upload_and_ingest(
+        job_id = source_svc.upload_and_ingest(
             cfg,
             payload["path"],
             client=payload.get("client", ""),
@@ -165,6 +171,10 @@ def _run_upload(task: dict[str, Any], cfg: Config, conn) -> str:
         except OSError:
             pass
         raise
+    # O2 (opus-intake): same surfacing as the download lane — the watcher
+    # works for BOTH intake kinds.
+    db.set_task_job(task["id"], job_id)
+    return job_id
 
 
 def _run_rerender(task: dict[str, Any], cfg: Config, conn) -> dict:

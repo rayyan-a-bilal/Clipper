@@ -428,6 +428,29 @@ class Database:
         finally:
             conn.close()
 
+    def set_task_job(self, task_id: str, job_id: str) -> bool:
+        """O2 (opus-intake): surface the CREATED job on a task row.
+
+        Intake tasks (download/upload) are enqueued BEFORE the job exists
+        (Q6/M11 semantics — a failed download leaves zero rows), so the
+        runner records the job id once ingest creates it. The
+        ``GET /api/ui/tasks`` envelope already ships ``job_id``; this is
+        the write side that makes the SPA's studio-handoff watcher
+        possible. Returns True when the row was updated (never invents
+        rows).
+        """
+        conn = self.get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE tasks SET job_id = ? WHERE id = ?", (job_id, task_id)
+            )
+            flipped = cur.rowcount == 1
+            conn.commit()
+            return flipped
+        finally:
+            conn.close()
+
     def cancel_task(self, task_id: str) -> bool:
         """Cancel a task ONLY while it is still queued.
 
