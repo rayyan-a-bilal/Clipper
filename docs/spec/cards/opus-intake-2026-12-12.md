@@ -74,7 +74,18 @@ JSON mirrors (ui-retirement T1mirror gaps **G1** `/jobs/new` + **G2** `/jobs/upl
 move HERE as lane O0 so the new landing never lands on classic POST calls that a
 later lane must migrate. T1mirror keeps G3/G4/G5 (+G6 caller switch) + G7.
 
-- [ ] **O0 — intake JSON mirrors (backend, absorbs T1mirror G1+G2).** New
+- [x] **O0 — intake JSON mirrors (backend, absorbs T1mirror G1+G2)** — SHIPPED 2026-12-12,
+      branch `opus-intake-o0` (`f5e4a52`+`eb75f97`+`44e56cc`+review fix), STANDING MERGE GO:
+      shared halves `sources.submit_url_job` / `uploads.submit_upload` (classic routes are now
+      thin wrappers); new lane `web/uiintake.py` = `POST /api/ui/jobs/new` +
+      `POST /api/ui/jobs/upload` (multipart passthrough) + path-aware SourceError/StageError
+      dispatch (JSON under `/api/ui/*`, classic flash fragment byte-identical elsewhere;
+      WorkerError/TaskAlreadyQueued 409s already dispatched by uimutate). 9 pins
+      `tests/test_opus_intake_o0_2026_12_12.py` (mirror shape + task id, 422-text equivalence,
+      allowlist/size-cap refusals with nothing left behind, HONEST no-dedupe pin — intake kinds
+      are not in `_DEDUPED_PER_CLIP`, classic included; shared-half source pins; classic
+      regression fence). Suite **1687/1**, ruff clean; review: Standards 2 judgement (fixed),
+      Spec 0 missing. **O1 may now submit through the mirrors.** New
       `/api/ui/jobs/new` + `/api/ui/jobs/upload` (multipart passthrough — FastAPI
       serves multipart on the JSON lane fine): ONE copy of every rule — classic
       `POST /jobs/new` / `POST /jobs/upload` become thin wrappers over the shared
