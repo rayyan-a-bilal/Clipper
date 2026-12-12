@@ -80,3 +80,41 @@ This document outlines the complete video clipping pipeline for producing high-q
 Every future stage: typed input -> JSON artifact with schema_version=1 -> typed output.
 
 Stages must be resumable: skip valid completed stages.
+## Decisions — studio source-stage audio (DATED 2026-12-12, lane A2 / card ui-retirement T2 item (a))
+
+**Background.** The studio source player is silent BY M1 DESIGN: `adapters/media.py
+make_proxy` renders `proxy.mp4` with `-an` (the 15fps proxy is a vision/analysis
+artifact consumed by M3/M6), and the source audio lives in the SEPARATE `audio.wav`
+artifact (16kHz mono PCM, extracted by the same `run_ingest` pass). User directive
+(2026-12-12, session 3s): "There is no audio in the source" + "I want audio
+available as well."
+
+**Decision D-T2A-1: player-side synced `<audio>` from `audio.wav` (additive; M1 UNCHANGED).**
+
+- M1 is COMPLETE and its contract stays frozen: `make_proxy` keeps `-an`; ingest
+  artifacts (`proxy.mp4`, `audio.wav`, `probe.json`) are unchanged; no re-ingest of
+  existing jobs is required.
+- Backend: the studio envelope `GET /api/ui/jobs/{id}/studio` gains ONE additive
+  field, `audio_url` = `/media/jobs/<id>/audio.wav` when the file exists, else
+  `null` (zero-is-valid — the served file rides the existing Range-capable
+  `/media` route; no new route).
+- Frontend: `VideoPreview` gains an OPTIONAL `audioSrc` prop — a hidden companion
+  `<audio data-role="source-audio">` glued to the video clock: exact snap on
+  `play`/`seeked`, `playbackRate` mirrored, drift-corrected (resnap) only when
+  |Δ| > 0.25 s on `timeupdate` (event-driven; no rAF loop). The R3 clip editor is
+  unaffected — `final.mp4` carries burned-in audio natively.
+- Honest quality note: `audio.wav` is the 16kHz-mono ANALYSIS extraction — audible
+  preview, NOT hi-fi. The existing source download anchor (D1/D2) remains the
+  full-quality path. If hi-fi in-player audio is ever wanted, that is a NEW spec
+  decision (a dedicated playback audio artifact), not a change to this one.
+
+**Rejected alternatives (recorded so they are not relitigated without cause):**
+
+1. *Audio inside the proxy* — requires an M1 contract change (dated spec entry +
+   re-encode/re-ingest of EVERY existing job) and fattens the 15fps vision proxy
+   that M3 (silence/energy) and M6 (vision segments) consume. Disproportionate
+   for a preview-listen feature.
+2. *Stream audio from the original source via `/media`* — original quality, but
+   couples playback to the source file's lifetime (downloads/uploads can move or
+   be cleaned), pulls a full-size file for an audio track, and the source path is
+   not a job artifact (the studio envelope reads job-dir artifacts only).
