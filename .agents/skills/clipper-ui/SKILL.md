@@ -624,3 +624,39 @@ long-lived facts for B2/S4a:
   badge must not imply a real M5 score (D-V0-5).
 - Evidence: 20 pins red-first (`tests/test_video_editor_v0_2026_12_12.py`),
   suite **1809/1**, ruff + ban-guard clean.
+
+## Studio S4b SHIPPED (2026-12-12, session 4h — reframe stage UI, lane B3)
+**S4b SHIPPED** (session 4h, branch `studio-redesign-s4b` off `main` @ `3f57cea`,
+merged under the STANDING MERGE GO). Long-lived facts for future sessions:
+- **`components/TrackingBoundary.tsx`** — draws the S4a `tracking_overlay` over
+  ANY host `VideoPreview` (children mount inside the player frame; S2 invariant:
+  the boundary must ride the WORKSPACE player, never a second `<video>`).
+  Honesty pins future lanes must not break: HOLD-STEP (latest key at-or-before
+  the rAF clock — `sampleBoxes()` is PURE + exported), display downsampling
+  `KEY_STEP_S = 0.05` (first key per bucket wins), clock outside
+  `[clipStart, clipEnd]` → renders NOTHING (zero-is-valid), 2px `border-ok`
+  rect + role label, %-placement from the normalized 0..1 boxes.
+  **CDP-caught bug to never regress:** the clock queries the `<video>` from
+  `boxRef.parentElement` — the video is a SIBLING, not a descendant of the
+  overlay container (pins + tsc were green while the boundary never drew).
+- **`components/ReframeStage.tsx`** — the studio "reframe" stage: `ASPECTS`
+  is EXACTLY the `FormatPreset` enum vocabulary (drift-fenced BOTH directions
+  against `FormatPreset` in `tests/test_studio_s4b_2026_12_12.py` — add a
+  preset → add the pill); format commits ride the V0 `POST /clips/{id}/format`
+  JSON mirror (server message = toast); re-layout rides the EXISTING
+  `/rerender` FORM mirror (`relayout=true`, Q6 durable task → Activity dock);
+  the tier-2 burn proof is an EXPLICIT button on `POST /clips/{id}/preview`
+  (`at` = playhead seconds — standing render-cost rule: never per-keystroke).
+  Honest copy: "computed offline", CSS crop preview labelled as approximation;
+  manual framing = the existing clip-editor layout knobs (V2 absorption — no
+  keyframe scrubbing). NO safe-area guides (D-S4a-3 deviation carries).
+- `VideoPreview` has an additive optional `objectFit` prop (R3/studio default
+  unchanged); `lib/api.ts` ships `UiTrackingBox/Track/Overlay` + editor
+  `tracking_overlay` + additive `format` on `UiStudioRegion`.
+- CDP seed lesson (this lane): the mirror's honest refusals are TEST ASSETS —
+  a 10 s seeded clip window proved the legacy 15 s floor live ("too short:
+  10.000s < 15.0s"), and a seeded mezzanine+ass proved a SUCCESSFUL burn.
+  Reuse `/tmp/s4b_seed.py`-style seeds (real ffmpeg media + real layout.json
+  track) for any future overlay/reframe CDP work.
+- Evidence: 12 pins red-first (`tests/test_studio_s4b_2026_12_12.py`), suite
+  **1839/1**, ruff + ban-guard + tsc + build clean, **CDP 18/18**.

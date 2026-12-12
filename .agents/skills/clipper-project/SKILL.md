@@ -583,3 +583,22 @@ future sessions:
 **NEXT lane: loop B3 = S4b reframe stage UI** (aspect selector bound to the V0 format
 mirror; crop overlay + safe-area guides + preview-crop; tracking visibility off
 `tracking_overlay`) — `/next-lane` (queue authority: `docs/spec/loop-plan-2026-12-12.md`).
+
+## Status addendum (2026-12-12 session 4h — studio-redesign S4b SHIPPED; reframe stage UI)
+**S4b SHIPPED** (session 4h, branch `studio-redesign-s4b` off `main` @ `3f57cea`,
+merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
+- The studio "reframe" stage is LIVE (`ReframeStage` + `TrackingBoundary` in
+  `web/ui/src/components/`): aspect selector = the FormatPreset enum
+  vocabulary (drift-fenced pin), commits via the V0 `/format` mirror;
+  re-layout via the existing `/rerender` relayout mirror; explicit tier-2
+  burn proof via `/preview`. Boundary = the S4a overlay drawn over the
+  WORKSPACE player (rAF, hold-step, 0.05 s downsampling, zero-is-valid).
+  Facts + the CDP-caught sibling-video bug live in the clipper-ui skill's
+  S4b addendum.
+- Suite **1839 passed / 1 skipped**; CDP 18/18 on a seeded throwaway server;
+  review 0 hard / 3 judgements (studio-redesign card §S4b status block).
+- Prod viewing of S4a+S4b still needs `clipwebrestart` (user-managed).
+- **NEXT: loop lane B4 = S5a caption preset library** (6–8 ORIGINAL presets
+  over the 20-knob space, D6; assay frames under `assets/styles/refs/`; NO
+  render-pipeline changes; `load_styles` may pick presets up with zero code
+  change — verify first).

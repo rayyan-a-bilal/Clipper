@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop). NEXT: S4b (reframe stage UI — the first user-visible piece of S4a).**
+Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop); S4b SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3 — reframe stage UI: aspect selector + crop preview + TrackingBoundary + tier-2 burn proof). NEXT: S5a (B4 — caption preset library; B5 = S5b caption stage UI).**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -734,7 +734,54 @@ dict gains `format` and the envelope gains `tracking_overlay`.
       0 creep (D-S4a-3 is a RECORDED deviation, not creep). **NEXT: S4b (B3)** —
       the reframe stage UI is the first user-visible S4a surface; prod viewing
       needs merge + `clipwebrestart` (user-managed), nothing new to SEE yet.)
-- [ ] S4b — Experience B (reframe stage)
+- [x] S4b — Experience B (reframe stage)
+  **SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3,
+  standing merge GO)** — the first user-visible S4a surface. Baseline green first
+  (1827/1 + ruff off `3f57cea`). Shipped: (1) **`TrackingBoundary.tsx`** — the
+  S4a overlay drawn over the WORKSPACE player (S2 invariant: stage switches
+  never remount the player; the boundary is a child of `VideoPreview`, rAF-synced
+  to the host clock, CaptionOverlay discipline). Honesty pins: HOLD-STEP (latest
+  key at-or-before clock, NO smoothing), display downsampling
+  `KEY_STEP_S = 0.05` (first key per bucket wins — the card's §13 risk, pinned
+  both ways), clock outside `[clipStart, clipEnd]` → renders nothing
+  (zero-is-valid), 2px `border-ok` rect + role label, %-placement from the
+  normalized boxes. (2) **`ReframeStage.tsx`** — clip picker; aspect selector
+  (`ASPECTS` = EXACTLY the `FormatPreset` enum vocabulary, ratio labels
+  9:16/4:5/1:1/16:9, drift-fenced against the enum in the pin file) committing
+  via the V0 `POST /clips/{id}/format` JSON mirror (server message = toast,
+  CSS preview swaps instantly, `aria-pressed` state); re-layout & re-render via
+  the EXISTING `/rerender` form mirror (`relayout=true`, Q6 durable task →
+  Activity dock); **explicit tier-2 burn proof** (`POST /clips/{id}/preview`,
+  `at` = the playhead — standing render-cost rule: never per-keystroke; burned
+  frame labeled "the real render pipeline"); honest copy verbatim ("tracking is
+  computed offline per clip"); crop preview labelled a CSS approximation;
+  manual framing = the existing clip-editor layout knobs, labelled + linked
+  (V2 absorption — no keyframe scrubbing). (3) `VideoPreview` additive
+  `objectFit` prop; `api.ts` types (`UiTrackingBox/Track/Overlay` + envelope
+  `tracking_overlay` + additive `format`); StudioPage wires the stage (stub
+  removed) + lifts the overlay for the boundary. **CDP CAUGHT A REAL BUG**:
+  the boundary's clock read the `<video>` INSIDE its own subtree — the video
+  is a SIBLING in the host box; fixed (`parentElement` query) — the reason
+  CDP-or-nothing exists (5th catch). Evidence: 12 pins red-first
+  (`tests/test_studio_s4b_2026_12_12.py` — contract pins incl. the enum
+  vocabulary fence both directions + dist-freshness), suite **1839/1**, ruff +
+  ban-guard + tsc + build clean; **CDP 18/18** on a seeded throwaway server
+  (real ffmpeg media + real `layout.json` track): boundary rides the player,
+  MOVES with the clock, hides for a clip without layout (zero-is-valid),
+  returns on reselect; burn proof SUCCEEDED on a seeded mezzanine+ass and the
+  mirror's honest refusal was PROVEN en route (a 10 s seed window → "too short:
+  10.000s < 15.0s" — the legacy floor works); 4:5 commit → `aria-pressed` +
+  preview swap + toast; player node survives stage switches; 390px clean;
+  console clean. Pre-landing review: **0 hard / 3 judgements** (accepted +
+  recorded: (a) the card's LEFT/CENTER/RIGHT layout renders LEFT = the
+  persistent workspace player (S2 invariant beats the two-panel sketch — the
+  step indicators sit between picker and crop preview); (b) CDP asserts the
+  re-layout button's presence but does not CLICK it (a click queues a real
+  rerender task on a fake clip — the mirror itself is R-era proven and the
+  dock is S1-shipped); (c) `TrackingBoundary` queries the host box via
+  `parentElement` — a documented host contract (children of VideoPreview),
+  slightly looser than a ref-based API). Spec: 0 missing (S5 stub replaced;
+  acceptance criteria met incl. seeded CDP), 0 creep.)
 - [ ] S5a — caption preset library
 - [ ] S5b — Experience D (caption studio)
 - [ ] S6a — ClipAnything backend (investigate → evaluate → build)
