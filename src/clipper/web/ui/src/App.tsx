@@ -1,11 +1,10 @@
-import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActivityDock } from "./components/ActivityDock";
-import { GlassCard } from "./components/bits";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { NotifyProvider } from "./lib/notify";
 import { ThemeProvider } from "./lib/theme";
+import { AssetLibraryPage } from "./pages/AssetLibraryPage";
 import { ClipEditorPage } from "./pages/ClipEditorPage";
 import { ClipPostingPage } from "./pages/ClipPostingPage";
 import { GpuPage } from "./pages/GpuPage";
@@ -29,7 +28,9 @@ import { UsersPage } from "./pages/UsersPage";
  *                 #/projects)
  *   #/projects    my projects — the project view layer (D1: grid/list,
  *                 search, state filters, sort over the same jobs envelope)
- *   #/assets      asset library (honest under-construction stub until D3)
+ *   #/assets      asset library — the honest disk index (D3, D-D3-3:
+ *                 read-only GET /api/ui/assets over sources/proxies/
+ *                 rendered clips/thumbnails/captions)
  *   #/job/<id>    job detail (mutation parity, lane R2)
  *   #/job/<id>/studio[/<stage>]  studio workspace (studio-redesign S2)
  *   #/clip/<id>   player-first clip editor (lane R3)
@@ -106,7 +107,7 @@ function Shell() {
                point promised in D-D1-1 shipped in D2 (D-D2-1). */
             <ProjectsPage />
           ) : route === "#/assets" ? (
-            <AssetLibraryStub />
+            <AssetLibraryPage />
           ) : route === "#/posts" ? (
             <PostsPage />
           ) : route === "#/gpu" ? (
@@ -123,28 +124,6 @@ function Shell() {
       <Toaster />
       <ActivityDock />
     </div>
-  );
-}
-
-/** D-D0-1 honest stub (the S2 StageStub precedent): the nav grammar ships
- * in D0, the real index ships in D3. No fake content, no fabricated rows —
- * just what the page will be and where media lives today. */
-function AssetLibraryStub() {
-  return (
-    <GlassCard className="min-w-0 p-4 sm:p-6">
-      <h1 className="text-2xl font-medium tracking-tight">Asset Library</h1>
-      <p className="mt-2 max-w-prose text-sm text-ink-soft">
-        Every source video, proxy, rendered clip and thumbnail on this server,
-        indexed in one place. This view is under construction — media is
-        reachable today from your projects.
-      </p>
-      <a
-        href="#/projects"
-        className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-accent-deep"
-      >
-        browse projects <ArrowRight size={11} aria-hidden />
-      </a>
-    </GlassCard>
   );
 }
 

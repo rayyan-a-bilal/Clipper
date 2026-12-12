@@ -21,7 +21,7 @@ from clipper.db import Database
 from clipper.models import ClipPlan, ClipPlansArtifact, Layout
 
 UI_SRC = Path(__file__).parent.parent / "src" / "clipper" / "web" / "ui" / "src"
-DIST = UI_SRC / "dist"
+DIST = UI_SRC.parent / "dist"
 APP_TSX = (UI_SRC / "App.tsx").read_text(encoding="utf-8")
 API_TS = (UI_SRC / "lib" / "api.ts").read_text(encoding="utf-8")
 ASSETS_PAGE = UI_SRC / "pages" / "AssetLibraryPage.tsx"

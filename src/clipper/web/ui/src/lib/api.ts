@@ -100,6 +100,33 @@ export interface TasksEnvelope {
   has_active: boolean;
 }
 
+/* -- D3 (dashboard-evolution, D-D3-1/2): the Asset Library index ---- */
+
+export interface UiAsset {
+  id: string;
+  type: "source" | "proxy" | "clip" | "thumbnail" | "caption";
+  job_id: string;
+  clip_id: string | null;
+  title: string;
+  client: string;
+  /** null = not served (e.g. a source path recorded outside the data
+   * root — /media stays root-only) or no URL. */
+  url: string | null;
+  /** false = the db row claims it but the file is gone — the honest
+   * "missing" badge; never a broken player. */
+  exists: boolean;
+  size_bytes: number | null;
+  mtime: string | null;
+  /** clip rows only: a posting export of this clip exists (exports are
+   * never separate assets — Deliverable 4.2). */
+  exported?: boolean;
+}
+
+export interface AssetsEnvelope {
+  schema_version: number;
+  assets: UiAsset[];
+}
+
 /* -- R2: job-detail envelope (GET /api/ui/jobs/{id}) --------------- */
 
 export interface UiCaptionOverrides {
