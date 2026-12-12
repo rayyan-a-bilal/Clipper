@@ -364,3 +364,15 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   root scale. (5) Gallery grid uses EXPLICIT cols (`grid-cols-1 sm:grid-cols-2
   xl:grid-cols-3`) — the S0 implicit-grid overflow trap applies to every grid.
   Suite 1941/1; CDP 14/14. Pins: `tests/test_studio_s3_2026_12_11.py`.
+- **GPU monitor lane SHIPPED (2026-12-11 session 3r, branch `gpu-monitor-2026-12-11`,
+  NOT merged yet):** `#/gpu` is now a one-stop monitor — Host CPU/RAM/load/swap panel
+  + real per-GPU process tables. Long-lived facts: (1) host telemetry lives in pure
+  **`src/clipper/hostmon.py`** (/proc parsers, injectable `proc_root`, NO psutil / no new
+  deps — never add one for this); cpu_pct is a DELTA between cache-miss samples (first
+  poll = honest null). (2) `/api/gpu` envelope: `host`, `host_history`
+  ([ts, cpu_pct, mem_used_mib] ×30) and per-process `user`/`cmdline` are WEB-LAYER keys —
+  the models (`GpuSnapshot`) stay untouched; enrich by COPY, never mutate the cached
+  payload. (3) Dead/unreadable pids render honest nulls ("—"), never blanks or zeros.
+  (4) glass-2 (level-3: dock/toasts/tabs/pills) alphas eased to 0.76 light / 0.82 dark
+  per user ask — the S2b alpha floors pin glass-1/washes/rim, NOT glass-2. Pins:
+  `tests/test_gpu_monitor_2026_12_11.py`.

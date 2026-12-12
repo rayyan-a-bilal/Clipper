@@ -82,7 +82,21 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3r — **studio-redesign lane S3 SHIPPED, branch `studio-redesign-s3`, NOT merged (user merge call)**)
+## Current status (2026-12-11 session 3r — **S3 MERGED to `main` @ `42249e7` (user GO); GPU-monitor lane SHIPPED on `gpu-monitor-2026-12-11`, NOT merged**)
+**studio-redesign S3 + glass transparency MERGED + pushed** (`b5a8e4e..42249e7`, FF — user GO;
+viewing needs `clipper-web` restart, user-managed). **GPU monitor SHIPPED same session** (user
+ask: "actual processes on the GPU + CPU/RAM stats, strata-monitor type"; branch
+`gpu-monitor-2026-12-11` off `42249e7`, commit `78aca20`, NOT merged — user merge call):
+new pure `src/clipper/hostmon.py` (/proc parsers + pid enrichment, injectable proc_root, NO
+new deps); `/api/gpu` gains `host` (cpu_pct delta / load / mem / swap — honest nulls) +
+`host_history` + per-process `user`/`cmdline`; `#/gpu` gains a Host CPU/RAM sparkline panel
++ real per-GPU process tables. 10 pins, CDP 8/8 (live-pid enrichment via the server's own
+pid), suite **1951/1**. **User also asked about deleting the old (Jinja) UI → YES — it's the
+planned retirement/S7 lane, queued NEXT after S3U/S4a; login + error pages stay
+server-rendered.** After this: S3U (upload backend, D3) → S4a, OR the UI-retirement lane if
+the user prioritises it — `/next-lane studio-redesign-2026-12-11 s3u`.
+
+(prior, session 3r — **studio-redesign lane S3 SHIPPED, branch `studio-redesign-s3`, NOT merged (user merge call)**)
 **S3 (Experience C: intake pill + generated-clip gallery) SHIPPED** (5 commits `cd69ffe` → `2ca3e29`,
 off `main` @ `b5a8e4e`): (1) **envelope, no new endpoint** (card §8) — `_clip_row_json`
 ships `weighted_score` (real M5 score; quick 0.0 stays honest data), `duration_s`
