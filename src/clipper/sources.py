@@ -26,9 +26,16 @@ __all__ = [
     "SourceValidationError",
     "assert_public_target",
     "validate_source_url",
+    "validate_upload_name",
     "sources_dir",
     "download_and_ingest",
+    "upload_and_ingest",
 ]
+
+#: Fallback extension allowlist for `validate_upload_name` when the caller
+#: has no config to hand (tests / scripts). The RUNTIME authority is
+#: `cfg.sources.upload_extensions` — the web route always passes it.
+DEFAULT_UPLOAD_EXTENSIONS = ("mp4", "mov", "mkv", "webm", "m4v", "avi")
 
 
 class SourceValidationError(download_adapters.SourceError):
@@ -52,6 +59,34 @@ def validate_source_url(url: str | None) -> str:
             "link like https://www.youtube.com/watch?v=…"
         )
     return candidate
+
+
+def validate_upload_name(
+    filename: str | None, allowed=None
+) -> str:
+    """S3U — validate an uploaded file's name; return the normalised ext.
+
+    Only the EXTENSION is trusted as a hint (lowercased, dot-stripped) —
+    the client content-type is ignored (untrusted; the ingest probe is the
+    truth). The returned extension is used ONLY to build the server-derived
+    storage name; the user-supplied filename never touches the filesystem
+    (downloads-card D1 discipline).
+    """
+    allowed = tuple(
+        e.lower().lstrip(".") for e in (allowed or DEFAULT_UPLOAD_EXTENSIONS)
+    )
+    name = (filename or "").strip()
+    if not name:
+        raise SourceValidationError(
+            "no file chosen — pick a video file to upload"
+        )
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext not in allowed:
+        raise SourceValidationError(
+            f"unsupported file type {name.rsplit('.', 1)[-1] or name!r} — "
+            f"allowed: {', '.join(allowed)}"
+        )
+    return ext
 
 
 class SourceTargetError(SourceValidationError):
@@ -148,32 +183,98 @@ def download_and_ingest(
         dest = sources_dir(cfg)
         dest.mkdir(parents=True, exist_ok=True)
         dl = (
-        downloader
-        if downloader is not None
-        else download_adapters.get_downloader(cfg)
-    )
-        media_adapter = media if media is not None else media_adapters.get_adapter()
+            downloader
+            if downloader is not None
+            else download_adapters.get_downloader(cfg)
+        )
         result = dl.download(  # SourceDownloadError on failure
             source_url, dest, progress=progress
         )
+        # A failed download leaves zero rows in `jobs` — job creation only
+        # happens once a real file exists (m11 ordering, preserved).
+        return _ingest_body(
+            cfg,
+            str(result.path),
+            client=client,
+            niche=niche,
+            mode=mode,
+            captions=captions,
+            format=format,
+            media=media,
+        )
 
-        db = Database(cfg)
-        conn = db.get_connection()
-        try:
-            job_id, _is_new, _retry = run_ingest(
-                source=result.path,
-                client=client,
-                niche=niche,
-                cfg=cfg,
-                conn=conn,
-                media=media_adapter,
-                mode=mode if mode in ("smart", "quick") else "smart",
-                captions=captions,
-                format=(
-                    format if format in ("tiktok", "landscape", "square")
-                    else "tiktok"
-                ),
-            )
-        finally:
-            conn.close()
+
+def _ingest_body(
+    cfg: Config,
+    source_path: str,
+    client: str = "",
+    niche: str = "",
+    mode: str = "smart",
+    captions: bool = True,
+    format: str = "tiktok",
+    media: media_adapters.MediaAdapter | None = None,
+) -> str:
+    """The job-creation half of BOTH intake lanes — caller HOLDS worker.lock.
+
+    S3U extraction: creates the queued job by reusing the M1
+    `stages.ingest.run_ingest` EXACTLY (m11-4). One lock acquisition per
+    lane (flock is not re-entrant — nesting would deadlock), so the lock
+    is taken by the callers, never here.
+    """
+    media_adapter = (
+        media if media is not None else media_adapters.get_adapter()
+    )
+    db = Database(cfg)
+    conn = db.get_connection()
+    try:
+        job_id, _is_new, _retry = run_ingest(
+            source=source_path,
+            client=client,
+            niche=niche,
+            cfg=cfg,
+            conn=conn,
+            media=media_adapter,
+            mode=mode if mode in ("smart", "quick") else "smart",
+            captions=captions,
+            format=(
+                format if format in ("tiktok", "landscape", "square")
+                else "tiktok"
+            ),
+        )
+    finally:
+        conn.close()
     return job_id
+
+
+def upload_and_ingest(
+    cfg: Config,
+    source_path: str,
+    client: str = "",
+    niche: str = "",
+    mode: str = "smart",
+    captions: bool = True,
+    format: str = "tiktok",
+    media: media_adapters.MediaAdapter | None = None,
+) -> str:
+    """S3U — the upload lane's task-runner entry: a file that ALREADY
+    sits on disk (spooled by the route) → the shared ingest half.
+
+    A missing staged file is a typed `SourceValidationError` (the task
+    fails with a concrete message; nothing is invented).
+    """
+    p = Path(source_path)
+    if not p.is_file():
+        raise SourceValidationError(
+            f"uploaded file is gone before ingest could start: {source_path}"
+        )
+    with worker.worker_lock(cfg):
+        return _ingest_body(
+            cfg,
+            str(p),
+            client=client,
+            niche=niche,
+            mode=mode,
+            captions=captions,
+            format=format,
+            media=media,
+        )

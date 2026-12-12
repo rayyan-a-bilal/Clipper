@@ -49,6 +49,7 @@ import json
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -134,6 +135,36 @@ def _run_download(task: dict[str, Any], cfg: Config, conn) -> str:
     )
 
 
+def _run_upload(task: dict[str, Any], cfg: Config, conn) -> str:
+    """S3U — M1 ingest of a staged upload (the upload lane's half).
+
+    The multipart route already spooled + validated the file; this only
+    hands it to `sources.upload_and_ingest` (worker.lock inside). On
+    failure the staged file is REMOVED — a failed ingest must never
+    orphan gigabytes under the sources root.
+    """
+    from clipper import sources as source_svc
+
+    payload = json.loads(task["payload"])
+    _wait_for_worker(_STOP_EVENT_FOR[task["id"]], cfg)
+    try:
+        return source_svc.upload_and_ingest(
+            cfg,
+            payload["path"],
+            client=payload.get("client", ""),
+            niche=payload.get("niche", ""),
+            mode=payload.get("mode", "smart"),
+            captions=bool(payload.get("captions", True)),
+            format=payload.get("format", "tiktok"),
+        )
+    except Exception:
+        try:
+            Path(payload["path"]).unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def _run_rerender(task: dict[str, Any], cfg: Config, conn) -> dict:
     """One clip re-render with dirty-set invalidation (the M9e service)."""
     from clipper import rerender
@@ -154,7 +185,11 @@ _STOP_EVENT_FOR: dict[str, threading.Event] = {}
 
 
 def default_runners() -> dict[str, Callable]:
-    return {"download": _run_download, "rerender": _run_rerender}
+    return {
+        "download": _run_download,
+        "rerender": _run_rerender,
+        "upload": _run_upload,
+    }
 
 
 # -------------------------------------------------------------------- queue

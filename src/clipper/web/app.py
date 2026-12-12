@@ -47,6 +47,7 @@ from . import queue as queue_lane
 from . import runs as runs_lane
 from . import sources as sourcesweb
 from . import tabs as tabs_lane
+from . import uploads as uploads_lane
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]
 
@@ -207,6 +208,10 @@ def create_app(
     # M11: new-job-from-URL lane (POST /jobs/new → sources service under
     # worker.lock; downloads + M1 ingest, then the job is `queued`).
     sourcesweb.register(app)
+    # S3U (studio-redesign card, D3): local file upload intake —
+    # POST /jobs/upload spools + validates, then enqueues an `upload`
+    # task that converges with the URL lane at sources._ingest_body.
+    uploads_lane.register(app)
     # M12: dashboard run lane (POST /jobs/{id}/run|rerun → RunQueue;
     # the pipeline executes OFF-thread via worker.run_job — m12-1…m12-6).
     # 2026-12-08: BEFORE the queue starts, reconcile jobs stranded in

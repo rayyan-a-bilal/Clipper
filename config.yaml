@@ -172,3 +172,12 @@ sources:
     - node
   remote_components:
     - ejs:github
+  # S3U — local upload intake (studio-redesign card D3)
+  upload_max_mb: 4096
+  upload_extensions:
+    - mp4
+    - mov
+    - mkv
+    - webm
+    - m4v
+    - avi

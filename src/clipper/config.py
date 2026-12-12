@@ -340,6 +340,12 @@ class SourcesConfig(BaseSettings):
     # recommended source (the solver is fetched once and cached locally;
     # set to [] to disable remote component fetching).
     remote_components: list[str] = ["ejs:github"]
+    # S3U (studio-redesign card, user decision D3, 2026-12-11) — local
+    # file upload intake: size cap in MiB and the extension allowlist
+    # (the stored name is ALWAYS server-derived; the client content-type
+    # is untrusted and ignored — the ingest probe is the truth).
+    upload_max_mb: int = 4096
+    upload_extensions: list[str] = ["mp4", "mov", "mkv", "webm", "m4v", "avi"]
 
 
 class WebConfig(BaseSettings):
