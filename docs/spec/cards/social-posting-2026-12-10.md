@@ -214,6 +214,55 @@ the existing retryable/blocked vocabulary.
       safe) + format warnings (landscape clip → Shorts/Reels). The
       per-platform posting page STAYS as-is — individual control is a
       user requirement, bulk is additive.
+
+### O1 lane decisions (D-O1-1…4, dated 2026-12-12, loop lane C3 — recorded BEFORE code)
+
+Context: the "clip page" is now the React posting sheet
+(`#/clip/<id>/posting`, R4) — the classic surface was deleted in
+T1a/T1b, so O1 lands as JSON mirror + SPA, not a Jinja change.
+
+- **D-O1-1 — bulk = ONE delegation-only shared half**
+  `posts.enqueue_all_post(app, clip_id, data)`, called by the new
+  `POST /api/ui/clips/{id}/post-all` JSON mirror (form-encoded body,
+  same CSRF/error-dispatch contract as `/post`). Per platform it
+  delegates to the UNCHANGED `post_worker.enqueue` +
+  `process_due` (the exact `enqueue_post` pattern, one copy of every
+  rule — no re-implementation). Eligibility is CLIP-level, so it is
+  checked ONCE up front via the pure `posting.is_eligible` (same call
+  the sheet envelope makes): ineligible ⇒ the WHOLE call fails
+  (422, reasons verbatim, ZERO rows) instead of N identical errors.
+  Response = per-platform results
+  `{platform, status: queued|skipped|error, message, record}` +
+  `summary` + `format_warning`.
+- **D-O1-2 — UNIQUE guard ⇒ re-clicks are SKIPS, not failures**
+  (user decision §1.4: "re-clicks are no-ops/refusals"). Before
+  calling enqueue, the bulk half reads `db.get_post`: existing
+  `published`/`dry_run` ⇒ that platform reports `skipped` with the
+  never-re-posted reason; any other live state ⇒ `skipped` naming the
+  remedy (retry/cancel); `cancelled` or no row ⇒ enqueue normally
+  (cancelled = a human freed the slot, same as the single route).
+  The pre-read shapes the RESPONSE only — ENFORCEMENT stays inside
+  `post_worker.enqueue` (a lost race is caught and reported verbatim
+  as `error`, never silently queued twice).
+- **D-O1-3 — bulk LIVE = the SAME two-step, fails CLOSED**
+  (m10-3/m10-7 untouched): `live` truthy requires
+  `live_confirm == clip_id` or the whole call refuses BEFORE any row
+  is written (422); default action is DRY-RUN for every platform.
+  A per-platform process_due lock contention does NOT roll back
+  already-committed rows (`db.upsert_post` commits per write) — the
+  platform reports `queued` with an honest "processing deferred —
+  post lock held" note; the next due sweep / post-run drains it.
+- **D-O1-4 — format warning is ADDITIVE, never blocking**
+  (the Y2 lesson, encoded): pure `posting.format_warning(fmt)`
+  returns copy ONLY for `landscape` (YouTube files a 16:9 upload as a
+  REGULAR video even on the shorts platform — the exact bug that made
+  the first two Y2 uploads non-Shorts; TikTok/Reels are vertical-first
+  and letterbox). Every other format (tiktok/square/portrait45) and
+  unknown/None ⇒ `None` (zero-is-valid — no warning is honest). The
+  posting envelope gains additive `format` + `format_warning`; the SPA
+  shows a warning banner on the sheet (single AND bulk paths) and
+  echoes it in the bulk response. The warning NEVER blocks a post —
+  the user may knowingly want a landscape post.
 - [ ] **O2 — outbox design pass**: `/posts` + clip posting page audited
       against the `clipper-ui` skill contract (design system tokens,
       type-scale floor, one-primary-per-region, meaningful dense data,
