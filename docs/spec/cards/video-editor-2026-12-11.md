@@ -55,11 +55,39 @@
 
 ## 3. Lanes (one per session, `/next-lane video-editor-2026-12-11`)
 
-- [ ] **V0 — backend: per-clip format + window→clip core** (pure core
+- [x] **V0 — backend: per-clip format + window→clip core** (pure core
       first: window validation + plan construction + the format
       override apply-half; JSON mirrors; red-green). — see §V0 decisions
       (D-V0-1…D-V0-5); Q4 already shipped the format apply-half, so V0
       = window→clip core + dedicated format mirror + rail `format` field.
+      **STATUS (lane B1, session 4f, 2026-12-12): SHIPPED** —
+      `qc_actions.create_clip_from_window` + `mutations.apply_window_clip`
+      / `apply_clip_format` + mirrors `POST /api/ui/jobs/{id}/
+      clip-from-window` + `POST /api/ui/clips/{id}/format` + additive
+      `format` on `_clip_row_json`. 20 pins red-first
+      (`tests/test_video_editor_v0_2026_12_12.py`); suite **1809/1**,
+      ruff + ban-guard clean (no frontend change → tsc/build untouched).
+      **Pre-landing review: 0 hard / 3 flagged judgements:**
+      (1) *Duplicated Code (shape)* — new core vs `force_select` share
+      an orchestration shape; the helpers (`_next_clip_id`,
+      `_upsert_clip_row`, `_clip_window_transcript`) ARE shared and the
+      rules differ genuinely (no candidate, format inheritance, strict
+      gate, no padding); a common `_create_plan` extraction would
+      refactor `force_select`'s heavily-pinned behaviour — recorded,
+      extract only when a THIRD creation path shows (codegen rule 8).
+      (2) *Defensive `FormatPreset(job.format)` fallback* — a corrupt/
+      legacy `jobs.format` degrades to tiktok instead of 500ing (Q4
+      core's own defensive default); NaN windows pass the `start < 0`
+      check but `effective_cut` refuses them BEFORE any persist —
+      verified, nothing writes. (3) *"Pure core first" honoured by
+      REUSE, not a new module* — the validation surface IS
+      `overrides.effective_cut` (the cuts.py bounds the renderer uses)
+      and construction lives in `qc_actions` exactly like `force_select`
+      (codegen golden rule 2); a second construction site would be the
+      Duplicated-Code smell, not purity. **NEXT (B2 = S4a):** consume
+      the two mirrors; per D-V0-3 the studio envelope regions do NOT
+      yet carry `format` — B2 adds it if the reframe stage needs it
+      (the clip-rail row already does).
 - [x] **V1 — the source player page** (`#/job/{id}/studio` or replacing
       `#/clip/{id}` once validated): full-source `<video>` + timeline
       with shot bands, transcript density strip, clip regions with

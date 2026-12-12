@@ -596,3 +596,31 @@ Branch `ui-retirement-t3` (standing merge GO). Long-lived facts:
   sanity-checked throttling) — reuse before debating frame cost.
 - Evidence: 8 pins, suite **1789/1**, ruff + ban-guard + tsc + build clean,
   CDP 12/12 on a seeded throwaway server with a real proxy.
+
+## Video-editor V0 SHIPPED (2026-12-12, session 4f — window→clip core + format mirror, lane B1)
+Branch `video-editor-v0` (standing merge GO). Backend-only (no SPA change);
+long-lived facts for B2/S4a:
+- **Decisions D-V0-1…D-V0-5 (card `docs/spec/cards/video-editor-2026-12-11.md`,
+  DATED):** window→clip BYPASSES the candidate registry (quickclip semantics —
+  `weighted_score = 0.0` honest; provenance rides the EXISTING
+  `forced`/`force_reason` channel, default reason `"manual window pick"`);
+  gate is STRICT 30–180 s (`overrides.effective_cut`, `legacy_ok=False`) and a
+  rejected window writes NOTHING; window clips inherit `jobs.format` (Q4 rule).
+- **New core:** `qc_actions.create_clip_from_window(job_id, start, end, reason,
+  cfg, conn)` — same lockstep as `force_select` (one worker lock,
+  `clip_plans.json` append + `clips` upsert, `fallback_metadata` over the
+  WINDOW transcript, immutable artifacts never written). Apply-halves:
+  `mutations.apply_window_clip` / `apply_clip_format`.
+- **New JSON mirrors:** `POST /api/ui/jobs/{id}/clip-from-window` (`start`,
+  `end`, optional `reason`) + `POST /api/ui/clips/{id}/format` (`format`) —
+  the Q4 apply-half (`qc_edits.set_clip_format`) was previously reachable ONLY
+  through the layout form. Both flatten JSON bodies through the R5 coercion
+  helpers; standard `{"ok","message","redirect"}` / `{"error"}` shapes.
+- **`_clip_row_json` now ships `format`** (additive) — the SPA's reframe stage
+  and clip cards can show each clip's current preset.
+- **B2/S4a gotcha (D-V0-3):** the studio envelope's `regions` do NOT yet carry
+  `format` — add it there if the reframe stage needs it; the clip-rail row
+  already does. Score-badge honesty: window clips carry 0.0 + `forced` — a
+  badge must not imply a real M5 score (D-V0-5).
+- Evidence: 20 pins red-first (`tests/test_video_editor_v0_2026_12_12.py`),
+  suite **1809/1**, ruff + ban-guard clean.
