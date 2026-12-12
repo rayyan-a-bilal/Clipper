@@ -33,12 +33,19 @@ from clipper.config import Config
 from clipper.cuts import PAD_END, PAD_START, CutError
 from clipper.db import get_job
 from clipper.metadata import fallback_metadata
-from clipper.models import Candidate, ClipPlan, Layout, SentencesArtifact
+from clipper.models import (
+    Candidate,
+    ClipPlan,
+    FormatPreset,
+    Layout,
+    SentencesArtifact,
+)
 from clipper.overrides import effective_cut
 
 __all__ = [
     "QCActionsError",
     "approve",
+    "create_clip_from_window",
     "force_select",
     "reject",
     "export_job",
@@ -247,6 +254,96 @@ def force_select(
             raise QCActionsError(f"force-select {cand_id}: {exc}") from exc
 
         # Persist AFTER validation — a rejected cut writes NOTHING.
+        artifact = artifact.model_copy(update={"plans": [*artifact.plans, plan]})
+        qc.write_clip_plans(job_dir, artifact)
+        _upsert_clip_row(conn, job_id, plan)
+    return plan
+
+
+# ---------------------------------------------------------------------------
+# V0 (video-editor card, D-V0-1…D-V0-4) — create a clip from a window
+# ---------------------------------------------------------------------------
+
+def create_clip_from_window(
+    job_id: str, start: float, end: float,
+    reason: str | None, cfg: Config, conn,
+) -> ClipPlan:
+    """Create a clip from a user-picked window on the FULL-source
+    timeline (video-editor card §2.2 / loop lane B1).
+
+    **D-V0-1 — the window IS the selection** (quickclip semantics): no
+    candidate row, no scoring, ``weighted_score = 0.0`` (honest — quick
+    mode carries 0.0 by the same construction). It uses the SAME
+    lockstep core as :func:`force_select`: one worker lock, the
+    ``clip_plans.json`` append + ``clips`` row upsert, deterministic
+    ``fallback_metadata`` over the WINDOW transcript, immutable
+    artifacts (``selection.json``/``scores.json``/``candidates.json``/
+    ``words.json``) NEVER written. Provenance rides the EXISTING
+    ``forced``/``force_reason`` channel (m10-13 precedent — no new pure
+    surface); the default reason is ``"manual window pick"``.
+
+    **D-V0-2 — the gate is STRICT**: the window is a NEW cut, so
+    ``effective_cut`` runs with ``legacy_ok=False`` (Q1: new cuts never
+    grandfather); ``start < 0`` is refused concretely (a timeline window
+    has nothing to clamp against — force_select clamps only because its
+    PADDING extends outward). The concrete ``CutError`` text rides
+    through ``QCActionsError``; a rejected window writes NOTHING
+    (persist happens AFTER validation).
+
+    **D-V0-3 — format**: the plan inherits the JOB's format preset
+    (the Q4 select-stage rule); the per-clip override is
+    ``qc_edits.set_clip_format``.
+    """
+    with worker.worker_lock(cfg):
+        job = get_job(conn, job_id)
+        if job is None:
+            raise QCActionsError(f"unknown job {job_id!r}")
+        job_dir = _job_dir(cfg, job_id)
+
+        try:
+            sentences = qc.read_sentences(job_dir)
+        except ValueError as exc:
+            raise QCActionsError(str(exc)) from exc
+
+        if start < 0:
+            raise QCActionsError(f"window start must be >= 0 (got {start})")
+
+        transcript = _clip_window_transcript(sentences, start, end)
+        artifact = qc.read_clip_plans(job_dir)
+        clip_id = _next_clip_id(conn, job_id, artifact.plans)
+        meta = fallback_metadata(clip_id, transcript, job.get("niche") or "")
+        try:
+            fmt = FormatPreset(job.get("format") or "tiktok")
+        except ValueError:
+            # Defensive: an unknown jobs.format value degrades to the
+            # pre-Q4 default instead of 500ing the mutation.
+            fmt = FormatPreset.tiktok
+
+        plan = ClipPlan(
+            clip_id=clip_id,
+            job_id=job_id,
+            start=start,
+            end=end,
+            layout=Layout.center_crop,
+            crop_path=[],
+            weighted_score=0.0,
+            title=meta.title,
+            hook_overlay=meta.hook_overlay,
+            description=meta.description,
+            hashtags=meta.hashtags,
+            status="pending_qc",
+            forced=True,
+            force_reason=reason or "manual window pick",
+            format=fmt,
+        )
+        try:
+            # STRICT (D-V0-2): the plan's own window IS this window, so
+            # the Q1 floor applies in full — no legacy grandfathering.
+            effective_cut(plan)
+        except CutError as exc:
+            raise QCActionsError(f"window {start}–{end}: {exc}") from exc
+
+        # Persist AFTER validation — a rejected window writes NOTHING.
         artifact = artifact.model_copy(update={"plans": [*artifact.plans, plan]})
         qc.write_clip_plans(job_dir, artifact)
         _upsert_clip_row(conn, job_id, plan)

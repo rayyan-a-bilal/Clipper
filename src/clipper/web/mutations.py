@@ -297,6 +297,48 @@ def apply_force_select(app: FastAPI, job_id: str, cand_id: str,
     return f"forced {cand_id}"
 
 
+def apply_window_clip(app: FastAPI, job_id: str, data: dict) -> str:
+    """V0 (video-editor card, D-V0-1): "create clip from window" — the
+    user picked in/out on the FULL-source timeline. The window IS the
+    selection (quickclip semantics: no candidate, no scoring). The ONE
+    copy of every rule lives in the core
+    (``qc_actions.create_clip_from_window`` → strict
+    ``overrides.effective_cut``); this half only coerces + routes — the
+    JSON mirror flattens its body INTO the classic coercion helpers
+    (the R5 rule), never a second parser beside it."""
+    cfg = _picker_state(app)[0]
+    start = _float(data, "start")
+    end = _float(data, "end")
+    if start is None or end is None:
+        raise qc_edits.QCEditsError("window needs both `start` and `end`")
+    reason = (data.get("reason") or "").strip() or None
+    with ro._conn(app) as conn:
+        plan = qc_actions.create_clip_from_window(
+            job_id, start, end, reason, cfg, conn
+        )
+    return f"clip {plan.clip_id} created from window"
+
+
+def apply_clip_format(app: FastAPI, clip_id: str, data: dict) -> str:
+    """V0 (video-editor card, D-V0-3): the DEDICATED per-clip
+    output-format mirror half — the Q4 apply-half
+    (``qc_edits.set_clip_format``) was previously reachable only
+    through the layout form (which merges the whole caption layer).
+    One validation copy: the core raises the concrete QCEditsError on
+    an unknown preset; a no-op change stays a no-op (the core returns
+    the unchanged plan)."""
+    _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
+    cfg = _picker_state(app)[0]
+    fmt = (data.get("format") or "").strip()
+    if not fmt:
+        raise qc_edits.QCEditsError(
+            "format is required — expected tiktok / landscape / square"
+        )
+    with ro._conn(app) as conn:
+        qc_edits.set_clip_format(clip_id, fmt, cfg, conn)
+    return f"format saved ({fmt}) — re-render to apply"
+
+
 # T1b: the classic route lane (`register`) is DELETED — every route above
 # had a JSON mirror in web/uimutate.py; the apply_*/coercion helpers are
 # the ONE surviving copy (card KEEP list). No exception handlers are

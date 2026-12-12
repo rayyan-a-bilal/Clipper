@@ -193,6 +193,10 @@ def _clip_row_json(rail: dict, job_id: str) -> dict:
         "latest_version": rail["latest_version"],
         "version_count": rail["version_count"],
         "style_id": plan.style_id,
+        # V0 (video-editor card, D-V0-3): the per-clip output-format
+        # preset (Q4 field) — the SPA's reframe stage (S4a/S4b) and the
+        # clip cards show the clip's CURRENT format. Additive.
+        "format": plan.format.value,
         # Current override layers — the SPA's edit forms prefill from
         # THESE (the layout route merges font/platform onto the existing
         # caption layer, so a form that doesn't carry the current font
@@ -485,6 +489,17 @@ def register(app: FastAPI) -> None:
         message = mut.apply_layout(app, clip_id, data)
         return _ok(message, f"/clips/{clip_id}")
 
+    @app.post("/api/ui/clips/{clip_id}/format", include_in_schema=False)
+    async def api_clip_format(request: Request, clip_id: str):
+        """V0 (video-editor card, D-V0-3): the DEDICATED per-clip format
+        mirror over the Q4 apply-half (``qc_edits.set_clip_format``) —
+        previously reachable only through the layout form. JSON body
+        ``{"format": ...}``; the change rides the existing ``layout``
+        dirty token → the rerender flow applies it."""
+        data = _flat_form(await _json_body(request))
+        message = mut.apply_clip_format(app, clip_id, data)
+        return _ok(message, f"/clips/{clip_id}")
+
     @app.post("/api/ui/clips/{clip_id}/rerender", include_in_schema=False)
     async def api_rerender(request: Request, clip_id: str):
         """Q6 semantics, verbatim: enqueue a durable task (dedupe per
@@ -538,6 +553,21 @@ def register(app: FastAPI) -> None:
     async def api_force_select(request: Request, job_id: str, cand_id: str):
         data = dict(await request.form())
         message = mut.apply_force_select(app, job_id, cand_id, data)
+        return _ok(message, f"/jobs/{job_id}")
+
+    @app.post(
+        "/api/ui/jobs/{job_id}/clip-from-window",
+        include_in_schema=False,
+    )
+    async def api_clip_from_window(request: Request, job_id: str):
+        """V0 (video-editor card, D-V0-1): "create clip from window" —
+        the source-timeline in/out pick becomes a real clip through the
+        force-select lockstep core (quickclip semantics: the window IS
+        the selection — no candidate, no scoring; strict 30–180 s gate).
+        JSON body ``{"start": s, "end": s, "reason": str?}``; render is
+        a separate explicit rerender task (never per-keystroke)."""
+        data = _flat_form(await _json_body(request))
+        message = mut.apply_window_clip(app, job_id, data)
         return _ok(message, f"/jobs/{job_id}")
 
     # ------------------------------------------------- R4: identity chip
