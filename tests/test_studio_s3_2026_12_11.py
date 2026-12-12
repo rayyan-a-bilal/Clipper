@@ -85,6 +85,12 @@ def test_clip_row_ships_weighted_score_and_rendered_duration(env, client):  # no
     # C2: never rendered — honest null, real plan score.
     assert clips[C2]["weighted_score"] == pytest.approx(0.31)
     assert clips[C2]["duration_s"] is None
+    # S3 CDP finding: the gallery's platform marks read the ONE shipped
+    # adapter vocabulary from the envelope (posts.POST_PLATFORMS) — the
+    # key must exist or the marks silently render nothing.
+    from clipper.web import posts as posts_lane
+
+    assert clips[C1]["platforms"] == list(posts_lane.POST_PLATFORMS)
 
 
 # ------------------------------------------------- frontend source pins

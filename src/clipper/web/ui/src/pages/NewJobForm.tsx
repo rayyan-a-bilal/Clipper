@@ -73,7 +73,11 @@ export function NewJobForm({
       className="flex min-w-0 flex-col gap-2"
       aria-label="new job from URL"
     >
-      <div className="flex min-w-0 items-center gap-2">
+      {/* flex-wrap + basis-full below sm (S3 CDP, 390px): Chrome keeps a
+       * ~42px floor on the URL field, and the two action buttons are
+       * 260px together at the 125% root scale — one line overflowed the
+       * viewport. Phone: field on its own row, buttons below. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span
           aria-hidden
           className="hidden shrink-0 text-accent-deep sm:block"
@@ -88,7 +92,7 @@ export function NewJobForm({
           placeholder="Drop a video link…"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          className="flex-1"
+          className="min-w-0 flex-1 basis-full sm:basis-auto"
         />
         <button
           type="submit"

@@ -203,6 +203,11 @@ def _clip_row_json(rail: dict, job_id: str) -> dict:
             else None
         ),
         "video_url": f"/media/jobs/{job_id}/clips/{plan.clip_id}/final.mp4",
+        # S3 gallery platform marks: the shipped adapter vocabulary
+        # (posts.POST_PLATFORMS — the ONE list the enqueue rule reads).
+        # Adapters ship for all four; per-clip targeting is later, so
+        # this states what the platform CAN do, never a post that exists.
+        "platforms": list(posts_lane.POST_PLATFORMS),
         "thumbnail_url": (
             f"/media/jobs/{job_id}/clips/{plan.clip_id}/thumbnail.jpg"
         ),
