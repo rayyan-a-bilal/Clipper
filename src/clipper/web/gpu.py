@@ -28,10 +28,13 @@ from datetime import datetime
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from clipper import hostmon
+from clipper import hostmon, occupancy
 from clipper.adapters.gpu import GpuError
+from clipper.config import Config
+from clipper.db import Database
 from clipper.gpumon import validate_power_watts
 from clipper.web import authsec
+from clipper.web.routes import pretty_title
 
 __all__ = ["register"]
 
@@ -206,6 +209,34 @@ def apply_power_limit(
     return gpu_index, watts
 
 
+def _occupancy_payload(app: FastAPI) -> dict | None:
+    """P5d (multigpu card D-P5d-1): the additive ``occupancy`` field on
+    the EXISTING /api/gpu envelope — which clipper job/stage holds which
+    GPU right now. Computed PER REQUEST OUTSIDE the <1 s driver cache
+    (queue/stage state changes faster than telemetry; the reads are a
+    few indexed selects + one progress file + flock probes). Collection
+    failure yields ``None`` (honest) — never a fake empty, never a 503:
+    the telemetry contract stays the driver's. ``title`` is decorated
+    here with the route helper's ``pretty_title`` (the core module keeps
+    the raw path — no web imports below the web layer)."""
+    try:
+        cfg: Config = app.state.cfg
+        conn = Database(cfg).get_connection()
+        try:
+            data = occupancy.collect_occupancy(cfg, conn)
+        finally:
+            conn.close()
+        return {
+            **data,
+            "jobs": [
+                {**j, "title": pretty_title(j.get("title")) or ""}
+                for j in data.get("jobs", [])
+            ],
+        }
+    except Exception:  # noqa: BLE001 — occupancy is garnish, not the contract
+        return None
+
+
 def register(app: FastAPI) -> None:
     @app.get("/api/gpu", include_in_schema=False)
     async def api_gpu(request: Request) -> JSONResponse:
@@ -225,9 +256,12 @@ def register(app: FastAPI) -> None:
         # schema_version are untouched). Copied, never mutated in place.
         # 2026-12-11: + host CPU/RAM/load and the /proc-enriched process
         # list (same web-layer rule — models untouched).
+        # 2026-12-12 P5d: + additive `occupancy` (pipeline job/stage →
+        # GPU attribution; D-P5d-1 — zero new endpoint families).
         return JSONResponse({
             **_enrich_processes(payload),
             "history": {u: list(dq) for u, dq in _history(app).items()},
             "host": dict(getattr(app.state, "host_last", {}) or {}),
             "host_history": list(_host_history(app)),
+            "occupancy": _occupancy_payload(app),
         })

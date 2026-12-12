@@ -437,6 +437,37 @@ export interface UiHostStats {
  * samples semantics as the GPU strips. */
 export type UiHostSample = Array<number | null>;
 
+/** m14-2 progress snapshot for one in-flight stage (P5d occupancy). */
+export interface UiOccupancyProgress {
+  stage: string;
+  done: number | null;
+  total: number | null;
+  label: string;
+}
+
+/** One running clipper job (P5d, multigpu card D-P5d-1): the coarse
+ * stage in flight, the GPU indices it pins (empty = CPU work — honest
+ * empty), and the flock-verified liveness (a stranded DB row reports
+ * `live: false`, never a fake run). */
+export interface UiOccupancyJob {
+  job_id: string;
+  title: string;
+  mode: string;
+  stage: string | null;
+  gpus: number[];
+  serialized: boolean;
+  progress: UiOccupancyProgress | null;
+  live: boolean;
+}
+
+/** Additive `occupancy` field on GET /api/gpu (P5d): jobs in flight +
+ * whether a GPU0-compute stage (transcribe/layout) is active. `null`
+ * only when collection failed; `jobs: []` = idle (zero-is-valid). */
+export interface UiOccupancy {
+  jobs: UiOccupancyJob[];
+  gpu0_lock_held: boolean;
+}
+
 export interface UiGpuEnvelope {
   schema_version?: number;
   taken_at?: string;
@@ -446,6 +477,7 @@ export interface UiGpuEnvelope {
   history?: Record<string, UiGpuSample[]>;
   host?: UiHostStats;
   host_history?: UiHostSample[];
+  occupancy?: UiOccupancy | null;
 }
 
 export class ApiError extends Error {

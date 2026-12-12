@@ -45,12 +45,13 @@ from .models import JobReport, StageReport
 from .worker_plan import StageSpec
 
 __all__ = [
-    "FakeStageRunner",
     "GPU0_COMPUTE_STAGES",
+    "FakeStageRunner",
     "RunStopped",
     "StageRunner",
     "WorkerError",
     "gpu0_lock",
+    "gpu0_lock_held",
     "gpu0_lock_path",
     "job_lock",
     "job_lock_held",
@@ -200,6 +201,34 @@ GPU0_COMPUTE_STAGES = frozenset({"transcribe", "layout"})
 def gpu0_lock_path(cfg: Config) -> Path:
     """Shared GPU0-compute lock: `<data_dir>/run/gpu0.lock` (P5b)."""
     return cfg.resolved_data_dir / "run" / "gpu0.lock"
+
+
+def gpu0_lock_held(cfg: Config) -> bool:
+    """Non-blocking probe: is a GPU0-compute stage (transcribe/layout)
+    ACTIVE in some job right now? (P5d lane, multigpu card D-P5d-1.)
+
+    Same flock discipline as `worker_lock_held`/`job_lock_held`. Note
+    what this CANNOT say: gpu0.lock is a BLOCKING lock, so a held flock
+    proves "a compute stage holds GPU0" but NOT which job — a second
+    pipeline merely waits on it. The per-job attribution lives in
+    `occupancy.collect_occupancy`; this probe is the page-level badge.
+    """
+    path = gpu0_lock_path(cfg)
+    if not path.exists():
+        return False
+    handle = path.open("a+", encoding="utf-8")
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        held = True
+    else:
+        held = False
+    finally:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            handle.close()
+    return held
 
 
 @contextmanager

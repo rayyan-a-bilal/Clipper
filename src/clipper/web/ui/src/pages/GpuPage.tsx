@@ -23,6 +23,7 @@ import {
   type UiGpuInfo,
   type UiGpuSample,
   type UiHostSample,
+  type UiOccupancyJob,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
 
@@ -118,6 +119,78 @@ const btnCls =
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink";
 
+/* P5d (multigpu card lane C2): the attribution copy — derived client-
+ * side from the server's `gpus` list so the panel never invents a GPU
+ * index the pipeline did not claim. */
+function gpuLabel(j: UiOccupancyJob): string {
+  if (j.gpus.length === 0) return "CPU";
+  if (j.gpus.length === 1) return `GPU #${j.gpus[0]}`;
+  return `GPUs ${j.gpus.join(",")} (per clip)`;
+}
+
+function OccupancyPanel({ jobs, gpu0 }: { jobs: UiOccupancyJob[]; gpu0: boolean }) {
+  return (
+    <section
+      data-role="occupancy"
+      className="min-w-0 rounded border border-line bg-card p-3"
+    >
+      <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+        Pipeline occupancy
+        {gpu0 && (
+          <span
+            data-role="occupancy-gpu0"
+            className="rounded border border-accent/40 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-accent-deep"
+            title="a transcribe/layout stage is active — GPU0 compute stages serialize across jobs (gpu0.lock)"
+          >
+            GPU0 compute active
+          </span>
+        )}
+      </h2>
+      <div className="mt-2 flex flex-col gap-1.5">
+        {jobs.map((j) => (
+          <div
+            key={j.job_id}
+            className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+          >
+            <a
+              href={`#/job/${j.job_id}`}
+              className="min-w-0 max-w-[16rem] truncate font-semibold text-ink hover:text-accent-deep"
+              title={j.title || j.job_id}
+            >
+              {j.title || j.job_id}
+            </a>
+            <span className="shrink-0 rounded border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-soft">
+              {j.stage ?? "starting"}
+              {j.serialized ? " · serialized" : ""}
+            </span>
+            <span className="shrink-0 text-[0.6875rem] text-ink-soft">
+              {gpuLabel(j)}
+            </span>
+            {j.progress && j.progress.total != null && (
+              <span
+                data-role="occupancy-progress"
+                className="shrink-0 tabular-nums text-[0.6875rem] text-ink-soft"
+              >
+                {j.progress.done ?? "—"}/{j.progress.total}
+                {j.progress.label ? ` · ${j.progress.label}` : ""}
+              </span>
+            )}
+            {!j.live && (
+              <span className="shrink-0 rounded border border-err/40 px-1.5 py-0.5 text-[0.6875rem] text-err">
+                stale — no run lock held
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[0.6875rem] text-ink-soft">
+        live runs only — the run locks are the truth; a stranded row after
+        a server restart is labelled stale until reconcile clears it.
+      </p>
+    </section>
+  );
+}
+
 export function GpuPage() {
   const { toast } = useNotify();
   const [env, setEnv] = useState<UiGpuEnvelope | null>(null);
@@ -167,9 +240,15 @@ export function GpuPage() {
   const history = env?.history ?? {};
   const host = env?.host;
   const hostHist: UiHostSample[] = env?.host_history ?? [];
+  const occ = env?.occupancy ?? null;
 
   const card = (g: UiGpuInfo) => {
     const hist = history[g.uuid] ?? [];
+    /* P5d: the clipper jobs whose claimed GPU pool contains this card's
+     * index — the "which job holds which GPU" answer AT the GPU itself. */
+    const clipperJobs = (occ?.jobs ?? []).filter(
+      (j) => j.live && j.gpus.includes(g.index)
+    );
     return (
       <div key={g.uuid} className="min-w-0 rounded border border-line bg-card p-3">
         <p className="truncate text-sm font-semibold text-ink" title={g.name}>
@@ -251,6 +330,32 @@ export function GpuPage() {
         ) : (
           <p className="mt-2 text-[0.6875rem] text-ink-soft">no processes</p>
         )}
+        {clipperJobs.length > 0 && (
+          <div
+            data-role="gpu-clipper"
+            className="mt-2 flex min-w-0 flex-col gap-0.5 border-t border-line pt-1.5"
+          >
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
+              clipper pipeline
+            </p>
+            {clipperJobs.map((j) => (
+              <p key={j.job_id} className="min-w-0 truncate text-[0.6875rem] text-ink">
+                <a
+                  href={`#/job/${j.job_id}`}
+                  className="font-semibold text-accent-deep hover:underline"
+                  title={j.title || j.job_id}
+                >
+                  {j.title || j.job_id}
+                </a>
+                {" · "}
+                {j.stage ?? "starting"}
+                {j.progress && j.progress.total != null
+                  ? ` ${j.progress.done ?? "—"}/${j.progress.total}`
+                  : ""}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -319,6 +424,15 @@ export function GpuPage() {
             </div>
           </div>
         </section>
+      )}
+
+      {/* PIPELINE OCCUPANCY (P5d, multigpu card lane C2): which clipper
+          job/stage holds which GPU right now — "all 3 GPUs for the
+          service" is VISIBLE, not inferred from the process table.
+          Quiet when idle (M12-5 discipline): NOTHING renders until a run
+          is in flight. */}
+      {occ && occ.jobs.length > 0 && (
+        <OccupancyPanel jobs={occ.jobs} gpu0={occ.gpu0_lock_held} />
       )}
 
       {/* ALL GPUs in one grid — every card carries its full history strip,
