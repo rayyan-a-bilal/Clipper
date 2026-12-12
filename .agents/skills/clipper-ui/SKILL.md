@@ -377,6 +377,19 @@ not built). Key facts from that audit so future sessions don't re-derive them:
   (4) glass-2 (level-3: dock/toasts/tabs/pills) alphas eased to 0.76 light / 0.82 dark
   per user ask — the S2b alpha floors pin glass-1/washes/rim, NOT glass-2. Pins:
   `tests/test_gpu_monitor_2026_12_11.py`.
+- **P5d GPU-page occupancy SHIPPED (2026-12-12 session 6, branch `multigpu-p5d-2026-12-12`):**
+  long-lived facts: (1) attribution lives in pure **`src/clipper/occupancy.py`** — never
+  re-implement the stage→GPU map in a route/component; the ONLY vocabulary is
+  `worker.GPU0_COMPUTE_STAGES` + `cfg.llm.gpu_index` + `cfg.render.gpu_indices` (the whole
+  per-clip spread pool — never one invented index; render workers are NOT per-GPU threads),
+  fine→coarse via `worker_plan.ALL_STAGE_SPECS`. (2) `/api/gpu` gained an additive
+  `occupancy` `{jobs, gpu0_lock_held}` field — computed PER REQUEST, never cached with the
+  1 s driver snapshot; `null` only on collection failure, idle = `jobs: []` (quiet panel).
+  (3) Liveness = flock-is-truth (`job_lock_held`, single-mode `worker_lock_held` + exactly
+  one running row); stranded rows render "stale — no run lock held"; m14-2 `progress.json`
+  rides ONLY on a stage match. Pins: `tests/test_gpu_occupancy_p5d_2026_12_12.py`.
+  (4) Smoke-seed lesson: seed DB rows AFTER `create_app` — seeding before trips the startup
+  `reconcile_orphaned_runs` (correct behavior, wrong order in the harness).
 - **S3U backend landed (2026-12-12 session 3s, branch `studio-redesign-s3u`):
   `POST /jobs/upload` (`web/uploads.py`). SUPERSEDED for the SPA by opus-intake
   O0/O1:** the SPA posts multipart to the JSON mirror `/api/ui/jobs/upload`

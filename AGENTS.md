@@ -1447,3 +1447,47 @@ run polling a dead server — harness artifact; kill + rerun = 19/19.) Pre-landi
 review: 0 hard / 0 spec-missing. Loop plan C1 flipped + ledger line; multigpu card
 §P5c status block + checklist. Prod viewing needs `clipwebrestart` (user-managed).
 **NEXT lane: C2 P5d GPU-page occupancy.**
+
+### 2026-12-12 — session 6 — loop lane C2: multigpu P5d GPU-page occupancy SHIPPED
+
+Branch `multigpu-p5d-2026-12-12` off `b293dc7`. Baseline gate first: suite
+1895/1 + ruff green. Spec-first commit `add4a1b` recorded decisions
+**D-P5d-1…3** in `docs/spec/cards/multigpu-2026-12-10.md` §P5d BEFORE code:
+additive `occupancy` `{jobs, gpu0_lock_held}` field on the EXISTING
+`GET /api/gpu` envelope (P5c `runq` precedent — zero new endpoint families;
+computed per-request OUTSIDE the 1 s driver cache; `null` only on collection
+failure, idle = `jobs: []` zero-is-valid); attribution from ONE vocabulary
+(`worker.GPU0_COMPUTE_STAGES` → GPU0 + serialized, `cfg.llm.gpu_index` →
+scoring, `cfg.render.gpu_indices` → the WHOLE per-clip spread pool — never
+one invented index, everything else CPU = honest empty; fine→coarse via
+`worker_plan.ALL_STAGE_SPECS`); liveness = flock-is-truth (`job_lock_held`,
+or single-mode `worker_lock_held` + exactly-one-running-row; stranded rows
+render "stale — no run lock held", never a fake run); m14-2 `progress.json`
+rides ONLY on a stage match (the stepper's stale-file rule).
+
+Code `2eaac94`: new pure+IO module `src/clipper/occupancy.py`
+(`coarse_for_fine` / `stage_attribution` / `parse_gpu_indices` pure;
+`collect_occupancy` the I/O half) + `worker.gpu0_lock_held` non-blocking
+probe (locks stay in the lock lane — one owner) + `web/gpu.py` envelope
+field (entry titles decorated with the routes `pretty_title` copy — the
+core module never imports the web layer) + `#/gpu` occupancy panel
+(`data-role="occupancy"`, quiet-when-idle per M12-5, GPU0 compute-active
+badge, stale label) + per-GPU-card clipper annotations (`data-role=
+"gpu-clipper"`) + `UiOccupancy*` types in `lib/api.ts`; dist rebuilt.
+
+Evidence: 12 red-first pins `tests/test_gpu_occupancy_p5d_2026_12_12.py`,
+suite **1907 passed / 1 skipped**, ruff + ban-guard + tsc + build clean,
+**CDP 13/13** on a seeded throwaway server (:8497, fake 3-GPU
+FixtureGpuAdapter + held flock handles — A render-live 2/5 "GPUs 0,1,2
+(per clip)" · B transcribe-live serialized GPU#0 + gpu0 badge · C
+stale-no-lock CPU · job-page links · per-card annotations #0/#2 ·
+release → panel goes QUIET · 390px · console clean). Pre-landing review:
+0 hard / 3 judgements (recorded in the card §P5d lane status: parse
+duplication vs stages/render.py kept + cross-referenced; entry-row JSX
+twice = two contexts; occupancy not served on the driver-503 path).
+Mid-lane note (harness-side, recorded): seeding DB rows BEFORE
+`create_app` trips the startup `reconcile_orphaned_runs` — same trap hit
+in the pytest pins and the CDP seed script; reconcile is CORRECT, seed
+order is the lesson. Prod viewing needs `clipwebrestart` (user-managed).
+Loop plan C2 flipped + ledger line; multigpu card §P5d status block +
+checklist. **NEXT lane: C3 social O1 post-to-all.**
