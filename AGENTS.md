@@ -1345,3 +1345,25 @@ Docs-only: no code, no tests changed; baseline suite 1880/1 green pre/post,
 ruff clean. Merged `--ff-only` to `main` + pushed under the standing GO.
 NEXT lane: B7 (skip-with-reason per the amendment) → **C1 P5c multi-job
 dashboard awareness**.
+
+### 2026-12-12 — session 5d: loop lane B7 — S6b SKIPPED (docs-only): S6a is eval-pending; no fake UI (branch `loop-b7-skip`)
+Baseline green first (suite **1880 passed / 1 skipped** + ruff clean). The first
+unchecked lane in the loop queue was **B7 (S6b — Experience A: discovery
+stage)**, which is genuinely blocked: it hard-depends on real discovery data
+from S6a, and S6a is EVAL-PENDING (session 5c shipped the investigation; the
+eval+build need a user-supervised GPU session — strata holds all 3 GPUs and
+the runtime's 12 GB free-VRAM guard fails everywhere; handoff in BLOCKED.md +
+`docs/spec/studio-discovery.md` §6–§8). Per the B7 amendment and the driver
+rule, this session recorded the skip and did NOT attempt the lane:
+
+- Loop plan: B7 checked with the "(skipped: per S6a status — EVAL-PENDING)"
+  suffix + the un-skip condition (GO → S6a BUILD lands first, then S6b;
+  NO-GO → permanently skipped) + a ledger line.
+- Studio-redesign card: the `[ ] S6b` checkbox flipped with the skip reason;
+  §S6b lane section gained item 14 (the dated skip record + un-skip
+  condition); the card Status line points at it.
+- BLOCKED.md: the S6a-eval entry now carries the B7 skip note.
+
+Docs-only: no code, no tests changed; baseline suite 1880/1 green pre/post,
+ruff clean. Merged `--ff-only` to `main` + pushed under the standing GO.
+NEXT lane: **C1 P5c multi-job dashboard awareness**.
