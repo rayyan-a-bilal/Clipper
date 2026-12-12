@@ -1534,3 +1534,51 @@ then correctly skips, reading as a false "queued" failure. Merged
 `clipwebrestart` (user-managed). Loop plan C3 flipped + ledger; card §O1
 status block; milestones pointer. **NEXT lane: C4 social O2 outbox
 design pass.**
+
+### 2026-12-12 — session 8 — loop lane C4: social O2 outbox design pass SHIPPED
+
+Branch `social-o2-outbox-design` off `40eda18`, standing merge GO. The
+last Phase C lane. Spec-first commit `3fa3191` recorded **D-O2-1…4** in
+`docs/spec/cards/social-posting-2026-12-10.md` BEFORE code:
+(1) **D-O2-1** audit surface = the SPA `#/posts` + `#/clip/{id}/posting`
+(the classic M10d Jinja pages died in T1a), fixes INSIDE the established
+`bg-card` vocabulary — glass is the studio-workspace paradigm, the jobs
+list itself is not glass, and the card's own rule "not a redesign for
+its own sake" binds; the compliance findings (poll gate, zero inline
+handlers, tablewrap phone containment, server-side redaction, two-step
+LIVE fail-closed, exact 10px type floor, ≥40px targets at the P4 125%
+root scale) are recorded in the card as COMPLIANT-unchanged.
+(2) **D-O2-2** the explicit O2 backlog: title/description override
+fields on the posting sheet (placeholders = the resolved payload truth;
+empty/whitespace ⇒ None = no override) riding the UNCHANGED m10-13
+`PostingOverrides` channel through BOTH enqueue mirrors
+(`posts.enqueue_post`/`enqueue_all_post` parse once — zero new pure
+surface; bulk applies the same overrides to every platform it enqueues).
+(3) **D-O2-3** outbox density: `#/posts` headline carries real counts
+`N posts · K pending` (hidden when empty — zero-is-valid) + published
+rows link out via `platform_post_id` (the adapter's `result.post_url`;
+http(s) only, ExternalLink icon, `noopener noreferrer`). (4) **D-O2-4**
+exactly one primary per page — the bulk dry-run demotes to secondary
+(BEHAVIOR untouched; O1's "individual controls untouched" was a
+behavior requirement).
+
+Code `4ba64ea`: `posts.py` shared halves (+ docstrings) +
+`ClipPostingPage.tsx` (override fields, shared `overrideBody()`, one
+primary) + `PostsPage.tsx` (count line `data-role="outbox-counts"`,
+published-row external link) + rebuilt dist. 8 red-first pins
+`tests/test_social_o2_2026_12_12.py`. Suite **1926 passed / 1 skipped**,
+ruff + ban-guard + tsc + build clean, **CDP 11/11** on a FRESH-seeded
+throwaway server (:8501) + post-run DB verification: bulk dry-run with
+a typed override → youtube/tiktok skipped (UNIQUE guard) +
+instagram/manual queued CARRYING the override (DB-read proof); seed
+rows untouched; one-primary computed-class probe; 390px no overflow on
+both pages; console clean. The single initial probe failure = the known
+CSS-`uppercase` innerText harness trap (5th recurrence — probe
+lowercase). Review 0 hard / 2 judgements (the `strip→None` override
+parse duplicated across the two shared halves per the O1 precedent; the
+outbox count line is client-side off the EXISTING envelope — zero new
+fields). The `clipper-ui` skill's `posts.py` O2 BACKLOG is CLOSED.
+Merged `--ff-only` to `main` + pushed. Prod viewing needs
+`clipwebrestart` (user-managed). Loop plan C4 flipped + ledger; card §O2
+lane status; milestones pointer; skills synced. **PHASE C queue
+COMPLETE — NEXT lane: D0 sidebar IA / nav refresh.**
