@@ -277,8 +277,31 @@ flags the files so nothing is deleted blind.
       O2-session throwaway server was found squatting on :8491 during the CDP smoke
       (killed) — first probe ran against it; rerun clean.
 - [ ] **T2 — fix-as-we-go list (user: "we will fix things as we go").** Seed items:
-      (a) **source-stage audio — USER-CONFIRMED WANTED ("I want audio available as
-      well")**. DIAGNOSED 2026-12-12: the studio player is silent BY M1 DESIGN
+      (a) **source-stage audio — SHIPPED 2026-12-12 (session 4b, loop lane A2,
+      branch `ui-retirement-t2audio`, standing merge GO).** Dated spec decision
+      **D-T2A-1** in `docs/spec/pipeline.md` (committed BEFORE any code — the
+      card demanded it): **player-side synced `<audio>` from `audio.wav`; M1
+      UNCHANGED** (`make_proxy` keeps `-an`; no re-ingest). Implementation:
+      studio envelope `GET /api/ui/jobs/{id}/studio` gains additive `audio_url`
+      (`/media` route, null when absent — zero-is-valid); `VideoPreview`
+      gains an OPTIONAL `audioSrc` → hidden companion `<audio data-role="source-audio">`
+      glued to the video clock (snap on play/seeked, playbackRate mirrored,
+      drift-resnap >0.25 s on `timeupdate` — event-driven, no rAF); R3 editor
+      untouched (rendered clips carry burned-in audio). Honest note recorded in
+      the spec: `audio.wav` is the 16kHz-mono ANALYSIS extraction — audible
+      preview, NOT hi-fi (the source download anchor remains the full-quality
+      path; hi-fi in-player would be a NEW spec decision). Rejected alternatives
+      (audio-in-proxy = M1 contract change + re-ingest of every job;
+      source-stream = lifetime/bandwidth coupling) recorded in D-T2A-1 so they
+      are not relitigated without cause. Evidence: 8 pins
+      `tests/test_ui_retirement_t2audio_2026_12_12.py` (red-first 5 failed),
+      suite **1775/1**, ruff + ban-guard + tsc + build clean, **CDP 12/12** on a
+      throwaway server + REAL ingested job (real ffmpeg video+sine audio; audio
+      plays/glues to the clock/seek-snaps/pause-propagates/survives stage
+      switches; console clean). One cross-lane catch: the O1 allowlist-drift pin
+      flagged the literal "mp4" in a NEW VideoPreview comment (scanner-trap
+      lesson, 4th recurrence — comments count). Original investigation notes:
+      DIAGNOSED 2026-12-12: the studio player is silent BY M1 DESIGN
       (`adapters/media.py make_proxy` uses `-an`; audio lives in the separate
       `audio.wav`). Options to investigate (senior-debugging first):
       player-side synced `<audio>` from audio.wav vs a spec decision to put audio in
@@ -333,5 +356,5 @@ UI; docs sync (this card, AGENTS.md, override, milestones, skills); branch per l
 - [x] T1a classic GET pages (SHIPPED 2026-12-12 session 3u — status list was stale; the §Lanes row carried it)
 - [x] T1mirror JSON mirrors + caller switch + G7 anchors (SHIPPED 2026-12-12 session 3y)
 - [x] T1b classic POST routes (SHIPPED 2026-12-12 session 4a — classic mutation surface DELETED; JSON mirrors are the only surface)
-- [ ] T2 fix-as-we-go (audio / SSD audit / user findings)
+- [ ] T2 fix-as-we-go — **item (a) audio SHIPPED 2026-12-12 (session 4b, D-T2A-1)**; (a2) hook-overlay removal, (b) SSD audit, (c) user findings, (d) htmx remnants remain
 - [ ] T3 video-behind-glass (perf-gated)

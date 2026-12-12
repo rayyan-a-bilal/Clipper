@@ -540,3 +540,28 @@ now HISTORY.** What binds future web lanes:
   re-aimed at the mirrors (service behavior keeps a pin); suite **1767/1**,
   ruff + ban-guard + tsc clean; CDP smoke 8/8. Prod viewing needs
   `clipwebrestart` (user-managed).
+
+## UI-retirement T2 item (a) SHIPPED (2026-12-12, session 4b — source-stage audio, lane A2)
+Branch `ui-retirement-t2audio` (standing merge GO). Long-lived facts:
+- **D-T2A-1 (`docs/spec/pipeline.md`, DATED):** the studio source player's audio
+  comes from a player-side synced hidden `<audio>` fed by the M1 `audio.wav`
+  artifact — **M1 is UNCHANGED** (`make_proxy` keeps `-an`; no re-ingest). Do not
+  "fix" the silent proxy by touching M1: the rejected alternatives (audio-in-proxy,
+  source-stream) are recorded in D-T2A-1 with reasons. `audio.wav` is 16kHz-mono
+  analysis-grade — honest preview quality; hi-fi in-player would be a NEW spec
+  decision.
+- **Envelope:** `GET /api/ui/jobs/{id}/studio` (uimutate.py) carries `audio_url`
+  (`/media/jobs/<id>/audio.wav` or `null` — zero-is-valid). Additive-field pattern:
+  existence-check the file in the job dir, never a DB/stage flag.
+- **`VideoPreview` audioSrc contract:** OPTIONAL prop; when set renders a hidden
+  `<audio data-role="source-audio">` synced to the video clock (exact snap on
+  play/seeked, `playbackRate` mirrored, drift-resnap only >`AUDIO_DRIFT_SNAP_S`
+  =0.25 s on `timeupdate` — event-driven, NO rAF loop). The R3 clip editor must
+  NEVER pass `audioSrc` (rendered clips carry burned-in audio — pinned).
+- **`data-role="source-audio"` is load-bearing:** CDP hook + dist-freshness pin
+  marker (`tests/test_ui_retirement_t2audio_2026_12_12.py`, 8 pins).
+- Scanner-trap lesson 4th recurrence: the O1 allowlist-drift pin scans ALL SPA
+  sources (comments included) for extension literals — a comment containing
+  "final.mp4" failed the suite. Keep extension literals OUT of tsx comments.
+- Evidence: suite **1775/1**, ruff + ban-guard + tsc + build clean; CDP 12/12 on
+  a throwaway server + REAL ingested job (play/seek/pause/stage-switch sync).
