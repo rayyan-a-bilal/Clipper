@@ -10,7 +10,7 @@
  * behaviour is untouched (only material classes changed). */
 import { Activity, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getJson, postForm, type TasksEnvelope, type UiTask } from "../lib/api";
+import { getJson, postApi, type TasksEnvelope, type UiTask } from "../lib/api";
 import { useNotify } from "../lib/notify";
 import { StateBadge } from "./bits";
 
@@ -53,7 +53,8 @@ export function ActivityDock() {
 
   async function cancel(task: UiTask) {
     try {
-      await postForm(`/tasks/${task.id}/cancel`);
+      // G5 (T1mirror): the task-cancel JSON mirror.
+      await postApi(`/api/ui/tasks/${task.id}/cancel`);
       setTasks((ts) =>
         ts.map((t) => (t.id === task.id ? { ...t, status: "cancelled" } : t)),
       );

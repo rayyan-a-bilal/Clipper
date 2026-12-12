@@ -28,7 +28,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getJson,
   postApi,
-  postForm,
   type UiClipCard,
   type UiJobDetail,
 } from "../lib/api";
@@ -129,15 +128,12 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
   async function runJob(action: "run" | "rerun" | "stop") {
     setBusy(action);
     try {
-      await postForm(`/jobs/${encodeURIComponent(jobId)}/${action}`);
-      toast(
-        action === "stop"
-          ? "Stop requested — the pipeline halts at the next stage boundary."
-          : action === "run"
-            ? "Run queued — the pipeline starts when the worker is free."
-            : "Re-run queued — it resumes from the last completed stage.",
-        "ok",
+      // T1mirror (G3/G4): the JSON mirrors — the server owns the message
+      // copy (runs.py constants; an idle stop is an honest no-op text).
+      const r = await postApi(
+        `/api/ui/jobs/${encodeURIComponent(jobId)}/${action}`,
       );
+      toast(r.message || "done", "ok");
       await load(false);
     } catch (e) {
       toast(e instanceof Error ? e.message : `Could not ${action}.`, "err");
@@ -662,6 +658,20 @@ function ClipCard({
         >
           {fmtTime(clip.duration_s ?? cut[1] - cut[0])}
         </span>
+        {/* G7 (T1mirror): the D2 download affordance, ported — rendered
+            clips only, over the D1 ?download=1 route (the filename is
+            SERVER-derived; never a user-supplied name). Ghost chip, never
+            the primary slot. */}
+        {clip.rendered && (
+          <a
+            href={`${clip.video_url}?download=1`}
+            download
+            title="download this clip"
+            className="absolute bottom-2 left-2 rounded-pill border border-line bg-card/85 px-2 py-0.5 text-[0.6875rem] text-ink hover:border-accent/50 hover:text-ink"
+          >
+            download
+          </a>
+        )}
       </div>
       <PlatformMarks />
       {clip.effective_error && (

@@ -78,9 +78,6 @@ export function UsersPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold text-ink">Users</h1>
-        <a href="/users" className="text-xs text-ink-soft underline decoration-line hover:text-ink">
-          classic page
-        </a>
       </div>
 
       {error && (

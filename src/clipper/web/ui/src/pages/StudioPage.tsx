@@ -13,7 +13,7 @@
  * (the card's acceptance criterion). Stage state lives in the hash
  * (#/job/<id>/studio/<stage>) — back/forward and deep links work.
  */
-import { ArrowLeft, ExternalLink, Film, MonitorPlay } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, Film, MonitorPlay } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
@@ -146,6 +146,19 @@ export function StudioPage({
             </div>
           )}
         </div>
+        {/* G7 (T1mirror): the D2 source download affordance, ported — the
+            D1 ?download=1 route serves a server-derived "…-source" file
+            name; never a user-supplied one. */}
+        {data.has_proxy && data.proxy_url && (
+          <a
+            href={`${data.proxy_url}?download=1`}
+            download
+            title="download the source file"
+            className="mt-2 inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink"
+          >
+            download source <Download size={11} aria-hidden />
+          </a>
+        )}
       </GlassPanel>
 
       {/* stage panel — the only part that swaps between stages */}

@@ -82,6 +82,10 @@ _DEDUPED_PER_CLIP = frozenset({"rerender"})
 #: trim, saw "done", and concluded the re-render "does nothing".
 NOOP_NOTE = "no changes — nothing to re-render"
 
+#: UI-retirement T1mirror (gap G5): the ONE success message the classic
+#: cancel route and the ``/api/ui/tasks/{id}/cancel`` mirror both emit.
+CANCELLED_MSG = "task cancelled"
+
 
 class TaskAlreadyQueued(Exception):
     """A task of this kind is ALREADY queued for this target (route → 409)."""
@@ -336,6 +340,25 @@ def reconcile_orphaned_tasks(cfg: Config) -> int:
 # --------------------------------------------------------------------- routes
 
 
+def cancel_queued(db: Database, task_id: str) -> tuple[int, str]:
+    """G5 shared half (T1mirror): cancel a QUEUED task.
+
+    Returns ``(status, message)`` — 200 cancelled / 404 unknown / 409
+    not-queued. The classic flash route and the ``/api/ui`` JSON mirror
+    map the SAME pair (one copy of the rules + the texts)."""
+    task = db.get_task(task_id)
+    if task is None:
+        return 404, f"unknown task {task_id!r}"
+    if task["status"] != "queued":
+        return (
+            409,
+            f"task is {task['status']} — only queued tasks can be "
+            "cancelled",
+        )
+    db.cancel_task(task_id)
+    return 200, CANCELLED_MSG
+
+
 def _err(message: str, status: int) -> HTMLResponse:
     text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return HTMLResponse(
@@ -356,19 +379,10 @@ def register(app: FastAPI) -> None:
     def cancel_task_route(request: Request, task_id: str):
         """Cancel a QUEUED task. A running task answers 409 (never kill
         mid-ffmpeg by click); an unknown id answers 404."""
-        db: Database = app.state.db
-        task = db.get_task(task_id)
-        if task is None:
-            return _err(f"unknown task {task_id!r}", 404)
-        if task["status"] != "queued":
-            return _err(
-                f"task is {task['status']} — only queued tasks can be "
-                "cancelled",
-                409,
-            )
-        db.cancel_task(task_id)
-        text = "task cancelled"
-        esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(
+        status, message = cancel_queued(app.state.db, task_id)
+        if status != 200:
+            return _err(message, status)
+        esc = message.replace("&", "&amp;").replace("<", "&lt;").replace(
             ">", "&gt;"
         )
         return HTMLResponse(

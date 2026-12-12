@@ -60,6 +60,8 @@ _GATED_PREFIXES = (
     # validated like everywhere else).
     "/api/ui/jobs/",
     "/api/ui/clips/",
+    # T1mirror (G5) — the task-cancel mirror carries task ids.
+    "/api/ui/tasks/",
 )
 
 #: H3. See module docstring for the trade-offs.

@@ -13,12 +13,7 @@
  * M awaiting review". */
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import {
-  getJson,
-  postForm,
-  type JobsEnvelope,
-  type UiJob,
-} from "../lib/api";
+import { getJson, postApi, type JobsEnvelope, type UiJob } from "../lib/api";
 import { useNotify } from "../lib/notify";
 import { ago, prettyTitle } from "../lib/util";
 import { QuietBadge, StateBadge } from "../components/bits";
@@ -99,7 +94,9 @@ export function JobsPage() {
     setBusyId(job.job_id);
     try {
       if (action === "delete") {
-        await postForm(`/jobs/${job.job_id}/delete`);
+        // G6 (T1mirror): the jobs-delete MIRROR — the classic POST route
+        // is a T1b deletion candidate; the SPA must not call it.
+        await postApi(`/api/ui/jobs/${job.job_id}/delete`);
         // R-a: the row animates out (≤150 ms, reduced-motion safe via
         // the global CSS rule) then lands in the dock's inbox.
         setLeaving((s) => new Set(s).add(job.job_id));
@@ -114,13 +111,10 @@ export function JobsPage() {
         note(`Job deleted — ${prettyTitle(job.source_path) || job.job_id.slice(0, 8)}`, "ok");
         toast("Job deleted (files removed).", "ok");
       } else {
-        await postForm(`/jobs/${job.job_id}/${action}`);
-        toast(
-          action === "run"
-            ? "Run queued — the pipeline starts when the worker is free."
-            : "Re-run queued — it resumes from the last completed stage.",
-          "ok",
-        );
+        // G3 (T1mirror): the run/rerun JSON mirror — the server owns the
+        // message copy (runs.RUN_QUEUED_MSG / RERUN_QUEUED_MSG).
+        const r = await postApi(`/api/ui/jobs/${job.job_id}/${action}`);
+        toast(r.message || "done", "ok");
         void load();
       }
     } catch (e) {

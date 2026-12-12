@@ -21,7 +21,7 @@ import {
   ArrowLeft,
   Camera,
   Check,
-  ExternalLink,
+  Download,
   RefreshCw,
   RotateCcw,
   Trash2,
@@ -196,13 +196,20 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
         ) : (
           <QuietBadge text="not rendered" />
         )}
-        <a
-          href={`/clips/${encodeURIComponent(clip.clip_id)}`}
-          className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink"
-          title="the classic clip page (escape hatch)"
-        >
-          classic page <ExternalLink size={11} aria-hidden />
-        </a>
+        {/* G7 (T1mirror): the D2 download affordance, ported — rendered
+            clips only, over the D1 ?download=1 route (server-derived
+            filename). Replaces the dead "classic page" escape-hatch link
+            (the route died in T1a). */}
+        {clip.rendered && (
+          <a
+            href={`${data.video_url}?download=1`}
+            download
+            title="download the rendered clip"
+            className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink"
+          >
+            download <Download size={11} aria-hidden />
+          </a>
+        )}
       </div>
 
       {/* the player — dominant */}

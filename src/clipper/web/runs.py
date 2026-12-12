@@ -69,6 +69,57 @@ def _safe_id(job_id: str) -> str:
     return clean
 
 
+# ---------------------------------------------------------------------------
+# UI-retirement T1mirror (card ui-retirement-2026-12-12, gaps G3/G4): the
+# shared halves the classic routes AND the /api/ui JSON mirrors both call —
+# ONE copy of the enqueue/stop logic and of the message texts.
+# ---------------------------------------------------------------------------
+
+#: User-facing message texts — the classic flash and the JSON mirror emit
+#: the SAME strings (pinned in tests/test_ui_retirement_t1mirror_*).
+RUN_QUEUED_MSG = "Run queued — the pipeline starts when the worker is free."
+RERUN_QUEUED_MSG = "Re-run queued — it resumes from the last completed stage."
+STOP_REQUESTED_MSG = (
+    "Stop requested — the current stage is finishing, then the "
+    "pipeline stops. RE-RUN resumes where it left off."
+)
+STOP_IDLE_MSG = (
+    "No pipeline run is in flight — nothing to stop. (A CLI "
+    "`clipper run` is stopped with Ctrl-C in its own terminal.)"
+)
+
+
+def submit_run(app: FastAPI, job_id: str, *, retry: bool) -> str:
+    """G3 shared half: safe id + unknown-job check + enqueue onto the M12
+    RunQueue. Raises ``runsvc.RunUnknownJob`` / ``runsvc.RunBusy`` — each
+    surface maps them to its own contract (flash fragment vs JSON)."""
+    clean = _safe_id(job_id)
+    conn = Database(app.state.cfg).get_connection()
+    try:
+        if get_job(conn, clean) is None:
+            raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
+    finally:
+        conn.close()
+    app.state.run_queue.enqueue(clean, retry=retry)
+    return clean
+
+
+def stop_run(app: FastAPI, job_id: str) -> tuple[bool, str]:
+    """G4 shared half: unknown-job check + ``RunQueue.request_stop()``.
+    Returns ``(stopped, message)`` — the message is the ONE copy both
+    surfaces render (an idle stop is an honest no-op, never a fake
+    success)."""
+    clean = _safe_id(job_id)
+    conn = Database(app.state.cfg).get_connection()
+    try:
+        if get_job(conn, clean) is None:
+            raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
+    finally:
+        conn.close()
+    stopped = app.state.run_queue.request_stop()
+    return stopped, (STOP_REQUESTED_MSG if stopped else STOP_IDLE_MSG)
+
+
 def register(app: FastAPI) -> None:
     @app.post("/jobs/{job_id}/run", include_in_schema=False)
     async def run_job(job_id: str, request: Request):
@@ -92,23 +143,8 @@ def register(app: FastAPI) -> None:
         """Ask the in-flight/pending run to stop at the next stage
         boundary. While a run is NOT in flight this is an honest no-op
         with a clear message (never a fake success)."""
-        clean = _safe_id(job_id)
-        conn = Database(cfg(request)).get_connection()
-        try:
-            if get_job(conn, clean) is None:
-                raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
-        finally:
-            conn.close()
-        stopped = request.app.state.run_queue.request_stop()
-        if stopped:
-            return _flash(
-                "Stop requested — the current stage is finishing, then the "
-                "pipeline stops. RE-RUN resumes where it left off.", 200
-            )
-        return _flash(
-            "No pipeline run is in flight — nothing to stop. (A CLI "
-            "`clipper run` is stopped with Ctrl-C in its own terminal.)", 200
-        )
+        _, message = stop_run(request.app, job_id)
+        return _flash(message, 200)
 
     @app.post("/api/shutdown", include_in_schema=False)
     async def shutdown(request: Request):
@@ -352,17 +388,7 @@ def _reset_stages(c, job_id: str, names: tuple[str, ...]) -> None:
 
 
 async def _enqueue(request: Request, job_id: str, retry: bool) -> HTMLResponse:
-    cfg = request.app.state.cfg
-    clean = _safe_id(job_id)
-    # unknown job → 404 BEFORE the queue (m12-4; also keeps the service's
-    # guard honest — belt and braces, same typed error).
-    conn = Database(cfg).get_connection()
-    try:
-        if get_job(conn, clean) is None:
-            raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
-    finally:
-        conn.close()
-    request.app.state.run_queue.enqueue(clean, retry=retry)
+    clean = submit_run(request.app, job_id, retry=retry)
     return _redirect(clean)
 
 

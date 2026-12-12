@@ -262,9 +262,6 @@ export function GpuPage() {
           <Cpu size={18} aria-hidden className="text-accent-deep" /> GPUs — all
           GPUs, one view
         </h1>
-        <a href="/gpu" className="text-xs text-ink-soft underline decoration-line hover:text-ink">
-          classic page
-        </a>
       </div>
 
       {error && (

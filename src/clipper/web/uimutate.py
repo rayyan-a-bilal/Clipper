@@ -37,7 +37,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from clipper import auth as auth_mod
-from clipper import db, overrides, post_worker, qc_actions, qc_edits, rerender, worker
+from clipper import (
+    db,
+    overrides,
+    post_worker,
+    qc_actions,
+    qc_edits,
+    rerender,
+    runsvc,
+    worker,
+)
 from clipper import posting as posting_lane
 from clipper import progress as progress_mod
 from clipper.adapters import qc as qc_adapters
@@ -142,6 +151,12 @@ def _register_error_dispatch(app: FastAPI) -> None:
         (qc_edits.QCEditsError, 422),
         (rerender.RerenderError, 422),
         (queue_lane.TaskAlreadyQueued, 409),
+        # T1mirror (G3/G4): the M12 run-lane errors join the path-aware
+        # dispatcher — JSON under /api/ui/*, the runs.py flash fragment
+        # verbatim everywhere else (mut._err and runs._flash are the same
+        # escaped-fragment builder; the classic contract is byte-identical).
+        (runsvc.RunUnknownJob, 404),
+        (runsvc.RunBusy, 409),
     ):
         app.add_exception_handler(exc_type, _dispatch(status))
     app.add_exception_handler(qc_actions.QCActionsError, _qc_actions_handler)
@@ -629,6 +644,40 @@ def register(app: FastAPI) -> None:
         return _ok(
             "selection reset — re-run queued with the new gates", f"/jobs/{job_id}"
         )
+
+    # ------------------------------------- T1mirror: run / rerun / stop (G3/G4)
+
+    @app.post("/api/ui/jobs/{job_id}/run", include_in_schema=False)
+    def api_run_job(job_id: str):
+        """G3 mirror — the SAME shared half as the classic route
+        (``runs.submit_run``): unknown job → 404, busy → 409 via the
+        path-aware dispatcher, success → ``{ok, message, redirect}``."""
+        clean = runs_lane.submit_run(app, job_id, retry=False)
+        return _ok(runs_lane.RUN_QUEUED_MSG, f"/jobs/{clean}")
+
+    @app.post("/api/ui/jobs/{job_id}/rerun", include_in_schema=False)
+    def api_rerun_job(job_id: str):
+        """G3 mirror — retry=True (the CLI ``--retry`` semantics)."""
+        clean = runs_lane.submit_run(app, job_id, retry=True)
+        return _ok(runs_lane.RERUN_QUEUED_MSG, f"/jobs/{clean}")
+
+    @app.post("/api/ui/jobs/{job_id}/stop", include_in_schema=False)
+    def api_stop_job(job_id: str):
+        """G4 mirror — thin over ``runs.stop_run`` (``RunQueue.request_stop``).
+        An idle stop is an honest no-op with the SAME message the classic
+        flash renders (never a fake success)."""
+        _, message = runs_lane.stop_run(app, job_id)
+        return _ok(message, f"/jobs/{job_id}")
+
+    @app.post("/api/ui/tasks/{task_id}/cancel", include_in_schema=False)
+    def api_cancel_task(task_id: str):
+        """G5 mirror — the SAME shared half as the classic cancel route
+        (``queue.cancel_queued``): 200 cancelled / 404 unknown / 409
+        not-queued, identical texts."""
+        status, message = queue_lane.cancel_queued(app.state.db, task_id)
+        if status != 200:
+            return JSONResponse({"error": message}, status_code=status)
+        return _ok(message, "/")
 
     # ------------------------------------------------- R4: outbox
 

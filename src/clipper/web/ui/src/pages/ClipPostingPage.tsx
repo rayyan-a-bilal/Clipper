@@ -68,12 +68,6 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold text-ink">Post clip</h1>
-        <a
-          href={`/clips/${encodeURIComponent(clipId)}/posting`}
-          className="text-xs text-ink-soft underline decoration-line hover:text-ink"
-        >
-          classic page
-        </a>
       </div>
 
       {error && (

@@ -63,9 +63,6 @@ export function PostsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold text-ink">Posting outbox</h1>
-        <a href="/posts" className="text-xs text-ink-soft underline decoration-line hover:text-ink">
-          classic page
-        </a>
       </div>
 
       {env?.locks.held && (
