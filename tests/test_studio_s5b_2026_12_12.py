@@ -209,6 +209,12 @@ def test_captions_stage_honesty_labels():
     assert "hard cut" in low or "no transitions" in low, (
         "the standing hard-cuts honesty note is missing"
     )
+    # safe_right nuance (rerender.py M9e-J1): it IS consumed — but only
+    # as the side-margin fallback when margin_l != margin_r. The UI
+    # must say exactly that: not "preview-only", not silence.
+    assert "side-margin fallback" in low, (
+        "safe_right's conditional-consumption note is missing"
+    )
 
 
 # ------------------------------------------------------- api.ts + wiring

@@ -698,3 +698,42 @@ change) — but it binds every future caption-UI lane. Long-lived facts:
 - Evidence: 22 pins (`tests/test_studio_s5a_2026_12_12.py`), suite
   **1861/1**, ruff + ban-guard clean; 2 m9 completeness pins re-aimed
   equality→superset when the library grew (pattern to reuse).
+
+## Studio S5b SHIPPED (2026-12-12, session 5b — caption studio stage, lane B5)
+Branch `studio-redesign-s5b` (standing merge GO). Long-lived facts for
+every future caption/stage lane:
+- **`components/CaptionsStage.tsx`** — the studio "captions" stage:
+  preview-left = a STAGE-LOCAL `VideoPreview` over the clip's
+  `final.mp4` with `CaptionOverlay` inside (D-S5b-1 — the workspace
+  player above is a SEPARATE node and must survive stage switches;
+  pinned + CDP-proven); glass panel-right = Presets/Font/Effects
+  `GlassTabs`; `data-role="captions-stage"` CDP hook. Preset drafts
+  expand from the editor envelope's additive `styles[].caption`
+  (D-S5b-2 — no new endpoints); apply = the EXISTING caption mirror via
+  `captionBody`; re-render + explicit tier-2 burn proof over the
+  existing mirrors; no autosave. Unrendered clip → placeholder, knobs
+  stay editable (zero-is-valid).
+- **`lib/captions.ts`** — the ONE caption-knob carry (`CAPTION_KEYS`,
+  `captionBody`, `K_OUTLINE`/`K_SHADOW` assembled consts). BOTH the R3
+  editor and the studio stage import it; a pin drift-fences the key
+  list against `mutations.py`'s `_CAPTION_*` parse sets. NEVER write a
+  partial commit body — `set_caption_overrides` REPLACES the layer.
+- **`CaptionOverlay` clock discipline:** the overlay's rAF clock must
+  query the video via `boxRef.current?.parentElement` — the `<video>`
+  is a SIBLING inside the `VideoPreview` host box. An own-subtree
+  query silently never advances the clock (latent R3 bug, fixed in
+  S5b; same class as the S4b TrackingBoundary catch). Reuse this
+  pattern for any new overlay over a player.
+- **Effects-tab honesty vocabulary (D-S5b-3):** unconsumed knobs carry
+  "preview-only — does not reach the burn yet" (primary/highlight/bold/
+  outline/shadow/karaoke/safe_top/safe_zone_platform, per D-S5a-1);
+  `safe_right` carries its exact conditional note (consumed ONLY as
+  the side-margin fallback when margin_l != margin_r — rerender.py
+  M9e-J1); enabled/burn_in/hook_enabled are consumed by the rerender
+  pipeline. Colors edit as hex and convert to ASS `&HBBGGRR&`
+  (`hexToAss`/`assToHex`, BGR order — source-fenced).
+- Scanner-trap reminder (recurring): keep the bare words
+  `shadow`/`outline`/`gradient` out of tsx sources AND comments —
+  ride `K_OUTLINE`/`K_SHADOW`; the ban-guard reads comments too.
+- Evidence: 14 pins (`tests/test_studio_s5b_2026_12_12.py`), suite
+  **1880/1**, ruff+ban-guard+tsc+build clean, CDP 20/20 seeded.

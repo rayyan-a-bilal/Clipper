@@ -1234,6 +1234,52 @@ Loop lane B4 of `docs/spec/loop-plan-2026-12-12.md` (studio-redesign card `docs/
 - **S5b handoff facts (in the card §S5a block):** editor envelope already ships `styles` (item 8 verified+pinned); refs available for miniatures; Effects tab must label the non-burn knobs preview-only (D-S5a-1) or keep presets clean via the fence; `margin_v` ≤900 + bottom-center alignment caps "high placement" at the upper-middle third.
 - **NEXT lane: B5 — S5b caption studio UI** (preset browser + Font/Effects tabs + commit carrying all 20 knobs). Prod viewing needs merge + `clipwebrestart` (user-managed) — S5a is data-only, nothing new to view yet.
 
+## 2026-12-12 (session 5b) — studio-redesign S5b SHIPPED: caption studio stage + CaptionOverlay clock fix (branch `studio-redesign-s5b`, loop lane B5, standing merge GO)
+One unattended lane from the ordered queue (B5, first unchecked). Baseline
+GREEN first (`1866/1` + ruff). Spec-first commit `74eb8a6` recorded
+**D-S5b-1…4** in the card BEFORE code (preview host = stage-local
+VideoPreview per D-S5b-1; preset knobs ride the EXISTING editor envelope
+additively — zero new endpoints, D-S5b-2; Effects-tab honesty per
+D-S5a-1 incl. hex→ASS `&HBBGGRR&` conversion; CSS-approximation
+miniatures, D-S5b-4) + the mid-lane **DISCOVERY**: `CaptionOverlay`'s
+rAF clock queried the video inside its OWN subtree while the video is a
+SIBLING in `VideoPreview` — the clock never advanced (latent R3 bug,
+same class S4b's CDP caught in `TrackingBoundary`); fixed this lane via
+the `parentElement` discipline. Shipped `2614b82` + review fixup
+`63b6653`: **`CaptionsStage.tsx`** (preview-left player + overlay; glass
+panel-right Presets/Font/Effects `GlassTabs`; scrollable preset column
+with CSS miniatures + selected state; Font tab over the LIVE inventory;
+Effects declaratively grouped — colors / karaoke & weight / stroke &
+depth / margins / safe zone / text chunking / output; apply → the
+EXISTING caption mirror CARRYING ALL 20 KNOBS via the new shared
+**`lib/captions.ts`** (the R3 carry helper extracted — ONE copy,
+drift-fenced against `mutations.py`'s parse sets); reset-draft;
+re-render + explicit tier-2 burn proof over the existing mirrors; no
+autosave; honesty labels incl. preview-only + hard-cuts note) + additive
+`styles[].caption` in the editor envelope (`uimutate.py`, exclude_none)
++ api.ts types + StudioPage wiring (stub removed) + dist rebuilt.
+**Review amendment (living-doc):** the authoritative burn-consumed set
+is the S5a-fenced 8-knob `BURN_CONSUMED_CAPTION_KEYS` — `safe_top` +
+`safe_zone_platform` joined the preview-only labels while `safe_right`
+keeps its EXACT conditional note (consumed ONLY as the side-margin
+fallback when margin_l != margin_r, rerender.py M9e-J1 — pinned;
+D-S5b-3 AMENDED in the card); margins grouped apart from the safe zone;
+the output group stays unlabelled (enabled/burn_in/hook_enabled gate
+the rerender pipeline — consumed). Evidence: 14 pins red-first
+(`tests/test_studio_s5b_2026_12_12.py`), baseline → suite **1880 passed /
+1 skipped**, ruff + ban-guard + tsc + build clean, **CDP 20/20** on a
+seeded throwaway server (preset→badge→apply→server-layer verified,
+hookfirst commit `max_words=2 size=140`, burn frame, re-render ack,
+unrendered placeholder + zero-is-valid, workspace-player node survival,
+390px, console clean; the one first-run failure was a seed gap —
+missing thumbnail.jpg — not an app defect). Pre-landing review:
+Standards 0 hard / 3 judgements (1 comment-ID fixup committed) /
+Spec 0 missing / 1 justified deviation (Font tab = live inventory, not
+the card's stale "13 families") / 0 creep. Merged `--ff-only` to
+`main` + pushed under the standing GO. **Viewing in prod needs
+`clipwebrestart` (user-managed).** NEXT lane: **B6 S6a ClipAnything
+backend**.
+
 ## 2026-12-12 (session 5a) — dashboard-evolution plan APPROVED + D5 SHIPPED: loop-tooling vendored into the repo (branch `dashboard-evolution-d5`, standing merge GO)
 User reviewed the discovery plan (`docs/spec/dashboard-evolution-2026-12-12.md`,
 committed `807ba3a`) and directed: vendor the loop tooling NOW ("the loop

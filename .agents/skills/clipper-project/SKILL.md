@@ -628,3 +628,38 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
   "Jinja fallback remains" claim is GONE; status table rebuilt (suite 1866).
 - **NEXT: loop lane B5 = S5b caption studio UI.** Prod is still pre-O1 — every
   Phase A–D lane is invisible until the user runs `clipwebrestart`.
+
+## Status addendum (2026-12-12 session 5b — studio-redesign S5b SHIPPED: caption studio stage, lane B5)
+
+- **S5b SHIPPED + merged (branch `studio-redesign-s5b` off `07dfbe5`, commits
+  `74eb8a6` spec-first → `2614b82` feat → fixup):** the studio's captions
+  stage is LIVE — `CaptionsStage.tsx`: preview-left (stage-local
+  `VideoPreview` + `CaptionOverlay` over the clip's `final.mp4`, D-S5b-1;
+  unrendered clip = honest placeholder, knobs stay editable) + glass
+  panel-right Presets/Font/Effects `GlassTabs`. Preset drafts expand from
+  the editor envelope's ADDITIVE `styles[].caption` field (D-S5b-2 —
+  zero new endpoints); apply commits via the EXISTING caption mirror
+  CARRYING ALL 20 KNOBS through the new shared `lib/captions.ts` (the R3
+  carry helper extracted — ONE copy, drift-fenced vs `mutations.py`'s
+  parse sets); re-render + explicit tier-2 burn proof ride the existing
+  mirrors; no autosave.
+- **CaptionOverlay clock fix (mid-lane discovery, latent R3 bug):** the
+  rAF clock queried the `<video>` inside the overlay's OWN subtree, but
+  the video is a SIBLING in `VideoPreview` — the clock never advanced.
+  Fixed via the `parentElement` discipline (same class as S4b's
+  TrackingBoundary catch). If a future overlay misbehaves, check its
+  clock's video query FIRST.
+- **Effects honesty (D-S5b-3, amended):** preview-only labels on
+  primary/highlight/bold/outline/shadow/karaoke/safe_top/
+  safe_zone_platform (per D-S5a-1); `safe_right` is NOT blanket
+  preview-only — it IS consumed, conditionally, as the side-margin
+  fallback when margin_l != margin_r (rerender.py M9e-J1); enabled/
+  burn_in/hook_enabled are consumed by the rerender pipeline (m9-11).
+- Evidence: 14 pins red-first (`tests/test_studio_s5b_2026_12_12.py`),
+  baseline 1866/1 → suite **1880 passed / 1 skipped**, ruff + ban-guard +
+  tsc + build clean, **CDP 20/20** on a seeded throwaway server. Review
+  0 hard / 3 judgements / 1 justified deviation (Font tab = live
+  inventory, not the card's stale "13 families").
+- **NEXT: loop lane B6 = S6a ClipAnything backend** (investigate →
+  evaluate → build; honest NO-GO gate). Prod viewing of S5b (and
+  everything since O1) still needs `clipwebrestart` (user-managed).

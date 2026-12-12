@@ -59,6 +59,9 @@ interface KnobDef {
   min?: number;
   max?: number;
   options?: string[];
+  /** Per-knob honesty note (D-S5a-1 vocabulary) for the knobs that
+   * sit inside an otherwise-consumed group. */
+  note?: string;
 }
 
 interface KnobGroup {
@@ -103,13 +106,19 @@ const EFFECT_GROUPS: KnobGroup[] = [
   },
   {
     title: "safe zone",
-    previewOnly: true,
     knobs: [
-      { key: "safe_top", label: "safe top", kind: "int", min: 0, max: 600 },
-      { key: "safe_right", label: "safe right", kind: "int", min: 0, max: 400 },
+      {
+        key: "safe_top", label: "safe top", kind: "int", min: 0, max: 600,
+        note: "preview-only — does not reach the burn yet",
+      },
+      {
+        key: "safe_right", label: "safe right", kind: "int", min: 0, max: 400,
+        note: "burns only as the side-margin fallback when left ≠ right",
+      },
       {
         key: "safe_zone_platform", label: "safe-zone platform", kind: "choice",
         options: ["tiktok", "shorts", "reels", "none"],
+        note: "preview-only — does not reach the burn yet",
       },
     ],
   },
@@ -577,6 +586,11 @@ export function CaptionsStage({
                               <span className="mb-0.5 block truncate text-[0.6875rem] text-ink-soft">
                                 {k.label}
                               </span>
+                              {k.note && (
+                                <span className="mb-0.5 block text-[0.625rem] text-warn">
+                                  {k.note}
+                                </span>
+                              )}
                               {k.kind === "int" && (
                                 <input
                                   type="number"

@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop); S4b SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3 — reframe stage UI: aspect selector + crop preview + TrackingBoundary + tier-2 burn proof). S5a SHIPPED 2026-12-12 (session 4i, branch `studio-redesign-s5a`, loop lane B4 — caption preset library: 6 original burn-consumed presets + burned assay refs for all 8). NEXT: S5b (B5 — caption studio UI).**
+Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop); S4b SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3 — reframe stage UI: aspect selector + crop preview + TrackingBoundary + tier-2 burn proof). S5a SHIPPED 2026-12-12 (session 4i, branch `studio-redesign-s5a`, loop lane B4 — caption preset library: 6 original burn-consumed presets + burned assay refs for all 8). S5b SHIPPED 2026-12-12 (session 5b, branch `studio-redesign-s5b`, loop lane B5 — caption studio stage: preset browser + Font/Effects tabs + all-20-knob carry commit + CaptionOverlay clock fix). NEXT: S6a (B6 — ClipAnything backend).**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -613,7 +613,7 @@ not fixed here (card §7 forbids render-pipeline changes in S5a).
     must be labelled honestly); large knob surface in one panel — group,
     don't scroll-spam.
 
-### S5b lane status — IN PROGRESS (session 5b, branch `studio-redesign-s5b`, loop lane B5)
+### S5b lane status — SHIPPED 2026-12-12 (session 5b, branch `studio-redesign-s5b`, loop lane B5)
 
 Spec-first decisions recorded BEFORE code (standing rule 4):
 
@@ -646,11 +646,16 @@ Spec-first decisions recorded BEFORE code (standing rule 4):
   **AMENDED mid-lane (review finding, same session):** the authoritative
   consumed set is the S5a-fenced `BURN_CONSUMED_CAPTION_KEYS` (font,
   size, margin_v, margin_l, margin_r, max_words, max_line_chars,
-  max_lines) — so `safe_right` and `safe_zone_platform` are ALSO
-  unconsumed. The Effects tab therefore groups **margins** (consumed)
-  separately from a **safe zone** group (preview-only-labelled), and
-  the `output` group (enabled/burn_in/hook_enabled) stays unlabelled —
-  those gate the rerender pipeline (m9-11), they are consumed.
+  max_lines) — so `safe_top` and `safe_zone_platform` are ALSO
+  unconsumed and carry preview-only labels. BUT `safe_right` is NOT
+  blanket preview-only: the engine consumes it CONDITIONALLY as the
+  side-margin fallback when `margin_l != margin_r` (rerender.py M9e-J1
+  / captions.py) — the Effects tab gives it its own exact note
+  ("burns only as the side-margin fallback when left ≠ right"), pinned.
+  The Effects tab therefore groups **margins** (consumed) apart from a
+  **safe zone** group (per-knob notes), and the `output` group
+  (enabled/burn_in/hook_enabled) stays unlabelled — those gate the
+  rerender pipeline (m9-11), they are consumed.
 - **D-S5b-4 — preset miniatures are CSS approximations.** The assay refs
   (`assets/styles/refs/<id>.png`) and the font TTFs are NOT served over
   HTTP (`/media` is data-dir-only; `/static` is the package static dir),
@@ -674,6 +679,57 @@ start > 0 never appeared; same bug class S4b's CDP caught for
 `CaptionOverlay` was missed). S5b's in-player preview depends on this
 component, so the fix rides this lane: same `parentElement` discipline
 as `TrackingBoundary`, source-pinned.
+
+**SHIPPED (session 5b, commits `74eb8a6` spec-first → `2614b82` feat →
+`63b6653` + `05e073d` review fixups, off `main` @ `07dfbe5`):**
+
+- **Shipped:** `components/CaptionsStage.tsx` (preview-left stage-local
+  `VideoPreview` + `CaptionOverlay` per D-S5b-1; glass panel-right with
+  Presets/Font/Effects `GlassTabs`; scrollable preset column with
+  CSS-approximation miniatures + selected state per D-S5b-4; Font tab
+  over the LIVE font inventory; Effects tab declaratively grouped —
+  colors / karaoke & weight / stroke & depth / margins / safe zone /
+  text chunking / output; apply → the EXISTING caption mirror carrying
+  ALL 20 knobs via the shared `captionBody`; reset-draft; re-render +
+  explicit tier-2 burn proof over the existing mirrors; no autosave);
+  `lib/captions.ts` (ONE carry copy, drift-fenced); additive
+  `styles[].caption` in the editor envelope (`uimutate.py`, exclude_none);
+  `api.ts` types; `StudioPage` wiring (captions stub removed);
+  `CaptionOverlay` clock fix; dist rebuilt.
+- **Review amendment (living-doc):** the authoritative burn-consumed
+  set is the S5a-fenced 8-knob `BURN_CONSUMED_CAPTION_KEYS` —
+  `safe_top` + `safe_zone_platform` joined the preview-only labels
+  (D-S5b-3 AMENDED above); `safe_right` got its own EXACT note — it IS
+  consumed, conditionally, as the side-margin fallback when
+  `margin_l != margin_r` (rerender.py M9e-J1; pinned); margins grouped
+  apart from the safe zone; the `output` group stays unlabelled — those
+  gate the rerender pipeline (m9-11), they ARE consumed.
+- **Evidence:** 14 pins red-first (`tests/test_studio_s5b_2026_12_12.py`:
+  envelope caption field vs the real fixture dumps, clock-fix host pin,
+  shared-carry + 20-key drift fence vs `mutations.py`, color-helper BGR
+  swap fence, stage contract, all-20 controls, honesty labels, wiring,
+  dist freshness, ban-guard on the real dist); baseline 1866/1 green →
+  suite **1880 passed / 1 skipped**; ruff + ban-guard + tsc + build
+  clean; **CDP 20/20** on a seeded throwaway server (:8497, real ffmpeg
+  media, rendered clip01 + unrendered clip02): preset draft → overlay
+  badge → apply → server layer verified (`size=99`), hookfirst commit
+  (`max_words=2 size=140`), burn-proof frame off the seeded mezzanine,
+  re-render task ack, clip02 placeholder + no overlay (zero-is-valid),
+  workspace-player node survival across stage switches (S2 invariant),
+  390px sw≤cw, console clean. The first CDP run's only failure was a
+  seed gap (missing `thumbnail.jpg`), not an app defect.
+- **Pre-landing review:** Standards 0 hard / 3 judgements (comment cited
+  the wrong decision ID — fixed in `63b6653`; the color swatch renders
+  inherit as white — mitigated by the raw-value text input beside it;
+  the stage file is ~700 lines — consistent with ReframeStage /
+  ClipEditorPage, grouped config mitigates). Spec: §4/§5/§10/§11 all
+  met; justified deviation — the Font tab lists the live `env.fonts`
+  inventory instead of the card's "13 families" (the count drifted;
+  zero hardcoding); no creep (batch styling stayed on the job page, R3
+  editor untouched but for the carry extraction, no invented
+  transitions).
+- **Viewing in prod** needs merge + `clipwebrestart` (user-managed).
+- **NEXT (queue B6):** S6a ClipAnything backend.
 
 ---
 
