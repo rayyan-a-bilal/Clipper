@@ -303,6 +303,7 @@ function ProjectCard({
   const rendered = job.rendered_count ?? 0;
   return (
     <li
+      data-role="project-card"
       className={`transform-gpu transition-all duration-150 ${
         leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
       }`}
