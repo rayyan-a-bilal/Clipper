@@ -430,15 +430,16 @@ and routes no longer exist. What binds future lanes:
   `tests/test_ui_retirement_t1a_2026_12_12.py` (classic GETs 404, front-door 307,
   kept surface answers, error page htmx-free, dead files gone from disk).
 
-## Opus-intake O0 + O1 SHIPPED (2026-12-12, sessions 3v/3w — the intake landing)
-Card `docs/spec/cards/opus-intake-2026-12-12.md`. Long-lived facts for every future web lane:
+## Opus-intake COMPLETE: O0 + O1 + O2 SHIPPED (2026-12-12, sessions 3v/3w/3x — the intake landing + studio handoff)
+Card `docs/spec/cards/opus-intake-2026-12-12.md` — **CARD COMPLETE, nothing open.**
+Long-lived facts for every future web lane:
 - **Intake submits go through the O0 JSON mirrors ONLY:** `POST /api/ui/jobs/new`
   (JSON) + `POST /api/ui/jobs/upload` (multipart, `postMultipart` in api.ts —
   FormData + CSRF header echo + shared `guard`). Backend: `web/uiintake.py` over
   shared halves `sources.submit_url_job` / `uploads.submit_upload`; classic
   `POST /jobs/new|upload` are thin wrappers (one copy of every rule). Success
-  shape `{ok, task, message, redirect}` — the **task id rides for the O2 studio
-  watcher**; errors are `{error: text}` (422) via a path-aware dispatcher.
+  shape `{ok, task, message, redirect}` — the **task id is the O2 studio-watcher's
+  anchor**; errors are `{error: text}` (422) via a path-aware dispatcher.
 - **The upload allowlist is SERVER-ONLY.** `sources.upload_extensions` +
   `upload_max_mb` are the single authority; the SPA must NEVER grow a client-side
   `accept` filter or extension list (drift fence pinned in
@@ -460,5 +461,16 @@ Card `docs/spec/cards/opus-intake-2026-12-12.md`. Long-lived facts for every fut
 - **Scanner trap recurred (comments count):** a recipes.ts comment containing a
   roadmap word failed the honesty pin — keep banned vocabulary out of .ts/.tsx
   comments, same as the Tailwind-utility lessons above.
+- **O2 studio handoff (D1=A):** `NewJobForm` keeps the mirror's task id, shows a
+  processing state ("In progress…" + `role="status"`), polls `GET /api/ui/tasks`
+  every 2.5 s for THAT task id, and on `job_id != null` navigates to
+  `#/job/<id>/studio` (both intake lanes — kind-agnostic). Backend side: intake
+  tasks historically had `job_id=None` and `queue.finish_task` DISCARDS the runner's
+  return value — `Database.set_task_job(task_id, job_id)` is now called by BOTH
+  runners after `run_ingest`; **any future runner that creates a job must surface its
+  id the same way or the watcher never fires.** Honest resets on failed/cancelled and
+  when the task leaves the dock window still `done` without an id (stale-server
+  guard); the watcher dies on unmount; all intake controls disabled while watching.
 - Pins: `tests/test_opus_intake_o0_2026_12_12.py` (9) +
-  `tests/test_opus_intake_o1_2026_12_12.py` (11). Suite 1698/1 at O1.
+  `tests/test_opus_intake_o1_2026_12_12.py` (11) +
+  `tests/test_opus_intake_o2_2026_12_12.py` (10). Suite 1708/1 at O2.

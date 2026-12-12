@@ -118,11 +118,36 @@ later lane must migrate. T1mirror keeps G3/G4/G5 (+G6 caller switch) + G7.
       fake mp4 then failed ingest honestly with staged-file cleanup; 390px clean; zero
       console errors). Review: Standards 0 hard / 2 judgement (accepted); Spec 0 missing
       / 1 flagged addition (the mode control, justified above).
-- [ ] **O2 — direct-to-studio handoff (D1=A).** Processing state on the pill; task
-      watcher navigates to the studio when the job lands (works for BOTH intake lanes
-      — download tasks and upload tasks); failed-ingest resets the pill honestly
-      (dock carries the error). Verify `job_id` surfacing on download tasks first
-      (may be zero backend change; may be a minimal envelope fix).
+- [x] **O2 — direct-to-studio handoff (D1=A)** — SHIPPED 2026-12-12, branch
+      `opus-intake-o2` (commit `8374c1f`), STANDING MERGE GO. In-lane verification
+      first (per the lane text): `/api/ui/tasks` ALREADY ships `job_id` in
+      `_TASK_FIELDS` — but intake tasks were never GIVEN one (created `job_id=None`,
+      and `queue.finish_task` discards the runner's returned job id), so O2 owned the
+      minimal write-side fix: `Database.set_task_job` + a call in BOTH runners
+      (`_run_download` + `_run_upload` success paths) right after `run_ingest`
+      returns the job id. Envelope unchanged. **Frontend:** `NewJobForm` consumes the
+      mirror's `task` id (the O0 `UiIntakeResult` already carried it), enters a
+      processing state ("In progress…" submit label + `role="status"` line), polls
+      `/api/ui/tasks` every 2.5 s for THAT task id, and on `job_id != null` navigates
+      to `#/job/<id>/studio` — the job page is NOT in between. Honest resets on
+      `failed`/`cancelled` (error toast; dock carries the detail) + a defensive reset
+      if the task leaves the dock window while still `done` without an id (a stale
+      prod server predating O0 never surfaces one — the old redirect is still
+      reachable via toast + dock). Pill + picker + drag-drop disabled while the
+      handoff runs; the watcher dies on unmount/navigation. Kind-agnostic: download
+      + upload tasks are identical to the watcher. 10 pins
+      `tests/test_opus_intake_o2_2026_12_12.py` (red-first 7/3; runner source pins,
+      envelope source + runtime pins, mirror-shape pin, navigate-before-done, honest
+      failed reset, processing copy, dist freshness, ban-guard). Suite **1708/1**,
+      ruff + ban-guard + tsc + build clean; **CDP 8/8** on a throwaway server (:8491,
+      auth-off, headless chromium): real upload → `{ok,task}` → processing state →
+      job landed → navigated to `#/job/<id>/studio` → studio mounted; then a REAL
+      failed ingest (garbage mp4) → pill reset + "couldn't ingest" toast, task
+      `failed` in the dock with the verbatim stage error; 390px sw==cw both states;
+      zero unexpected console errors. Review: Standards 0 hard / 1 judgement
+      (accepted — toast+reset repetition inside the one watcher effect); Spec 0
+      missing / 0 wrong (cancelled + stale-server guards = in-spirit honest resets,
+      flagged as additions). Viewing needs merge + `clipwebrestart` (user-managed).
 - Roadmap (NOT lanes — need pipeline spec decisions + user GO): AI b-roll, clean-up-
   recording, translate/dub. Each is its own milestone-scale card when the user picks.
 
@@ -137,15 +162,16 @@ mirror/classic contract equivalence; docs sync per the standing rule.
 stack on it in order. `s3u-ui` lane of studio-redesign is CLOSED by O1 (its backend
 already shipped; the affordance lands here).
 
-## Status (2026-12-12 session 3w)
-**O0 SHIPPED** (merged `main` @ `fad1ce4`) + **O1 SHIPPED** (branch `opus-intake-o1`,
-commit `4aa2885`, standing merge GO). The intake landing is LIVE: "+" picker +
-drag-drop (no client allowlist — server `upload_extensions` is the single authority),
-recipe pill (5 LIVE presets over the existing knob vocabulary; AI b-roll/clean-up
-disabled "soon" with zero knobs; roadmap words absent), mode control preserved in the
-disclosure, submitting only through the O0 mirrors (classic intake POSTs pinned
-forbidden in the SPA). Suite 1698/1, ruff + ban-guard + tsc clean, CDP 12/12.
-**REMAINING: O2** — direct-to-studio handoff (D1=A: processing state on the pill +
-task watcher navigates to `#/job/<id>/studio` when the job lands; both intake lanes;
-verify `job_id` surfacing on download tasks first).
-Viewing O1 needs merge + `clipwebrestart` (user-managed).
+## Status (2026-12-12 session 3x)
+**ALL LANES SHIPPED — CARD COMPLETE.** O0 (merged `main` @ `fad1ce4`) + O1 (merged
+`main`; branch `opus-intake-o1` @ `4aa2885`) + O2 (branch `opus-intake-o2` @ `8374c1f`,
+standing merge GO). The OpusClip-clone intake is LIVE end-to-end: unified landing
+("+" picker + drag-drop — no client allowlist; recipe pill — 5 LIVE presets over the
+existing knob vocabulary, coming presets disabled "soon" with zero knobs, roadmap
+words absent; mode control in the disclosure) → O0 mirrors only → task watcher
+handoff → the job's studio opens the moment ingest lands; failed ingest resets the
+pill honestly and the dock carries the error. Suite 1708/1, ruff + ban-guard + tsc
+clean, CDP 12/12 (O1) + 8/8 (O2).
+Nothing open on this card. Known gaps live elsewhere: G7 download anchors + T1mirror
+G3–G7 (ui-retirement card), studio stages S4a+ (studio-redesign card).
+Viewing O2 needs merge + `clipwebrestart` (user-managed).
