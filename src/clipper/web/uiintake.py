@@ -52,15 +52,12 @@ def _register_error_dispatch(app: FastAPI) -> None:
     the handlers these replace — the classic suite pins are the fence).
     """
 
-    def _dispatch(request: Request, exc: Exception) -> JSONResponse:
-        return JSONResponse({"error": str(exc)}, status_code=422)
+    def _handler(request: Request, exc: Exception):
+        if request.url.path.startswith(_API_PREFIX):
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return sourcesweb._err(str(exc), 422)
 
     for exc_type in (SourceError, StageError):
-        def _handler(request: Request, exc: Exception, _t=exc_type):
-            if request.url.path.startswith(_API_PREFIX):
-                return _dispatch(request, exc)
-            return sourcesweb._err(str(exc), 422)
-
         app.add_exception_handler(exc_type, _handler)
 
 
@@ -87,5 +84,5 @@ def register(app: FastAPI) -> None:
     @app.post("/api/ui/jobs/upload", include_in_schema=False)
     async def new_job_from_upload_json(request: Request):
         form = await request.form()
-        task_id = await uploads_lane.submit_upload(app, form)
+        task_id = await uploads_lane.submit_upload(request.app, form)
         return _ok(task_id, "upload queued")
