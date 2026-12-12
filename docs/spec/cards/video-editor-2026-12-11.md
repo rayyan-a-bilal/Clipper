@@ -57,20 +57,32 @@
 
 - [ ] **V0 — backend: per-clip format + window→clip core** (pure core
       first: window validation + plan construction + the format
-      override apply-half; JSON mirrors; red-green).
-- [ ] **V1 — the source player page** (`#/job/{id}/studio` or replacing
+      override apply-half; JSON mirrors; red-green). — see §V0 decisions
+      (D-V0-1…D-V0-5); Q4 already shipped the format apply-half, so V0
+      = window→clip core + dedicated format mirror + rail `format` field.
+- [x] **V1 — the source player page** (`#/job/{id}/studio` or replacing
       `#/clip/{id}` once validated): full-source `<video>` + timeline
       with shot bands, transcript density strip, clip regions with
-      drag handles; "create clip here" wired to V0.
+      drag handles; "create clip here" wired to V0. — **ABSORBED into
+      studio-redesign S2 (SHIPPED 2026-12-11, `main`)**: the workspace
+      shell + persistent proxy player + source timeline (shot bands +
+      clip regions + click-to-seek) shipped there; the transcript
+      density strip + DRAG handles + the "create clip here" wiring ride
+      S4a/S4b (loop-plan B2/B3) over the V0 core.
 - [ ] **V2 — crop & format overlay**: pick target format → crop-frame
       overlay + safe-area guides on the player; "preview crop" burns
       one tier-2 frame (V0 preview core); per-format boundary presets.
+      — ABSORBED into **S4b** (loop-plan B3; V0's format mirror is its
+      backend).
 - [ ] **V3 — tracking visibility**: crop-track keyframes rendered on
       the timeline; per-window face-follow toggle; honest copy
       ("tracking = face-follow re-layout", no invented transitions).
+      — ABSORBED into **S4a** (loop-plan B2; tracking-overlay data).
 - [ ] **V4 — consolidation**: subtitles + QC actions + posting sheet
       move into the studio page; R3 editor + job-detail edit forms
       retire AFTER user validation (deletion lane, same rule as Jinja).
+      — ABSORBED into **S7** (loop-plan B8; deletion stays its own
+      user-GO lane).
 
 ## 4. Constraints (inherited, non-negotiable)
 
@@ -88,9 +100,75 @@
 
 ## 5. Dependencies / blockers
 
-- R2→R3→R4→R5 merged to `main` + user validation (this builds on the SPA).
-- User decision at V0: does "create clip from window" bypass
-  candidates/scoring entirely (quickclip semantics) or feed the
-  registry (provenance)? — ask before building.
+- ~~R2→R3→R4→R5 merged to `main` + user validation~~ DONE — R2→R5 all
+  merged to `main` (2026-12-11); the SPA is the entire UI since
+  ui-retirement T1a.
+- ~~User decision at V0: bypass candidates/scoring or feed the
+  registry?~~ **ANSWERED as D-V0-1 below** (2026-12-12, lane B1 —
+  recorded because the loop runs unattended; the user can revisit and
+  the registry-feed half is additive if they want it).
 - Stretch (NOT promised): manual crop-keyframe editing; multi-clip
   batch crop; transition presets (don't exist in the pipeline).
+
+## V0 decisions (2026-12-12 — session 4f, loop lane B1, branch `video-editor-v0`)
+
+**D-V0-1 — "create clip from window" BYPASSES the registry (quickclip
+semantics); provenance rides the existing `forced`/`force_reason`
+channel.** The window IS the selection: no `candidates` row, no
+scoring, `weighted_score = 0.0` (honest — quick mode carries 0.0 by the
+same construction). Rationale: (a) the card's own §2.2 construction
+spec says "writes a clip plan (**same lockstep core `force-select`
+uses**)" and force-select writes NO candidates row; (b) m9-5 immutable-
+artifact discipline — `candidates.json` is never written by the QC
+lane; (c) the quick-mode precedent (Q3: "windows ARE the clips");
+(d) m10-13 precedent — a live gap rides an EXISTING override channel
+before new pure surface is added. The clip IS visible everywhere clips
+are listed (clip rail, studio regions, gallery) — only the CANDIDATE
+registry (a scored-provenance view) does not show it. If the user later
+wants registry provenance for window clips, that is an additive later
+lane (synthesize a candidate row), not a V0 blocker.
+
+**D-V0-2 — the window gate is STRICT 30–180 s (no grandfathering).**
+Q1's rule: "NEW cuts (force-select, generation) never pass legacy_ok"
+— a user-picked window is a NEW cut, and the grandfathering rule keys
+off the plan's OWN window (which for a new plan IS the picked window,
+so legacy_ok would silently admit 15–30 s windows). Validation runs
+through the ONE existing surface: `overrides.effective_cut(plan)` with
+`legacy_ok=False` → `CutError` text verbatim ("too short: …" /
+"too long: …" / "inverted cut: …"). `start < 0` is refused concretely
+(no clamping — force_select clamps only because its PADDING extends
+outward; a timeline window has nothing to clamp against). Persist
+AFTER validation — a rejected window writes NOTHING (force_select
+discipline).
+
+**D-V0-3 — the window clip inherits the JOB's format preset (Q4 rule),
+and V0 adds the DEDICATED per-clip format mirror.** Q4 (quickclip,
+2026-12-09) already shipped the per-clip `format` field + the apply-
+half (`qc_edits.set_clip_format`, dirty-set + render honoring) — the
+video-editor card §2.1 gap predates knowing that; V0 therefore does
+NOT rebuild it. What V0 adds: (a) `apply_clip_format` +
+`POST /api/ui/clips/{id}/format` (JSON) — the Q4 apply-half was only
+reachable through the layout form (which merges the whole caption
+layer); S4a/S4b (per-clip format UI, D4 4:5) get a clean endpoint;
+(b) `format` rides the clip-rail row JSON (`_clip_row_json`) so the
+SPA sees each clip's current preset; (c) window clips inherit
+`jobs.format` like every generated plan (select-stage Q4 rule).
+Studio-envelope regions do NOT carry `format` yet — S4a (B2) owns that
+when the reframe stage consumes it (recorded so B2 doesn't assume).
+
+**D-V0-4 — window containment vs source duration is the TIMELINE UI's
+job, not the service's.** The service validates the GATE only (the
+card §2.2 scope: "validated against the gate"). A window extending
+past the source end is contained client-side by the V1/S4b timeline
+(the studio envelope already ships `duration_s`); server-side probe
+checking is a recorded future option, not built (write-only-what-the-
+card-requires). Known limitation until a UI lane builds the picker:
+the mirror accepts out-of-source windows and the failure surfaces at
+render time.
+
+**D-V0-5 — score-badge honesty follow-up (for S4a/S7, NOT this lane).**
+The S3 gallery gates its score badge on the job MODE (quick → no
+badge). A window clip on a SMART job carries `weighted_score = 0.0`
+and `forced = True` — a 0.0 badge would be honest but noisy. When the
+studio surfaces window clips, gate the badge on `forced` too (or on
+score > 0); recorded here so the lane that builds it sees the note.
