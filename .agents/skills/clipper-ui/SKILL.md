@@ -809,3 +809,35 @@ future export/publish UI work:
   reframe → captions → export → posting sheet per the card's recorded
   amendment; real video decode; approve badge flip via server refetch;
   390px; console clean).
+
+## Dashboard-evolution D0 SHIPPED (2026-12-12, session 9 — sidebar IA / nav refresh, loop lane D0)
+Branch `dashboard-evolution-d0` (standing merge GO). Card
+`docs/spec/dashboard-evolution-2026-12-12.md` (NOTE: at `docs/spec/`, NOT
+`docs/spec/cards/`). Long-lived facts for every future dashboard lane:
+- **The sidebar nav grammar is now sectioned (D-D0-1…3):** Create (Home `#/` ·
+  My Projects `#/projects` · Asset Library `#/assets`) · Post (Outbox `#/posts`)
+  · System admin-only (GPUs `#/gpu` · Users `#/users`). Section headings
+  (`Create`/`Post`/`System`) are EXPANDED-STATE-ONLY (`!collapsed` +
+  `hidden md:block`) — the collapsed/icon rail is unchanged. CDP hook:
+  `data-role="sidebar-nav"` on the `<nav>`.
+- **Interim route mapping (D-D0-1 — D1/D2/D3 lanes consume these):** `#/` stays
+  valid redirect-free (D2 reworks it into the real Home); `#/projects` renders
+  the SAME JobsPage (D1 replaces the route's page with the project view — wire
+  D1 AT `#/projects`, do not add another alias); `#/assets` renders
+  `AssetLibraryStub` in App.tsx (D3 replaces the stub with the real library —
+  keep the route). `#/` and `#/projects` intentionally show the same content
+  until D1/D2 land.
+- **Identity chip (D-D0-2):** brand row = logo + "ClipperQC" + username/role
+  from the EXISTING `/api/ui/me` fetch (uimutate.py; `username`/`role`/`admin`).
+  Empty username or fetch failure → brand only (honest). No fabricated team/
+  plan data — fenced by `tests/test_dashboard_d0_2026_12_12.py`.
+- **Fake-Opus-items fence (card §4E):** no Calendar/Analytics/Social-accounts/
+  API-access nav entries — a source-level pin fails on those tokens in
+  `Sidebar.tsx`. Keep it that way until backends exist.
+- **Back-links:** the jobs-list back destination is `#/projects`
+  (JobDetailPage BackLink + ClipEditorPage error link re-aimed in D0) — new
+  deep pages link back there, not to `#/`.
+- Evidence: 9 pins `tests/test_dashboard_d0_2026_12_12.py` (grammar, routes,
+  fences, dist freshness), suite **1935/1**, ruff+ban-guard+tsc+build clean,
+  **CDP 20/20** (throwaway :8547, auth off — `me` empty username + admin true
+  exercises the brand-only chip path live).

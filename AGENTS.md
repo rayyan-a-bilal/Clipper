@@ -1582,3 +1582,38 @@ Merged `--ff-only` to `main` + pushed. Prod viewing needs
 `clipwebrestart` (user-managed). Loop plan C4 flipped + ledger; card §O2
 lane status; milestones pointer; skills synced. **PHASE C queue
 COMPLETE — NEXT lane: D0 sidebar IA / nav refresh.**
+
+## 2026-12-12 (session 9) — dashboard-evolution D0 SHIPPED: sidebar IA / nav refresh (branch `dashboard-evolution-d0`, loop lane D0, standing merge GO)
+Spec-first commit `0f3cb44` recorded **D-D0-1…4** in
+`docs/spec/dashboard-evolution-2026-12-12.md` BEFORE code: full nav grammar
+ships now (Create: Home / My Projects / Asset Library · Post: Outbox ·
+System (admin): GPUs / Users) with honest interim route mapping — `#/` stays
+valid redirect-free (D2's future Home), NEW `#/projects` renders the same jobs
+list (D1 upgrades the route), NEW `#/assets` renders an under-construction
+stub (S2 StageStub precedent; D3 builds the real index); identity chip rides
+the EXISTING `/api/ui/me` fetch (username + role from real data — fetch
+failure/empty username = brand-only, never a placeholder; no team count /
+plan tier); section headings expanded-state-only (collapsed/icon rail byte-
+identical); back-links re-aimed in-lane. Feature `4dbe4d3`: Sidebar.tsx
+(section grammar + `data-role="sidebar-nav"` + identity chip + Home/
+FolderKanban/Library icons) + App.tsx (`#/projects` + `#/assets` routes +
+`AssetLibraryStub`) + back-link re-aims (JobDetailPage BackLink,
+ClipEditorPage error link) + rebuilt dist. 9 red-first pins
+`tests/test_dashboard_d0_2026_12_12.py` (nav grammar + hrefs + labels, route
+presence, fake-Opus-items fence — Calendar/Analytics/Social/API-access tokens
+forbidden in Sidebar source, chip-on-real-data + fabrication fence, back-link
+re-aims, committed-dist freshness). Suite **1935 passed / 1 skipped**, ruff +
+ban-guard + tsc + build clean, **CDP 20/20** on a throwaway server (:8547,
+auth off): six nav items with D0 hrefs/labels, headings Create/Post/System
+visible expanded, brand rendered (chip honest brand-only on empty username),
+`#/projects` renders the jobs page with `aria-current=page`, `#/` still
+valid, `#/assets` stub copy + `#/projects` link, collapse → 80px rail + zero
+visible headings + `clipper.ui.sidebar=collapsed` persisted, 390px no
+overflow on `#/`, `#/projects`, `#/assets`, `#/posts`, console clean.
+Review 0 hard / 3 judgements (card §D0 lane outcome: accepted interim
+Home/Projects duplication until D1/D2; stub-ship-ahead-of-D3 per precedent;
+back-aim covered the only two `href="#/"` links in the SPA). Prod viewing
+needs `clipwebrestart` (user-managed). Card §D0 lane status + loop plan
+checkbox/ledger + milestones pointer + skills synced. **NEXT lane: D1 My
+Projects page** (grid/list/search/filter/sort over the existing jobs data —
+the `#/projects` route now exists as the landing spot).

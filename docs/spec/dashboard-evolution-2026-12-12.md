@@ -1,8 +1,9 @@
 # ClipperQC — Dashboard Evolution & Product Architecture Plan (2026-12-12)
 
 **Status: APPROVED 2026-12-12 (user: "continue with the plan for the other
-lanes"); D5 SHIPPED same day (branch `dashboard-evolution-d5`). D0–D3 queued
-as Phase D in `docs/spec/loop-plan-2026-12-12.md`; D4 remains roadmap-only.**
+lanes"); D5 + D0 SHIPPED 2026-12-12 (branches `dashboard-evolution-d5`,
+`dashboard-evolution-d0` — D0 lane status below). D1–D3 queued as Phase D in
+`docs/spec/loop-plan-2026-12-12.md`; D4 remains roadmap-only.**
 Discovery + planning per the task card. Every finding below was verified
 against source code on `main` @ `1fd1f59` (post overnight-lane-loop, which
 shipped A1–B4: T1b, T2-audio, T2-hook, T2-ssd, T3, V0, S4a, S4b, S5a).
@@ -479,6 +480,28 @@ review, docs sync, standing merge GO.
 - **Fence:** NO fake Opus nav items — no Calendar / Analytics / Social-accounts /
   API-access / global-Settings entries anywhere in the sidebar (card §4E rule);
   a source-level pin fails the suite on any of those tokens in `Sidebar.tsx`.
+
+### Lane outcome — SHIPPED 2026-12-12 (session 9, branch `dashboard-evolution-d0`)
+
+Commits: `0f3cb44` spec-first (D-D0-1…4 above) → `4dbe4d3` feat (Sidebar.tsx
+section grammar + identity chip + `data-role="sidebar-nav"`; App.tsx routes
+`#/projects` + `#/assets` + `AssetLibraryStub`; back-link re-aims in
+JobDetailPage/ClipEditorPage; rebuilt dist). 9 red-first pins
+`tests/test_dashboard_d0_2026_12_12.py` (grammar + hrefs + labels, route
+presence, fake-items fence, identity-chip-on-real-data + fabrication fence,
+back-link re-aims, committed-dist freshness). Suite **1935 passed / 1 skipped**,
+ruff + ban-guard + tsc + build clean. **CDP 20/20** on a throwaway server
+(:8547, auth off — `me` = empty username + admin true): six nav items with the
+D0 hrefs/labels, headings Create/Post/System visible expanded, brand rendered
+(chip honest brand-only on empty username), `#/projects` renders the jobs page
+with `aria-current`, `#/` still valid, `#/assets` stub copy + link, collapse
+→ 80px rail + zero visible headings + persisted, 390px no overflow on four
+routes, console clean. Review: **0 hard / 3 judgements** — (1) the temporary
+Home/Projects content duplication is accepted per D-D0-1 (ends when D1/D2
+land); (2) the `#/assets` under-construction stub ships ahead of D3 per the S2
+StageStub precedent; (3) back-link re-aim covered the only two `href="#/"`
+links in the SPA (JobsPage itself + the dock intentionally untouched). Prod
+viewing needs `clipwebrestart` (user-managed).
 
 ---
 
