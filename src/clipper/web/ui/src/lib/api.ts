@@ -37,9 +37,21 @@ export interface UiJob {
   thumbs?: UiThumb[];
 }
 
+/** C1/P5c (multigpu card D-C1-1, 2026-12-12): the run-queue state that
+ * rides the jobs envelope — the DB job state cannot express "enqueued but
+ * not yet started"; the in-process RunQueue is the truth. Additive +
+ * optional: a stale server degrades to no queue line, never a blank page. */
+export interface UiRunQueue {
+  slots: number;
+  running: string[];
+  pending: string[];
+  busy: boolean;
+}
+
 export interface JobsEnvelope {
   schema_version: number;
   jobs: UiJob[];
+  runq?: UiRunQueue | null;
 }
 
 export interface UiTask {

@@ -13,7 +13,13 @@
  * M awaiting review". */
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { getJson, postApi, type JobsEnvelope, type UiJob } from "../lib/api";
+import {
+  getJson,
+  postApi,
+  type JobsEnvelope,
+  type UiJob,
+  type UiRunQueue,
+} from "../lib/api";
 import { useNotify } from "../lib/notify";
 import { ago, prettyTitle } from "../lib/util";
 import { QuietBadge, StateBadge } from "../components/bits";
@@ -50,6 +56,10 @@ type Action = "run" | "rerun" | "delete";
 export function JobsPage() {
   const { toast, note } = useNotify();
   const [jobs, setJobs] = useState<UiJob[] | null>(null);
+  /* C1/P5c: the run-queue state (additive `runq` field, D-C1-1) — null on
+   * a stale server or an unwired queue; the page degrades to the plain
+   * DB-state view, never breaks. */
+  const [runq, setRunq] = useState<UiRunQueue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -61,6 +71,7 @@ export function JobsPage() {
     try {
       const env = await getJson<JobsEnvelope>("/api/ui/jobs");
       setJobs(env.jobs);
+      setRunq(env.runq ?? null);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "could not load jobs");
@@ -72,15 +83,18 @@ export function JobsPage() {
   }, [load]);
 
   // Poll ONLY while a run is in flight (M12-5: the list refreshes itself
-  // while the pipeline works; idle pages stay quiet).
-  const running = (jobs ?? []).some(
+  // while the pipeline works; idle pages stay quiet). C1/P5c (D-C1-3):
+  // the trigger also keys on `runq.busy` — it covers the enqueue →
+  // DB-state-flip window of a multi-slot queue.
+  const dbBusy = (jobs ?? []).some(
     (j) => j.state === "queued" || j.state === "running",
   );
+  const shouldPoll = dbBusy || (runq?.busy ?? false);
   useEffect(() => {
-    if (!running) return;
+    if (!shouldPoll) return;
     const t = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(t);
-  }, [running, load]);
+  }, [shouldPoll, load]);
 
   async function act(job: UiJob, action: Action) {
     if (action === "delete") {
@@ -142,6 +156,20 @@ export function JobsPage() {
         )}
       </header>
 
+      {/* C1/P5c (D-C1-1/D-C1-2): the live queue line — N running · M
+       * waiting over the configured slots. Zero-is-valid: an idle queue
+       * renders NOTHING (M12-5 quiet-when-idle discipline). */}
+      {runq && (runq.running.length > 0 || runq.pending.length > 0) && (
+        <p
+          data-role="runq-summary"
+          className="rounded border border-line bg-card px-3 py-2 text-xs text-ink-soft"
+        >
+          {runq.running.length} running
+          {runq.pending.length > 0 && <> · {runq.pending.length} waiting</>}{" "}
+          — {runq.slots} concurrent slot{runq.slots === 1 ? "" : "s"}
+        </p>
+      )}
+
       {error && jobs === null && (
         <div className="rounded border border-err/40 bg-card p-4 text-sm text-err">
           could not load jobs — {error}
@@ -194,6 +222,7 @@ export function JobsPage() {
                     <JobRow
                       key={job.job_id}
                       job={job}
+                      runq={runq}
                       leaving={leaving.has(job.job_id)}
                       busy={busyId === job.job_id}
                       onAct={(a) => void act(job, a)}
@@ -211,16 +240,23 @@ export function JobsPage() {
 
 function JobRow({
   job,
+  runq,
   leaving,
   busy,
   onAct,
 }: {
   job: UiJob;
+  runq: UiRunQueue | null;
   leaving: boolean;
   busy: boolean;
   onAct: (action: Action) => void;
 }) {
   const title = prettyTitle(job.source_path) || job.job_id;
+  // C1/P5c (D-C1-2): per-job run state DERIVED from the queue snapshot —
+  // "queued" alone cannot tell a running job from one waiting for a slot
+  // or one never enqueued.
+  const inFlight = (runq?.running ?? []).includes(job.job_id);
+  const waiting = (runq?.pending ?? []).includes(job.job_id);
   return (
     <li
       className={`transform-gpu rounded border border-line bg-card transition-all duration-150 ${
@@ -269,7 +305,7 @@ function JobRow({
           </span>
         </a>
         <span className="flex shrink-0 flex-row items-center justify-end gap-1.5 sm:flex-col sm:items-end">
-          {job.state === "queued" && (
+          {job.state === "queued" && !inFlight && !waiting && (
             <button
               type="button"
               disabled={busy}
@@ -278,6 +314,19 @@ function JobRow({
             >
               RUN →
             </button>
+          )}
+          {/* C1/P5c (D-C1-2): already enqueued and waiting for a free
+           * slot — RUN is disabled because a re-enqueue is a guaranteed
+           * 409; the badge is the honest state, not new semantics. */}
+          {(waiting || (job.state === "queued" && inFlight)) && (
+            <QuietBadge
+              text={inFlight ? "starting" : "waiting for a slot"}
+              title={
+                inFlight
+                  ? "the run queue picked this job up — the pipeline starts at the next moment"
+                  : "queued behind a busy slot — it starts when one frees up"
+              }
+            />
           )}
           {job.state === "failed" && (
             <button
@@ -290,7 +339,14 @@ function JobRow({
             </button>
           )}
           {job.state === "running" && (
-            <span className="text-xs text-ink-soft" title="the pipeline runs server-side, one job at a time">
+            <span
+              className="text-xs text-ink-soft"
+              title={
+                runq
+                  ? `the pipeline runs server-side — ${runq.slots} concurrent job${runq.slots === 1 ? "" : "s"} at a time`
+                  : "the pipeline runs server-side"
+              }
+            >
               pipeline running
             </span>
           )}

@@ -191,6 +191,9 @@ class RunQueue:
         self._active = False  # kept for the max==1 contract/tests
         self._active_count = 0
         self._inflight: set[str] = set()
+        # C1/P5c (D-C1-1): `_inflight` is enqueued (running + pending);
+        # `_running` narrows it to the jobs a worker thread actually pulled.
+        self._running: set[str] = set()
         self._stop = threading.Event()
         self._thread = threading.Thread(
             target=self._loop, name="clipper-runq", daemon=True
@@ -230,6 +233,25 @@ class RunQueue:
     def is_busy(self) -> bool:
         with self._state_lock:
             return self._active_count > 0 or not self._q.empty()
+
+    def snapshot(self) -> dict:
+        """C1/P5c (multigpu card D-C1-1, 2026-12-12): the ONE queue-state
+        contract the dashboard renders — `{slots, running, pending, busy}`.
+
+        `running` = jobs a worker thread pulled (in flight); `pending` =
+        enqueued but not yet started (the DB `jobs.state` cannot express
+        that distinction — "queued" is also the never-enqueued state).
+        Idle is zero-is-valid: empty lists + `busy: False`, never an
+        error. Pure data under the state lock — no side effects, safe to
+        call from a request thread on every poll.
+        """
+        with self._state_lock:
+            return {
+                "slots": self._max,
+                "running": sorted(self._running),
+                "pending": sorted(self._inflight - self._running),
+                "busy": self._active_count > 0 or not self._q.empty(),
+            }
 
     def wait_done(self, timeout: float = 10.0) -> bool:
         """True when the queue is empty and no run is in flight."""
@@ -272,6 +294,7 @@ class RunQueue:
             with self._state_lock:
                 self._active = True
                 self._active_count += 1
+                self._running.add(job_id)
             try:
                 log.info("runq: starting job %s (retry=%s)", job_id, retry)
                 self.run_fn(job_id, retry)
@@ -283,6 +306,7 @@ class RunQueue:
                     self._active_count -= 1
                     if self._active_count <= 0:
                         self._active = False
+                    self._running.discard(job_id)
                     self._inflight.discard(job_id)
                     idle = self._active_count <= 0 and self._q.empty()
                 self._q.task_done()

@@ -94,6 +94,13 @@ def register(app: FastAPI) -> None:
                 r["clip_id"]: r["status"]
                 for r in conn.execute("SELECT clip_id, status FROM clips")
             }
+        # C1/P5c (multigpu card D-C1-1, 2026-12-12): the run-queue state
+        # rides the SAME envelope the page already polls — zero new endpoint
+        # families. The DB `jobs.state` cannot express "enqueued but not yet
+        # started"; the in-process RunQueue is the truth. Absent wiring →
+        # null (zero-is-valid); an idle queue answers busy=false + empty lists.
+        rq = getattr(request.app.state, "run_queue", None)
+        runq = rq.snapshot() if rq is not None and hasattr(rq, "snapshot") else None
         for d in jobs:
             # Same normalisation as routes._jobs_rows: pre-v6 rows have no
             # mode; pre-v7 rows have no format. The CURRENT schema always
@@ -115,7 +122,7 @@ def register(app: FastAPI) -> None:
                 }
                 for r in rendered[:5]
             ]
-        return JSONResponse({"schema_version": 1, "jobs": jobs})
+        return JSONResponse({"schema_version": 1, "jobs": jobs, "runq": runq})
 
     # The tray renders exactly these fields (partials/tasktray.html); the
     # ordering matches web/queue.py (active first, recent history last).
