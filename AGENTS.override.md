@@ -82,7 +82,24 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-12 session 3s — **S3U upload backend SHIPPED + FF-MERGED to `main` @ `2120f2d` (user GO; viewing needs the pending `clipper-web` restart)**)
+## Current status (2026-12-12 session 3s — **S3U merged; NEW DIRECTION: UI-retirement card PLANNED — old Jinja UI gets DELETED, studio layout for everything**)
+**USER DIRECTIVE (post-S3U, verbatim gist):** the studio "is exactly what I was
+talking about… this is how it should look in general"; **delete the old UI** ("I don't
+want to be going in that direction whatsoever"); everything follows the studio layout;
+cool follow-up = video playing behind the glass (OpusClip-style); also: source player
+has NO AUDIO + watch SSD writes. → New card **`docs/spec/cards/ui-retirement-2026-12-12.md`
+(PLANNED)**: T0 inventory → T1a/T1b delete classic pages/routes (+ their fragment
+tests; KEEP login/error pages, authsec, /media, ALL /api/*, the apply_* service halves)
+→ T2 fix-as-we-go (audio + SSD audit + user findings) → T3 video-behind-glass (perf-
+gated). **NEXT lane: `/next-lane ui-retirement-2026-12-12 t0`.** `s3u-ui` must land
+before/with T1b. DIAGNOSED (not yet fixed): studio silence = M1 design (`make_proxy`
+uses `-an`, audio is the separate `audio.wav`) — fix needs investigation, possibly a
+spec decision. SSD: data root is sda1 (fine); `/`+`/tmp` are NVMe — upload spool +
+journal land there (audit item in T2). Restart help: runbook §2 — `cliprestart` or
+`clipper web --restart --daemon` or the sudo systemd form; "clipper-web restart" is
+not a command.
+
+(prior, session 3s — S3U upload backend SHIPPED + FF-MERGED to `main` @ `2120f2d`)
 **Baseline repair first:** the GPU-monitor lane's 10 test pins had been left UNCOMMITTED
 (working-tree only) and its merge note stranded on a local branch — fixed on `main`
 (`75d3864`, pushed). Lesson recorded in AGENTS.md: `git show --stat` after every feat commit.
