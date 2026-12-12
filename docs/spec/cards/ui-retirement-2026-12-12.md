@@ -190,8 +190,9 @@ flags the files so nothing is deleted blind.
       (it should be 100% since R5 — any gap is a DELETE-BLOCKER and gets mirrored
       first). Output: this card's T0 section filled in + any mirror gaps queued.
 - [x] **T1a — delete classic GET pages + partials — SHIPPED 2026-12-12** (branch
-      `ui-retirement-t1a`, commits `d088632`→`9c557d9`, stacked on merged T0 @ `e852bee`,
-      NOT merged — user call). What went: classic `register()` body (8 GET pages),
+      `ui-retirement-t1a`, commits `d088632`→`fbcc876`, stacked on merged T0 @ `e852bee`,
+      **FF-MERGED to `main` @ `fbcc876` + pushed 2026-12-12 (user GO)**. Prod restart
+      PENDING — `clipwebrestart` (user; sudo password required, agent-side sudo blocked). What went: classic `register()` body (8 GET pages),
       `tabs.py`, partial GETs in posts/gpu/users/queue/runs (incl. `/api/status` per §D),
       8 pages + 11 partials, htmx.min.js + 10 classic JS files, dead `_clips_sig`.
       Judgment calls: `GET /` survives as a pure 307→`/ui` (front door, not a page);
