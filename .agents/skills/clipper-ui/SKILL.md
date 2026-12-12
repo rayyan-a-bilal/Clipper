@@ -501,3 +501,42 @@ POST/HTMX routes) is UNBLOCKED. Long-lived facts:
 - Pins: `tests/test_ui_retirement_t1mirror_2026_12_12.py` (19 — mirror shapes,
   classic-contract fences, shared-half provenance, SPA drift fences). Suite
   1727/1 at T1mirror.
+
+## UI-retirement T1b SHIPPED (2026-12-12, session 4a — the classic mutation surface is GONE)
+Branch `ui-retirement-t1b` (off `main` @ `d23b048`; merged by the session under the
+STANDING MERGE GO). **Every section of this skill above that describes a classic
+POST route, the HTMX response contract, flash fragments, or `hx-*` attributes is
+now HISTORY.** What binds future web lanes:
+- **The `/api/ui/*` JSON mirrors are the ONLY mutation/intake surface in the app.**
+  `register()` bodies deleted in web/{mutations,posts,sources,uploads,users,queue}.py;
+  runs.py keeps ONLY `POST /api/shutdown` (+ shared halves); gpu.py keeps
+  `GET /api/gpu` only. `/fonts/{file}` + classic `POST /api/gpu/power` deleted
+  (card §D). Partials `batch_diff.html` + `usertable.html` deleted.
+- **JSON-only error dispatch** — uimutate + uiintake dispatchers and
+  `install_error_pages` lost their classic branch (no HX-Request path exists).
+  One error shape: `{"error": text}` at the mapped status; success
+  `{"ok": true, "message", "redirect"}` (+`"task"` on intake). Statuses unchanged:
+  404 unknown / 409 lock+dedupe+busy / 422 validation verbatim / 400 gate-form /
+  403 admin.
+- **Shared halves are still the ONE copy** (card KEEP list) and now have exactly
+  ONE caller family (the mirrors): `apply_*` + coercion helpers (mutations.py),
+  `enqueue_post`/`post_error_status`/`redact` (posts.py), `submit_run`/`stop_run`
+  + `*_MSG`/`_parse_and_save_gate`/`_asr`/`_reset_stages` (runs.py),
+  `submit_url_job` (sources.py), `submit_upload` (uploads.py), `_guard`/`_conn`
+  (users.py), `cancel_queued`/`CANCELLED_MSG` (queue.py), `apply_power_limit`
+  (gpu.py — audit path string stays `/api/gpu/power`, one vocabulary).
+- **Body-shape gotcha for new mirrors/pins:** R2-era mirrors read FORM bodies
+  (`await request.form()`), R5 batch/preview mirrors read JSON bodies
+  (`_json_body` → `_flat_form` into the classic string vocabulary). Match the
+  route you're testing/pinning.
+- **Hardening:** `_GATED_PREFIXES` = `/api/ui/jobs/`, `/api/ui/clips/`,
+  `/api/ui/tasks/` ONLY; `id_path_allowed` validates `segs[3:]`. Any new
+  id-carrying `/api/ui` family extends the tuple + gets a gate pin.
+- **htmx-era remnants queued as card T2 item (d):** `authsec._flash` + its
+  `hx-request` branch, `static/app.css` htmx rules, `static/auth.js` htmx
+  listeners, `/api/shutdown`'s flash response (pinned contract). authsec is
+  KEEP-list — user OK required. Login/error pages stay server-rendered.
+- Evidence: 40 pins `tests/test_ui_retirement_t1b_2026_12_12.py`; 20 test files
+  re-aimed at the mirrors (service behavior keeps a pin); suite **1767/1**,
+  ruff + ban-guard + tsc clean; CDP smoke 8/8. Prod viewing needs
+  `clipwebrestart` (user-managed).

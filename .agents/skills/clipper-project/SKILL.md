@@ -503,3 +503,46 @@ RUN → mirror → real RunQueue → honest stage failure E2E; 390px; console cl
 **NEXT lane: `/next-lane ui-retirement-2026-12-12 t1b`** OR studio-redesign
 **S4a** (`/next-lane studio-redesign-2026-12-11 s4a`). Viewing T1mirror in prod
 needs merge + `clipwebrestart` (user-managed).
+
+## Status addendum (2026-12-12 session 4a — ui-retirement T1b SHIPPED; classic mutation surface DELETED)
+**T1b SHIPPED** (session 4a, branch `ui-retirement-t1b` off `main` @ `d23b048`,
+merged by the session under the STANDING MERGE GO; lane = loop-plan A1). The
+classic POST/HTMX mutation routes are **DELETED** — the React SPA's `/api/ui/*`
+JSON mirrors are the ONLY mutation/intake surface in the whole web app.
+Long-lived facts for future sessions:
+- `register()` bodies are GONE in `web/mutations.py`, `posts.py`, `sources.py`,
+  `uploads.py`, `users.py`, `queue.py`; `runs.py` keeps only `POST /api/shutdown`
+  (KEEP list) + the shared halves; `gpu.py` keeps `GET /api/gpu` only.
+  `/fonts/{file}` + classic `POST /api/gpu/power` deleted per card §D verdicts
+  (`gpu.apply_power_limit` half + `/api/ui/gpu/power` mirror survive).
+- The lane files survive as SHARED-HALF modules: `apply_*` + coercion helpers
+  (mutations), `enqueue_post`/`post_error_status`/`redact` (posts),
+  `submit_run`/`stop_run` + `*_MSG` + `_parse_and_save_gate/_asr`/`_reset_stages`
+  (runs), `submit_url_job` (sources), `submit_upload` (uploads),
+  `_guard`/`_conn` (users), `cancel_queued`/`CANCELLED_MSG` (queue). NEVER
+  re-implement their logic in a route — the mirrors are the only callers.
+- Error dispatch is **JSON-ONLY** everywhere: uimutate + uiintake dispatchers
+  and `install_error_pages` (no HX-Request branch; htmx is dead). One response
+  shape: `{"error": text}`. Success: `{"ok", "message", "redirect"}` (+`task`).
+- `hardening._GATED_PREFIXES` = `/api/ui/jobs/`, `/api/ui/clips/`,
+  `/api/ui/tasks/` ONLY; `id_path_allowed` validates `segs[3:]`. New
+  id-carrying `/api/ui` families must extend the tuple.
+- Test gotcha: R2-era mirrors read **FORM** bodies (`await request.form()`),
+  R5 batch/preview mirrors read **JSON** bodies — match the route when
+  writing pins.
+- Evidence: 40 pins `tests/test_ui_retirement_t1b_2026_12_12.py` + 20 test
+  files re-aimed (service behavior keeps a pin); suite **1767/1**, ruff +
+  ban-guard + tsc clean; CDP smoke 8/8. Review: 0 hard / 4 documented
+  judgements — htmx remnants in `authsec.py`/`static/app.css`/`static/auth.js`
+  + `/api/shutdown`'s pinned flash response are queued as card **T2 item (d)**
+  (authsec is KEEP-list — user OK required even for dead-branch deletion).
+- Ops: a stale throwaway CDP server from an earlier session was found on :8491
+  during the smoke (killed) — ALWAYS verify the port serves YOUR code before
+  trusting a probe. Prod viewing of T1b needs `clipwebrestart` (user-managed).
+
+**NEXT lane: loop A2 = card T2 item (a) `t2-audio`** (source-stage audio in the
+studio player — senior-debugging first; M1 is COMPLETE so a dated spec entry is
+required before any change) — `/next-lane` (queue authority:
+`docs/spec/loop-plan-2026-12-12.md`).
+
+(prior addendum, session 3y: T1mirror @ `0663127` — G1–G7 all closed.)

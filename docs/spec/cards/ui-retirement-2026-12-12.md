@@ -240,11 +240,42 @@ flags the files so nothing is deleted blind.
       **1727 passed / 1 skipped**, ruff + ban-guard + tsc + build clean, **CDP 6/6**
       (throwaway seeded server: anchors on all 3 surfaces; RUN → mirror → real
       RunQueue → honest stage failure E2E; 390px; console clean). **T1b UNBLOCKED.**
-- [ ] **T1b — delete classic POST/HTMX routes.** mutations/posts/runs/sources/
-      uploads classic contracts (the S3U `POST /jobs/upload` classic form is one of
-      these — its SPA JSON mirror + pill affordance ship in the SAME session or this
-      lane is BLOCKED on `s3u-ui`); exception-handler rewiring (JSON-only errors);
-      hardening-gate re-pin.
+- [x] **T1b — delete classic POST/HTMX routes — SHIPPED 2026-12-12** (branch
+      `ui-retirement-t1b`, session 4a; STANDING MERGE GO — the session merged its own
+      clean lane). What went: the classic `register()` bodies of **mutations.py** (all
+      M9g POSTs + `/fonts/{file}` per §D), **posts.py** (post/retry/cancel), **runs.py**
+      (run/rerun/stop/gate-override/asr-override/reselect — `/api/shutdown` is the ONLY
+      surviving route of the lane, KEEP list), **sources.py** (`POST /jobs/new`),
+      **uploads.py** (`POST /jobs/upload` — the S3U blocker was already cleared: O0/O1
+      mirrors shipped), **users.py** (add/role/remove; `_guard`/`_conn` survive for the
+      mirrors), **queue.py** (`POST /tasks/{id}/cancel`), **gpu.py** (classic
+      `POST /api/gpu/power` — §D decision: wrapper deleted, `apply_power_limit` half +
+      `/api/ui/gpu/power` mirror kept, exactly the card's recommendation). Templates
+      `partials/batch_diff.html` + `partials/usertable.html` deleted. **JSON-only error
+      dispatch**: uimutate + uiintake dispatchers lost their classic branch (there is
+      exactly one response shape left — `{"error": text}` under any path); app.py's
+      `install_error_pages` dropped the HX-Request flash-fragment branch. **Hardening
+      re-pin (§D sweep)**: `_GATED_PREFIXES` = the 3 live `/api/ui` families only;
+      `id_path_allowed` checks `segs[3:]`. §F surgery: 20 test files re-aimed at the
+      `/api/ui` mirrors (NOT deleted — service behavior keeps a pin: the m9g validation
+      texts, lock 409s, batch two-phase, undo snapshot all still pinned through the
+      JSON surface); the 3 T1mirror classic-flash-parity pins flipped to
+      classic-route-is-gone assertions. NEW pins: `tests/test_ui_retirement_t1b_2026_12_12.py`
+      (40). §D orphan verdicts recorded: `/fonts/{file}` DELETED (card recommended it;
+      the SPA never consumed it — the m9g font test re-aimed to "route gone + no
+      traversal"). Evidence: suite **1767 passed / 1 skipped**, ruff + ban-guard + tsc
+      clean, **CDP smoke 8/8** (throwaway server: SPA boots against the surgery'd
+      server, classic `/jobs/new` + `/clips/{id}/approve` 404 live, mirror JSON 422 +
+      server-owned toast render, 390px sw==cw, console clean). Pre-landing review:
+      Standards 0 hard / 4 judgement (all documented below); Spec 0 missing / 0 creep.
+      **Findings for T2 (living docs)**: (1) `authsec._flash` + its `hx-request` branch
+      are htmx-era dead weight — authsec is KEEP-list, untouched here; (2) `static/app.css`
+      + `static/auth.js` still carry htmx CSS/listeners (served by the kept login/error
+      pages, inert) — sweep candidate; (3) `/api/shutdown` still answers the flash
+      fragment + `HX-Retarget` header (KEEP-list route, contract pinned by
+      test_web_controls — reshape only if an exit-control lane lands). NOTE: a stale
+      O2-session throwaway server was found squatting on :8491 during the CDP smoke
+      (killed) — first probe ran against it; rerun clean.
 - [ ] **T2 — fix-as-we-go list (user: "we will fix things as we go").** Seed items:
       (a) **source-stage audio — USER-CONFIRMED WANTED ("I want audio available as
       well")**. DIAGNOSED 2026-12-12: the studio player is silent BY M1 DESIGN
@@ -270,6 +301,12 @@ flags the files so nothing is deleted blind.
       knob) if the audit shows real NVMe wear; (c) whatever the user finds after the
       restart (S3 gallery / GPU monitor / upload backend are all still unviewed in
       prod).
+      (d) **T1b carry-over (2026-12-12)**: sweep the htmx-era remnants in
+      `static/app.css` (`button.htmx-requesting` etc.) + `static/auth.js` (htmx event
+      listeners) + the dead `hx-request` branch / `_flash` fragment builder in
+      `authsec.py` (authsec is KEEP-list — needs the user's explicit OK for even a
+      dead-branch deletion); optionally reshape `/api/shutdown`'s flash response once
+      its contract can change.
 - [ ] **T3 — video-behind-the-glass effect (user: "opus clip does").** Ambient
       source/clip video playing behind the glass panels. HARD perf gate BEFORE any
       visual work: `backdrop-filter` over live video on the phone (390px Safari) +
@@ -295,6 +332,6 @@ UI; docs sync (this card, AGENTS.md, override, milestones, skills); branch per l
 - [x] T0 inventory (2026-12-12, session 3t — §A–§G filled; 6 SPA→classic POST gaps G1–G6 found; new `T1mirror` lane queued)
 - [x] T1a classic GET pages (SHIPPED 2026-12-12 session 3u — status list was stale; the §Lanes row carried it)
 - [x] T1mirror JSON mirrors + caller switch + G7 anchors (SHIPPED 2026-12-12 session 3y)
-- [ ] T1b classic POST routes
+- [x] T1b classic POST routes (SHIPPED 2026-12-12 session 4a — classic mutation surface DELETED; JSON mirrors are the only surface)
 - [ ] T2 fix-as-we-go (audio / SSD audit / user findings)
 - [ ] T3 video-behind-glass (perf-gated)
