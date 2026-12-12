@@ -309,6 +309,65 @@ this card, override status, both SKILL.md) before the lane ends; merge = user GO
     helpers (test the pan law paths); safe-zone entry for 4:5 needs a value
     decision (propose: reuse tiktok margins, record it).
 
+### S4a decisions (2026-12-12 — session 4g, loop lane B2, branch `studio-redesign-s4a`)
+
+Recorded BEFORE code (spec-first rule; contract mirror in
+`docs/spec/contracts.md` §S4a).
+
+**D-S4a-1 — `FormatPreset.portrait45` = 4:5, 1080×1350 (D4 landed); the
+format vocabulary is now derived from the enum.** Additive enum member
+(`portrait45 = "portrait45"`, dims `(1080, 1350)`, rational `(4, 5)`);
+the Q4 additive-default pattern is untouched — everything pre-portrait45
+still reads back `tiktok`. The hardcoded `("tiktok", "landscape",
+"square")` tuples at the validation sites (intake `parse_job_knobs` /
+`_ingest_body`, the job-format mirror, the layout form's optional field)
+are replaced by the enum-derived vocabulary — one source, no drift — and
+`ClipLayoutArtifact.format`'s Literal gains `"portrait45"` (additive;
+old artifacts validate unchanged). The per-clip apply-half is V0's
+(B1, `POST /api/ui/clips/{id}/format` — already shipped; consumed as-is,
+per card scope item (c) "defer cleanly to V0").
+
+**D-S4a-2 — the tracking-overlay contract.** Pure serializer
+`clipper.overlay.tracking_overlay(artifact)` maps a
+`ClipLayoutArtifact`'s region tracks (SOURCE-pixel `CropKey`s, clip-
+relative `t`) to the studio overlay shape:
+`{"source_width": int, "source_height": int, "tracks": [{"role": str,
+"boxes": [{"t", "x", "y", "w", "h"}]}]}` — boxes normalized 0..1 by
+the source dims (the `FaceDetection` convention, no `score`), `t`
+clip-relative seconds at native-fps key density, rounded to 4 decimals
+(payload discipline for long clips; S4b owns display downsampling per
+its risk note). Zero tracks / zero keys → empty lists (zero-is-valid);
+non-positive source dims → empty overlay (normalization undefined —
+honest, never a ZeroDivisionError). This is a TRANSIENT API view (same
+status as `captions.ass_to_events` output) — NOT a persisted artifact.
+Exposed on `GET /api/ui/clips/{id}/editor` as `tracking_overlay`
+(null when layout.json is absent or unusable — zero-is-valid).
+
+**D-S4a-3 — NO safe-zone entry for portrait45 (deviation from the
+lane's proposal, recorded with reason).** The lane proposed "reuse
+tiktok margins" — but under C1 (2026-12-10) EVERY non-tiktok format
+derives its caption geometry from the frame (lower-third margins from
+`fmt.dims`); a `portrait45` bundle in `safe_zones.json` would be dead
+data that nothing reads. portrait45 captions ride the C1 derived
+geometry; the tiktok bundle is untouched.
+
+**D-S4a-4 — `center_crop` on a PORTRAIT preset CROPS; landscape/square
+keep Q4 fit+pad byte-identically.** Q4's "no portrait crop — fit the
+WHOLE source" rule was written for landscape/square (its own comment
+says so); letterboxing a portrait reframe preset defeats the reframe
+stage's purpose (S4b shows a "cropped preview"; OpusClip-clone product
+shape). So `center_crop` + portrait (rational w < h) renders a static
+crop of the clip's EXACT window (first `crop_path` key — the M6e
+layout stage guarantees it fits; empty `crop_path` → clean `MediaError`
+naming the producer, the `_face_track_first_key` discipline). tiktok
+keeps `_CENTER_CROP_VF` byte-identical; landscape/square keep the
+fit+pad branch byte-identical; face_track/face_follow already crop via
+`crop_path` — untouched.
+
+**Envelope wiring (per video-editor D-V0-3).** Studio-envelope regions
+carry `format` (D-V0-3 assigned it here); the editor envelope's clip
+dict gains `format` and the envelope gains `tracking_overlay`.
+
 ---
 
 ## Lane S4b — Experience B: ReframeAnything stage UI

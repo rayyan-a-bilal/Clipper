@@ -447,3 +447,65 @@ Persistence mapping: `payload_json` ← `PostPayload.model_dump_json()`;
 TEXT. Invariants: no credential surface in v1 (staging-only, m10-4;
 env/`.env` `CLIPPER_`-prefixed rule applies only if a live adapter is
 carded); no new pip deps (m10-9); no network in tests (m10-3).
+
+## S4a — reframe backend contracts (studio-redesign card, 2026-12-12; see the card's §S4a decisions D-S4a-1…4)
+
+### FormatPreset — portrait45 (D4, additive)
+
+```python
+class FormatPreset(StrEnum):
+    tiktok = "tiktok"        # 9:16  — 1080x1920, rational (9, 16)  (default)
+    landscape = "landscape"  # 16:9  — 1920x1080, rational (16, 9)
+    square = "square"        # 1:1   — 1080x1080, rational (1, 1)
+    portrait45 = "portrait45"  # 4:5 — 1080x1350, rational (4, 5)   (S4a, D4)
+```
+
+Additive member — the Q4 additive-default pattern holds (everything
+pre-portrait45 reads back `tiktok`; byte-identical behavior). The
+allowed-format vocabulary is DERIVED FROM THE ENUM at every validation
+site (intake `parse_job_knobs` / `_ingest_body`, the job-format and
+layout-form mirrors) — `tuple(f.value for f in FormatPreset)`; no
+hardcoded tuples remain. `ClipLayoutArtifact.format` (vision
+artifacts) is a Literal that gains `"portrait45"` — additive; old
+`layout.json` files validate unchanged.
+
+### Tracking overlay — transient API view (D-S4a-2)
+
+`clipper.overlay.tracking_overlay(artifact: ClipLayoutArtifact) -> dict`
+serializes the per-clip layout artifact's region tracks for the studio
+reframe overlay (editor envelope field `tracking_overlay`; null when
+layout.json is absent/unusable). NOT a persisted artifact (no
+`schema_version` — same status as `captions.ass_to_events` output):
+
+```python
+{
+    "source_width": int,
+    "source_height": int,
+    "tracks": [
+        {
+            "role": "main" | "top" | "bottom" | "face",
+            "boxes": [  # one per RegionTrack key, clip-relative seconds
+                {"t": float, "x": float, "y": float, "w": float, "h": float}
+            ]
+        }
+    ]
+}
+```
+
+`x/y/w/h` are normalized 0..1 by the source dims (the `FaceDetection`
+convention, no `score`), rounded to 4 decimals; `t` is the clip-relative
+key time (native-fps density). Zero tracks or zero keys → empty lists
+(zero-is-valid); non-positive source dims → `{"tracks": [], ...}` with
+the raw dims echoed (normalization undefined — honest, never raises).
+
+### center_crop render geometry per format (D-S4a-4)
+
+- `tiktok` + center_crop → `_CENTER_CROP_VF` (exact 9:16 source-relative
+  crop) — byte-identical to M7b/Q4.
+- PORTRAIT presets (`portrait45`) + center_crop → static crop of the
+  clip's exact M6e window (first `crop_path` key), scaled to `fmt.dims`;
+  empty `crop_path` → `MediaError` naming the M6e producer.
+- `landscape` / `square` + center_crop → Q4 fit+pad (letterbox) —
+  byte-identical.
+- face_track / face_follow crop via `crop_path` for every format —
+  unchanged (Q4).
