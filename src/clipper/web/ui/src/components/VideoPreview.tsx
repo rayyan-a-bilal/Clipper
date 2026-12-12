@@ -7,7 +7,7 @@
  * `<video>` (controls/playsInline/preload=metadata) when there is
  * media, an honest placeholder otherwise; overlay children (e.g.
  * CaptionOverlay) stack above via absolute positioning. */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { PlaySquare } from "lucide-react";
 
 /** Companion-audio drift tolerance (s): below this the audio keeps its
@@ -23,6 +23,7 @@ export function VideoPreview({
   rendered,
   placeholderLabel,
   audioSrc,
+  objectFit,
   onTimeUpdate,
   onLoadedMetadata,
   children,
@@ -43,6 +44,11 @@ export function VideoPreview({
    * hidden <audio> is glued to the video clock; the R3 editor never
    * passes it (the rendered clip carries burned-in audio natively). */
   audioSrc?: string;
+  /** Additive (studio-redesign S4b): CSS object-fit for the <video> —
+   * the reframe stage's crop preview uses "cover" inside an
+   * aspect-ratio box (the CSS crop approximation). Undefined keeps the
+   * default for every existing consumer. */
+  objectFit?: CSSProperties["objectFit"];
   children?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -101,6 +107,7 @@ export function VideoPreview({
             onLoadedMetadata={(e) =>
               onLoadedMetadata?.(e.target as HTMLVideoElement)
             }
+            style={objectFit ? { objectFit } : undefined}
             className="absolute inset-0 size-full rounded bg-panel"
           />
           {audioSrc && (

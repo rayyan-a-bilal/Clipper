@@ -172,6 +172,9 @@ export interface UiStudioRegion {
   start: number;
   end: number;
   effective_cut: [number, number] | null;
+  /** The clip's CURRENT output-format preset (S4a D-V0-3 — additive;
+   * optional so a stale server degrades to no chip, never a blank). */
+  format?: string | null;
 }
 
 export interface UiStudioEnvelope {
@@ -189,6 +192,32 @@ export interface UiStudioEnvelope {
   /** Shot boundaries on the SOURCE timeline, absolute seconds. */
   markers: Array<{ start: number; end: number }>;
   clips: UiStudioRegion[];
+}
+
+/* -- studio-redesign S4a: the tracking overlay (D-S4a-2) ------------- */
+
+/** One normalized crop-window key: `t` clip-relative seconds, x/y/w/h
+ * normalized 0..1 by the SOURCE dims (the FaceDetection convention). */
+export interface UiTrackingBox {
+  t: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface UiTrackingTrack {
+  role: string;
+  boxes: UiTrackingBox[];
+}
+
+/** The editor envelope's `tracking_overlay` (null when layout.json is
+ * absent/unusable — zero-is-valid). A TRANSIENT API view, not a
+ * persisted artifact. */
+export interface UiTrackingOverlay {
+  source_width: number;
+  source_height: number;
+  tracks: UiTrackingTrack[];
 }
 
 /* -- R3: clip-editor envelope (GET /api/ui/clips/{id}/editor) ------- */
@@ -239,11 +268,18 @@ export interface UiEditorEnvelope {
     hook_overlay: string | null;
     caption_overrides: Record<string, unknown> | null;
     layout_overrides: Record<string, unknown> | null;
+    /** The clip's CURRENT output-format preset (S4a — additive;
+     * optional so a stale server degrades gracefully). */
+    format?: string | null;
   };
   window: { start: number; end: number };
   gate: { min_s: number; max_s: number };
   /** null when captions.ass is absent (nothing was burned in). */
   captions: UiEditorCaptions | null;
+  /** S4a (D-S4a-2): the tracking overlay — null when layout.json is
+   * absent/unusable (zero-is-valid; the reframe stage hides the
+   * boundary honestly). */
+  tracking_overlay?: UiTrackingOverlay | null;
   markers: Array<{ start: number; end: number }>;
   shots_total: number;
   video_url: string;

@@ -17,7 +17,9 @@ import { ArrowLeft, Download, ExternalLink, Film, MonitorPlay } from "lucide-rea
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
+import { ReframeStage } from "../components/ReframeStage";
 import { StudioAmbient } from "../components/StudioAmbient";
+import { TrackingBoundary, type TrackingHostState } from "../components/TrackingBoundary";
 import { VideoPreview } from "../components/VideoPreview";
 import {
   ApiError,
@@ -49,6 +51,11 @@ export function StudioPage({
   /* playhead on the source timeline (the proxy IS the source window —
      1:1 mapping; also proves playback survives stage switches). */
   const [vTime, setVTime] = useState(0);
+  /* S4b: the reframe stage lifts the selected clip's tracking overlay
+     so the boundary can ride THIS player (S2 invariant: stage switches
+     never remount the player — the boundary is a child, not a second
+     <video>). Null = no boundary (zero-is-valid). */
+  const [tracking, setTracking] = useState<TrackingHostState | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -144,7 +151,15 @@ export function StudioPage({
               rendered
               placeholderLabel=""
               onTimeUpdate={(el) => setVTime(el.currentTime)}
-            />
+            >
+              {tracking !== null && (
+                <TrackingBoundary
+                  overlay={tracking.overlay}
+                  clipStart={tracking.clipStart}
+                  clipEnd={tracking.clipEnd}
+                />
+              )}
+            </VideoPreview>
           ) : (
             <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-r1 text-center text-sm text-ink-soft">
               <Film size={28} aria-hidden />
@@ -170,6 +185,15 @@ export function StudioPage({
       {/* stage panel — the only part that swaps between stages */}
       {stage === "source" ? (
         <SourceStage data={data} span={span} vTime={vTime} />
+      ) : stage === "reframe" ? (
+        <ReframeStage
+          jobId={jobId}
+          regions={data.clips}
+          hasProxy={data.has_proxy}
+          proxyUrl={data.proxy_url}
+          vTime={vTime}
+          onTracking={setTracking}
+        />
       ) : (
         <StageStub jobId={jobId} stage={stage} />
       )}
@@ -297,10 +321,6 @@ const STUBS: Record<string, { title: string; body: string }> = {
   candidates: {
     title: "Candidates",
     body: "The candidate registry and scores live on the job page today.",
-  },
-  reframe: {
-    title: "Reframe",
-    body: "Side-by-side original-vs-crop reframing arrives with the reframe stage. Per-clip re-render controls are in the clip editor for now.",
   },
   captions: {
     title: "Captions",
