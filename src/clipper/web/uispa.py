@@ -28,11 +28,14 @@ the BUILT css by ``scripts/check_ui_bans.py``, not in this module.
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+
+from clipper.models import ClipPlansArtifact
 
 from . import routes as ro
 
@@ -44,6 +47,181 @@ ASSETS_DIR = DIST_DIR / "assets"
 # recent-clips strip on the jobs envelope. Zero new endpoints — the
 # accumulation rides the _clip_rail read the thumb strips already do.
 RECENT_CLIPS_CAP = 8
+
+# Dashboard-evolution D3 (D-D3-1, 2026-12-12): the Asset Library query
+# vocabulary. "export" is deliberately NOT a type — exports are duplicates
+# of finals and ride the clip row's `exported` flag (Deliverable 4.2).
+ASSET_TYPES = ("all", "source", "proxy", "clip", "thumbnail", "caption")
+ASSET_SORTS = ("recent", "oldest", "largest")
+# Clips whose db status claims a render even when the file is gone get the
+# honest missing-file row (D-D3-2); anything else never-rendered emits NO
+# clip row — the library indexes what exists, not intentions.
+_CLAIMS_RENDER = ("rendered", "approved")
+
+
+def _stat_row(path: Path) -> tuple[bool, int | None, str | None]:
+    """(exists, size_bytes, mtime-ISO) — stat is the truth; a missing file
+    is data (the missing badge), never an error."""
+    try:
+        st = path.stat()
+    except OSError:
+        return False, None, None
+    return True, st.st_size, datetime.fromtimestamp(st.st_mtime).isoformat()
+
+
+def _media_rel(root: Path, path: Path) -> str | None:
+    """A /media URL for `path` ONLY when it resolves under the data root —
+    the /media route is root-only (safe_join, J1); a recorded path from
+    outside gets url=None and is listed honestly, never served."""
+    try:
+        rel = path.resolve().relative_to(root)
+    except ValueError:
+        return None
+    return f"/media/{rel.as_posix()}"
+
+
+def _clip_asset_row(
+    root: Path,
+    atype: str,
+    job_id: str,
+    clip_id: str,
+    clip_dir: Path,
+    fname: str,
+    title: str,
+    client: str,
+) -> dict:
+    """One clip-family asset row (clip/thumbnail/caption) — module-level
+    so every field binds as an argument, never a loop variable."""
+    path = clip_dir / fname
+    exists, size, mtime = _stat_row(path)
+    return {
+        "id": f"{atype}:{job_id}:{clip_id}",
+        "type": atype,
+        "job_id": job_id,
+        "clip_id": clip_id,
+        "title": title,
+        "client": client,
+        "url": _media_rel(root, path),
+        "exists": exists,
+        "size_bytes": size,
+        "mtime": mtime,
+    }
+
+
+def _collect_assets(app: FastAPI) -> list[dict]:
+    """Build the asset index (D-D3-2). ONE pass over jobs + clips, ONE
+    clip_plans.json read per job that HAS clips (titles only), then stat
+    on the paths those rows record. No table scans of the filesystem —
+    the DB/artifacts are the census, the disk votes on existence."""
+    root: Path = app.state.root
+    with ro._conn(app) as conn:
+        jobs = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT job_id, source_path, client FROM jobs"
+            )
+        ]
+        clips = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT clip_id, job_id, status FROM clips"
+            )
+        ]
+    titles: dict[str, str] = {}
+    for job_id in {c["job_id"] for c in clips}:
+        plans = ro._read_model(
+            root / "jobs" / job_id / "clip_plans.json", ClipPlansArtifact
+        )
+        if plans is not None:
+            for p in plans.plans:
+                titles[p.clip_id] = p.title
+    assets: list[dict] = []
+    for job in jobs:
+        job_id = job["job_id"]
+        client = job.get("client") or ""
+        job_dir = root / "jobs" / job_id
+        # -- source: one per job row, url only under the root ------------
+        src_raw = job.get("source_path") or ""
+        src = Path(src_raw)
+        if not src.is_absolute():
+            src = root / src
+        s_exists, s_size, s_mtime = _stat_row(src)
+        assets.append(
+            {
+                "id": f"source:{job_id}",
+                "type": "source",
+                "job_id": job_id,
+                "clip_id": None,
+                "title": ro.pretty_title(src_raw) or src_raw or job_id,
+                "client": client,
+                "url": _media_rel(root, src) if s_exists else None,
+                "exists": s_exists,
+                "size_bytes": s_size,
+                "mtime": s_mtime,
+            }
+        )
+        # -- proxy: listed only while the file exists (disk truth) --------
+        proxy = job_dir / "proxy.mp4"
+        p_exists, p_size, p_mtime = _stat_row(proxy)
+        if p_exists:
+            assets.append(
+                {
+                    "id": f"proxy:{job_id}",
+                    "type": "proxy",
+                    "job_id": job_id,
+                    "clip_id": None,
+                    "title": f"{ro.pretty_title(src_raw) or job_id} — proxy",
+                    "client": client,
+                    "url": _media_rel(root, proxy),
+                    "exists": True,
+                    "size_bytes": p_size,
+                    "mtime": p_mtime,
+                }
+            )
+    for clip in clips:
+        clip_id, job_id = clip["clip_id"], clip["job_id"]
+        clip_dir = root / "jobs" / job_id / "clips" / clip_id
+        title = titles.get(clip_id) or clip_id
+        client = next(
+            (j.get("client") or "" for j in jobs if j["job_id"] == job_id), ""
+        )
+
+        final = _clip_asset_row(
+            root, "clip", job_id, clip_id, clip_dir, "final.mp4", title, client
+        )
+        if final["exists"] or clip.get("status") in _CLAIMS_RENDER:
+            # exports ride the clip row as a FLAG — never a separate asset
+            # (Deliverable 4.2: duplicates of finals, listed under the clip).
+            exp = root / "exports" / job_id / clip_id / "final.mp4"
+            final["exported"] = exp.is_file()
+            assets.append(final)
+        thumb = _clip_asset_row(
+            root, "thumbnail", job_id, clip_id, clip_dir,
+            "thumbnail.jpg", title, client,
+        )
+        if thumb["exists"]:
+            assets.append(thumb)
+        cap = _clip_asset_row(
+            root, "caption", job_id, clip_id, clip_dir, "captions.ass",
+            title, client,
+        )
+        if cap["exists"]:
+            assets.append(cap)
+    return assets
+
+
+def _sort_assets(assets: list[dict], sort: str) -> list[dict]:
+    """recent/oldest by mtime, largest by size — nulls (missing rows)
+    always last; id asc breaks ties deterministically. Composed as three
+    STABLE sorts so every rule is exact and readable."""
+    ordered = sorted(assets, key=lambda a: a["id"])
+    if sort == "largest":
+        ordered.sort(key=lambda a: -(a["size_bytes"] or 0))
+    else:
+        ordered.sort(key=lambda a: a["mtime"] or "", reverse=(sort == "recent"))
+    ordered.sort(key=lambda a: 0 if a["exists"] else 1)
+    return ordered
+
 
 
 def _dist_ready() -> bool:
@@ -165,6 +343,44 @@ def register(app: FastAPI) -> None:
                 "recent_clips": recent_clips,
             }
         )
+
+    @app.get("/api/ui/assets", include_in_schema=False)
+    async def api_ui_assets(request: Request) -> JSONResponse:
+        """Asset Library index (D-D3-1, D-D3-2) — the ONE new endpoint of
+        the lane: read-only, db readers + stat, no writes, no filesystem
+        scans beyond the paths the rows record. `type`/`q`/`sort` per
+        Deliverable 4.2; unknown vocabulary is 422 (the JSON-only posture
+        of the /api/ui family). The page itself fetches the whole index
+        once and filters client-side (D-D3-3, the D-D1-4 precedent) —
+        the server params are the contract for API consumers."""
+        typ = request.query_params.get("type") or "all"
+        sort = request.query_params.get("sort") or "recent"
+        q = (request.query_params.get("q") or "").strip().lower()
+        if typ not in ASSET_TYPES:
+            return JSONResponse(
+                {"error": f"unknown type: {typ!r} (one of: {', '.join(ASSET_TYPES)})"},
+                status_code=422,
+            )
+        if sort not in ASSET_SORTS:
+            return JSONResponse(
+                {"error": f"unknown sort: {sort!r} (one of: {', '.join(ASSET_SORTS)})"},
+                status_code=422,
+            )
+        assets = _collect_assets(request.app)
+        if typ != "all":
+            assets = [a for a in assets if a["type"] == typ]
+        if q:
+            assets = [
+                a
+                for a in assets
+                if q
+                in " ".join(
+                    str(a.get(k) or "")
+                    for k in ("title", "client", "clip_id", "job_id")
+                ).lower()
+            ]
+        assets = _sort_assets(assets, sort)
+        return JSONResponse({"schema_version": 1, "assets": assets})
 
     # The tray renders exactly these fields (partials/tasktray.html); the
     # ordering matches web/queue.py (active first, recent history last).
