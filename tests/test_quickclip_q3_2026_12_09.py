@@ -403,12 +403,9 @@ class TestWebQuickMode:
     def _db(self, web):
         return Database(web["cfg"]).get_connection()
 
-    def test_form_has_mode_and_caption_controls(self, web):
-        r = web["client"].get("/")
-        assert r.status_code == 200
-        assert 'name="mode"' in r.text
-        assert 'value="quick"' in r.text
-        assert 'name="captions"' in r.text
+    # UI-RETIREMENT T1a: the classic form-markup pin died with the jobs
+    # page — the SPA intake ships the same controls; the ROUTE contract
+    # (mode/captions ride the task payload) is pinned below.
 
     def test_post_quick_no_captions_records_on_job(self, web):
         r = web["client"].post(

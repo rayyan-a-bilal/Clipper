@@ -254,13 +254,8 @@ class TestWeb:
         finally:
             conn.close()
 
-    def test_jobs_page_renders_new_job_panel(self, web):
-        r = web["client"].get("/")
-        assert r.status_code == 200
-        assert 'hx-post="/jobs/new"' in r.text
-        assert 'name="url"' in r.text
-        assert 'name="client"' in r.text
-        assert 'name="niche"' in r.text
+    # UI-RETIREMENT T1a: the classic jobs page (+ its new-job panel markup
+    # pin) is retired — the SPA intake form is pinned by the studio S3 pins.
 
     def test_new_job_enqueues_download_task_and_redirects(self, web):
         r = web["client"].post(

@@ -62,19 +62,22 @@ def test_html_navigation_404_renders_designed_page(app):
     client = TestClient(app)
     r = client.get("/jobs/nope-none", headers=HTML_ACCEPT)
     assert r.status_code == 404
-    # Designed page: base chrome + the concrete message + a way back.
-    assert "unknown job: nope-none" in r.text
+    # Designed page (T1a: the classic /jobs page is retired, so this is
+    # the router's generic 404 — the CONTRACT is that browsers get the
+    # designed error.html on the slim base, never raw JSON).
+    assert "<h1>404</h1>" in r.text
     assert 'href="/"' in r.text
-    # Studio overhaul V1: the shell is the sidebar layout now — pin the
-    # shell marker (was "topbar", which V1 replaced).
-    assert 'class="shell"' in r.text  # base.html shell present
+    assert "/static/app.css" in r.text  # slim base keeps the stylesheet
+    assert "/static/clipperqc-favicon.svg" in r.text
 
 
 def test_default_accept_keeps_the_json_contract(app):
     client = TestClient(app)
     r = client.get("/jobs/nope-none")
     assert r.status_code == 404
-    assert r.json()["detail"] == "unknown job: nope-none"
+    # T1a: /jobs/{id} is retired — the router's 404 still answers JSON
+    # detail for API clients (the contract, not the specific message).
+    assert r.json()["detail"] == "Not Found"
 
 
 def test_htmx_request_keeps_the_flash_fragment_contract(app):
@@ -83,7 +86,7 @@ def test_htmx_request_keeps_the_flash_fragment_contract(app):
     assert r.status_code == 404
     assert r.headers.get("HX-Retarget") == "#flash"
     assert "flash-err" in r.text
-    assert "unknown job" in r.text
+    assert "Not Found" in r.text
 
 
 def test_unhandled_exception_renders_designed_500_for_browsers(app):
@@ -108,11 +111,11 @@ def test_media_404_status_contract_unchanged(app):
 
 
 def test_clip_missing_clip_plans_is_designed_404_not_500(app):
+    """F1 re-aimed at T1a: the classic clip PAGE is retired — the SAME
+    honest-404 contract now lives on the SPA's editor envelope (the
+    JSON twin that replaced it)."""
     client = TestClient(app, raise_server_exceptions=False)
-    r = client.get(f"/clips/{CLIP}", headers=HTML_ACCEPT)
+    r = client.get(f"/api/ui/clips/{CLIP}/editor")
     assert r.status_code == 404
-    assert "clip_plans.json" in r.text
-    # ...and the JSON contract holds for non-browser clients.
-    r2 = client.get(f"/clips/{CLIP}")
-    assert r2.status_code == 404
-    assert "clip_plans.json" in r2.json()["detail"]
+    body = r.json()
+    assert "clip_plans.json" in (body.get("error") or body.get("detail", ""))

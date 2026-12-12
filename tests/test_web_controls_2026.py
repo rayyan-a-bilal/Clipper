@@ -59,10 +59,11 @@ def test_api_status_shape_and_states(tmp_path):
     finally:
         conn.close()
 
-    r = client.get("/api/status")
+    # T1a re-aim: /api/status died with the classic pipewrap — the job
+    # states ride the SPA jobs envelope now (same DB rows, honest states).
+    r = client.get("/api/ui/jobs")
     assert r.status_code == 200
     body = r.json()
-    assert "busy" in body and "jobs" in body
     states = {j["job_id"]: j["state"] for j in body["jobs"]}
     assert states["j-pass"] == "awaiting_qc"
     assert states["j-fail"] == "failed"

@@ -24,9 +24,7 @@ Surface under test (M9g card, "route + UI" + m9-13):
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
-from html import unescape
 from pathlib import Path
 
 import pytest
@@ -310,10 +308,9 @@ def _undo_snapshot_path(env_env: dict) -> Path:
 
 # == Card item 1 — clip routes: status codes + HX contract + state round-trips ==
 
-def test_GET_pages_still_ok(env, client):
-    assert client.get("/").status_code == 200
-    assert client.get(f"/jobs/{JOB}").status_code == 200
-    assert client.get(f"/clips/{C1}").status_code == 200
+# UI-RETIREMENT T1a: test_GET_pages_still_ok retired with the pages —
+# the 404 contract for /jobs/<id> + /clips/<id> is pinned by
+# tests/test_ui_retirement_t1a_2026_12_12.py.
 
 def test_approve_and_reject_round_trip(env, client):
     r = client.post(f"/clips/{C1}/approve")
@@ -422,9 +419,11 @@ def test_worker_lock_conflict_is_409(env, client):
     assert r.status_code == 409
 
 def test_legacy_get_routes_still_refuse_writes(env, client):
-    """M9g adds POST routes; the M9f GET endpoints must not accept them."""
+    """M9g adds POST routes; the M9f GET endpoints must not accept them.
+    T1a: the classic pages are GONE, so refusal is now 405 (front door is
+    a GET-only redirect) or 404 (retired route) — both are refusal."""
     assert client.post("/", json={"x": 1}).status_code == 405
-    assert client.put(f"/jobs/{JOB}", json={}).status_code == 405
+    assert client.put(f"/jobs/{JOB}", json={}).status_code == 404
 
 # == Card item 2 — batch-apply: PHASE 1 diff (zero writes) + PHASE 2 ==
 
@@ -541,108 +540,6 @@ def test_force_select_unknown_candidate_is_404(env, client):
 
 # == Card item 4 — UI surface (job page / clip page / statics) ==
 
-def test_job_ui_has_batch_and_controls(env, client):
-    html = client.get(f"/jobs/{JOB}").text
-    # one checkbox per clip
-    assert html.count('name="clip_ids"') >= 2
-    assert 'value="' + C1 + '"' in html and 'value="' + C2 + '"' in html
-    # the batch panel ships: field container, installed styles, diff target,
-    # PHASE-1 action, one-step undo marker
-    assert 'id="batch-fields"' in html
-    assert "data-styles=" in html and "compact" in html
-    assert 'id="batch-diff"' in html
-    assert "Preview diff" in html
-    assert 'hx-post="/jobs/' + JOB + '/undo"' in html
-    assert "Undo last batch-apply (one step)" in html
-    # 2026-12-07 M5c: quality-gate is now ADJUSTABLE (user request) — the
-    # section has per-threshold inputs + SAVE OVERRIDE / RE-SELECT &amp; RUN.
-    # (Pre-2026-12-07 this asserted READ-ONLY; that contract was superseded.)
-    gate = html.split('id="gate"', 1)[1].split("</section>", 1)[0]
-    assert 'name="weighted"' in gate and 'name="hook"' in gate
-    assert 'name="self_contained"' in gate
-    assert "/gate-override" in gate
-    assert "/reselect" in gate
-    # Q2: one-click "make clip" button per NON-selected candidate, optional
-    # reason tucked behind a details toggle
-    assert f"force-select/{CAND_GATED}" in html
-    assert "make clip" in html
-    assert 'name="reason"' in html
-    assert "forcesel-why" in html
-
-
-def test_mutation_js_ships_every_control(env, client):
-    r = client.get("/static/mutations.js")
-    assert r.status_code == 200
-    js = r.text
-    # the 20 caption knobs + 3 layout knobs + style selector
-    for name in (
-        "enabled", "hook_enabled", "burn_in", "primary", "highlight",
-        "bold", "karaoke", "size", "margin_v", "margin_l", "margin_r",
-        "safe_top", "safe_right", "safe_zone_platform", "max_words",
-        "max_line_chars", "max_lines", "outline", "shadow", "font",
-        "score_threshold", "face_follow_enabled", "follow_persistence_min",
-        "style",
-    ):
-        assert ('\"' + name + '\"') in js or ("'" + name + "'") in js, (
-            f"missing knob {name!r} in mutations.js"
-        )
-    # HTMX wiring + the batch field target the JS fills (server-side
-    # failures retarget to #flash via the HX-Retarget header)
-    assert "hx-post" in js
-    assert "#batch-fields" in js
-    assert "data-reset-caption" in js  # RESET-TO-INHERIT
-    # the editors are actually built
-    for fn in ("buildClipEditor", "buildBatch", "setupKeys", "buildTier1"):
-        assert fn in js
-
-
-def test_clip_ui_has_edit_panel(env, client):
-    html = client.get(f"/clips/{C1}").text
-    assert 'id="edit"' in html
-    assert 'data-clip-order="' in html
-    rest = html.split('data-clip-order=', 1)[1].lstrip()
-    order_val = rest[1 : rest.index(rest[0], 1)]
-    assert C1 in order_val and C2 in order_val
-    assert "data-plan=" in html  # the full plan JSON is in the DOM
-    assert "data-sentences=" in html
-    assert 'id="css-stage"' in html  # the Tier-1 CSS preview stage
-    assert 'id="edit-forms"' in html
-    # the keyboard shortcuts are documented on the page
-    assert "j/k" in html
-    # and the JS that fills #edit-forms ships (see control test above)
-    r = client.get("/static/mutations.js")
-    assert r.status_code == 200
-    assert "data-reset-caption" in r.text
-    assert "hx-post" in r.text
-
-def test_clip_ui_data_plan_html_safe_on_apostrophes(env, client):
-    """Regression: LLM metadata (title/hook/description) routinely contains
-    apostrophes. `mutations.js` does ONE `JSON.parse` of `data-plan` to build
-    the whole editor, so the attribute MUST be HTML-quote-safe (escaped via
-    `| tojson` — raw `model_dump_json()` broke the attribute and left the
-    editor panel unbuilt)."""
-    bad = _plan(C1, 30.0, 62.0, 0.78)  # Q1: 32s window
-    bad.title = "Don't miss it's hook"
-    bad.hook_overlay = "It's bold & worth it"
-    qc_adapters.write_clip_plans(
-        env["data"] / "jobs" / JOB,
-        ClipPlansArtifact(
-            schema_version=1, plans=[bad, _plan(C2, 100.0, 132.0, 0.31)]
-        ),
-    )
-    html = client.get(f"/clips/{C1}").text
-    assert html.count("</section") == html.count("</section>")  # well-formed
-    m = re.search(r"data-plan='([^']*)'", html)
-    assert m is not None, "data-plan attribute broken by an unescaped quote"
-    loaded = json.loads(unescape(m.group(1)))
-    assert loaded["title"] == "Don't miss it's hook"
-    assert loaded["hook_overlay"] == "It's bold & worth it"
-    m_res = re.search(r"data-resolved='([^']*)'", html)
-    assert m_res is not None
-    assert json.loads(unescape(m_res.group(1))) is not None
-    # and the Tier-1 preview JS maps ASS BGR hex (yellow = &H00FFFF&) first-as-blue
-    js = client.get("/static/mutations.js").text
-    assert "rgb(${n & 0xff}" in js
 
 
 def test_font_asset_serving_and_traversal_refused(env, client):

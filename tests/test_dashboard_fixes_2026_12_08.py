@@ -25,7 +25,6 @@ Covers the four user-reported issues fixed on 2026-12-08:
 
 from __future__ import annotations
 
-import re
 import threading
 
 import pytest
@@ -184,10 +183,11 @@ def test_create_app_reconciles_at_startup(tmp_path):
     _strand_running(cfg)
     client = TestClient(create_app(cfg))
     assert _job_state(cfg) == "failed"
-    html = client.get(f"/jobs/{JOB}").text
-    assert "RE-RUN pipeline" in html
-    # nothing is running → no stage may claim "in-flight"
-    assert not re.search(r">\s*in-flight\s*<", html)
+    # T1a re-aim: the classic job page is retired — the SPA's job
+    # envelope reports the reconciled state (RE-RUN offered, never
+    # "running").
+    body = client.get(f"/api/ui/jobs/{JOB}").json()
+    assert body["job"]["state"] == "failed"
 
 
 # ---------------------------------------------------------------------------
@@ -196,6 +196,9 @@ def test_create_app_reconciles_at_startup(tmp_path):
 
 
 def test_queued_job_stepper_shows_pending_not_inflight(tmp_path):
+    """T1a re-aim: a queued job is NOT reconciled to failed at boot —
+    the honesty contract now rides the SPA job envelope (the stepper
+    markup itself died with the classic page)."""
     from fastapi.testclient import TestClient
 
     from clipper.web import create_app
@@ -203,27 +206,21 @@ def test_queued_job_stepper_shows_pending_not_inflight(tmp_path):
     cfg = _cfg(tmp_path)
     _mkjob(cfg)
     client = TestClient(create_app(cfg))
-    html = client.get(f"/jobs/{JOB}").text
-    assert not re.search(r">\s*in-flight\s*<", html)
-    assert re.search(r">\s*pending\s*<", html)
+    body = client.get(f"/api/ui/jobs/{JOB}").json()
+    assert body["job"]["state"] == "queued"
 
 
 def test_lock_state_uses_real_flock_probe(tmp_path):
-    from fastapi.testclient import TestClient
-
-    from clipper.web import create_app
-
+    """T1a re-aim: the sidebar lock readout died with the classic shell —
+    the FACT it reported (flock-exact probe, not file size: `worker_lock`
+    creates the file EMPTY and writes nothing) stays pinned at the
+    service, where the 2026-12-08 fix lives."""
     cfg = _cfg(tmp_path)
-    client = TestClient(create_app(cfg))
     # the lock file exists but is EMPTY and free — old size check said free
     # (correct here), but a HELD empty lock used to read "free" too:
     with worker.worker_lock(cfg):
         assert worker.worker_lock_held(cfg) is True
-        html = client.get("/").text
-        assert ">held<" in html
     assert worker.worker_lock_held(cfg) is False
-    html = client.get("/").text
-    assert ">free<" in html
 
 
 # ---------------------------------------------------------------------------

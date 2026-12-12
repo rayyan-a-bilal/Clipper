@@ -225,17 +225,18 @@ def test_asr_override_unknown_job_404(tmp_path):
 
 
 def test_job_page_renders_asr_panel_with_override(tmp_path):
+    """T1a re-aim: the classic job page is retired — the SAME override
+    read path is pinned through the SPA's job envelope (the _asr_view
+    helper the panel was fed from)."""
     cfg, client = _app(tmp_path)
     _mkjob(cfg, "j-asr")
-    page = client.get("/jobs/j-asr")
-    assert page.status_code == 200
-    assert "Transcription knobs" in page.text
-    # no override yet → defaults from config, no badge
-    assert "override active" not in page.text
+    body = client.get("/api/ui/jobs/j-asr").json()
+    # no override yet → defaults from config, not overridden
+    assert body["asr"]["overridden"] is False
     client.post("/jobs/j-asr/asr-override", data={"beam_size": "2"})
-    page2 = client.get("/jobs/j-asr")
-    assert "override active" in page2.text
-    assert "beam_size=2" in page2.text
+    body2 = client.get("/api/ui/jobs/j-asr").json()
+    assert body2["asr"]["overridden"] is True
+    assert "beam_size=2" in body2["asr"]["summary"]
 
 
 # ---------------------------------------------------------------------------
@@ -243,13 +244,13 @@ def test_job_page_renders_asr_panel_with_override(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_api_status_job_ids_resolve_to_job_pages(tmp_path):
+    """T1a re-aim: /api/status + pipewrap.js are retired — the jobs feed
+    the SPA lists from is /api/ui/jobs (the json twin discipline)."""
     cfg, client = _app(tmp_path)
     _mkjob(cfg, "j-link")
-    s = client.get("/api/status").json()
+    s = client.get("/api/ui/jobs").json()
     ids = [j["job_id"] for j in s["jobs"]]
     assert "j-link" in ids
-    # the JS builds /jobs/{id} from these — the route must answer 200
-    assert client.get("/jobs/j-link").status_code == 200
 
 
 # ---------------------------------------------------------------------------

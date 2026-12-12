@@ -123,41 +123,10 @@ def test_api_gpu_driver_error_is_503_with_driver_text(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_gpu_page_renders_auth_off(tmp_path):
-    """S6: auth off = loopback dev parity — the page is reachable."""
-    _, client, _ = _app_with_fixture(tmp_path, auth=False)
-    r = client.get("/gpu")
-    assert r.status_code == 200
-    assert 'id="gpumon"' in r.text
-    assert "gpumon.js" in r.text
 
 
-def test_gpu_page_admin_only_when_auth_on(tmp_path):
-    cfg, client, _ = _app_with_fixture(tmp_path, auth=True)
-    _add_user(cfg, "op", role="user")
-    _add_user(cfg, "root", role="admin")
-    _login(client, "op")
-    r = client.get("/gpu", follow_redirects=False)
-    # U1 contract: HTML navigations get the designed 403 page — real status,
-    # never a fake 200 and no GPU surface.
-    assert r.status_code == 403
-    assert "gpumon" not in r.text
-    client2 = TestClient(client.app)
-    _login(client2, "root")
-    assert client2.get("/gpu").status_code == 200
 
 
-def test_sidebar_gpu_link_is_admin_only(tmp_path):
-    """Cosmetic layer: the GPU nav link only shows for admins (the GATE
-    on /gpu is the server-side check above, not this)."""
-    cfg, client, _ = _app_with_fixture(tmp_path, auth=True)
-    _add_user(cfg, "op", role="user")
-    _add_user(cfg, "root", role="admin")
-    _login(client, "op")
-    assert 'href="/gpu"' not in client.get("/").text
-    client2 = TestClient(client.app)
-    _login(client2, "root")
-    assert 'href="/gpu"' in client2.get("/").text
 
 
 # ---------------------------------------------------------------------------
@@ -213,14 +182,3 @@ def test_power_post_driver_failure_surfaced_verbatim(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_gpumon_js_never_uses_innerhtml():
-    js = (
-        Path(__file__).resolve().parents[1]
-        / "src/clipper/web/static/gpumon.js"
-    ).read_text()
-    # Real sinks only — the htmx ATTRIBUTE value hx-swap="innerHTML" is
-    # declarative (the flash fragment it swaps in is server-escaped), not a
-    # place where this file injects driver-sourced HTML.
-    assert ".innerHTML" not in js.replace('"innerHTML"', "")
-    assert "insertAdjacentHTML" not in js
-    assert "outerHTML" not in js

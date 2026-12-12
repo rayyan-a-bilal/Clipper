@@ -15,8 +15,14 @@ Pinned here:
 4. the download runner's live progress — yt-dlp hook → whole percents →
    the tasks row → the polled tray signature;
 5. the route rewires — POST /jobs/new and POST /clips/{id}/rerender
-   ENQUEUE (never run in-request), the cancel route's contract, the
-   Activity tray partial, and the hardening gate over /tasks/ ids.
+   ENQUEUE (never run in-request), the cancel route's contract, and the
+   hardening gate over /tasks/ ids.
+
+UI-RETIREMENT T1a (card ui-retirement-2026-12-12): the Activity-tray
+partial pins (`/partials/tasks`, tasktray markup) die WITH the classic
+surface — the SPA polls the JSON twin `/api/ui/tasks` (pinned by the
+ui-react lanes). The fixtures this file borrowed from test_m9f_web (itself
+retired) are inlined here so the SERVICE pins stay.
 
 CPU-only: no network, no ffmpeg — the runners under test here are
 injected fakes or the M11 fixture adapters.
@@ -31,13 +37,45 @@ import time
 from pathlib import Path
 
 import pytest
-from test_m9f_web import CLIP01, JOB_A, client, env  # noqa: F401
+from fastapi.testclient import TestClient
 
 from clipper.adapters import download as dl
-from clipper.config import Config
+from clipper.config import Config, PathsConfig
 from clipper.db import Database
+from clipper.web import create_app
 from clipper.web import queue as q
 from clipper.worker import worker_lock
+
+JOB_A = "job-q6-a"
+CLIP01 = f"{JOB_A}-clip01"
+CLIP02 = f"{JOB_A}-clip02"
+
+
+@pytest.fixture
+def env(tmp_path):
+    """Minimal app + one job with two clip rows (T1a: inlined — the
+    test_m9f_web fixture file was retired WITH the classic pages)."""
+    data = tmp_path / "data"
+    data.mkdir()
+    cfg = Config(paths=PathsConfig(data_dir=str(data)))
+    db = Database(cfg)
+    assert db.create_job(JOB_A, "/tmp/q6-a.mp4", "client-a", "science")
+    conn = db.get_connection()
+    for cid in (CLIP01, CLIP02):
+        conn.execute(
+            "INSERT INTO clips (clip_id, job_id, status) VALUES (?, ?, 'NEW')",
+            (cid, JOB_A),
+        )
+    conn.commit()
+    conn.close()
+    app = create_app(cfg, assets_dir=tmp_path / "assets")
+    yield {"app": app, "cfg": cfg}
+    app.state.task_queue.stop()
+
+
+@pytest.fixture
+def client(env):
+    return TestClient(env["app"])
 
 
 def _cfg(tmp_path: Path) -> Config:
@@ -377,8 +415,6 @@ def test_rerender_route_enqueues_and_dedupes(client, env):  # noqa: F811
     assert r2.headers.get("HX-Retarget") == "#flash"
     assert "already queued" in r2.text
     # … a different clip queues fine
-    from test_m9f_web import CLIP02
-
     r3 = client.post(f"/clips/{CLIP02}/rerender", data={})
     assert r3.status_code == 200
     assert len(Database(env["cfg"]).list_tasks()) == 2
@@ -407,43 +443,6 @@ def test_cancel_route_contract(client, env):  # noqa: F811
     assert "running" in r2.text
     # unknown id → 404
     assert client.post("/tasks/tnosuch/cancel").status_code == 404
-
-
-def test_tasks_partial_renders_tray_with_sig(client, env):  # noqa: F811
-    env["app"].state.task_queue.stop()  # keep the row queued for the assert
-    db = Database(env["cfg"])
-    tid = db.create_task("download", {"url": "u"}, label="download talk")
-    db.update_task_progress(tid, "42%")
-    r = client.get("/partials/tasks")
-    assert r.status_code == 200
-    assert 'id="tasktray"' in r.text
-    assert "download talk" in r.text
-    assert "queued" in r.text
-    assert "42%" in r.text  # progress rides the status
-    import html as html_mod
-
-    sig_raw = r.text.split('data-sig="', 1)[1].split('"', 1)[0]
-    sig = html_mod.unescape(sig_raw)
-    # plain text (no JSON quotes): Jinja escaping would break livepoll's
-    # raw-text regex gate — pinned by the Q6 CDP check.
-    assert '"' not in sig and "&#" not in sig_raw.replace("&#39;", "")
-    assert f"{tid}:queued:42%" in sig
-
-
-def test_every_page_carries_the_tray(client):  # noqa: F811
-    for path in ("/", f"/jobs/{JOB_A}", f"/clips/{CLIP01}"):  # noqa: F821
-        r = client.get(path)
-        assert r.status_code == 200
-        assert 'id="tasktray"' in r.text
-        assert 'hx-get="/partials/tasks"' in r.text
-
-
-def test_idle_queue_tray_is_empty_but_still_polls(client):  # noqa: F811
-    r = client.get("/partials/tasks")
-    assert r.status_code == 200
-    assert 'id="tasktray"' in r.text
-    assert "Activity" not in r.text  # empty queue renders no card …
-    assert "hx-trigger" in r.text  # … but keeps polling for the first task
 
 
 def test_jobs_new_still_validates_before_enqueue(client, env):  # noqa: F811

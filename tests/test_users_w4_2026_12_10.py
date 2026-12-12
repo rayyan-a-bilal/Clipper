@@ -66,16 +66,19 @@ def _csrf(client: TestClient) -> dict[str, str]:
 
 
 def test_users_page_admin_only(tmp_path):
+    """T1a re-aim: the classic /users PAGE is retired — the same admin
+    contract now rides the SPA users envelope (server-side gate, real 403)."""
     cfg, client = _app(tmp_path, auth=True)
     _add(cfg, "op")
     _add(cfg, "root", role="admin")
     _login(client, "op")
-    assert client.get("/users").status_code == 403
+    assert client.get("/api/ui/users").status_code == 403
     client2 = TestClient(client.app)
     _login(client2, "root")
-    r = client2.get("/users")
+    r = client2.get("/api/ui/users")
     assert r.status_code == 200
-    assert "op" in r.text and "root" in r.text
+    names = [u["username"] for u in r.json()["users"]]
+    assert "op" in names and "root" in names
 
 
 def test_role_buttons_carry_declarative_role_vals(tmp_path):
@@ -85,8 +88,16 @@ def test_role_buttons_carry_declarative_role_vals(tmp_path):
     cfg, client = _app(tmp_path, auth=True)
     _add(cfg, "root", role="admin")
     _add(cfg, "op")
+    _add(cfg, "peer")  # stays a user — keeps a "make admin" row in the table
     _login(client, "root")
-    html = client.get("/users").text
+    # T1a: the table fragment now ships via the POST mutation response
+    # (the classic page that rendered it is retired) — same template,
+    # same declarative hx-vals contract.
+    r = client.post(
+        "/users/op/role", data={"role": "admin"}, headers=_csrf(client)
+    )
+    assert r.status_code == 200
+    html = r.text
     assert "hx-vals" in html
     # demote (for the admin rows) and make-admin (for user rows) both pinned
     assert '{"role": "user"}' in html
@@ -94,55 +105,34 @@ def test_role_buttons_carry_declarative_role_vals(tmp_path):
 
 
 def test_users_page_auth_off_dev_parity(tmp_path):
-    """S6: loopback dev — no accounts exist, but the page renders."""
+    """S6: loopback dev — no accounts exist, but the surface answers.
+    T1a re-aim: the SPA users envelope (the page's data source)."""
     _, client = _app(tmp_path, auth=False)
-    assert client.get("/users").status_code == 200
+    assert client.get("/api/ui/users").status_code == 200
 
 
-def test_users_nav_link_admin_and_auth_gated(tmp_path):
-    cfg, client = _app(tmp_path, auth=True)
-    _add(cfg, "op")
-    _add(cfg, "root", role="admin")
-    _login(client, "op")
-    assert 'href="/users"' not in client.get("/").text
-    client2 = TestClient(client.app)
-    _login(client2, "root")
-    assert 'href="/users"' in client2.get("/").text
-
-
-# ---------------------------------------------------------------------------
-# shell identity (W4 §2)
-# ---------------------------------------------------------------------------
-
-
-def test_shell_shows_username_and_role(tmp_path):
-    cfg, client = _app(tmp_path, auth=True)
-    _add(cfg, "root", role="admin")
-    _login(client, "root")
-    html = client.get("/").text
-    assert "root" in html
-    assert "sbuname" in html and "sburule" in html
-    # the role badge reflects the DB — admin
-    assert "admin" in html
+# UI-RETIREMENT T1a: test_users_nav_link_admin_and_auth_gated +
+# test_shell_shows_username_and_role died with the classic shell — the SPA
+# nav/identity chrome is pinned by the R4 tests. The per-request identity
+# FACT (S1) survives, re-aimed at the JSON twin:
 
 
 def test_identity_is_per_request_not_cached(tmp_path):
     """S1: demote the signed-in admin (via a second admin) — the very next
-    page render must show 'user', no logout needed."""
+    identity read must say 'user', no logout needed."""
     cfg, client = _app(tmp_path, auth=True)
     _add(cfg, "root", role="admin")
     _add(cfg, "root2", role="admin")
     _login(client, "root")
-    assert "sburule admin" in client.get("/").text
+    assert client.get("/api/ui/me").json()["role"] == "admin"
     conn = _conn(cfg)
     try:
         auth_mod.set_user_role(conn, "root", "user")
     finally:
         conn.close()
-    html = client.get("/").text
-    assert 'class="sburule"' in html  # the plain user chip
-    assert ">user</span>" in html
-    assert "sburule admin" not in html
+    me = client.get("/api/ui/me").json()
+    assert me["role"] == "user"
+    assert me["admin"] is False
 
 
 # ---------------------------------------------------------------------------

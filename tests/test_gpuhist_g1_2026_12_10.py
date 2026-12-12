@@ -100,32 +100,8 @@ def test_per_uuid_isolation_and_null_fan_preserved(client):
 # ---------------------------------------------------------------------------
 
 
-def test_gpumon_js_consumes_server_history_and_has_no_client_ring():
-    from pathlib import Path
-
-    js = (
-        Path(__file__).resolve().parents[1]
-        / "src/clipper/web/static/gpumon.js"
-    ).read_text()
-    # the client-side ring buffer is GONE (that was the refresh-reset bug)
-    assert "ring.push" not in js
-    assert "var RING" not in js
-    # server history is consumed and swapped in before render
-    assert "res.body.history" in js
-    assert "SAMPLE_IDX" in js
-    # nulls still never plot a fake zero
-    assert "continue" in js
 
 
-def test_gpu_page_states_the_history_window(tmp_path):
-    data = tmp_path / "data"
-    data.mkdir(parents=True, exist_ok=True)
-    cfg = Config(paths=PathsConfig(data_dir=str(data)))
-    cfg.web.auth = False
-    app = create_app(cfg)
-    app.state.gpu_adapter = FixtureGpuAdapter(gpu_csv=GPU_CSV, apps_csv=APPS_CSV)
-    c = TestClient(app)
-    assert "last 30 samples" in c.get("/gpu").text
 
 
 def test_driver_error_keeps_history_intact(client):

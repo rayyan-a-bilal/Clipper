@@ -144,17 +144,19 @@ def test_id_segment_contract_regex_is_pinned():
 def test_gate_lets_valid_ids_and_literal_routes_through(tmp_path):
     cfg, client = _app(tmp_path)
     _mkjob(cfg)
-    r = client.get(f"/jobs/{JOB}")
+    # T1a re-aim: classic pages retired — the gate passthrough is pinned
+    # on the live /api/ui family (same id-segment gate, same contract).
+    r = client.get(f"/api/ui/jobs/{JOB}")
     assert r.status_code == 200 and not r.headers.get(GATE_HEADER)
     # the well-formed-but-unknown clip passes the gate, 404s in the handler
-    r = client.get(f"/clips/{JOB}-clip99")
+    r = client.get(f"/api/ui/clips/{JOB}-clip99/editor")
     assert r.status_code == 404 and not r.headers.get(GATE_HEADER)
     # POST /jobs/new is a literal route, NOT an id — must reach the handler
     # (empty form -> the sources validation answers 422, never the gate)
     r = client.post("/jobs/new", data={})
     assert r.status_code == 422 and not r.headers.get(GATE_HEADER)
     # ungated families stay untouched
-    assert client.get("/api/status").status_code in (200, 401)
+    assert client.get("/api/ui/tasks").status_code in (200, 401)
 
 
 def test_media_and_font_traversal_stay_blocked(tmp_path):

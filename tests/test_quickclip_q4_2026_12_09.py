@@ -532,12 +532,9 @@ class TestWeb:
     def _db(self, web):
         return Database(web["cfg"])
 
-    def test_new_job_form_has_format_controls(self, web):
-        r = web["client"].get("/")
-        assert r.status_code == 200
-        assert 'name="format"' in r.text
-        assert 'value="landscape"' in r.text
-        assert 'value="square"' in r.text
+    # UI-RETIREMENT T1a: the classic form-markup pin died with the jobs
+    # page — the route contract (format rides the payload, lands on the
+    # row) is pinned by test_post_new_job_records_format below.
 
     def test_post_new_job_records_format(self, web):
         r = web["client"].post("/jobs/new", data={
@@ -632,23 +629,18 @@ class TestWeb:
         assert json.loads(row["plan_json"])["format"] == "landscape"
 
     def test_joblist_shows_format_badge(self, web):
+        """T1a re-aim: the classic joblist partial is retired — the SPA
+        jobs envelope (same badge source) must carry the format so the
+        QuietBadge renders; tiktok stays the honest default."""
         db = self._db(web)
         assert db.create_job(
             "jobq4j", "/s.mp4", "c", "n", format="landscape")
         (web["cfg"].resolved_data_dir / "jobs" / "jobq4j").mkdir(
             parents=True, exist_ok=True)
-        r = web["client"].get("/partials/joblist")
-        assert r.status_code == 200
-        # The landscape job carries a quiet format badge; tiktok does not.
-        assert "jobq4j" in r.text
-        assert "Output format: landscape" in r.text
+        jobs = web["client"].get("/api/ui/jobs").json()["jobs"]
+        row = next(j for j in jobs if j["job_id"] == "jobq4j")
+        assert row["format"] == "landscape"
 
-    def test_settings_tab_has_format_section(self, web):
-        db = self._db(web)
-        assert db.create_job("jobq4s", "/s.mp4", "c", "n")
-        (web["cfg"].resolved_data_dir / "jobs" / "jobq4s").mkdir(
-            parents=True, exist_ok=True)
-        r = web["client"].get("/jobs/jobq4s")
-        assert r.status_code == 200
-        assert "/jobs/jobq4s/format" in r.text
-        assert 'name="restamp"' in r.text
+    # UI-RETIREMENT T1a: the settings-tab markup pin died with the job
+    # page — the format mutation itself is pinned by the R4/R5
+    # /api/ui/jobs/<id>/format mirror tests, the panel by R4.

@@ -59,6 +59,10 @@ def _add(cfg: Config, username: str, role: str = "user", pw: str = "correct hors
         conn.close()
 
 
+def _csrf(client: TestClient) -> dict[str, str]:
+    return {"X-CSRF-Token": client.cookies.get("clipper_csrf", "")}
+
+
 def _login(client: TestClient, username: str, pw: str = "correct horse") -> None:
     r = client.post(
         "/login", data={"username": username, "password": pw, "next": "/"},
@@ -72,16 +76,8 @@ def _login(client: TestClient, username: str, pw: str = "correct horse") -> None
 # ---------------------------------------------------------------------------
 
 
-def test_identity_chip_carries_monogram_and_role_class(tmp_path):
-    cfg, client = _app(tmp_path, auth=True)
-    _add(cfg, "rbilal", role="admin")
-    _login(client, "rbilal")
-    html = client.get("/").text
-    assert 'class="sbuser admin"' in html
-    assert '<span class="sbmono" aria-hidden="true">R</span>' in html
-    # desktop name + pill still present
-    assert "sburule admin" in html
-    assert ">rbilal</span>" in html
+# UI-RETIREMENT T1a: the sidebar identity chip died with the classic shell
+# — SPA identity chrome is pinned by the R4 tests (/api/ui/me).
 
 
 def test_identity_chip_monogram_hidden_on_desktop_shown_in_rail():
@@ -107,18 +103,9 @@ def test_gpu_procs_table_uses_fixed_layout():
     assert "max-width: 1px;" not in css
 
 
-def test_gpumon_renders_human_scale_and_fan_and_envelope():
-    js = (STATIC / "gpumon.js").read_text()
-    # GiB formatting helper exists and is used for process memory
-    assert "function gib(" in js
-    assert "td3.textContent = gib(p.used_mib)" in js
-    # fan row (n/a when the driver reports [N/A])
-    assert 'metricRow(card, "fan", "fan");' in js
-    assert '"n/a" : gpu.fan_pct + "%"' in js
-    # the driver's own envelope is surfaced next to the watts input
-    assert "allowed " in js and "gpu-envelope" in js
-    # compact mem string keeps the 320px minimum card width safe
-    assert '"/" +' in js and "GiB" in js
+# UI-RETIREMENT T1a: gpumon.js is retired — the GPU surface is the SPA
+# #/gpu page; the envelope facts it rendered are pinned by the
+# gpu-monitor + W3 API tests.
 
 
 # ---------------------------------------------------------------------------
@@ -127,21 +114,23 @@ def test_gpumon_renders_human_scale_and_fan_and_envelope():
 
 
 def test_users_table_marks_current_user(tmp_path):
+    """T1a re-aim: the classic /users page is retired — the self-marking
+    contract lives in the usertable FRAGMENT, which now ships via the
+    POST mutation response (same template, same marker)."""
     cfg, client = _app(tmp_path, auth=True)
     _add(cfg, "boss", role="admin")
     _add(cfg, "peer")
     _login(client, "boss")
-    html = client.get("/users").text
+    r = client.post(
+        "/users/peer/role", data={"role": "admin"}, headers=_csrf(client)
+    )
+    assert r.status_code == 200
+    html = r.text
     assert "boss <span class=\"dim\" title=\"this is you\">· you</span>" in html
     # the peer row is NOT marked
     assert html.count("· you") == 1
 
 
-def test_role_option_names_unchanged(tmp_path):
-    # NAMES are the API — labels may gain explanation, values may not move.
-    cfg, client = _app(tmp_path, auth=True)
-    _add(cfg, "boss", role="admin")
-    _login(client, "boss")
-    html = client.get("/users").text
-    assert '<option value="user" selected>' in html
-    assert '<option value="admin">' in html
+# UI-RETIREMENT T1a: test_role_option_names_unchanged died with the classic
+# add-user FORM (the role VALUES are the API — pinned by the POST-route
+# validation tests + the SPA users page pins).

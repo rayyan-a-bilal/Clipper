@@ -59,63 +59,8 @@ def _mkjob(cfg, job_id: str = JOB, state: str = "queued") -> None:
         conn.close()
 
 
-def _sig(html: str) -> str:
-    m = re.search(r'data-sig="([^"]*)"', html)
-    assert m, "fragment carries no data-sig"
-    return m.group(1)
-
-
 # ---------------------------------------------------------------------------
-# 1. content signatures on the polled fragments
-# ---------------------------------------------------------------------------
-
-def test_joblist_fragment_has_stable_signature(tmp_path):
-    cfg, client = _client()
-    _mkjob(cfg)
-    a = _sig(client.get("/partials/joblist").text)
-    b = _sig(client.get("/partials/joblist").text)
-    assert a == b, "signature changed with no data change — swaps would storm"
-
-
-def test_joblist_signature_changes_with_state(tmp_path):
-    cfg, client = _client()
-    _mkjob(cfg, state="queued")
-    a = _sig(client.get("/partials/joblist").text)
-    _mkjob(cfg, job_id="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", state="done")
-    b = _sig(client.get("/partials/joblist").text)
-    assert a != b, "signature did not react to a state change"
-
-
-def test_jobdetail_fragment_has_signature_and_reacts_to_stages(tmp_path):
-    cfg, client = _client()
-    _mkjob(cfg)
-    html1 = client.get(f"/partials/jobdetail/{JOB}").text
-    assert 'data-sig="' in html1
-    sig1 = _sig(html1)
-    # a stage transition MUST change the signature (progress is visible)
-    conn = Database(cfg).get_connection()
-    try:
-        conn.execute(
-            "INSERT INTO stages (job_id, name, state) VALUES (?, ?, ?)",
-            (JOB, "transcribe", "running"),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-    sig2 = _sig(client.get(f"/partials/jobdetail/{JOB}").text)
-    assert sig1 != sig2
-
-
-def test_beforeswap_handler_cancels_identical_swaps():
-    """The JS half of the contract: identical signature → cancel swap."""
-    js = (SRC / "static/livepoll.js").read_text()
-    assert "htmx:beforeSwap" in js
-    assert "data-sig" in js
-    assert "preventDefault" in js
-
-
-# ---------------------------------------------------------------------------
-# 2. button audit — every hx-post/hx-get/fetch target hits a real route
+# button audit — every hx-post/hx-get/fetch target hits a real route
 # ---------------------------------------------------------------------------
 
 def _route_patterns(client: TestClient) -> list[str]:
@@ -146,7 +91,7 @@ def _matches(patterns: list[str], url: str) -> bool:
     return False
 
 
-@pytest.mark.parametrize("filename", ["mutations.js", "pipewrap.js", "livepoll.js"])
+@pytest.mark.parametrize("filename", ["auth.js"])
 def test_js_urls_hit_real_routes(filename):
     _, client = _client()
     routes = _route_patterns(client)
