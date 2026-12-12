@@ -1303,3 +1303,45 @@ OPS-RUNBOOK §9 documents start/watch/stop + guards + env overrides.
 Asset Library; D4 Brand Kit roadmap-only, no lane) appended to the loop plan;
 B5–B8/C1–C4 stay ahead of it. Suite **1866 passed / 1 skipped**, ruff clean.
 Driver relaunched from the vendored script.
+
+### 2026-12-12 — session 5c: studio-redesign lane S6a PARTIAL — ClipAnything INVESTIGATION SHIPPED, EVAL+BUILD user-gated (branch `studio-redesign-s6a`, loop lane B6, docs-only)
+Baseline green first (suite **1880 passed / 1 skipped** + ruff clean). The lane's
+honest gate (D5) splits S6a into investigate → evaluate → build; this session
+shipped sub-step (1) and blocked sub-steps (2)+(3) on hardware the unattended
+loop must not touch:
+
+- **Investigation SHIPPED — `docs/spec/studio-discovery.md`:** Option A chosen
+  (re-rank the EXISTING M4 candidate corpus — ≤TOP_K=20 windows, transcript +
+  ±10 s context via the existing `scoring.build_context`, batches via
+  `pack_batches`, M5b retry-then-degrade shape, advisory only). Option B
+  (fresh-window generation) rejected with reasons (num_ctx blowups on long
+  videos, re-implements M4 with worse signal); Option C (client-side filter)
+  recorded as forbidden by the master brief. Decisions **D-S6a-1…5** recorded
+  BEFORE any code: corpus choice; advisory degrade-to-absent stage (job never
+  fails on discovery — metadata-fallback philosophy, stricter than M5b); one
+  latest-pass `discovery.json` per job (no prompt history); additive
+  `discovery` field on the EXISTING studio envelope (zero new endpoint
+  families); the eval bar **frozen before any run exists** (G1 plausibility,
+  G2 prompt-sensitivity — top ranking must differ across ≥3 of 4 prompts,
+  G3 transcript grounding, G4 schema integrity ≥90%, G5 warm pass ≤10 min).
+  Contract draft (`DiscoveryEntry`/`DiscoveryArtifact`, new `DISCOVERY_SYSTEM`
+  prompt — SCORING/METADATA untouched) + latency/cost estimate (labelled
+  ESTIMATE; ~1.5–6 min warm pass, 2–4 batches, $0 local) + the 4-prompt eval
+  protocol with exact conditions.
+- **EVAL+BUILD blocked — user-supervised session required (evidence in the
+  doc §7 + BLOCKED.md):** strata (pid 3889028, serves this loop's own
+  inference) holds GPU0 7032 MiB + GPU1 15597 MiB + GPU2 6355 MiB; the
+  managed runtime's own `MIN_FREE_VRAM_MIB=12000` guard fails on EVERY GPU
+  (GPU1 free ≈0.8 GB, GPU2 free ≈10 GB); and the standing rule "agent stopped
+  before real LLM runs" is unsatisfiable from inside an unattended session.
+  `gemma4:12b` (8.0 GB) is already in the model store — no download. NOT a
+  NO-GO verdict: eval is PENDING; NO code written (build gated on eval GO).
+- **Living-doc repairs:** the studio card's lane checklist still showed
+  `[ ] S5b` post-ship — flipped with a pointer. Loop plan: B6 checked with a
+  PARTIAL/skipped suffix, B7 amended (skip-with-reason while S6a is
+  eval-pending — no fake UI), SKIP section + ledger updated.
+
+Docs-only: no code, no tests changed; baseline suite 1880/1 green pre/post,
+ruff clean. Merged `--ff-only` to `main` + pushed under the standing GO.
+NEXT lane: B7 (skip-with-reason per the amendment) → **C1 P5c multi-job
+dashboard awareness**.

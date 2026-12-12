@@ -737,3 +737,14 @@ every future caption/stage lane:
   ride `K_OUTLINE`/`K_SHADOW`; the ban-guard reads comments too.
 - Evidence: 14 pins (`tests/test_studio_s5b_2026_12_12.py`), suite
   **1880/1**, ruff+ban-guard+tsc+build clean, CDP 20/20 seeded.
+
+## 2026-12-12 S6a investigation (docs-only, lane B6 — facts S6b will need)
+- **Discovery contract is DESIGNED but NOT built** — `docs/spec/studio-discovery.md`
+  is the canonical draft: `discovery.json` artifact (latest pass per job) +
+  ADDITIVE `discovery` field on the EXISTING studio envelope
+  (`GET /api/ui/jobs/{id}/studio`), `null` = zero-is-valid. **Zero new
+  endpoint families** (D-S6a-4) — S6b reads it like every other stage section.
+- S6b (Discover stage) is HARD-BLOCKED until the eval verdict exists (no fake
+  UI); the eval is a user-supervised GPU session (BLOCKED.md + doc §6–§8).
+  If the verdict is NO-GO, S6b ships only the honest "discovery unavailable"
+  state.

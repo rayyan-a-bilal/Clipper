@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop); S4b SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3 — reframe stage UI: aspect selector + crop preview + TrackingBoundary + tier-2 burn proof). S5a SHIPPED 2026-12-12 (session 4i, branch `studio-redesign-s5a`, loop lane B4 — caption preset library: 6 original burn-consumed presets + burned assay refs for all 8). S5b SHIPPED 2026-12-12 (session 5b, branch `studio-redesign-s5b`, loop lane B5 — caption studio stage: preset browser + Font/Effects tabs + all-20-knob carry commit + CaptionOverlay clock fix). NEXT: S6a (B6 — ClipAnything backend).**
+Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop); S4b SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3 — reframe stage UI: aspect selector + crop preview + TrackingBoundary + tier-2 burn proof). S5a SHIPPED 2026-12-12 (session 4i, branch `studio-redesign-s5a`, loop lane B4 — caption preset library: 6 original burn-consumed presets + burned assay refs for all 8). S5b SHIPPED 2026-12-12 (session 5b, branch `studio-redesign-s5b`, loop lane B5 — caption studio stage: preset browser + Font/Effects tabs + all-20-knob carry commit + CaptionOverlay clock fix). S6a PARTIAL 2026-12-12 (session 5c, branch `studio-redesign-s6a`, loop lane B6 — INVESTIGATION SHIPPED: `docs/spec/studio-discovery.md` design doc + decisions D-S6a-1…5 + frozen eval bar; EVAL+BUILD hardware-blocked in unattended sessions — user-supervised GPU session required, see §7 of the doc + BLOCKED.md). NEXT: S6a EVAL+BUILD (user-supervised) → S6b after eval verdict.**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -729,7 +729,35 @@ as `TrackingBoundary`, source-pinned.
   editor untouched but for the carry extraction, no invented
   transitions).
 - **Viewing in prod** needs merge + `clipwebrestart` (user-managed).
-- **NEXT (queue B6):** S6a ClipAnything backend.
+
+### S6a lane status — INVESTIGATION SHIPPED, EVAL+BUILD user-gated (2026-12-12, session 5c, branch `studio-redesign-s6a`, loop lane B6)
+
+- **Shipped:** the INVESTIGATION sub-step, as a design doc:
+  **`docs/spec/studio-discovery.md`** — gap statement, options (A re-rank
+  the existing M4 candidate corpus = RECOMMENDED; B fresh-window generation
+  = rejected w/ reasons; C client-side filter = forbidden by the master
+  brief), decisions **D-S6a-1…5** (corpus; advisory degrade-to-absent
+  stage; one latest-pass `discovery.json` per job; additive studio-envelope
+  `discovery` field, no new endpoint family; frozen eval bar), contract
+  draft (`DiscoveryEntry`/`DiscoveryArtifact`, `DISCOVERY_SYSTEM` prompt
+  plan reusing `build_context`/`pack_batches`/the M5b retry-degrade shape),
+  latency/cost estimate (labelled ESTIMATE — the eval must measure), the
+  4-prompt eval protocol with the GO/NO-GO bar (G1–G5), and the hardware
+  evidence for why EVAL could not run here.
+- **EVAL+BUILD blocked (honest gate, not a failure):** the eval needs real
+  gemma4:12b inference; every GPU is held by the strata server (which serves
+  the loop session's own inference — loop hard rule: never disturb it) and
+  the runtime's own `MIN_FREE_VRAM_MIB=12000` guard fails on all three GPUs
+  (GPU1 free ≈ 0.8 GB, GPU2 free ≈ 10 GB at lane time). The card + the
+  hardware rules anticipated this ("may need a user-supervised session").
+  Recorded in BLOCKED.md with the exact conditions + the pointer to the
+  doc's §6 protocol. NO code written (build is gated on eval GO per D-S6a-5).
+- **Stale-checkbox repair:** the lane checklist below still showed
+  `[ ] S5b` after S5b shipped — flipped with a pointer (living-doc rule).
+- **NEXT:** a user-supervised session runs the §6 eval (strata stopped,
+  agent stopped, GPU1 free ≥ 12 GB), pastes results into §8 of the doc, and
+  flips D-S6a-5; GO → BUILD sub-step (own branch); NO-GO → record verdict,
+  S6b skipped, studio ships the honest unavailable state.
 
 ---
 
@@ -1011,7 +1039,18 @@ as `TrackingBoundary`, source-pinned.
 - [x] S5a — caption preset library — SHIPPED 2026-12-12 (session 4i, lane
       B4): 6 original burn-consumed presets + assay refs for all 8; see the
       §S5a lane status block (D-S5a-1…5 + evidence + S5b handoff facts).
-- [ ] S5b — Experience D (caption studio)
-- [ ] S6a — ClipAnything backend (investigate → evaluate → build)
-- [ ] S6b — Experience A (discovery stage)
+- [x] S5b — Experience D (caption studio) — SHIPPED 2026-12-12 (session 5b,
+      lane B5); checkbox was stale post-ship, flipped by the S6a session
+      (living-doc repair). See the §S5b lane status block.
+- [x] S6a — ClipAnything backend — PARTIAL (investigate ✅ → evaluate ⛔ →
+      build gated): INVESTIGATION SHIPPED 2026-12-12 (session 5c, lane B6) —
+      `docs/spec/studio-discovery.md` (decisions D-S6a-1…5 + contract draft
+      + frozen eval bar + hardware evidence). EVAL+BUILD require a
+      user-supervised GPU session (strata holds all GPUs; 12 GB VRAM guard
+      fails everywhere) — recorded in BLOCKED.md; the lane is NOT NO-GO and
+      NOT built — it is eval-pending. See the §S6a lane status block.
+- [ ] S6b — Experience A (discovery stage) — HARD-BLOCKED on S6a: do not
+      build without an eval verdict (no fake UI). If the eval returns NO-GO,
+      check this box "skipped per S6a verdict"; if GO, the BUILD sub-step
+      of S6a lands first.
 - [ ] S7 — consolidation + export/publish

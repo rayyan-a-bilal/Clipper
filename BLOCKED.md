@@ -6,6 +6,8 @@ Three items only. None blocks `clipper run` (M8 complete) or the dashboard (M9a-
 
 **GPU0 note (2026-12-07):** the 2080 Super is currently held by the strata local-model server (Qwen4-35B @ 256K, launched 17:04). Items 1–2 below need GPU0 free + agent stopped — wait for strata to be stopped.
 
+**S6a eval (added 2026-12-12, lane B6 / session 5c):** the ClipAnything discovery EVAL+BUILD sub-steps need a **user-supervised session** — real gemma4:12b inference with strata stopped (strata currently holds GPU0 7 GB + GPU1 15.5 GB + GPU2 6.3 GB and serves the coding agent; the managed-runtime `MIN_FREE_VRAM_MIB=12000` guard fails on every GPU as of 2026-12-12). `gemma4:12b` is already in the model store (no download). The full protocol (conditions, 4 prompts, GO/NO-GO bar G1–G5, where to paste results) is frozen in **`docs/spec/studio-discovery.md` §6–§8**; the investigation/contract half of S6a is DONE — the eval session only evaluates and (if GO) builds.
+
 ### 1. GPU benchmark proofs owed (supervised session: GPU0 free + coding agent STOPPED)
 ```
 cd /home/rbilal/clipper && source .venv/bin/activate && source scripts/cuda_env.sh
