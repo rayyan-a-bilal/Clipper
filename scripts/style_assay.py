@@ -26,19 +26,21 @@ from __future__ import annotations
 
 import argparse
 import subprocess
-import sys
 import types
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+from clipper.adapters import assets as m9_assets
+from clipper.captions import FormatPreset
+from clipper.config import Config
+from clipper.models import Word
+from clipper.overrides import resolve_caption
 
-from clipper.adapters import assets as m9_assets  # noqa: E402
-from clipper.captions import FormatPreset  # noqa: E402
-from clipper.config import Config  # noqa: E402
-from clipper.models import Word  # noqa: E402
-from clipper.overrides import resolve_caption  # noqa: E402
-from clipper.rerender import _ass_text  # noqa: E402
+# Deliberate: the assay reuses the ONE rerender shadow-cfg mapping (the
+# private helper) instead of duplicating it — a second copy could drift
+# from the path the assay is proving.
+from clipper.rerender import _ass_text
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 STYLES_DIR = REPO_ROOT / "assets" / "styles"
 FONTS_DIR = REPO_ROOT / "assets" / "fonts"
