@@ -118,7 +118,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
     return (
       <div className="rounded border border-err/40 bg-card p-6 text-sm text-err">
         {error}{" "}
-        <a href="#/" className="underline">back to jobs</a>
+        <a href="#/projects" className="underline">back to projects</a>
       </div>
     );
   }

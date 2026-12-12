@@ -442,10 +442,10 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
 function BackLink() {
   return (
     <a
-      href="#/"
+      href="#/projects"
       className="inline-flex w-fit items-center gap-1 text-xs font-medium text-ink-soft hover:text-ink"
     >
-      <ChevronLeft size={13} aria-hidden /> jobs
+      <ChevronLeft size={13} aria-hidden /> projects
     </a>
   );
 }

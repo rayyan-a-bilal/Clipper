@@ -1,5 +1,7 @@
+import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActivityDock } from "./components/ActivityDock";
+import { GlassCard } from "./components/bits";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { NotifyProvider } from "./lib/notify";
@@ -20,7 +22,11 @@ import { UsersPage } from "./pages/UsersPage";
  * Router: deliberately hand-rolled — the card approved React/Vite/
  * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
  * in a real router only if a lane ever needs nested routes. Routes:
- *   #/            jobs list
+ *   #/            jobs list (the D0 "Home" nav slot — redirect-free until
+ *                 the D2 home page reworks this route; D-D0-1)
+ *   #/projects    my projects (D0 route alias of the jobs list until the
+ *                 D1 project view lands — D-D0-1)
+ *   #/assets      asset library (honest under-construction stub until D3)
  *   #/job/<id>    job detail (mutation parity, lane R2)
  *   #/job/<id>/studio[/<stage>]  studio workspace (studio-redesign S2)
  *   #/clip/<id>   player-first clip editor (lane R3)
@@ -92,6 +98,12 @@ function Shell() {
             <ClipPostingPage key={postingClipId} clipId={postingClipId} />
           ) : clipId ? (
             <ClipEditorPage key={clipId} clipId={clipId} />
+          ) : route === "#/projects" ? (
+            /* D-D0-1 interim mapping: the jobs list IS the project list
+               until the D1 project view upgrades this route. */
+            <JobsPage />
+          ) : route === "#/assets" ? (
+            <AssetLibraryStub />
           ) : route === "#/posts" ? (
             <PostsPage />
           ) : route === "#/gpu" ? (
@@ -108,6 +120,28 @@ function Shell() {
       <Toaster />
       <ActivityDock />
     </div>
+  );
+}
+
+/** D-D0-1 honest stub (the S2 StageStub precedent): the nav grammar ships
+ * in D0, the real index ships in D3. No fake content, no fabricated rows —
+ * just what the page will be and where media lives today. */
+function AssetLibraryStub() {
+  return (
+    <GlassCard className="min-w-0 p-4 sm:p-6">
+      <h1 className="text-2xl font-medium tracking-tight">Asset Library</h1>
+      <p className="mt-2 max-w-prose text-sm text-ink-soft">
+        Every source video, proxy, rendered clip and thumbnail on this server,
+        indexed in one place. This view is under construction — media is
+        reachable today from your projects.
+      </p>
+      <a
+        href="#/projects"
+        className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-accent-deep"
+      >
+        browse projects <ArrowRight size={11} aria-hidden />
+      </a>
+    </GlassCard>
   );
 }
 

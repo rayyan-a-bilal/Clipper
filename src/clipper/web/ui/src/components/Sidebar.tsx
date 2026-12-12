@@ -6,11 +6,19 @@
  * fill, the codified backdrop (blur + saturate), a fine translucent edge.
  * Behaviour is untouched: collapse persistence, theme toggle, admin gating
  * and the ≤768px rail are exactly the R1/R4 logic; only the material
- * classes changed. */
+ * classes changed.
+ *
+ * D0 (dashboard-evolution): the nav gained the section grammar (Create /
+ * Post / System) + the workspace identity chip on the EXISTING /api/ui/me
+ * fetch (username + role — never fabricated data). Section headings render
+ * ONLY when expanded (the collapsed/icon-rail state is unchanged). */
 import {
   Clapperboard,
   Cpu,
-  ListFilter,
+  FolderKanban,
+  Home,
+  Library,
+  type LucideIcon,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -52,7 +60,7 @@ export function Sidebar({ route }: { route: string }) {
   const navItem = (
     href: string,
     active: boolean,
-    Icon: typeof ListFilter,
+    Icon: LucideIcon,
     label: string,
   ) => (
     <a
@@ -70,6 +78,14 @@ export function Sidebar({ route }: { route: string }) {
     </a>
   );
 
+  /* D-D0-3: section headings are expanded-state-only (same hidden-md +
+   * !collapsed gating as the nav labels — the icon rail never changes). */
+  const sectionLabel = (text: string) => (
+    <p className="hidden px-3 pb-1 pt-3 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft md:block">
+      {text}
+    </p>
+  );
+
   return (
     <aside
       className={`sticky top-0 flex h-dvh shrink-0 flex-col gap-1 border-r border-glass-edge bg-glass-1 glass-surface p-2 transition-[width] duration-150 ${
@@ -77,19 +93,37 @@ export function Sidebar({ route }: { route: string }) {
       }`}
       aria-label="primary"
     >
+      {/* D-D0-2 workspace identity chip: logo + brand + the signed-in user
+       * and role from the /api/ui/me fetch (fetch failure or no username →
+       * brand only — honest, never a placeholder). Collapsed → icon only. */}
       <div className="flex items-center gap-2 px-2 py-3 text-ink" title="ClipperQC">
         <Clapperboard size={20} aria-hidden className="shrink-0 text-accent-deep" />
         {!collapsed && (
-          <span className="hidden truncate text-sm font-semibold md:inline">
-            ClipperQC
+          <span className="hidden min-w-0 md:inline">
+            <span className="block truncate text-sm font-semibold">ClipperQC</span>
+            {me && me.username ? (
+              <span className="block truncate text-xs text-ink-soft">
+                {me.username}
+                {me.role ? ` · ${me.role}` : ""}
+              </span>
+            ) : null}
           </span>
         )}
       </div>
-      <nav className="flex flex-col gap-1" aria-label="pages">
-        {navItem("#/", route === "#/" || route === "" || route === "#", ListFilter, "Jobs")}
+      <nav className="flex flex-col gap-1" aria-label="pages" data-role="sidebar-nav">
+        {!collapsed && sectionLabel("Create")}
+        {navItem("#/", route === "#/" || route === "" || route === "#", Home, "Home")}
+        {navItem("#/projects", route === "#/projects", FolderKanban, "My Projects")}
+        {navItem("#/assets", route === "#/assets", Library, "Asset Library")}
+        {!collapsed && sectionLabel("Post")}
         {navItem("#/posts", route === "#/posts", Send, "Outbox")}
-        {me?.admin && navItem("#/gpu", route === "#/gpu", Cpu, "GPUs")}
-        {me?.admin && navItem("#/users", route === "#/users", Users, "Users")}
+        {me?.admin && (
+          <>
+            {!collapsed && sectionLabel("System")}
+            {navItem("#/gpu", route === "#/gpu", Cpu, "GPUs")}
+            {navItem("#/users", route === "#/users", Users, "Users")}
+          </>
+        )}
       </nav>
       <div className="mt-auto flex flex-col gap-1">
         <button
