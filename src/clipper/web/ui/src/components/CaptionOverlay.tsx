@@ -47,8 +47,9 @@ export function CaptionOverlay({
      only while playing: bail when currentTime hasn't moved). The
      <video> is a SIBLING inside the VideoPreview host box (overlay
      children mount after it) — query from the host, not from this
-     container (the S5b D-S5b-4 fix; the TrackingBoundary discipline —
-     an own-subtree query never resolves and the clock never moves). */
+     container (the S5b clock-fix discovery; the TrackingBoundary
+     discipline — an own-subtree query never resolves and the clock
+     never moves). */
   useEffect(() => {
     let raf = 0;
     let last = -1;
