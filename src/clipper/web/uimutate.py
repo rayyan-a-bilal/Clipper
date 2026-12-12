@@ -283,6 +283,11 @@ def register(app: FastAPI) -> None:
         job_dir = ro._job_dir(app, job_id)
         stages = ro._stage_rows(app, job_id)
         has_proxy = (job_dir / "proxy.mp4").is_file()
+        # T2 item (a) / D-T2A-1 (docs/spec/pipeline.md, 2026-12-12): the
+        # proxy is video-only BY M1 DESIGN (-an); the source audio rides
+        # the separate audio.wav artifact over the SAME /media route.
+        # Additive field — null when absent (zero-is-valid).
+        has_audio = (job_dir / "audio.wav").is_file()
         probe = ro._read_model(job_dir / "probe.json", ProbeResult)
         shots = ro._read_model(job_dir / "shots.json", ShotsArtifact)
         markers = (
@@ -318,6 +323,9 @@ def register(app: FastAPI) -> None:
                 "has_proxy": has_proxy,
                 "proxy_url": (
                     f"/media/jobs/{job_id}/proxy.mp4" if has_proxy else None
+                ),
+                "audio_url": (
+                    f"/media/jobs/{job_id}/audio.wav" if has_audio else None
                 ),
                 "duration_s": probe.duration_s if probe else None,
                 "markers": markers,

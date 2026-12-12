@@ -181,6 +181,9 @@ export interface UiStudioEnvelope {
   has_proxy: boolean;
   /** null when the job has no preview proxy yet (honest state). */
   proxy_url: string | null;
+  /** Source audio (audio.wav over /media) — null when absent (D-T2A-1).
+   * The proxy is video-only BY M1 DESIGN; this is the companion track. */
+  audio_url: string | null;
   /** Source duration from probe.json — null until the job is probed. */
   duration_s: number | null;
   /** Shot boundaries on the SOURCE timeline, absolute seconds. */

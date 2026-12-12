@@ -134,6 +134,7 @@ export function StudioPage({
             <VideoPreview
               videoKey={jobId}
               src={data.proxy_url}
+              audioSrc={data.audio_url ?? undefined}
               aspectRatio="16 / 9"
               rendered
               placeholderLabel=""
