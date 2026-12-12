@@ -423,9 +423,9 @@ and routes no longer exist. What binds future lanes:
   templates + `auth.js` must hit real routes) + the hardening id-gate
   (`tests/test_security_hardening.py`). Known stale: `_GATED_PREFIXES` still lists
   dead families (`/partials/*`, `/candidates/`) — sweep in T1b.
-- **OPEN GAP (G7 candidate):** the SPA has NO download anchors — D2's
-  `?download=1` buttons (rendered clips + source) were never ported; the D1 ROUTE
-  (`/media/...?download=1`) is alive and pinned. Mirror/S-lane owes the affordance.
+- **~~OPEN GAP (G7 candidate)~~ CLOSED by T1mirror (session 3y):** download anchors
+  now live on the job-page clip card + clip editor + studio source head — see the
+  T1mirror section below.
 - Test pattern unchanged (CPU-only TestClient); NEW lane pins:
   `tests/test_ui_retirement_t1a_2026_12_12.py` (classic GETs 404, front-door 307,
   kept surface answers, error page htmx-free, dead files gone from disk).
@@ -474,3 +474,30 @@ Long-lived facts for every future web lane:
 - Pins: `tests/test_opus_intake_o0_2026_12_12.py` (9) +
   `tests/test_opus_intake_o1_2026_12_12.py` (11) +
   `tests/test_opus_intake_o2_2026_12_12.py` (10). Suite 1708/1 at O2.
+
+## UI-retirement T1mirror SHIPPED (2026-12-12, session 3y — G1–G7 ALL CLOSED)
+Branch `ui-retirement-t1mirror` (commit `0663127`, merged under the STANDING MERGE
+GO). **The SPA no longer calls ANY classic POST route** — T1b (delete the classic
+POST/HTMX routes) is UNBLOCKED. Long-lived facts:
+- **Shared halves (R4 pattern — one copy of the logic AND the texts):**
+  `runs.submit_run(app, job_id, retry=)` / `runs.stop_run(app, job_id)` + constants
+  `RUN_QUEUED_MSG`/`RERUN_QUEUED_MSG`/`STOP_REQUESTED_MSG`/`STOP_IDLE_MSG`;
+  `queue.cancel_queued(db, task_id) -> (status, message)` + `CANCELLED_MSG`
+  (200/404/409). Classic routes are thin wrappers; byte-identical HTMX contracts
+  pinned. Mirrors: `POST /api/ui/jobs/{id}/run|rerun|stop` +
+  `POST /api/ui/tasks/{id}/cancel`; `runsvc.RunUnknownJob`→404 / `RunBusy`→409 in
+  the uimutate path-aware dispatcher (`mutations._err` ≡ `runs._flash` — verified
+  identical); `/api/ui/tasks/` is id-gated in `hardening._GATED_PREFIXES`.
+- **Server-owned toast copy:** the SPA renders `r.message` from the mirror — never
+  re-declare user-facing strings in TSX (the duplicated copies are gone; pinned).
+- **G7 download anchors (the D2 port):** job-page clip card + clip editor
+  (rendered-gated via `clip.rendered`) + studio source head (gated on
+  `has_proxy && proxy_url`) — all `href={url}?download=1` + `download` attr over
+  the D1 route (server-derived filenames). D2's placement rules still bind: ghost
+  chip, never the primary slot, ≥ touch target on phones.
+- 4 dead "classic page" links swept (Posts/Users/Gpu/ClipPosting — routes died in
+  T1a). Lesson (third recurrence): the Tailwind scanner AND source-level pins read
+  COMMENTS — "mp4" in a new code comment tripped the O1 allowlist-drift pin.
+- Pins: `tests/test_ui_retirement_t1mirror_2026_12_12.py` (19 — mirror shapes,
+  classic-contract fences, shared-half provenance, SPA drift fences). Suite
+  1727/1 at T1mirror.

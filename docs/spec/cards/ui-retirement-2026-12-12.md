@@ -214,16 +214,32 @@ flags the files so nothing is deleted blind.
       lists dead families** (`/partials/jobdetail*`, `/partials/jobtabs/`,
       `/candidates/`) + their 3 gate-test rows — harmless (dead prefixes) but sweep
       them with the T1b hardening re-pin.
-- [ ] **T1mirror — JSON mirrors for the classic POSTs the SPA still calls (T0 §G; new
-      2026-12-12; AMENDED 2026-12-12).** **G1 + G2 MOVED to opus-intake lane O0**
-      (user directive: intake planned together — the O1 landing ships link pill +
-      upload + recipes as one component and must not land on classic POST calls; see
-      `opus-intake-2026-12-12.md` §Lanes). Remaining here: G3 `run`/`rerun`, G4
-      `stop`, G5 `tasks/{id}/cancel` mirrors + G6 caller switch (jobs-delete already
-      mirrored). Branch `ui-retirement-t1mirror`. T1b is BLOCKED until this lands.
-      **T1a addendum: consider the G7 download-anchor gap here (or in the S-lane that
-      owns clip cards) — the SPA lost no capability at T1a, but D2's download
-      affordances were never ported and the classic markup that pinned them is gone.**
+- [x] **T1mirror — JSON mirrors for the classic POSTs the SPA still calls — SHIPPED
+      2026-12-12** (branch `ui-retirement-t1mirror`, session 3y; STANDING MERGE GO —
+      the session merged its own clean lane). **G1 + G2 had MOVED to opus-intake lane
+      O0** (shipped). Shipped here: **G3** `POST /api/ui/jobs/{id}/run` + `/rerun`
+      over the new shared half `runs.submit_run(app, job_id, retry=)` (classic
+      `_enqueue` is now a thin wrapper); **G4** `POST /api/ui/jobs/{id}/stop` over
+      `runs.stop_run` (one copy of the honest idle/busy texts — `STOP_REQUESTED_MSG`
+      / `STOP_IDLE_MSG` constants); **G5** `POST /api/ui/tasks/{id}/cancel` over the
+      new shared half `queue.cancel_queued(db, task_id) -> (status, message)`
+      (200/404/409, `CANCELLED_MSG`); `runsvc.RunUnknownJob`→404 + `RunBusy`→409
+      joined the uimutate path-aware dispatcher (JSON under `/api/ui/*`; the classic
+      branch emits `mutations._err` — verified byte-identical to `runs._flash`, and
+      pinned). **G6** caller switch: JobsPage delete + run/rerun and ActivityDock
+      cancel now call ONLY the mirrors; toasts carry the SERVER-owned message (the
+      duplicated client copy is gone). `/api/ui/tasks/` joined
+      `hardening._GATED_PREFIXES` (id gate). **G7 download anchors PORTED** (the
+      T1a addendum, chosen here): rendered-clip anchor on the job-page clip card +
+      the clip editor, source anchor on the studio head — all rendered-gated over
+      the D1 `?download=1` route (server-derived filenames). Bonus (justified in
+      review): 4 dead "classic page" links removed (Posts/Users/Gpu/ClipPosting —
+      routes verified gone since T1a; T1a-amend sweep misses). 19 pins
+      `tests/test_ui_retirement_t1mirror_2026_12_12.py` (mirror shapes,
+      classic-contract fences, shared-half provenance, SPA drift fences). Suite
+      **1727 passed / 1 skipped**, ruff + ban-guard + tsc + build clean, **CDP 6/6**
+      (throwaway seeded server: anchors on all 3 surfaces; RUN → mirror → real
+      RunQueue → honest stage failure E2E; 390px; console clean). **T1b UNBLOCKED.**
 - [ ] **T1b — delete classic POST/HTMX routes.** mutations/posts/runs/sources/
       uploads classic contracts (the S3U `POST /jobs/upload` classic form is one of
       these — its SPA JSON mirror + pill affordance ship in the SAME session or this
@@ -277,7 +293,8 @@ UI; docs sync (this card, AGENTS.md, override, milestones, skills); branch per l
 
 - [x] Card WRITTEN (2026-12-12, session 3s follow-up — planning-only, no code)
 - [x] T0 inventory (2026-12-12, session 3t — §A–§G filled; 6 SPA→classic POST gaps G1–G6 found; new `T1mirror` lane queued)
-- [ ] T1a classic GET pages
+- [x] T1a classic GET pages (SHIPPED 2026-12-12 session 3u — status list was stale; the §Lanes row carried it)
+- [x] T1mirror JSON mirrors + caller switch + G7 anchors (SHIPPED 2026-12-12 session 3y)
 - [ ] T1b classic POST routes
 - [ ] T2 fix-as-we-go (audio / SSD audit / user findings)
 - [ ] T3 video-behind-glass (perf-gated)
