@@ -54,7 +54,10 @@ html {
    * gradient is the .glass-sheen rule further down — no other gradient
    * utility may ever appear (ban-guard, both directions pinned). */
   --color-glass-1: rgb(255 255 255 / 0.72); /* level-2 workspace surface */
-  --color-glass-2: rgb(255 255 255 / 0.82); /* level-3 floating control */
+  /* 2026-12-11 user ask: "a little more transparent" — level-3 alphas
+   * eased down 0.06 in BOTH scopes (light 0.82→0.76, dark 0.88→0.82);
+   * the S2b floors pin glass-1/washes/rim, not glass-2. */
+  --color-glass-2: rgb(255 255 255 / 0.76); /* level-3 floating control */
   --color-glass-edge: rgb(20 32 42 / 0.12); /* hairline (contrast floor: ink side on light) */
   --color-glass-edge-hi: rgb(20 32 42 / 0.22); /* hover: edge lightens */
   --color-ambient-a: rgb(34 211 197 / 0.06); /* level-1 wash — teal, muted */
@@ -109,7 +112,7 @@ html {
    * alphas go UP (liquid-glass.md §2: "more opacity, not less") and the
    * edge flips to the white side (an ink edge is invisible on dark). */
   --color-glass-1: rgb(17 22 33 / 0.8); /* dark: lifted OFF the env so the panel reads as a layer, not a hole */
-  --color-glass-2: rgb(30 39 56 / 0.88);
+  --color-glass-2: rgb(30 39 56 / 0.82); /* user ask 2026-12-11: a little more transparent (was 0.88) */
   --color-glass-edge: rgb(255 255 255 / 0.13);
   --color-glass-edge-hi: rgb(255 255 255 / 0.24);
   --color-ambient-a: rgb(34 211 197 / 0.12); /* dark: strong enough that backdrop blur has SOMETHING to blur — glass over a flat backdrop reads as a flat card */
