@@ -1,0 +1,18 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Montserrat ExtraBold,64,&HFFFFFF&,&H00FFFF&,&H80000000&,&H00000000&,1,0,0,0,100,100,0,0,1,4,0,2,80,80,300,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:01.50,Caption,,0,0,0,,{\kf50}this {\kf50}is {\kf50}the
+Dialogue: 0,0:00:01.50,0:00:02.50,Caption,,0,0,0,,{\kf50}moment\N{\kf50}everything
+Dialogue: 0,0:00:02.50,0:00:04.00,Caption,,0,0,0,,{\kf50}changed {\kf50}right\N{\kf50}here
+Dialogue: 0,0:00:04.00,0:00:05.50,Caption,,0,0,0,,{\kf50}and {\kf50}nobody {\kf50}saw
+Dialogue: 0,0:00:05.50,0:00:07.00,Caption,,0,0,0,,{\kf50}it {\kf50}coming {\kf50}at
+Dialogue: 0,0:00:07.00,0:00:08.00,Caption,,0,0,0,,{\kf50}all {\kf50}now

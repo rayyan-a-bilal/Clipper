@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "quiet",
+  "label": "Quiet (small, high-legibility)",
+  "caption": {
+    "font": "Barlow",
+    "size": 46,
+    "margin_v": 110,
+    "margin_l": 100,
+    "margin_r": 100,
+    "max_words": 4,
+    "max_line_chars": 22,
+    "max_lines": 1
+  }
+}

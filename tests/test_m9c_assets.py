@@ -65,7 +65,9 @@ def test_load_safe_zones_rejects_non_object_and_non_object_bundle(tmp_path):
 
 def test_load_styles_parses_repo_assets_keyed_by_id():
     styles = load_styles(ASSETS / "styles")
-    assert set(styles) == {"default", "compact"}
+    # S5a (2026-12-12) grew the library additively — superset floor, the
+    # per-preset shape assertions below are unchanged.
+    assert {"default", "compact"} <= set(styles)
     assert all(isinstance(p, StylePreset) for p in styles.values())
     assert styles["default"].label.startswith("Default")
     assert styles["compact"].caption is not None

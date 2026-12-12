@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "cleanlower",
+  "label": "Clean Lower (lower-third subtitle)",
+  "caption": {
+    "font": "Montserrat SemiBold",
+    "size": 56,
+    "margin_v": 170,
+    "margin_l": 90,
+    "margin_r": 90,
+    "max_words": 5,
+    "max_line_chars": 26,
+    "max_lines": 2
+  }
+}

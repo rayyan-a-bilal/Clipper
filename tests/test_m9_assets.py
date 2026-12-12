@@ -119,7 +119,11 @@ def test_default_preset_layout_fields_equal_current_cfg_values():
 
 def test_shipped_style_presets_are_valid_and_stable():
     styles = sorted(ASSETS.glob("styles/*.json"))
-    assert {p.stem for p in styles} == {"compact", "default"}
+    # S5a (2026-12-12) GREW the library additively — the pin was a set
+    # EQUALITY when the library was exactly the two-token set; it is now a
+    # SUPERSET floor (the per-preset validation loop below still binds
+    # every shipped file, new or old).
+    assert {"compact", "default"} <= {p.stem for p in styles}
     seen_ids = set()
     for path in styles:
         preset = StylePreset.model_validate(_load(path))
@@ -127,7 +131,7 @@ def test_shipped_style_presets_are_valid_and_stable():
             preset.model_dump_json()).model_dump()
         seen_ids.add(preset.id)
         assert preset.id == path.stem  # file name == id (m9-9 "presets are data")
-    assert seen_ids == {"default", "compact"}
+    assert {"default", "compact"} <= seen_ids
 
 
 def test_compact_preset_differs_from_default():

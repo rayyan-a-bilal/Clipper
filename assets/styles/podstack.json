@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "podstack",
+  "label": "Pod Stack (two-word stable stack)",
+  "caption": {
+    "font": "Montserrat ExtraBold",
+    "size": 64,
+    "margin_v": 380,
+    "margin_l": 150,
+    "margin_r": 150,
+    "max_words": 2,
+    "max_line_chars": 12,
+    "max_lines": 3
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "broadcast",
+  "label": "Broadcast (wide single-line ticker)",
+  "caption": {
+    "font": "Bebas Neue",
+    "size": 80,
+    "margin_v": 150,
+    "margin_l": 60,
+    "margin_r": 60,
+    "max_words": 4,
+    "max_line_chars": 24,
+    "max_lines": 1
+  }
+}

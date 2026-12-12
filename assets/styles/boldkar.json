@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "boldkar",
+  "label": "Bold Karaoke (big condensed caps, word-highlight)",
+  "caption": {
+    "font": "Anton",
+    "size": 96,
+    "margin_v": 430,
+    "margin_l": 110,
+    "margin_r": 110,
+    "max_words": 3,
+    "max_line_chars": 14,
+    "max_lines": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "hookfirst",
+  "label": "Hook First (oversized statement, high placement)",
+  "caption": {
+    "font": "Archivo Black",
+    "size": 140,
+    "margin_v": 880,
+    "margin_l": 70,
+    "margin_r": 70,
+    "max_words": 2,
+    "max_line_chars": 12,
+    "max_lines": 1
+  }
+}
