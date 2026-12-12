@@ -505,6 +505,62 @@ viewing needs `clipwebrestart` (user-managed).
 
 ---
 
+## D1 lane (2026-12-12, loop session 10, branch `dashboard-evolution-d1`)
+
+### Decisions recorded BEFORE code (dated 2026-12-12)
+
+- **D-D1-1 — route split: `#/projects` upgrades to ProjectsPage; `#/` stays
+  JobsPage until D2.** The D0 temporary duplication (both routes rendering the
+  same jobs list) ends HERE on the projects side: `#/projects` now renders the
+  new project view layer; `#/` keeps the existing JobsPage (intake + attention
+  groups) UNCHANGED so deep links and old bookmarks stay valid (D-D0-4
+  discipline — the hash router has no redirects and none is added). D2 reworks
+  `#/` into the real Home (Deliverable 3), at which point the duplication is
+  fully gone and JobsPage's sections are absorbed/retired in that lane.
+- **D-D1-2 — one sanctioned additive envelope field: `client`.** Lane-time
+  envelope verification (card §4.1 made this explicit, not an assumption):
+  `GET /api/ui/jobs` ships `job_id/source_path/niche/state/mode/format/
+  created_at/updated_at/clip_count/rendered_count/thumbs/runq` — **`client` is
+  MISSING** while the jobs table HAS the column. The card's grid needs client
+  chips + search over title/client/niche, so `client` joins the SAME single-pass
+  SELECT (zero new queries, zero new endpoints, S7/C1/C2 additive-field
+  precedent; optional in the TS type so a stale server degrades to no-chip).
+  **NO per-status clip-count map:** the envelope's `clip_count` +
+  `rendered_count` are the status-adjacent counts it already ships; the card
+  renders "N clips · M rendered". A per-status breakdown would be a second
+  additive field — not built unless the user asks.
+- **D-D1-3 — ONE behavior copy: JobRow/ClipThumbs/job-actions extracted from
+  JobsPage into a shared module** (`components/JobRow.tsx`): the row, the
+  thumbnail strip, and the RUN/RE-RUN/delete action logic (C1/P5c runq
+  derivation, R-a delete animation → dock inbox, mirror endpoints) move
+  wholesale; JobsPage and ProjectsPage both consume them. The list view =
+  today's rows (JobRow); the grid view = a new ProjectCard (thumb strip when
+  present, clip-count tile otherwise). Grid is the DEFAULT; the toggle
+  persists in localStorage (`clipper.ui.projectsview` — the sidebar/theme
+  pattern). Polling discipline unchanged: 2.5 s ONLY while `dbBusy ||
+  runq.busy`; the runq summary line stays quiet-when-idle (M12-5).
+- **D-D1-4 — search/filter/sort are CLIENT-SIDE only** (corpus is dozens of
+  jobs; server search = over-engineering, revisit >500 jobs). Search =
+  case-insensitive substring over title (prettyTitle-derived, same derivation
+  as the rows) / client / niche. Filter chips: **all / needs you /
+  in flight / done / failed** — "needs you" = the groupJobs attention set
+  (`awaiting_qc` + `failed`); an UNKNOWN state stays visible under "all" and
+  only (the Other-group rule: no state can make a project invisible). Sort:
+  newest / oldest / most clips (clip_count desc, tie newest). Composes with
+  the server order. Empty states honest: zero projects → "no projects yet" +
+  link to the `#/` intake; filter misses → "no projects match" + clear
+  affordance. NO NewJobForm on Projects — intake is Home's job (D2); the form
+  lives at `#/` until then.
+- **D-D1-5 — card actions are parity + the one named addition.** Grid cards
+  carry exactly the row actions: open detail (title/thumb link), RUN (queued,
+  not already enqueued), RE-RUN (failed), delete (confirm → R-a animation →
+  dock inbox), plus **open studio** (the card §4.1 names it as a preserved
+  card action; the jobs LIST never had it — it lived on job detail — so the
+  grid card gets a small secondary studio link; `#/job/<id>` stays the primary
+  destination). No other new affordances (no fabricated buttons).
+
+---
+
 ## Uncertainties / verification notes (honest list)
 
 - Screenshot layouts were taken from the card's text descriptions only (no
