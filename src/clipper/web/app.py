@@ -47,8 +47,8 @@ from clipper.config import Config
 from clipper.db import Database
 from clipper.models import FontInventory, StylePreset
 
-from . import routes
 from . import queue as queue_lane
+from . import routes
 from . import runs as runs_lane
 
 __all__ = ["create_app", "assets_root", "DEFAULT_HOST"]

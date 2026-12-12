@@ -26,7 +26,6 @@ from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException, Request
 
-from clipper import auth
 from clipper.web import authsec
 
 __all__: list[str] = []

@@ -22,7 +22,6 @@ Pins (red-first — written before the deletion):
 """
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from clipper.config import Config, PathsConfig
@@ -49,8 +48,8 @@ CLASSIC_POST_ROUTES = [
     f"/clips/{CLIP}/preview",
     # posts.py (M10d)
     f"/clips/{CLIP}/post",
-    f"/posts/post-x/retry",
-    f"/posts/post-x/cancel",
+    "/posts/post-x/retry",
+    "/posts/post-x/cancel",
     # mutations.py — job lane
     f"/jobs/{JOB}/delete",
     f"/jobs/{JOB}/format",
@@ -243,7 +242,6 @@ def test_shared_service_halves_survive():
 
 
 def test_classic_only_templates_are_gone():
-    from pathlib import Path
 
     from clipper.web.app import PACKAGE_DIR
 
