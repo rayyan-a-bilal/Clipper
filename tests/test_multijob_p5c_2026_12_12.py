@@ -37,6 +37,9 @@ from clipper.web import create_app
 
 REPO = Path(__file__).resolve().parent.parent
 JOBS_PAGE = REPO / "src/clipper/web/ui/src/pages/JobsPage.tsx"
+# D1 (D-D1-3, 2026-12-12): the row/actions machinery moved to the shared
+# module — the run-state derivation lives there now (one behavior copy).
+JOB_ROW = REPO / "src/clipper/web/ui/src/components/JobRow.tsx"
 DIST_ASSETS = REPO / "src/clipper/web/ui/dist/assets"
 
 JOB_A = "p5cjob0000000001"
@@ -187,8 +190,10 @@ def test_jobs_envelope_reflects_busy_queue_then_drains(tmp_path):
 def test_jobs_page_derives_run_state_from_runq():
     src = JOBS_PAGE.read_text()
     assert "runq" in src, "jobs page must consume the additive runq field"
-    # D-C1-2: per-job state derived from runq membership.
-    assert "waiting for a slot" in src.lower()
+    # D-C1-2: per-job state derived from runq membership. D-D1-3 moved the
+    # row machinery to the shared module — the pin follows the code.
+    row_src = JOB_ROW.read_text().lower()
+    assert "waiting for a slot" in row_src
     # P5b made max_concurrent_jobs the truth — the one-at-a-time copy is stale.
     assert "one job at a time" not in src
 

@@ -38,7 +38,9 @@ def _src(rel: str) -> str:
 
 
 def test_thumb_strip_is_scroll_contained() -> None:
-    jobs = _src("pages/JobsPage.tsx")
+    # D1 (D-D1-3, 2026-12-12): ClipThumbs moved to the shared JobRow
+    # module (JobsPage + ProjectsPage consume one copy) — pin follows.
+    jobs = _src("components/JobRow.tsx")
     assert "flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto" in jobs, (
         "the ClipThumbs strip must be min-w-0 + overflow-x-auto — landscape "
         "thumbs in an uncontained flex strip escape the job card (S2d repro)"
@@ -52,7 +54,8 @@ def test_thumb_strip_is_scroll_contained() -> None:
 
 
 def test_job_row_stacks_below_sm() -> None:
-    jobs = _src("pages/JobsPage.tsx")
+    # D1 (D-D1-3, 2026-12-12): JobRow moved to the shared module.
+    jobs = _src("components/JobRow.tsx")
     assert "flex min-w-0 flex-col gap-2 p-3 sm:flex-row" in jobs, (
         "the job row must stack on phones (the action column crushed the "
         "content anchor to ~59px beside it)"

@@ -106,9 +106,12 @@ def test_api_ui_jobs_envelope_and_rows(tmp_path):
     assert job["mode"] == "quick"
     assert job["format"] == "tiktok"
     assert job["state"] == "awaiting_qc"
-    # R-d: the SPA jobs page has no Client field — the endpoint does not
-    # ship client identity at all.
-    assert "client" not in job
+    # SUPERSEDED (dashboard-evolution D1, D-D1-2, 2026-12-12): the R-d
+    # pin asserted the endpoint shipped NO client identity; the D1 lane
+    # verification found the projects grid needs it (chips + search) and
+    # added it as the ONE sanctioned additive envelope field. The R-d
+    # FORM decision (no Client field on intake) is untouched.
+    assert "client" in job
 
 
 def test_api_ui_jobs_unauthenticated_is_401(tmp_path):
