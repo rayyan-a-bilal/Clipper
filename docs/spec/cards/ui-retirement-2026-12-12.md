@@ -189,15 +189,35 @@ flags the files so nothing is deleted blind.
       each KEEP vs DELETE against the list above; confirm SPA parity per surface
       (it should be 100% since R5 — any gap is a DELETE-BLOCKER and gets mirrored
       first). Output: this card's T0 section filled in + any mirror gaps queued.
-- [ ] **T1a — delete classic GET pages + partials.** Templates, page routes,
-      partials, livepoll JS (pipewrap/gpumon/flash), htmx vendored asset IF nothing
-      kept references it; their fragment tests die WITH them. Suite + CDP on the SPA
-      (every route still 200/renders; login + errors still server-rendered).
+- [x] **T1a — delete classic GET pages + partials — SHIPPED 2026-12-12** (branch
+      `ui-retirement-t1a`, commits `d088632`→`9c557d9`, stacked on merged T0 @ `e852bee`,
+      NOT merged — user call). What went: classic `register()` body (8 GET pages),
+      `tabs.py`, partial GETs in posts/gpu/users/queue/runs (incl. `/api/status` per §D),
+      8 pages + 11 partials, htmx.min.js + 10 classic JS files, dead `_clips_sig`.
+      Judgment calls: `GET /` survives as a pure 307→`/ui` (front door, not a page);
+      shared reader helpers stay in routes.py (one copy — mirrors consume them);
+      slim `base.html` + `_ui.html` survive for error.html only; §D orphans `/fonts/{file}`
+      + `POST /api/gpu/power` kept for T1b per card. Tests: NEW lane pins file (10),
+      26 pure-classic files deleted, 12 files re-aimed at the `/api/ui` twins per §F.
+      Evidence: suite **1676 passed / 1 skipped** (−284 = retired classic pins), ruff +
+      ban-guard clean, **CDP 18/18** (front-door 307, SPA shell + #/jobs #/gpu #/posts
+      render, API twins 200, designed 404 htmx-free, retired routes 404; only console
+      errors = the check's own 404 probes). Findings queued for later lanes:
+      **(G7 candidate — T1mirror/S-lane): the SPA has NO download anchors at all** —
+      the D2 contract (rendered-clip + source `?download=1` buttons) has no SPA
+      counterpart; `test_downloads_d2` anchors died with the classic markup and the
+      D1 route pins stay green. **(T1b cleanup): hardening `_GATED_PREFIXES` still
+      lists dead families** (`/partials/jobdetail*`, `/partials/jobtabs/`,
+      `/candidates/`) + their 3 gate-test rows — harmless (dead prefixes) but sweep
+      them with the T1b hardening re-pin.
 - [ ] **T1mirror — JSON mirrors for the classic POSTs the SPA still calls (T0 §G; new
       2026-12-12).** G1 `POST /jobs/new`, G3 `run`/`rerun`, G4 `stop`, G5
       `tasks/{id}/cancel` mirrors + G6 caller switch (jobs-delete already mirrored).
       G2 (upload) stays with `s3u-ui`. Candidate: same session as s3u-ui. Branch
-      `ui-retirement-t1mirror`. T1b is BLOCKED until this lands.
+      `ui-retirement-t1mirror`. T1b is BLOCKED until this lands. **T1a addendum:
+      consider the G7 download-anchor gap here (or in the S-lane that owns clip cards)
+      — the SPA lost no capability at T1a, but D2's download affordances were never
+      ported and the classic markup that pinned them is gone.**
 - [ ] **T1b — delete classic POST/HTMX routes.** mutations/posts/runs/sources/
       uploads classic contracts (the S3U `POST /jobs/upload` classic form is one of
       these — its SPA JSON mirror + pill affordance ship in the SAME session or this

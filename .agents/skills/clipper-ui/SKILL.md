@@ -1,6 +1,6 @@
 ---
 name: clipper-ui
-description: Use for any work on the clipper QC dashboard / web surface in /home/rbilal/clipper — FastAPI + Jinja2 + HTMX pages, mutation forms, posting controls, previews, styling in src/clipper/web/. Defines the route→service layering, HTMX response contract, lock rules, the Runway-inspired design system (tokens/typography/components — canonical source now in /home/rbilal/skills/awesome-design-md, installed as the `awesome-design` PI skill), the complete template/test/JS contract map, and test patterns. Backed by the installed `ui-ux-pro-max` search skill for UX/stack guidance.
+description: Use for any work on the clipper QC dashboard / web surface in /home/rbilal/clipper — the React SPA (`/ui`, `web/ui/`) is the entire UI since UI-retirement T1a (2026-12-12); only login + error pages remain server-rendered (FastAPI + Jinja2). Defines the route→service layering, lock rules, the design system (canonical source in /home/rbilal/skills/awesome-design-md, installed as the `awesome-design` PI skill), the SPA/JSON-mirror contract map, and test patterns. Backed by the installed `ui-ux-pro-max` search skill for UX/stack guidance.
 ---
 
 # Clipper UI skill (web surface — M9f/M9g/M10d + M9h redesign)
@@ -400,3 +400,31 @@ orphans after the sweep; classic `/api/gpu/power` wrapper loses its only caller 
 (4) Test files fall in three buckets: keep (auth/media/api/SPA), die with the classic
 markup, or **RE-AIM** (pin SERVICE behavior through classic routes — `apply_*`/queue/
 post_worker halves survive; assertions move to the JSON mirrors). §F lists them.
+
+## UI-retirement T1a SHIPPED (2026-12-12, session 3u — the classic UI is GONE)
+Branch `ui-retirement-t1a` (NOT merged at ship time). **Every section of this skill
+above that describes the Jinja/HTMX runtime (Map page routes, HTMX response contract,
+`mutations.js` DOM contract, classic template/test pins) is now HISTORY** — those files
+and routes no longer exist. What binds future lanes:
+- **Surviving server-rendered surface (the ONLY Jinja left):** `/` (pure 307 → `/ui`),
+  `/login` + logout, designed error pages (slim `base.html` + `_ui.html` crumbs macro
+  exist ONLY for `error.html`), `/media/{path}`, `/api/fonts`, `/api/styles`. The React
+  SPA (`/ui`, `web/ui/`, dist committed) is the entire UI.
+- **Classic POST lanes still exist until T1mirror/T1b** (mutations/users/posts/
+  queue-cancel/gpu-power + `/fonts/{file}`) — the SPA still CALLS `/jobs/new`,
+  `/jobs/upload`, `run`/`rerun`, `stop`, `tasks/{id}/cancel` directly (gaps G1–G6;
+  `T1mirror` is the NEXT lane, T1b is BLOCKED on it). Their `apply_*`/service halves
+  are the ONE copy the `/api/ui` mirrors use — never fork a second parser.
+- **Shared reader helpers live in `routes.py`** (`_job_or_404`, `_decorate_job`,
+  `_stage_rows`, `candidate_registry`, `_clip_rail`, `_gate_view`, `_asr_view`,
+  `safe_join`, …) — uimutate.py/uimutate lanes consume them; provenance pins enforce it.
+- **Dead-target guard is permanent:** `tests/test_button_integrity.py` (surviving
+  templates + `auth.js` must hit real routes) + the hardening id-gate
+  (`tests/test_security_hardening.py`). Known stale: `_GATED_PREFIXES` still lists
+  dead families (`/partials/*`, `/candidates/`) — sweep in T1b.
+- **OPEN GAP (G7 candidate):** the SPA has NO download anchors — D2's
+  `?download=1` buttons (rendered clips + source) were never ported; the D1 ROUTE
+  (`/media/...?download=1`) is alive and pinned. Mirror/S-lane owes the affordance.
+- Test pattern unchanged (CPU-only TestClient); NEW lane pins:
+  `tests/test_ui_retirement_t1a_2026_12_12.py` (classic GETs 404, front-door 307,
+  kept surface answers, error page htmx-free, dead files gone from disk).
