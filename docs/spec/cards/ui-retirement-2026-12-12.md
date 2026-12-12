@@ -306,9 +306,35 @@ flags the files so nothing is deleted blind.
       `audio.wav`). Options to investigate (senior-debugging first):
       player-side synced `<audio>` from audio.wav vs a spec decision to put audio in
       the proxy (M1 is COMPLETE → dated spec entry REQUIRED before any change);
-      (a2) **REMOVE THE AUTO-BURNED TITLE OVER HOOK CLIPS (user, same turn: "this
-      title above the clips … I also want gone. That should be handled by the user
-      at studio time if they want").** Identified: the M5/M7 **hook overlay** —
+      (a2) **REMOVE THE AUTO-BURNED TITLE OVER HOOK CLIPS — SHIPPED 2026-12-12
+      (session 4c, loop lane A3, branch `ui-retirement-t2hook`, standing merge
+      GO).** User-confirmed ("that title above the clips … I also want gone …
+      handled by the user at studio time"). Dated spec decision **M7i-1** in
+      `docs/spec/m7.md` committed FIRST (old Hook style/event values +
+      `HOOK_FONT_SIZE` + `hook_overlay_duration` consumption recorded as
+      superseded; pipeline.md stage summary struck through). Implementation:
+      `captions.words_to_ass` emits NO Hook style line and NO Hook Dialogue
+      event for ANY `FormatPreset`; `plan.hook_overlay` STAYS as metadata
+      data (contracts/QC/envelope/`api.ts` untouched — S5 is the opt-in);
+      `cfg.clips.hook_overlay_duration` KEPT but no longer consumed
+      (documented in config.py + config.yaml). NOT a silent config flip.
+      **Mid-lane discovery (living docs):** the m9-11 `hook_enabled` /
+      `burn_in="captions_only"` hook-drop filter in `rerender._ass_text` is
+      now a NO-OP (no hook lines to drop) — kept as defensive code,
+      documented in M7i-1 + re-aimed test comments. Pins: 7 new
+      `tests/test_ui_retirement_t2hook_2026_12_12.py` (red-first), 5 files
+      re-aimed (test_captions, test_caption_landscape_c1 — the FROZEN tiktok
+      snapshot loses its 2 hook lines BY DECISION, test_ui_r3 round-trip,
+      test_render_stage "Hook text" ABSENT, test_m9e_rerender). **Render
+      assay (M7g pattern, CPU ffmpeg+libass):** NEW top band 0 px vs
+      hand-crafted legacy control 35,500 px; caption band identical
+      (2,030 px both — karaoke intact). Evidence: suite **1781/1**, ruff +
+      ban-guard + tsc clean; review 0 hard / 2 judgement (dead m9-11
+      filter kept+documented; `_events` test-helper duplication per lane-file
+      pattern). Stale on-disk `captions.ass` files keep their hook events
+      until the next render/rerender (parser stays legacy-tolerant on
+      purpose). Original identification notes kept below:
+      Identified: the M5/M7 **hook overlay** —
       `captions.build_ass_document` emits a separate top style + events for the
       first `cfg.clips.hook_overlay_duration` s whenever `plan.hook_overlay` is
       non-empty. Scope: stop AUTO-burning it (the metadata field may stay as data —
@@ -356,5 +382,5 @@ UI; docs sync (this card, AGENTS.md, override, milestones, skills); branch per l
 - [x] T1a classic GET pages (SHIPPED 2026-12-12 session 3u — status list was stale; the §Lanes row carried it)
 - [x] T1mirror JSON mirrors + caller switch + G7 anchors (SHIPPED 2026-12-12 session 3y)
 - [x] T1b classic POST routes (SHIPPED 2026-12-12 session 4a — classic mutation surface DELETED; JSON mirrors are the only surface)
-- [ ] T2 fix-as-we-go — **item (a) audio SHIPPED 2026-12-12 (session 4b, D-T2A-1)**; (a2) hook-overlay removal, (b) SSD audit, (c) user findings, (d) htmx remnants remain
+- [ ] T2 fix-as-we-go — **item (a) audio SHIPPED 2026-12-12 (session 4b, D-T2A-1)**; **item (a2) hook-overlay removal SHIPPED 2026-12-12 (session 4c, lane A3, M7i-1)**; (b) SSD audit, (c) user findings, (d) htmx remnants remain
 - [ ] T3 video-behind-glass (perf-gated)
