@@ -82,11 +82,12 @@ Open (2026-12-04): see BLOCKED.md — bench_m6/m7 proofs, TED-job relayout+reren
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-11 session 3r — **S3 MERGED to `main` @ `42249e7` (user GO); GPU-monitor lane SHIPPED on `gpu-monitor-2026-12-11`, NOT merged**)
+## Current status (2026-12-11 session 3r — **S3 + GPU monitor BOTH MERGED to `main` @ `9f46736` (user GO ×2; viewing needs one `clipper-web` restart)**)
 **studio-redesign S3 + glass transparency MERGED + pushed** (`b5a8e4e..42249e7`, FF — user GO;
 viewing needs `clipper-web` restart, user-managed). **GPU monitor SHIPPED same session** (user
 ask: "actual processes on the GPU + CPU/RAM stats, strata-monitor type"; branch
-`gpu-monitor-2026-12-11` off `42249e7`, commit `78aca20`, NOT merged — user merge call):
+`gpu-monitor-2026-12-11`, commit `78aca20`, **FF-MERGED to `main` post-session (user GO
+"follow procedure merge then I'll view")**):
 new pure `src/clipper/hostmon.py` (/proc parsers + pid enrichment, injectable proc_root, NO
 new deps); `/api/gpu` gains `host` (cpu_pct delta / load / mem / swap — honest nulls) +
 `host_history` + per-process `user`/`cmdline`; `#/gpu` gains a Host CPU/RAM sparkline panel
