@@ -600,6 +600,79 @@ Home — D-D1-1's promised absorption point).
 
 ---
 
+## D2 lane (2026-12-12, loop session 11, branch `dashboard-evolution-d2`)
+
+### Decisions recorded BEFORE code (dated 2026-12-12)
+
+- **D-D2-1 — `#/` is reworked into the real Home; JobsPage is RETIRED.**
+  D-D1-1's promised absorption point: the new `pages/HomePage.tsx` absorbs
+  the TWO JobsPage sections that belong on a landing (Deliverable 3 §1/§3):
+  the Create panel (the EXISTING `NewJobForm` reused as-is — no second
+  intake implementation) and the Needs-you attention grouping (via the
+  SHARED `components/JobRow.tsx` module — one behavior copy). The remaining
+  JobsPage groups (In flight / Done / Other) are NOT duplicated on Home —
+  they live behind the `#/projects` filter chips (D1), which is where
+  project management belongs. `pages/JobsPage.tsx` is DELETED; the pins
+  that read it (D0 root-route, D1 shared-module, P5c run-state, T3
+  ambient-scope) are RE-AIMED at HomePage — re-aimed, not deleted
+  (behavior keeps a pin). Unknown hash routes fall through to Home.
+- **D-D2-2 — recent clips = the ONE sanctioned additive envelope field
+  `recent_clips` on the EXISTING `GET /api/ui/jobs`.** Lane-time
+  verification: NO existing endpoint answers "newest rendered clips across
+  jobs" (the jobs envelope's thumbs are per-job, ≤5) — the card flagged
+  this as the only backend touch on Home, and the envelope-addition form
+  wins over a new endpoint by the S7/C1/C2/D-D1-2 precedent (zero new
+  endpoint families). Computed INSIDE the existing single pass — the
+  per-job `_clip_rail` is ALREADY read there for the thumb strips, so the
+  accumulation costs zero extra artifact I/O. Cap 8; order = job recency
+  (`created_at DESC`, the SELECT's order) then plan order within a job.
+  Entry fields are REAL data only: `clip_id`, `job_id`, `title`
+  (plan.title), `weighted_score` (the real M5 score), `mode` (job mode —
+  the client gates the score badge EXACTLY like the S3 gallery: quick
+  clips carry 0.0 by construction, never dressed up), `duration_s`
+  (render.json truth — null until rendered; the client falls back to the
+  cut window with honest labeling, the S3 precedent), `start`/`end`
+  (the window for that fallback), `thumbnail_url`. Stale server → field
+  absent → the section omits itself (zero-is-valid; optional in the TS
+  type). Rendered clips ONLY (`render.json` + final file exist — the
+  same `_clip_rail` rendered verdict as every other surface).
+- **D-D2-3 — quick-start recipe cards read `lib/recipes.ts` (no
+  duplicated recipe list — the O1 source-of-truth rule).** One card per
+  LIVE non-custom recipe (the five: gaming / long video / auto-edit /
+  captions / reframe) + the two COMING ones as honest DISABLED cards with
+  a soon badge and zero knobs (the D2 honesty rule carried from O1).
+  "Custom knobs" is the neutral default, NOT a card. Click = apply that
+  recipe's knobs to the Create panel via a new `recipeRequest` prop on
+  `NewJobForm` (a nonce re-trigger — the existing `applyRecipe` preset
+  mechanism is the ONLY applier; the card never writes knobs itself) +
+  scroll/focus the Create panel. Card row = horizontal-scroll strip with
+  S2d containment on phones.
+- **D-D2-4 — Needs-you moves wholesale; recent projects are compact
+  read-only cards.** The attention group (awaiting_qc + failed) renders
+  through the SHARED `JobRow` + `useJobActions` (RUN/RE-RUN/delete —
+  never a second copy of action behavior); the section OMITS itself when
+  nothing needs attention (quiet-when-idle, M12-5 discipline — the page
+  is not empty because the Create panel leads). Recent projects = up to
+  4 newest job cards built from the SHARED primitives (`ClipThumbs`,
+  `StateBadge`, `ago`) — title/thumb/state/relative time + clip counts,
+  linking to the job detail and `#/projects` ("View all projects →");
+  NO action duplication (the action surface lives on `#/projects` and in
+  the Needs-you rows). Recent clips = horizontal strip over
+  `recent_clips` (D-D2-2): thumb + title + duration chip + honest score
+  badge, click opens the R3 clip editor (`#/clip/<id>`).
+- **D-D2-5 — workspace stats are computed CLIENT-SIDE from existing
+  envelope fields** (Deliverable 3 §6: projects count, total clips, 
+  awaiting-review count — all derivable from `jobs[]`; nothing fabricated,
+  no second additive field). Rendered only once jobs loaded (honest
+  zeros allowed — zero-is-valid); omitted on load failure. Score-tone
+  vocabulary stays ONE copy: `scoreTone` MOVES from JobDetailPage.tsx to
+  `components/bits.tsx` (the shared state-vocabulary module) so the Home
+  strip and the registry pill/gallery badge can never disagree.
+
+### Lane outcome — (to be filled at ship)
+
+---
+
 ## Uncertainties / verification notes (honest list)
 
 - Screenshot layouts were taken from the card's text descriptions only (no
