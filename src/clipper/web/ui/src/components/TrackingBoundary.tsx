@@ -106,13 +106,15 @@ export function TrackingBoundary({
 
   /* rAF sync while mounted — cheap: one state write per CHANGED clock
      sample, and only while the video's currentTime moves (the
-     CaptionOverlay discipline; no rAF work when paused). */
+     CaptionOverlay discipline; no rAF work when paused). The video is
+     a SIBLING inside the host box (VideoPreview children mount in the
+     player frame) — query from the host, not from this container. */
   useEffect(() => {
     let raf = 0;
     let last: number | null | undefined;
     const dur = clipEnd - clipStart;
     const tick = () => {
-      const el = boxRef.current?.querySelector("video");
+      const el = boxRef.current?.parentElement?.querySelector("video");
       if (el) {
         const rel = el.currentTime - clipStart;
         const val = rel < 0 || rel > dur ? null : rel;
