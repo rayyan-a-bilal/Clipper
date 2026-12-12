@@ -311,6 +311,80 @@ Commits: `c86ae12` spec-first (D-O1-1…4 above, recorded BEFORE code) →
       phone-safe, poll-gate + no-inline-handler rules); violations
       fixed; pinned by tests per the usual frontend contract map.
 
+### O2 lane decisions (D-O2-1…4, dated 2026-12-12, loop lane C4 — recorded BEFORE code)
+
+- **D-O2-1 — audit surface + scope discipline.** T1a deleted the classic
+  M10d Jinja outbox; the LIVE surfaces are the SPA `#/posts`
+  (`PostsPage.tsx`) and `#/clip/{id}/posting` (`ClipPostingPage.tsx`).
+  The card's O2 rule binds: "not a redesign for its own sake — audit
+  the existing surfaces against the `clipper-ui` skill contract and fix
+  what violates it." These pages sit beside `JobsPage`/`JobDetailPage`
+  in the flat `bg-card` panel vocabulary (the glass paradigm governs the
+  STUDIO workspace surfaces per the S-lanes; the jobs list itself is not
+  glass), so O2 fixes contract violations WITHIN the established
+  vocabulary — a wholesale glass conversion is NOT this lane.
+
+  **Audit findings — COMPLIANT (recorded, deliberately unchanged):**
+  - Poll gate: `PostsPage` polls 5 s ONLY while a non-terminal row
+    exists; `ClipPostingPage` is load-once (no polled partial ⇒ the
+    plain-text `data-sig` rule has nothing to bind).
+  - Zero inline handlers (React props only — the classic-app rule is
+    moot here; the app-wide fence still passes).
+  - Phone-safe: the outbox table is wrapped in `overflow-x-auto`
+    (the `.tablewrap` pattern — phone-fit containment law); re-verified
+    at 390px via CDP in this lane.
+  - Empty states are designed on both surfaces (calm panels, never
+    blank areas); zero-is-valid throughout.
+  - Redaction: `last_error` is redacted SERVER-side (`posts.redact`,
+    `_post_row`); the SPA renders text only, never markup.
+  - The LIVE two-step fails CLOSED on both surfaces (mirror + shared
+    halves; typed clip id; 422 no row).
+  - Tokens: dark-theme inputs use the token set (`--color-paper`
+    flips to the `#0b0e14` well under `.dark`); micro labels
+    `text-[0.625rem]` = exactly the 10px type-scale floor.
+  - Button targets: with the P4 root scale (`html{font-size:125%}`)
+    the `text-xs` + `py-1.5` action buttons are ≈40 px on screen —
+    the ≥40px doctrine is satisfied AT THE OPERATOR'S ACTUAL SCALE
+    (arithmetic recorded; sizes deliberately unchanged — retuning
+    them here would desync the pages from JobsPage/JobDetailPage).
+
+- **D-O2-2 — title/description override fields (the explicit O2
+  backlog).** The `clipper-ui` skill's `posts.py` BACKLOG + this
+  card's dashboard-gap note: the dashboard form must mirror m10-13
+  (`clipper post --title/--description`) so a user never ships M4
+  transcript-junk metadata from the UI. Implementation = ZERO new pure
+  surface: the shared halves (`posts.enqueue_post` /
+  `posts.enqueue_all_post`) parse `title`/`description` from the mirror
+  body (strip; empty/whitespace-only ⇒ `None` = no override) and pass
+  them through the UNCHANGED `post_worker.enqueue(title=,
+  description=)` → `PostingOverrides` precedence channel. BOTH the
+  individual and the bulk enqueue accept them (one shared form section;
+  bulk applies the same overrides to every platform it enqueues —
+  parsed once). The payload preview stays the resolved M4 truth; the
+  fields default to EMPTY with the current payload values as
+  placeholders (an empty field = "use the metadata", never a silent
+  blank title).
+
+- **D-O2-3 — outbox density (D2 rule: headlines carry real counts).**
+  `#/posts` gains a count line under the headline —
+  `N posts · K pending` (pending = non-terminal, i.e. not
+  published/cancelled; HIDDEN when the outbox is empty —
+  zero-is-valid). Published rows link out: `platform_post_id` is the
+  adapter's `result.post_url` (`post_worker.py` — live success path),
+  so it renders as an external-link anchor (ExternalLink icon, new
+  tab, `rel="noopener noreferrer"`) ONLY when present and http(s);
+  the "done"/"closed" state text is unchanged. No other column
+  changes — attempts/next-attempt/redacted-error were already the
+  meaningful dense data.
+
+- **D-O2-4 — exactly one primary per page.** The posting sheet shipped
+  with TWO accent-filled buttons (bulk dry-run + individual dry-run).
+  The strict one-primary-per-region reading wins: the individual
+  "Post (dry-run)" keeps the primary slot (the canonical action); the
+  bulk "Post to all (dry-run)" demotes to the secondary style. No
+  behavior change — O1's "individual controls untouched" was a
+  BEHAVIOR requirement; styling is exactly what this lane audits.
+
 Non-goals (standing): no auto-publish without the two-step LIVE confirm
 (m10-7 no-silent-success), no auto-scheduler beyond explicit `--at`, no
 new pip deps without asking (R2 lane A aims for ZERO — httpx+SigV4), no
