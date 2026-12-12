@@ -613,6 +613,60 @@ not fixed here (card §7 forbids render-pipeline changes in S5a).
     must be labelled honestly); large knob surface in one panel — group,
     don't scroll-spam.
 
+### S5b lane status — IN PROGRESS (session 5b, branch `studio-redesign-s5b`, loop lane B5)
+
+Spec-first decisions recorded BEFORE code (standing rule 4):
+
+- **D-S5b-1 — preview host = the stage-local clip player.** The captions
+  stage mounts its OWN `VideoPreview` over the clip's `final.mp4` with the
+  `CaptionOverlay` inside it (the ReframeStage precedent — a stage-local
+  second player is established); the WORKSPACE player is untouched (S2
+  invariant). Unrendered clip → honest placeholder ("captions preview
+  after the first render"); the knobs stay editable and committable
+  regardless. The card's preview-left / panel-right layout lives INSIDE
+  the stage panel (the workspace player stays above, full width).
+- **D-S5b-2 — preset knobs ride the EXISTING editor envelope** (additive
+  `caption` key per `styles` entry — S5a §8 sanctioned exactly this:
+  "add to the existing editor envelope, R3 discipline"). NO new endpoint
+  (card §8: existing caption/style mirrors only). Preset selection
+  EXPANDS into the clip's caption-knob draft; Apply commits via the
+  caption mirror CARRYING ALL 20 KNOBS (card §4 standing rule). This
+  lane does NOT touch `style_id` (the style picker stays on the job
+  page's batch/layout forms). Preset semantics: the preset's knobs load
+  as the draft; keys the preset does not set keep the clip's CURRENT
+  values on commit (the carry rule — never wipes knobs the user did not
+  ask to change; every shipped preset sets the full identity knobs).
+- **D-S5b-3 — Effects-tab honesty (per D-S5a-1).** The knobs that
+  RESOLVE but never reach the burn (`primary`, `highlight`, `bold`,
+  `outline`, `shadow`, `karaoke`, `safe_top`) are labelled
+  "preview-only — does not reach the burn yet" in the Effects tab until
+  the engine-consumption card lands (D-S5a-1's future card). Colors are
+  edited as hex pickers, converted to the ASS `&HBBGGRR&` form on
+  commit (pure helpers, pinned).
+- **D-S5b-4 — preset miniatures are CSS approximations.** The assay refs
+  (`assets/styles/refs/<id>.png`) and the font TTFs are NOT served over
+  HTTP (`/media` is data-dir-only; `/static` is the package static dir),
+  so miniatures render the preset's font family + relative size as CSS
+  with system-font fallback (the R3 font-preview precedent) and are
+  labelled as approximations; the refs stay the assay provenance S5a
+  pinned. The card's thumbnail-scale risk item is judged in this
+  lane's CDP pass (knobs, not names).
+- **Carry-helper extraction (one copy).** R3's `CAPTION_KEYS` /
+  `captionBody` move from `ClipEditorPage.tsx` to `lib/captions.ts`,
+  shared by the editor and the studio stage; a pin cross-checks the key
+  list against `mutations.py`'s parse sets (drift fence).
+
+**Mid-lane DISCOVERY (found while planning, fixed in this lane):**
+`CaptionOverlay`'s rAF clock queries the `<video>` inside its OWN
+subtree (`boxRef.current?.querySelector("video")`) — but the video is a
+SIBLING inside the `VideoPreview` host box, so the query never resolves
+and the overlay clock NEVER ADVANCES (latent R3 bug: events with
+start > 0 never appeared; same bug class S4b's CDP caught for
+`TrackingBoundary`, which was fixed there via `parentElement` —
+`CaptionOverlay` was missed). S5b's in-player preview depends on this
+component, so the fix rides this lane: same `parentElement` discipline
+as `TrackingBoundary`, source-pinned.
+
 ---
 
 ## Lane S6a — ClipAnything backend: prompt-conditioned discovery (investigate first)
