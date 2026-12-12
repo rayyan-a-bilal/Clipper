@@ -660,3 +660,41 @@ merged under the STANDING MERGE GO). Long-lived facts for future sessions:
   track) for any future overlay/reframe CDP work.
 - Evidence: 12 pins red-first (`tests/test_studio_s4b_2026_12_12.py`), suite
   **1839/1**, ruff + ban-guard + tsc + build clean, **CDP 18/18**.
+
+## Studio S5a SHIPPED (2026-12-12, session 4i — caption preset library, lane B4)
+Branch `studio-redesign-s5a` (standing merge GO). DATA-ONLY lane (no SPA
+change) — but it binds every future caption-UI lane. Long-lived facts:
+- **The burn-consumed knob space is SMALLER than the 20-knob model
+  (audit D-S5a-1, card §S5a).** `captions.words_to_ass` (M7a engine)
+  consumes ONLY `font`, `size`, `margin_v`, side margins (`margin_l ==
+  margin_r`, else `safe_right`), `max_words`, `max_line_chars`,
+  `max_lines` (+`enabled`/`burn_in` on the RERENDER path). The ASS style
+  line HARD-CODES bold=1, outline=4, shadow=0, karaoke-on, PrimaryColour =
+  white, SecondaryColour = yellow. So `primary`/`highlight`/`outline`/
+  `shadow`/`bold`/`karaoke`/`safe_top` RESOLVE (4-layer stack + CSS preview)
+  but NEVER reach the burn. **Any preset/Effects UI must label those knobs
+  preview-only or fence them out** (fence pin lives in
+  `tests/test_studio_s5a_2026_12_12.py`). Making the engine consume them =
+  pipeline change → own future card.
+- **D-S5a-4 (discovery, OPEN):** `stages/render.py` burns the RAW cfg —
+  `plan.style_id`/`caption_overrides`/`job_overrides` apply ONLY via
+  `rerender._ass_text`. A style set before a FIRST render does not show
+  until rerender. Recorded, not fixed (do not "fix" inside a UI lane).
+- **The library is now 8 presets** (`default`, `compact` + `boldkar`,
+  `cleanlower`, `podstack`, `hookfirst`, `broadcast`, `quiet`); new presets
+  set ONLY consumed identity knobs and carry NO `layout` section (D-S5a-2).
+  `load_styles` picks up `assets/styles/*.json` with zero code change;
+  default/compact are frozen (sha256 pins) — changing them is a dated spec
+  decision. `assets/styles/refs/<id>.png` (+`.ass` provenance) = the burned
+  assay reference for every preset — S5b miniatures use these or a CSS
+  approximation pinned to them; regenerate with
+  `python scripts/style_assay.py` (CPU ffmpeg+libass, never in tests).
+- **Envelope exposure (card item 8, verified+pinned):** the R3 editor
+  envelope already ships `styles` (`{id, label}`); `GET /api/styles` lists
+  the library at runtime. S5b needs NO new endpoint.
+- `margin_v` ≤ 900 + engine-fixed bottom-center alignment → "high
+  placement" tops out at the upper-middle third; true top placement is a
+  pipeline change (same future card as the D-S5a-1 knob consumption).
+- Evidence: 22 pins (`tests/test_studio_s5a_2026_12_12.py`), suite
+  **1861/1**, ruff + ban-guard clean; 2 m9 completeness pins re-aimed
+  equality→superset when the library grew (pattern to reuse).

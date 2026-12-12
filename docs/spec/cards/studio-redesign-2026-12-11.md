@@ -1,6 +1,6 @@
 # Card — `studio-redesign-2026-12-11` — Liquid Glass studio: ClipAnything · ReframeAnything · ingestion studio · caption studio
 
-Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop); S4b SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3 — reframe stage UI: aspect selector + crop preview + TrackingBoundary + tier-2 burn proof). NEXT: S5a (B4 — caption preset library; B5 = S5b caption stage UI).**
+Status: **IN PROGRESS — D1–D6 approved (see §0); S0 SHIPPED (merged to `main`); S1 SHIPPED (merged to `main`); S2 SHIPPED + FF-MERGED to `main` 2026-12-11 (`70bf340..a035d19`); S3 SHIPPED + FF-MERGED to `main`; S3U SHIPPED + FF-MERGED to `main` 2026-12-12 (`2120f2d`); S4a SHIPPED 2026-12-12 (session 4g, branch `studio-redesign-s4a`, loop lane B2 — reframe backend: portrait45 preset + tracking_overlay + envelope wiring + portrait center_crop); S4b SHIPPED 2026-12-12 (session 4h, branch `studio-redesign-s4b`, loop lane B3 — reframe stage UI: aspect selector + crop preview + TrackingBoundary + tier-2 burn proof). S5a SHIPPED 2026-12-12 (session 4i, branch `studio-redesign-s5a`, loop lane B4 — caption preset library: 6 original burn-consumed presets + burned assay refs for all 8). NEXT: S5b (B5 — caption studio UI).**
 Planning-only session produced this card with `docs/spec/liquid-glass.md`
 (design reference) and `docs/spec/studio-audit-2026-12-11.md` (architecture
 audit + backend gap analysis). **No application code was modified.** One lane
@@ -461,9 +461,9 @@ dict gains `format` and the envelope gains `tracking_overlay`.
 13. **Risks/unknowns:** visual distinctness at 8pt thumbnail scale — verify
     in the CDP pass of S5b, adjust knobs, not names.
 
-### S5a lane status (session 4i, 2026-12-12, branch `studio-redesign-s5a`, loop lane B4)
+### S5a lane status — **SHIPPED** (session 4i, 2026-12-12, branch `studio-redesign-s5a`, loop lane B4, standing merge GO)
 
-IN PROGRESS. Spec-first decisions recorded BEFORE code (standing rule 4):
+Spec-first decisions recorded BEFORE code (standing rule 4):
 
 - **D-S5a-1 — presets set ONLY burn-consumed knobs (audit finding, this session).
   The M7a burn engine (`captions.words_to_ass`, UNCHANGED) consumes exactly:
@@ -518,6 +518,56 @@ IN PROGRESS. Spec-first decisions recorded BEFORE code (standing rule 4):
   track, and commits one frame per preset under `assets/styles/refs/`
   (plus the `.ass` for provenance) — refs cover ALL library presets
   (default/compact included). CPU-only; no GPU.
+
+**Ship evidence (2026-12-12):** 6 new presets (`boldkar`/`cleanlower`/
+`podstack`/`hookfirst`/`broadcast`/`quiet`) load through the EXISTING
+`load_styles` with ZERO code change; default/compact byte-identical (frozen
+sha256 pins). 22 pins red-first
+(`tests/test_studio_s5a_2026_12_12.py`); suite **1861 passed / 1 skipped**,
+ruff + ban-guard clean (no frontend change — no tsc/build needed). TWO
+existing library-completeness pins RE-AIMED (recorded deviation): the m9a
+(`test_shipped_style_presets_are_valid_and_stable`) + m9c
+(`test_load_styles_parses_repo_assets_keyed_by_id`) pins asserted the
+library equals `{default, compact}` — a two-token-era completeness pin; both
+are now SUPERSET floors (their per-preset validation loops still bind every
+shipped file).
+
+**Burn assay measurements** (`style_assay.py`, t=0.75 s — inside the first
+event so the karaoke cursor shows BOTH engine colors; every ref measured
+non-zero sung-white AND unsung-yellow pixels; text band = ink bbox):
+
+| preset | band y | band h | x-span | white/yellow px |
+|---|---|---|---|---|
+| boldkar | 1420–1471 | 51 | 430–649 | 1.48 |
+| broadcast | 1704–1748 | 44 | 351–729 | 0.44 |
+| cleanlower | 1650–1740 | 90 | 366–713 | 0.24 |
+| compact | 1569–1601 | 32 | 433–645 | 1.48 |
+| default | 1399–1444 | 45 | 257–821 | 0.46 |
+| hookfirst | 931–1008 | 77 | 370–709 | 7.16 |
+| podstack | 1489–1521 | 32 | 476–602 | 7.84 |
+| quiet | 1777–1801 | 24 | 402–676 | 0.47 |
+
+Distinctness at a glance: band height 24 px (quiet) → 90 px (cleanlower
+two-line stack); hookfirst is the only high-placed band (y≈931–1008) and the
+heaviest glyph mass; podstack/boldkar are narrow stacks; broadcast/quiet are
+wide low single lines. The card's thumbnail-scale risk item stays with S5b's
+CDP pass (knobs, not names).
+
+**S5b handoff facts:** (1) the editor envelope ALREADY ships `styles`
+(`{id, label}` list — card item 8 verified, pinned at source level; the live
+`GET /api/styles` path is pinned at runtime); (2) miniature previews can use
+`assets/styles/refs/<id>.png` or a CSS approximation pinned to the assay;
+(3) **Effects-tab honesty (from D-S5a-1):** the color/bold/outline/shadow/
+karaoke knobs RESOLVE but do NOT reach the burn (engine-fixed style line) —
+S5b's Effects tab must label them as preview-only until the engine-consumption
+card lands, or the library fence (D-S5a-1 pin) keeps presets clean; (4)
+`margin_v` is capped at 900 and alignment is bottom-center (engine-fixed), so
+"high placement" (hookfirst) reaches the upper-middle third — true TOP
+placement would be a pipeline change (same future card).
+
+**Discovery D-S5a-4 stays OPEN as a future card:** the first-render path
+ignores the style/override stack (only rerender applies it) — recorded above,
+not fixed here (card §7 forbids render-pipeline changes in S5a).
 
 ---
 
@@ -840,7 +890,9 @@ IN PROGRESS. Spec-first decisions recorded BEFORE code (standing rule 4):
   `parentElement` — a documented host contract (children of VideoPreview),
   slightly looser than a ref-based API). Spec: 0 missing (S5 stub replaced;
   acceptance criteria met incl. seeded CDP), 0 creep.)
-- [ ] S5a — caption preset library
+- [x] S5a — caption preset library — SHIPPED 2026-12-12 (session 4i, lane
+      B4): 6 original burn-consumed presets + assay refs for all 8; see the
+      §S5a lane status block (D-S5a-1…5 + evidence + S5b handoff facts).
 - [ ] S5b — Experience D (caption studio)
 - [ ] S6a — ClipAnything backend (investigate → evaluate → build)
 - [ ] S6b — Experience A (discovery stage)

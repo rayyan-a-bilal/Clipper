@@ -602,3 +602,5 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
   over the 20-knob space, D6; assay frames under `assets/styles/refs/`; NO
   render-pipeline changes; `load_styles` may pick presets up with zero code
   change — verify first).
+
+- **STUDIO-REDESIGN S5a SHIPPED 2026-12-12 (session 4i, branch `studio-redesign-s5a`, loop lane B4 — PHASE B continues):** caption preset library — 6 original presets (`boldkar`/`cleanlower`/`podstack`/`hookfirst`/`broadcast`/`quiet`) over the BURN-CONSUMED knob space only + burned assay refs for all 8 (`assets/styles/refs/`, `scripts/style_assay.py`). Key audit **D-S5a-1**: the M7a burn engine consumes only font/size/margins/max_words/max_chars/max_lines — color/bold/outline/shadow/karaoke/safe_top resolve but never burn (fence-pinned). **D-S5a-4 discovery (OPEN, future pipeline card):** first-render path ignores the style/override stack; only rerender applies it. Zero code change for the loader; default/compact frozen byte-identical. 22 pins, suite **1861/1**, ruff+ban-guard clean. Card `docs/spec/cards/studio-redesign-2026-12-11.md` §S5a = the S5b handoff. **NEXT: loop lane B5 = S5b caption studio UI.**
