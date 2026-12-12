@@ -461,20 +461,25 @@ function BackLink() {
   );
 }
 
+/** The ONE score-threshold vocabulary (classic registry parity:
+ * ≥7.2 emerald / ≥5.5 amber / neutral) — ScorePill AND the gallery
+ * badge read this, so the two surfaces can never disagree. */
+function scoreTone(weighted: number): string {
+  return weighted >= 7.2
+    ? "border-ok/40 text-ok"
+    : weighted >= 5.5
+      ? "border-warn/40 text-warn"
+      : "border-line text-ink-soft";
+}
+
 /** Score pill — same thresholds as the classic registry vocabulary
  * (≥7.2 emerald / ≥5.5 amber / neutral). */
 function ScorePill({ weighted }: { weighted: number | null }) {
   if (weighted === null) {
     return <span className="font-mono text-xs text-ink-soft">—</span>;
   }
-  const cls =
-    weighted >= 7.2
-      ? "border-ok/40 text-ok"
-      : weighted >= 5.5
-        ? "border-warn/40 text-warn"
-        : "border-line text-ink-soft";
   return (
-    <span className={`inline-block rounded border px-1.5 py-0.5 font-mono text-xs tabular-nums ${cls}`}>
+    <span className={`inline-block rounded border px-1.5 py-0.5 font-mono text-xs tabular-nums ${scoreTone(weighted)}`}>
       {weighted.toFixed(1)}
     </span>
   );
@@ -649,13 +654,7 @@ function ClipCard({
         {!quick && (
           <span
             title={`weighted score ${clip.weighted_score.toFixed(2)} / 10`}
-            className={`absolute left-2 top-2 rounded-pill border bg-card/85 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-              clip.weighted_score >= 7.2
-                ? "border-ok/40 text-ok"
-                : clip.weighted_score >= 5.5
-                  ? "border-warn/40 text-warn"
-                  : "border-line text-ink-soft"
-            }`}
+            className={`absolute left-2 top-2 rounded-pill border bg-card/85 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${scoreTone(clip.weighted_score)}`}
           >
             {clip.weighted_score.toFixed(1)}
           </span>
