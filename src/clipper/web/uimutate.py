@@ -360,6 +360,13 @@ def register(app: FastAPI) -> None:
                 "duration_s": probe.duration_s if probe else None,
                 "markers": markers,
                 "clips": regions,
+                # F5 (product-refinement D-F5-1): the candidate registry
+                # for the studio's Candidates stage — the EXACT SAME
+                # routes.candidate_registry payload the job-detail
+                # envelope ships (one artifact reader, zero new
+                # endpoints). available/note carry the zero-is-valid
+                # states (pending artifacts → honest note, empty rows).
+                "registry": ro.candidate_registry(app, job_id),
             }
         )
 

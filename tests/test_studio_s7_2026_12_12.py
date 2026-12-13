@@ -131,9 +131,12 @@ def test_studio_page_wires_export_stage():
     assert "export:" not in stubs.group(1), (
         "the export stub must be REMOVED (S7 replaced it)"
     )
-    # the other stubs survive until their lanes land
+    # F5 (product-refinement, 2026-12-13) replaced the candidates stub —
+    # the registry now renders in-studio; discover survives until S6b.
     assert "discover:" in stubs.group(1)
-    assert "candidates:" in stubs.group(1)
+    assert "candidates:" not in stubs.group(1), (
+        "the candidates stub must stay REMOVED (F5 replaced it)"
+    )
 
 
 # ---------------------------------------------------------------------------

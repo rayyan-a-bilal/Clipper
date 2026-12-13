@@ -185,6 +185,11 @@ export interface UiRegistryRow {
   gate_reasons: string[];
   suppressed_by: string | null;
   cut_reject_reason: string | null;
+  /** The refined cut for SELECTED candidates (selection.json — the M5c
+   * stage carries it verbatim into the ClipPlan window). Additive
+   * OPTIONAL (F5 D-F5-1): the studio's selected-row deep-link join
+   * reads it; a stale server degrades to the job-page fallback link. */
+  refined?: [number, number] | null;
 }
 
 export interface UiGateView {
@@ -270,6 +275,12 @@ export interface UiStudioEnvelope {
   /** Shot boundaries on the SOURCE timeline, absolute seconds. */
   markers: Array<{ start: number; end: number }>;
   clips: UiStudioRegion[];
+  /** The candidate registry (F5 D-F5-1 — additive): the SAME
+   * candidate_registry payload the job-detail envelope ships, so the
+   * Candidates stage renders from data the page ALREADY holds (no
+   * second fetch family). OPTIONAL — a stale server degrades to the
+   * honest "server has not caught up" state, never blanks. */
+  registry?: { available: boolean; note: string | null; rows: UiRegistryRow[] };
 }
 
 /* -- studio-redesign S4a: the tracking overlay (D-S4a-2) ------------- */

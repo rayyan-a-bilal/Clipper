@@ -13,10 +13,11 @@
  * (the card's acceptance criterion). Stage state lives in the hash
  * (#/job/<id>/studio/<stage>) — back/forward and deep links work.
  */
-import { ArrowLeft, Download, ExternalLink, Film, MonitorPlay } from "lucide-react";
+import { ArrowLeft, Download, Film, MonitorPlay } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
+import { CandidatesStage } from "../components/CandidatesStage";
 import { CaptionsStage } from "../components/CaptionsStage";
 import { ExportStage } from "../components/ExportStage";
 import { ReframeStage } from "../components/ReframeStage";
@@ -196,12 +197,22 @@ export function StudioPage({
           vTime={vTime}
           onTracking={setTracking}
         />
+      ) : stage === "candidates" ? (
+        /* F5 (D-F5-1): the registry renders from the studio envelope the
+           page ALREADY holds — zero new fetch families; navigation-only
+           (D-F5-2), the stage never mutates. */
+        <CandidatesStage
+          jobId={jobId}
+          registry={data.registry}
+          mode={data.job.mode}
+          regions={data.clips}
+        />
       ) : stage === "captions" ? (
         <CaptionsStage jobId={jobId} regions={data.clips} />
       ) : stage === "export" ? (
         <ExportStage regions={data.clips} onMutated={load} />
       ) : (
-        <StageStub jobId={jobId} stage={stage} />
+        <StageStub stage={stage} />
       )}
     </div>
   );
@@ -324,32 +335,19 @@ const STUBS: Record<string, { title: string; body: string }> = {
     title: "Discover",
     body: "Prompt-driven clip discovery is not wired up yet — this stage lights up in a later studio pass.",
   },
-  candidates: {
-    title: "Candidates",
-    body: "The candidate registry and scores live on the job page today.",
-  },
 };
 
-function StageStub({ jobId, stage }: { jobId: string; stage: string }) {
+function StageStub({ stage }: { stage: string }) {
   const stub = STUBS[stage] ?? {
     title: stage,
     body: "This stage is not wired up yet.",
   };
-  const jobHref = `#/job/${encodeURIComponent(jobId)}`;
   return (
     <GlassCard className="min-w-0 p-4 sm:p-6">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
         {stub.title}
       </h2>
       <p className="mt-2 max-w-prose text-sm text-ink-soft">{stub.body}</p>
-      {stage === "candidates" && (
-        <a
-          href={jobHref}
-          className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-accent-deep"
-        >
-          open the job page <ExternalLink size={11} aria-hidden />
-        </a>
-      )}
     </GlassCard>
   );
 }
