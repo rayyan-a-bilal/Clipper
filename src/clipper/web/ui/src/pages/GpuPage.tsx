@@ -323,7 +323,10 @@ export function GpuPage() {
                 <span className="w-16 shrink-0 tabular-nums text-ink-soft">
                   {p.pid}
                 </span>
-                <span className="w-20 shrink-0 truncate text-ink-soft">
+                {/* phone-fit collapse (S2d law): at 390px the fixed pid +
+                    user + MiB columns overflow the card — the user column
+                    yields below sm; pid / INLINE label / MiB stay. */}
+                <span className="hidden w-20 shrink-0 truncate text-ink-soft sm:block">
                   {p.user ?? "—"}
                 </span>
                 <span

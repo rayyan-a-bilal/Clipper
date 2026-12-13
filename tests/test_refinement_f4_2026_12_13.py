@@ -184,6 +184,13 @@ def test_process_label_rendered_inline_not_hover_only():
     assert "title={p.cmdline" in GPU_PAGE, "full cmdline remains the tooltip"
 
 
+def test_process_row_has_a_phone_collapse_rule():
+    """CDP caught the 390px overflow: pid + user + MiB fixed columns
+    exceed the card at phone width — the user column yields below sm
+    (the S2d collapse law); pid / label / MiB stay inline."""
+    assert 'hidden w-20 shrink-0 truncate text-ink-soft sm:block' in GPU_PAGE
+
+
 # ---------------------------------------------------------------------------
 # D-F4-4 — behaviour-identical fence (the restyle moves no logic).
 # ---------------------------------------------------------------------------
