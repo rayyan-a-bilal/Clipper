@@ -2200,7 +2200,7 @@ plan edits. **PHASE F COMPLETE — the ordered loop queue is EMPTY; the next
 decision, F7 un-skip decision, `clipwebrestart` (everything since session
 3r invisible in prod).
 
-## 2026-12-13 (session 14) — USER DECISION: manual crop is IN → card PLANNED, Phase G queued (docs-only)
+## 2026-12-13 (session 23) — USER DECISION: manual crop is IN → card PLANNED, Phase G queued (docs-only)
 The user reviewed the F-lane outcomes and chose the manual-crop route: "I need
 this feature since clips have been messed up for face tracking — either not
 following the face when it switches to a zoomed out view … the reframe should

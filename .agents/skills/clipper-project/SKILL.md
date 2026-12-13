@@ -709,7 +709,7 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
 - **NEXT: loop relaunch from F1.** Grammar pins (`tests/test_loop_tooling.py`)
   re-run green after the Phase F queue edits.
 
-## Status addendum (2026-12-13 session 14 — manual-crop card PLANNED, Phase G queued)
+## Status addendum (2026-12-13 session 23 — manual-crop card PLANNED, Phase G queued)
 
 - Phase F SHIPPED via the loop (F1–F6, F8, F9; F7 skipped honestly — the
   layout mirror has no geometry channel, `LayoutOverrides` = 3 knobs
