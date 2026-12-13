@@ -161,6 +161,58 @@ Recommended defaults (the lanes pin these or record a dated amendment):
 - Acceptance: pins (precedence, provenance fields, dirty token, effective
   path on rerender), suite green. Still no GPU.
 
+  **G2 lane verdicts (2026-12-13, session 25, branch `manual-crop-g2` —
+  recorded BEFORE code per the lane's spec-first rule):**
+  1. **Resolution surface = `overrides.resolve_manual_crop(plan) ->
+     ResolvedManualCrop`** (G1 verdict 1: `overrides.py` stays the
+     resolution/dirty-set surface). The model lives in
+     `models/__init__.py` directly after `ManualCrop` — SAME FILE, no
+     circularity (unlike `m9_models.py`, whose `ManualCropWindow`
+     reference would need the TYPE_CHECKING/`model_rebuild` dance;
+     G1 verdict 2's rationale applies). Fields: `manual: bool`,
+     `windows: list[ManualCropWindow]` (a copy), and the m9-9-provenance
+     `sources: {"crop_path": "clip" | "ai"}` — TWO possible winning
+     layers only, because `manual_crop` is a CLIP-only field by contract
+     (no config/preset/job layer exists for it; inventing one would be
+     fake precedence). Resolution NEVER rejects: window validation stays
+     in `manualcrop.validate_manual_crop`, called at merge/commit time.
+  2. **`"manual_crop"` is its OWN dirty token, NOT an alias of
+     `"layout"`.** In the rerender pass matrix it invalidates the VIDEO
+     (mezzanine) pass exactly like `"layout"` — but it does NOT re-run
+     the AI layout stage (no `layout.json` rewrite, no re-tracking):
+     the merge happens ON TOP of the existing `crop_path` (D-MC-3), so
+     re-tracking would only waste GPU and risk discarding the human
+     intent mid-pass. `dirty_set` emits `{"manual_crop"}` alone for a
+     manual-only change.
+  3. **Zero-is-valid normalization in `dirty_set`:** `None` and
+     `ManualCrop(windows=[])` are the SAME semantic state (AI wins).
+     The comparison runs on the NORMALIZED form, so e.g. clearing an
+     empty-windows field to `None` never fires a pointless rerender.
+  4. **The rerender lane consumes the EFFECTIVE path:** on ANY video
+     pass where `resolve_manual_crop(plan).manual` is True, the plan
+     handed to `render_mezzanine` carries
+     `merge_manual_path(plan.crop_path, plan.manual_crop, source_w=…,
+     source_h=…)` — source dims from the clip's OWN `layout.json`
+     (`ClipLayoutArtifact.source_width/source_height`, the artifact the
+     pass already reads; no probe dependency, no new I/O). Merging
+     whenever manual resolves manual (not only when the token fired) is
+     idempotent on unchanged input and guarantees the render NEVER
+     shows a stale geometry. `ManualCropError` → `RerenderError` with a
+     concrete "fix the manual crop and rerender" message (mirrors the
+     existing `CutError` wrap). The input plan is never mutated — the
+     merge lands on the `render_plan` copy only.
+  5. **First-render fallback clears `manual_crop`** (added to
+     `_FIRST_RENDER_CLEARED_FIELDS`): a pre-G2 clip's M7d render ran
+     without manual geometry, so ADDING windows later must dirty —
+     without this, `dirty_set` would compare set-vs-set and miss it.
+  6. **Preview staleness honours the token:** a pending `"manual_crop"`
+     change makes the tier-2 preview stale (the on-disk mezzanine no
+     longer reflects the plan's geometry) — same honesty as a pending
+     trim/layout, same concrete "run clipper rerender" message.
+  7. **Artifact honesty flags stay in G3:** `render.json`/`layout.json`
+     `manual_crop` records (D-MC-5) are the G3 lane's "render.json
+     honesty" item — G2 changes NO artifact contract.
+
 ### G3 — render consumption  [`- [ ]`]
 - `face_track`: ZERO filter changes — it consumes the effective path;
   pin byte-identical `crop.cmd` when manual is unset, correct sendcmd
