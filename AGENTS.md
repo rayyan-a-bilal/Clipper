@@ -2111,10 +2111,10 @@ artifact — then the F7 UI lane becomes buildable as specced), or (b) drop F7.
 **F8 verified UNAFFECTED** — batch layout applies presets/format/knobs through
 mirrors that DO exist (`/format` + the layout knobs). Loop plan: F7 checkbox
 checked with the skip reason + ledger line; living-doc note records the ops
-state. **PENDING PUSH GROWS:** github.com was unreachable from this host for
-the whole session (connect timeout on fetch + both closing pushes) — local
-`main` (F6 docs + this session) AND branches `product-refinement-f6` +
-`loop-f7-skip` must be pushed (`--no-verify origin main`) when the network
-returns. NEXT lane: **F8 Reframe batch layout updates**. Prod STILL pre-
+state. **PUSHES ALL LANDED at session close** (github.com was unreachable
+for most of the session but returned before the end): `main`
+`1b84596..b35ac03` pushed — this CLEARS the session-19 pending F6 push —
+plus branches `product-refinement-f6` + `loop-f7-skip`. Nothing pending.
+NEXT lane: **F8 Reframe batch layout updates**. Prod STILL pre-
 restart (pre-F1 + everything since session 3r) until the user runs
 `clipwebrestart`.
