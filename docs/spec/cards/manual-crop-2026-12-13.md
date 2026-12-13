@@ -365,7 +365,7 @@ Recommended defaults (the lanes pin these or record a dated amendment):
   the output; per verdict 6 this is recorded-not-blocking. NEXT lane:
   **G4 mirror + service**.
 
-### G4 — mirror + service  [`- [ ]`]
+### G4 — mirror + service  [`- [x] SHIPPED session 27, 2026-12-13`]
 - `POST /api/ui/clips/{id}/manual-crop` (the `apply_*` mutations.py
   pattern): set/replace windows OR clear (clear = back to AI, the reset
   path); overlap/bounds errors → `{error}` 422 verbatim; triggers the
@@ -429,6 +429,42 @@ Recommended defaults (the lanes pin these or record a dated amendment):
      `manual_crop` on an envelope (studio regions or the clip rail),
      that is an ADDITIVE field decision at G5 lane time (same rail-plan
      discipline as F8's carry fields), not a G4 expansion.
+
+  **G4 lane outcome (2026-12-13, session 27 — SHIPPED):** spec-first
+  commit `eb953eb` (the 7 verdicts above, recorded BEFORE code) → feat
+  commit `0603efb`. NEW `qc_edits.set_manual_crop` (verdicts 1–2 exactly:
+  worker lock, effective-cut duration bound via
+  `overrides.effective_cut(legacy_ok=True)`, `ManualCropError` →
+  `QCEditsError` VERBATIM, `manual=None` = the one clear representation);
+  `mutations.apply_manual_crop` = the ONE body-parse copy (verdicts 3–4;
+  `_MC_WINDOW_FIELDS` DERIVED from `ManualCropWindow.model_fields` so a
+  contract change surfaces in the parser); `api_manual_crop` mirror in
+  uimutate.py after `api_rerender` (verdicts 5–6; reuses the rerender
+  task shape + the TaskAlreadyQueued dedupe clause). 15 red-first pins
+  `tests/test_manualcrop_g4_2026_12_13.py`: set+persist+enqueue (payload
+  `{"relayout": false, "cpu_render": false}` proven from the task row),
+  verbatim overlap/sorted/bounds/duration 422s with NOTHING written to
+  either store, body-shape coercion (string/bool/missing → concrete
+  number errors), unknown-key refusal, clear ×3 (flag / empty list /
+  absent — all → None), replace-never-merge, dedupe honesty (200 not 409
+  after a saved write), unknown clip 404 before 422. Suite **2130 passed /
+  1 skipped**, ruff + ban-guard clean. Review 0 hard / 3 judgements:
+  (a) the parser's concrete type checks PRE-EMPT pydantic coercion by
+  design — JSON-number honesty needs the error text pinned, the model
+  remains the second gate (`ManualCropWindow(**fields)` still runs, so a
+  model-side constraint like bounds still fires); (b) `duration_s` is
+  deliberately NOT in the mirror body vocabulary (G1 made it optional in
+  the model; the mirror always uses the clip's effective-cut length — a
+  client-sent duration would be a SECOND truth source); (c) `clear`
+  accepts JSON bool plus "true"/"on"/"1"/"yes" strings (bool is the
+  contract; strings are robustness, coerced in the one parser copy).
+  ONE mid-lane pin refinement: the unknown-window-key refusal is done
+  EXPLICITLY in the parser (unknown keys never reach the model, so the
+  model's `extra="forbid"` could not fire) — same concrete
+  "manual crop rejected — …" text verdict 3 promised, pinned. Suite
+  baseline 2115/1 at lane start; NEXT lane: **G5 — studio ReframeStage
+  manual controls** (the last G lane; drag/resize over the proxy, CDP
+  drag probe end-to-end through this mirror).
 
 ### G5 — studio UI: ReframeStage manual controls  [`- [ ]`]
 - AUTO/MANUAL state (default AUTO = today; honest badge, the caption

@@ -981,6 +981,9 @@ the Discover stage:
   consumption) BEFORE UI — scoping sketch in card §F7. Do NOT ship a drag
   editor without its commit channel (no-op control = the trim-incident class).
   F8 (batch layout) is unaffected — it rides `/format` + the layout knobs.
+  **UPDATE 2026-12-13 (session 27): the channel now EXISTS — G1–G4 shipped
+  `POST /api/ui/clips/{id}/manual-crop` (see the G4 section below); G5 is
+  the UI lane that consumes it.**
 
 ## Product-refinement F8 SHIPPED (2026-12-13, session 21 — Reframe batch layout updates, loop lane F8)
 - **`components/BatchReframeSection.tsx`** — studio ReframeStage multi-select
@@ -1035,3 +1038,36 @@ the Discover stage:
     the eval is CPU-only runnable, unlike S6a.
 - **PHASE F COMPLETE — the ordered loop queue is EMPTY; the next
   `/next-lane` run prints LOOP-DONE.**
+
+## Manual-crop G4 SHIPPED (2026-12-13, session 27 — mirror + service, loop lane G4)
+Branch `manual-crop-g4` off `da093d3` (standing merge GO). Backend-only —
+NO SPA change (G5 owns the studio UI). Long-lived facts for G5 + future
+crop work:
+- **`POST /api/ui/clips/{id}/manual-crop`** (uimutate.py, after
+  `api_rerender`) — set/replace windows or clear (clear = back to AI, the
+  reset path). Body = STRUCTURED JSON `{"windows": [{"start_s":…, "end_s":…,
+  "center_x":…, "center_y":…}], "clear": <bool?>}` — NOT the `_flat_form`
+  scalar vocabulary (windows are a nested list); G5's fetch must send this
+  shape. `clear: true` ≡ empty/absent windows → `None`; clear wins if both.
+  Success `{"ok","message","redirect"}` (message ends "· re-render queued"
+  or the honest "· re-render already queued"); failures `{"error"}` at
+  422 (verbatim `ManualCropError` text: overlap/sorted/bounds/duration +
+  concrete body-coercion errors) / 404 (unknown clip — checked BEFORE 422).
+- **One copy of everything:** `qc_edits.set_manual_crop` (worker lock,
+  validate-before-write — a 422 leaves `clip_plans.json` + the `clips` row
+  byte-identical; duration bound = the clip's EFFECTIVE-CUT length) +
+  `mutations.apply_manual_crop`/`_manual_crop_from_body` (the body-parse
+  copy; `_MC_WINDOW_FIELDS` derived from `ManualCropWindow.model_fields` —
+  a contract change surfaces there automatically).
+- **The commit always enqueues the EXISTING Q6 rerender task**
+  (`{"relayout": false, "cpu_render": false}` — a manual crop NEVER
+  relayouts, G2 verdict 2); dedupe honesty: a pre-queued task → 200 "already
+  queued", never 409 after a saved write.
+- **F7-skip fact update:** the F7 lane's blocker ("no commit channel") is
+  RESOLVED by G1–G4 (card `docs/spec/cards/manual-crop-2026-12-13.md`);
+  G5 is the UI lane that consumes this mirror. G5 owns any additive
+  envelope reads it needs (e.g. current `manual_crop` for the AUTO/MANUAL
+  badge — rail-plan discipline, same as F8's carry fields).
+- Evidence: 15 red-first pins (`tests/test_manualcrop_g4_2026_12_13.py`),
+  suite **2130/1**, ruff + ban-guard clean; spec-first verdicts `eb953eb`,
+  feat `0603efb`; review 0 hard / 3 judgements.
