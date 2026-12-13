@@ -491,6 +491,16 @@ def register(app: FastAPI) -> None:
                         if plan.layout_overrides
                         else None
                     ),
+                    # G5 (manual-crop card, D-G5-1 — settles the read
+                    # G4 verdict 7 deferred): the RESOLVED crop-geometry
+                    # state, m9-9 shape {manual, windows, sources}.
+                    # Always present (resolution never fails);
+                    # manual=False IS the AUTO state. Additive — the
+                    # client type is optional so a stale server degrades
+                    # to AUTO honestly.
+                    "manual_crop": overrides.resolve_manual_crop(
+                        plan
+                    ).model_dump(mode="json"),
                 },
                 "window": {"start": plan.start, "end": plan.end},
                 "gate": {"min_s": floor, "max_s": MAX_CLIP_S},

@@ -357,6 +357,26 @@ export interface UiEditorCaptions {
   events: UiEditorEvent[];
 }
 
+/* -- manual-crop G5 (card manual-crop-2026-12-13.md, D-G5-1) -------- */
+
+/** One human crop window (mirrors the server's ManualCropWindow):
+ * clip-relative seconds + the NORMALIZED 0..1 source center
+ * (D-MC-1 — w/h derive from the clip's format, never stored). */
+export interface UiManualCropWindow {
+  start_s: number;
+  end_s: number;
+  center_x: number;
+  center_y: number;
+}
+
+/** The resolved crop-geometry state (mirrors ResolvedManualCrop):
+ * manual=false IS the AUTO state; sources = {"crop_path": "clip"|"ai"}. */
+export interface UiManualCrop {
+  manual: boolean;
+  windows: UiManualCropWindow[];
+  sources?: Record<string, string>;
+}
+
 export interface UiEditorEnvelope {
   schema_version: number;
   clip: {
@@ -378,6 +398,12 @@ export interface UiEditorEnvelope {
     /** The clip's CURRENT output-format preset (S4a — additive;
      * optional so a stale server degrades gracefully). */
     format?: string | null;
+    /* -- G5 (manual-crop card, D-G5-1, additive): the RESOLVED
+     * crop-geometry state — the m9-9 shape the server's
+     * resolve_manual_crop returns ({manual, windows, sources}).
+     * OPTIONAL: a stale server degrades to the AUTO state (manual
+     * false), never a blank. ------------------------------- */
+    manual_crop?: UiManualCrop | null;
   };
   window: { start: number; end: number };
   gate: { min_s: number; max_s: number };

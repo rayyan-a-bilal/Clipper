@@ -14,15 +14,18 @@
  *  - the crop preview is a CSS approximation labelled as such — the
  *    committed proof is the real tier-2 burn (EXPLICIT button, the
  *    standing render-cost rule: never per-keystroke);
- *  - manual framing ships as the EXISTING layout-override knobs in the
- *    clip editor (forced layout / face-follow) — labelled, linked, not
- *    keyframe scrubbing (that is out of scope for this lane).
+ *  - manual crop (G5, card manual-crop-2026-12-13.md): the
+ *    ManualCropPanel rides this stage's control column — drag/nudge a
+ *    window over a native-aspect proxy, resize its TIME extent, commit
+ *    through the G4 mirror (two-phase). The layout-override knobs stay
+ *    as the coarse manual-framing path in the clip editor.
  */
 import { Camera, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassPanel, QuietBadge } from "./bits";
 import { BatchReframeSection } from "./BatchReframeSection";
+import { ManualCropPanel } from "./ManualCropPanel";
 import type { TrackingHostState } from "./TrackingBoundary";
 import { VideoPreview } from "./VideoPreview";
 import {
@@ -325,6 +328,28 @@ export function ReframeStage({
                 </div>
               </div>
 
+              {/* G5 — the manual crop editor (badge + on-demand drag
+                  window + time-extent strip + explicit APPLY/RESET).
+                  onCommitted re-reads THIS stage's envelope (the
+                  additive `manual_crop` field flips the badge from the
+                  reloaded state — D-G5-1/4) and clears the burned
+                  frame (a saved window makes the old proof stale). */}
+              {env !== null && (
+                <ManualCropPanel
+                  jobId={jobId}
+                  env={env}
+                  aspects={ASPECTS}
+                  hasProxy={hasProxy}
+                  proxyUrl={proxyUrl}
+                  vTime={vTime}
+                  stageBusy={busy !== null}
+                  onCommitted={() => {
+                    setPreviewAt(null);
+                    void loadEnv();
+                  }}
+                />
+              )}
+
               {/* the actions — both ride EXISTING mirrors */}
               <div className="flex min-w-0 flex-wrap gap-2">
                 <button
@@ -375,8 +400,9 @@ export function ReframeStage({
                   re-render; the burned frame above is the committed proof.
                 </p>
                 <p className="mt-1.5">
-                  Manual framing (forced layout, face-follow) lives in the
-                  clip editor&apos;s layout knobs —{" "}
+                  Manual crop (the drag window above) overrides the AI crop
+                  where you set it; coarse framing knobs (forced layout,
+                  face-follow) live in the clip editor —{" "}
                   <a
                     href={`#/clip/${encodeURIComponent(clipId ?? "")}`}
                     className="font-medium text-ink underline hover:text-accent-deep"
