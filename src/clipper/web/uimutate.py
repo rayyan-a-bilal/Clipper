@@ -611,6 +611,35 @@ def register(app: FastAPI) -> None:
         )
         return _ok("re-render queued — watch Activity", f"/clips/{clip_id}")
 
+    @app.post("/api/ui/clips/{clip_id}/manual-crop", include_in_schema=False)
+    async def api_manual_crop(request: Request, clip_id: str):
+        """G4 (manual-crop card, §G4 lane verdicts 5–6): set/replace or
+        clear the clip's human crop windows, then ENQUEUE the durable
+        rerender task through the existing Q6 lane (never ffmpeg
+        in-request). A manual crop NEVER relayouts (G2 verdict 2), so
+        the payload is ``{"relayout": false, "cpu_render": false}``.
+        Dedupe honesty: a pre-queued rerender task turns the task clause
+        into "already queued" at 200 — a 409 here would misreport a crop
+        that IS saved."""
+        body = await _json_body(request)
+        message = mut.apply_manual_crop(app, clip_id, body)
+        with ro._conn(app) as conn:
+            row = conn.execute(
+                "SELECT job_id FROM clips WHERE clip_id = ?", (clip_id,)
+            ).fetchone()
+        task_clause = "· re-render queued"
+        try:
+            app.state.task_queue.submit(
+                "rerender",
+                {"relayout": False, "cpu_render": False},
+                label=f"re-render {clip_id.rsplit('-', 1)[-1]} · {clip_id[:8]}",
+                job_id=str(row[0]),
+                clip_id=clip_id,
+            )
+        except queue_lane.TaskAlreadyQueued:
+            task_clause = "· re-render already queued"
+        return _ok(f"{message} {task_clause}", f"/clips/{clip_id}")
+
     @app.post("/api/ui/clips/{clip_id}/delete", include_in_schema=False)
     def api_delete_clip(request: Request, clip_id: str):
         cfg = app.state.cfg

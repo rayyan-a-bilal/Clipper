@@ -30,6 +30,8 @@ from clipper.models import (
     ClipPlan,
     FormatPreset,
     LayoutOverrides,
+    ManualCrop,
+    ManualCropWindow,
 )
 
 from . import routes as ro
@@ -348,6 +350,92 @@ def apply_clip_format(app: FastAPI, clip_id: str, data: dict) -> str:
     with ro._conn(app) as conn:
         qc_edits.set_clip_format(clip_id, fmt, cfg, conn)
     return f"format saved ({fmt}) — re-render to apply"
+
+
+# ---------------------------------------------------------------------------
+# G4 (manual-crop card) — human crop-window overrides
+# ---------------------------------------------------------------------------
+
+#: The window fields of `ManualCropWindow` (the body vocabulary — one
+#: copy, DERIVED FROM THE MODEL so a contract change surfaces here).
+_MC_WINDOW_FIELDS = tuple(f for f in ManualCropWindow.model_fields)
+
+
+def _manual_crop_from_body(body: dict) -> ManualCrop | None:
+    """Structured JSON body → `ManualCrop | None` (G4 verdict 3).
+
+    NOT the `_flat_form` scalar vocabulary — `windows` is a nested list,
+    so this lane parses its own body with CONCRETE errors: numeric
+    fields must be JSON numbers (bools/strings/missing refuse), unknown
+    window keys hit the model's `extra="forbid"`. `clear: true` OR an
+    empty/absent `windows` list BOTH mean clear → `None` (G2 verdict 3:
+    None ≡ empty is one semantic state; clear wins if both are sent)."""
+    clear = (body.get("clear") or "")
+    if isinstance(clear, str):
+        clear = clear.strip().lower() in ("true", "on", "1", "yes")
+    else:
+        clear = bool(clear)
+    windows = body.get("windows")
+    if windows is None:
+        windows = []
+    if not isinstance(windows, list):
+        raise qc_edits.QCEditsError(
+            "`windows` must be a list of {start_s, end_s, center_x, "
+            "center_y} objects"
+        )
+    parsed: list[ManualCropWindow] = []
+    for i, win in enumerate(windows):
+        if not isinstance(win, dict):
+            raise qc_edits.QCEditsError(
+                f"window {i}: must be an object with "
+                + "/".join(_MC_WINDOW_FIELDS)
+            )
+        unknown = sorted(set(win) - set(_MC_WINDOW_FIELDS))
+        if unknown:
+            # extra="forbid" discipline (M9 pattern) — an unknown key is
+            # a typo'd field, never a silently dropped instruction.
+            raise qc_edits.QCEditsError(
+                f"manual crop rejected — window {i}: unexpected "
+                f"field(s) {unknown} (allowed: "
+                + "/".join(_MC_WINDOW_FIELDS) + ")"
+            )
+        fields: dict = {}
+        for field in _MC_WINDOW_FIELDS:
+            value = win.get(field)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise qc_edits.QCEditsError(
+                    f"window {i}: {field} must be a number (got {value!r})"
+                )
+            fields[field] = value
+        try:
+            parsed.append(ManualCropWindow(**fields))
+        except ValidationError as exc:
+            lines = "; ".join(
+                f"{'.'.join(map(str, e['loc']))}: {e['msg']}"
+                for e in exc.errors()
+            )
+            raise qc_edits.QCEditsError(f"manual crop rejected — {lines}") from exc
+    if clear or not parsed:
+        return None
+    return ManualCrop(windows=parsed)
+
+
+def apply_manual_crop(app: FastAPI, clip_id: str, body: dict) -> str:
+    """G4 (manual-crop card, §G4 lane verdict 4): set/replace the clip's
+    human crop windows, or clear them (back to the AI crop — the reset
+    path persists `manual_crop=None`). ONE copy of the body parsing +
+    routing; the validation/write discipline lives in the service core
+    (`qc_edits.set_manual_crop` — verbatim 422s, nothing written on
+    refusal). The task clause is appended by the MIRROR (it owns the
+    durable rerender enqueue)."""
+    _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
+    manual = _manual_crop_from_body(body)
+    cfg = _picker_state(app)[0]
+    with ro._conn(app) as conn:
+        qc_edits.set_manual_crop(clip_id, manual, cfg, conn)
+    if manual is None:
+        return "manual crop cleared — back to the AI crop"
+    return f"manual crop saved ({len(manual.windows)} window(s))"
 
 
 # T1b: the classic route lane (`register`) is DELETED — every route above

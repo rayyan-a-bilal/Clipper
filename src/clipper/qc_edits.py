@@ -48,6 +48,7 @@ from clipper.config import Config
 from clipper.cuts import CutError
 from clipper.db import get_job
 from clipper.llm_runtime import managed_ollama
+from clipper.manualcrop import ManualCropError, validate_manual_crop
 from clipper.metadata import (
     build_metadata_request,
     fallback_metadata,
@@ -61,6 +62,7 @@ from clipper.models import (
     FormatPreset,
     JobOverrides,
     LayoutOverrides,
+    ManualCrop,
     MetadataResponse,
     QcUndoSnapshot,
     ResolvedCaption,
@@ -436,6 +438,51 @@ def set_manual_cut(
             raise QCEditsError(str(exc)) from exc
         job_dir = _job_dir(cfg, job_id)
         _replace_plan_in_artifact(job_dir, updated)
+        _upsert_clip_row(conn, job_id, updated)
+    return updated
+
+
+# ---------------------------------------------------------------------------
+# G4 (manual-crop card) — human crop-window overrides
+# ---------------------------------------------------------------------------
+
+
+def set_manual_crop(
+    clip_id: str,
+    manual: ManualCrop | None,
+    cfg: Config,
+    conn,
+) -> ClipPlan:
+    """Set (or clear, ``manual=None``) the clip's human crop-window
+    override (G4, manual-crop card §G4 lane verdicts 1–2).
+
+    The trim-lane setter discipline: ``worker_lock``, validate BEFORE
+    any write (a rejected edit leaves `clip_plans.json` and the `clips`
+    row byte-identical), then artifact + DB row under the lock. The pure
+    `manualcrop.validate_manual_crop` runs with the DURATION BOUND the
+    G1 verdict 4 reserved for this mirror — the clip's EFFECTIVE-CUT
+    length (windows are clip-relative); a clip with an invalid cut
+    refuses exactly like `set_manual_cut` does. `ManualCropError` →
+    `QCEditsError` with the text VERBATIM (the existing dispatcher
+    answers 422; no new exception type joins it). Re-render is a
+    separate step — the G4 mirror enqueues the existing rerender task."""
+    with worker.worker_lock(cfg):
+        job_id, plan = _clip_from_conn(conn, clip_id)
+        if get_job(conn, job_id) is None:
+            raise QCEditsNotFound(f"unknown job {job_id!r} for clip {clip_id!r}")
+        updated = plan.model_copy(update={"manual_crop": manual})
+        try:
+            _cut_start, cut_end = effective_cut(updated, legacy_ok=True)
+        except CutError as exc:
+            raise QCEditsError(str(exc)) from exc
+        if manual is not None and manual.windows:
+            try:
+                validate_manual_crop(
+                    manual, duration_s=cut_end - _cut_start
+                )
+            except ManualCropError as exc:
+                raise QCEditsError(str(exc)) from exc
+        _replace_plan_in_artifact(_job_dir(cfg, job_id), updated)
         _upsert_clip_row(conn, job_id, updated)
     return updated
 
