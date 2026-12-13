@@ -534,7 +534,17 @@ fences (the trim "does nothing" 422 incident, `trim-visibility` card). Shipping
 it would also strand the card's own acceptance ("committed layout → re-render
 request shape") untestable.
 
-**What the un-skip needs (user decision, one of):**
+**RESOLVED 2026-12-13 (session 14): the user chose path (a)** — "I need this
+feature since clips have been messed up for face tracking … the reframe
+should be an automatic thing and a manual if the user wanted." The own-card
+route landed as **`docs/spec/cards/manual-crop-2026-12-13.md`** (Phase G,
+lanes G1–G5), which builds the geometry channel F7's UI lane presupposed
+(normalized-center windows over the EXISTING `CropKey` channel, additive
+M9-pattern field, auto stays default, manual wins where set). F7 here stays
+SKIPPED as a product-refinement lane — its build now lives in the manual-crop
+card. (b) is NOT taken.
+
+**What the un-skip needed (user decision, one of):**
 - **(a) Own card for the manual-crop contract** (the shape it would take, for
   scoping only — NOT approved): additive optional window field(s) with
   defaults preserving today's behaviour byte-identically (the Q4/S4a additive

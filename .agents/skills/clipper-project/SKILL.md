@@ -708,3 +708,25 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
   Kit, deep studio↔asset reuse.
 - **NEXT: loop relaunch from F1.** Grammar pins (`tests/test_loop_tooling.py`)
   re-run green after the Phase F queue edits.
+
+## Status addendum (2026-12-13 session 14 — manual-crop card PLANNED, Phase G queued)
+
+- Phase F SHIPPED via the loop (F1–F6, F8, F9; F7 skipped honestly — the
+  layout mirror has no geometry channel, `LayoutOverrides` = 3 knobs
+  `extra="forbid"`). `main` @ `461e7a2`, suite **2048/1**.
+- **USER DECISION: manual crop IN.** Card `docs/spec/cards/manual-crop-
+  2026-12-13.md`, **Phase G lanes G1–G5**. Design insight: the crop geometry
+  channel mostly EXISTS — `ClipPlan.crop_path: list[CropKey(t,x,y,w,h)]`,
+  M6-generated from face tracks, consumed generically by render (face_track =
+  sendcmd `crop.cmd`). Manual crop = additive M9-pattern `manual_crop`
+  override (normalized-center windows, format-derived w/h, overlap = hard
+  422, gaps fall back to AI) merged per-KEY into the existing path at
+  resolution — face_track render needs ZERO filter changes; center_crop gains
+  an explicit-window static variant. AUTO stays default (unset →
+  byte-identical, pinned); manual wins where set; F9 improves the fallback.
+  Lanes: G1 pure core → G2 resolution/dirty/rerender → G3 render
+  consumption (CPU-fixture proof) → G4 mirror (`POST
+  /api/ui/clips/{id}/manual-crop`, clear = back to AI) → G5 studio ReframeStage
+  drag UI (CSS geometry over the proxy, zero inference, keyboard-accessible).
+- **NEXT: loop relaunch from G1.** Prod still pre-restart (`clipwebrestart`
+  user-owed).

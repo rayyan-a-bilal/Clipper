@@ -2199,3 +2199,38 @@ plan edits. **PHASE F COMPLETE — the ordered loop queue is EMPTY; the next
 `/next-lane` run prints LOOP-DONE.** User planning pass owed: F9 build
 decision, F7 un-skip decision, `clipwebrestart` (everything since session
 3r invisible in prod).
+
+## 2026-12-13 (session 14) — USER DECISION: manual crop is IN → card PLANNED, Phase G queued (docs-only)
+The user reviewed the F-lane outcomes and chose the manual-crop route: "I need
+this feature since clips have been messed up for face tracking — either not
+following the face when it switches to a zoomed out view … the reframe should
+be an automatic thing and a manual if the user wanted the crop to be
+adjustable." F9 stays the AUTO-side companion (investigation complete, build
+pending its own card); manual is the human-override feature.
+
+**KEY DISCOVERY that shaped the design (verified against source):** the
+geometry channel MOSTLY EXISTS. `ClipPlan.crop_path` is a `list[CropKey]`
+(`t,x,y,w,h` on the M6d native-fps grid); M6 generates it from face tracks
+and the render stage consumes it GENERically (face_track = sendcmd `crop.cmd`
+from `render_paths.crop_cmd_from_path`). A path doesn't know whether tracking
+or a human wrote it. And `ClipPlan` already carries additive M9-pattern
+overrides (no schema bump). So manual crop = an additive `manual_crop`
+override merged INTO the existing path at resolution time — render needs
+almost no new vocabulary. F7's real blocker (no geometry in `LayoutOverrides`,
+`extra="forbid"`) is sidestepped, not patched.
+
+**Card `docs/spec/cards/manual-crop-2026-12-13.md`** (PLANNED, Phase G):
+product contract = AUTO default (unset → byte-identical render, pinned),
+manual WINS where set / AI fills gaps, F9 improves the fallback and never
+overrides manual. Spec-first D-MC-1…5 (normalized-center windows +
+format-derived w/h; ordered segment list, gaps fall back to AI, overlaps =
+HARD commit error 422; per-KEY merge; center_crop gets an explicit-window
+static variant; provenance + honest degradation). **Lanes G1 contract/pure →
+G2 resolution+dirty-set+rerender → G3 render consumption (face_track
+zero-change; CPU-fixture proof; GPU proof recorded if strata-held) → G4
+mirror/service (`POST /api/ui/clips/{id}/manual-crop` set/clear, clear = back
+to AI, durable rerender) → G5 studio ReframeStage drag UI (CSS geometry over
+the proxy, zero inference, keyboard-accessible, reset-to-AI).** Un-skips
+product-refinement F7 via its path (a) — F7 there stays skipped, its build
+lives here. Docs-only session (grammar pins 5/5 green after the queue edit).
+NEXT: loop relaunch from G1.

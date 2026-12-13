@@ -1,0 +1,158 @@
+# Manual Crop card (2026-12-13) — human-overridable reframe geometry
+
+**Status: PLANNED — queued as Phase G in `docs/spec/loop-plan-2026-12-12.md`
+(lanes G1–G5, in order). UN-SKIPS product-refinement F7 via its path (a):
+the manual-crop contract card lands first.**
+
+## 0. Why (user, 2026-12-13, verbatim gist)
+
+"Clips often don't track correctly … clips have been messed up for face
+tracking, either not following the face when it switches to a zoomed out
+view … the reframe should be an automatic thing and a manual if the user
+wanted the crop to be adjustable."
+
+The AI crop is only as good as the face tracking; when tracking drifts
+(scene switches, zoomed-out views, side-by-side panels) the user currently
+has NO remedy short of rejecting the clip. Manual crop = the user fixes the
+window; the system honors it at render time.
+
+**Product contract (binding):**
+- **Automatic is the DEFAULT.** `manual_crop` unset → render is
+  byte-identical to today (pinned, zero-is-valid).
+- **Manual WINS where set; AI fills the gaps.** A manual window covering a
+  time range overrides the AI crop there; outside it, the AI path stands.
+- **F9 (auto-reframe intelligence) improves the FALLBACK, never overrides
+  manual.** The two features compose: better auto crop + human override.
+
+## 1. Verified current state (2026-12-13, `main` @ `461e7a2`)
+
+- **The geometry channel already exists.** `ClipPlan.crop_path` is a
+  `list[CropKey]` — `CropKey(t, x, y, w, h)` on the M6d native-fps key grid
+  (`models/__init__.py` L117–122). M6 layout GENERATES it from face tracks;
+  the render stage CONSUMES it generically: the `face_track` path writes
+  `crop.cmd` (sendcmd) from `render_paths.crop_cmd_from_path` and the crop
+  filter reads x/y per key (`adapters/render.py` M7e). **A path does not
+  know whether it came from tracking or a human.**
+- **Additive-override precedent is established.** `ClipPlan` carries M9's
+  optional overrides (`caption_overrides`, `layout_overrides`,
+  `manual_start/end`, `style_id`, `format`) — all additive-with-default,
+  `ClipPlansArtifact.schema_version` stays 1. A `manual_crop` field follows
+  the same pattern; NO migration, old artifacts read back `None`.
+- **The resolution surface is pure.** `overrides.py`: four-layer precedence
+  (config → preset → job → clip) with provenance per resolved key;
+  `dirty_set` tokens (`caption`/`trim`/`layout`) drive rerender
+  invalidation. Manual crop slots in as a CLIP-layer field with its own
+  dirty token.
+- **What does NOT exist:** any geometry in `LayoutOverrides` (3 knobs,
+  `extra="forbid"` — that was F7's blocker); clamp/validation logic for a
+  user-authored window; the static `center_crop` path hardcodes
+  `x=(iw-ow)/2:y=0` (no explicit-window variant); no UI.
+- **The F7 skip evidence stands** (`loop-plan` ledger 2026-12-13 session
+  20): shipping drag handles over a nonexistent channel = no-op control.
+  This card BUILDS the channel first (G1–G3), the mirror (G4), then the UI
+  (G5) — the UI lane is only reachable when the commit path is real.
+
+## 2. Design decisions (spec-first; lanes record verdicts BEFORE code)
+
+Recommended defaults (the lanes pin these or record a dated amendment):
+
+- **D-MC-1 — coordinate system: NORMALIZED CENTER, format-derived size.**
+  A manual window = `{center_x, center_y}` in 0..1 source-relative units;
+  `w`/`h` derive from the clip's `format` (the same rationals the AI path
+  uses — `_FORMAT_RATIONAL`). Resolution-independent (survives proxy
+  changes), consistent with the AI path's w/h, and the clamp is pure
+  arithmetic: window must fit inside [0,1]².
+- **D-MC-2 — segments: an ordered list, gaps fall back to AI, overlaps are
+  a HARD COMMIT ERROR (422), never silently resolved.** `windows:
+  [{start_s, end_s, center_x, center_y}]` clip-relative; v1 ships
+  whole-clip single-window editing in the UI (G5), but the CONTRACT is a
+  list from day one — per-segment UI is an additive follow-up, not a
+  migration.
+- **D-MC-3 — merge semantics: per KEY, not per frame.** `merge_manual_path`
+  walks the existing `crop_path` keys; a key inside a manual window takes
+  the manual x/y (clamped, rounded to even ints like the AI grid); its w/h
+  stay format-derived; keys outside stay byte-identical. The output IS a
+  `list[CropKey]` — the render path needs no new vocabulary.
+- **D-MC-4 — center_crop clips: explicit-window static variant.** When a
+  manual window is set on a `center_crop` (quick-mode, no tracking) clip,
+  the static vf takes the window's x/y instead of the hardcoded center
+  (`adapters/render.py`); the clip is NOT promoted to the sendcmd path
+  (keep the cheap static render). `face_track` clips ride the sendcmd path
+  unchanged.
+- **D-MC-5 — provenance + honesty.** `layout.json`/`render.json` record
+  `manual_crop: true|false` per clip (and which layers won, the m9-9
+  pattern); the studio shows an honest AUTO/MANUAL state; a manual window
+  that no longer fits the source (resolution change) degrades to the AI
+  path with a recorded note — never a broken crop.
+
+## 3. Lanes (Phase G — in order; one lane per session; each merges green)
+
+### G1 — contract + pure core  [`- [ ]`]
+- `ManualCrop` model (additive optional `ClipPlan.manual_crop`, M9
+  pattern, schema_version stays 1); pure validation (windows sorted/in
+  bounds, overlaps → error, center in 0..1) + `merge_manual_path`
+  (D-MC-3) in the pure layer (`overrides.py` or a new `manualcrop.py` —
+  lane's call, recorded).
+- Zero-is-valid: `None`/empty → input path returned UNCHANGED (byte-identical
+  pin). Clamp-to-even-ints pinned against the AI grid convention.
+- Acceptance: red-first pure pins (merge, clamp, overlap error, gap
+  fallback, format-derived w/h), suite green, docs sync. No I/O.
+
+### G2 — resolution + dirty-set + rerender wiring  [`- [ ]`]
+- Manual crop resolves at the CLIP layer (top precedence, m9-9 provenance);
+  `dirty_set` gains the `"manual_crop"` token (invalidates the layout/render
+  pass like `"layout"`); the rerender lane consumes the EFFECTIVE path
+  (AI merged with manual) end to end via fixture adapters.
+- Acceptance: pins (precedence, provenance fields, dirty token, effective
+  path on rerender), suite green. Still no GPU.
+
+### G3 — render consumption  [`- [ ]`]
+- `face_track`: ZERO filter changes — it consumes the effective path;
+  pin byte-identical `crop.cmd` when manual is unset, correct sendcmd
+  lines when set.
+- `center_crop`: the explicit-window static variant (D-MC-4) in
+  `adapters/render.py`; CPU-only proof through the real ffmpeg CPU path
+  (the repo's fixture discipline — no GPU/CUDA in tests); GPU render proof
+  = recorded user-supervised item if the loop cannot run it (strata GPU
+  policy), NOT a blocker for the CPU-fixture pin.
+- `render.json` honesty (D-MC-5 flag); degradation note pinned.
+- Acceptance: fixture render pins (both layouts), suite green.
+
+### G4 — mirror + service  [`- [ ]`]
+- `POST /api/ui/clips/{id}/manual-crop` (the `apply_*` mutations.py
+  pattern): set/replace windows OR clear (clear = back to AI, the reset
+  path); overlap/bounds errors → `{error}` 422 verbatim; triggers the
+  durable rerender task (existing lane, one job/clip at a time).
+- Acceptance: contract pins (success shape, 422s, clear semantics, task
+  enqueue), suite green. No UI yet — the API is testable standalone.
+
+### G5 — studio UI: ReframeStage manual controls  [`- [ ]`]
+- AUTO/MANUAL state (default AUTO = today; honest badge, the caption
+  preview-badge precedent). Drag + resize the window over the proxy
+  preview — CSS geometry over the already-loaded proxy, ON THE FLY, zero
+  inference (the user's "quick enough" bar). Keyboard-accessible handles
+  (every drag action has a key path). Window edits target the segment
+  containing the playhead (v1: whole-clip window; contract is list-shaped
+  for the per-segment follow-up). Reset-to-AI per clip. 390px clean.
+- Acceptance: CDP drag probe end-to-end (drag → commit via G4 mirror →
+  rerender task → honest state), a11y pins, ban-guard, dist rebuilt.
+
+## 4. Constraints (bind every G lane)
+
+- Additive-only contract changes (M9 precedent); NO schema_version bump;
+  NO rename/removal of existing fields; unset → byte-identical (pinned).
+- Pure core for all geometry/validation; I/O only at the edges; every
+  adapter touched has a CPU fixture proof; tests never need GPU/CUDA.
+- The F9 investigation (`docs/spec/studio-reframe.md`) is the AUTO-side
+  companion — this card never degrades it and vice versa.
+- Standing rules: one lane per session, standing merge GO, living-doc rule,
+  glass paradigm + ban-guard on touched .tsx, committed dist fresh,
+  "CDP or nothing" before merge, no sudo/prod/strata.
+
+## 5. Out of scope (roadmap records — own cards later)
+
+- Per-segment UI editing (contract supports it; UI is additive follow-up).
+- Keyframe animation between manual windows (static per segment = v1).
+- 4K / upsampling, XML export (product-refinement card §5).
+- Auto-reframe intelligence BUILD (F9 follow-up card; eval bar frozen in
+  `studio-reframe.md`).
