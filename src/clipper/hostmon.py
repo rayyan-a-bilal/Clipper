@@ -23,6 +23,7 @@ __all__ = [
     "cpu_percent",
     "parse_loadavg",
     "describe_pid",
+    "process_label",
     "sample",
 ]
 
@@ -119,6 +120,44 @@ def describe_pid(pid: int, proc_root: str = "/proc") -> dict | None:
         return {"user": user, "cmdline": cmdline}
     except OSError:
         return None
+
+
+#: Interpreter-like first tokens: the process identity is the interpreter
+#: PLUS the script it runs (`python3 worker.py`), not the bare binary.
+_LABEL_INTERPRETERS = frozenset(
+    {"python", "python3", "node", "bash", "sh", "zsh", "uvicorn", "gunicorn"}
+)
+
+
+def _label_truncate(text: str, max_len: int) -> str:
+    if max_len < 2:
+        return text[:max_len]
+    return text if len(text) <= max_len else text[: max_len - 1] + "\u2026"
+
+
+def process_label(
+    cmdline: str | None, name: str = "", max_len: int = 40
+) -> str:
+    """Human-readable process label from a /proc cmdline (F4 D-F4-2).
+
+    PURE. Accepts the raw NUL-joined /proc form OR the space-joined form
+    ``describe_pid`` ships. First MEANINGFUL token (flags skipped); the
+    basename kills long path prefixes; an interpreter-like first token
+    (or a ``.py`` path) joins the next meaningful token's basename.
+    Empty/None/all-flag cmdline → the driver ``name`` (dead pid = honest
+    null enrichment; the driver string stays the fallback, never blank).
+    Truncated with ``\u2026`` at ``max_len``.
+    """
+    tokens = [t for t in (cmdline or "").replace("\x00", " ").split() if t]
+    meaningful = [t for t in tokens if not t.startswith("-")]
+    if not meaningful:
+        return _label_truncate(name, max_len)
+    first = meaningful[0].rsplit("/", 1)[-1]
+    if first in _LABEL_INTERPRETERS or meaningful[0].endswith(".py"):
+        if len(meaningful) > 1:
+            script = meaningful[1].rsplit("/", 1)[-1]
+            return _label_truncate(f"{first} {script}", max_len)
+    return _label_truncate(first, max_len)
 
 
 def sample(proc_root: str = "/proc") -> dict:

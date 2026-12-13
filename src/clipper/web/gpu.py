@@ -116,14 +116,23 @@ def _host_snapshot(app: FastAPI) -> dict:
 def _enrich_processes(payload: dict) -> dict:
     """Copy-with-enrichment: every GPU process gains ``user``/``cmdline``
     from /proc (best effort — a vanished/unreadable pid stays an honest
-    null). The cached payload is NEVER mutated in place."""
+    null) plus the ADDITIVE ``label`` (F4 D-F4-2: a human-readable identity
+    derived from the cmdline by the pure ``hostmon.process_label``, falling
+    back to the driver name when the cmdline is gone). The cached payload
+    is NEVER mutated in place."""
     gpus = []
     for gpu in payload.get("gpus", []):
         procs = []
         for p in gpu.get("processes", []):
             info = hostmon.describe_pid(p.get("pid", -1)) or {}
+            cmdline = info.get("cmdline")
             procs.append(
-                {**p, "user": info.get("user"), "cmdline": info.get("cmdline")}
+                {
+                    **p,
+                    "user": info.get("user"),
+                    "cmdline": cmdline,
+                    "label": hostmon.process_label(cmdline, p.get("name", "")),
+                }
             )
         gpus.append({**gpu, "processes": procs})
     return {**payload, "gpus": gpus}

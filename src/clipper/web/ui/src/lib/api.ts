@@ -497,13 +497,17 @@ export interface UiGpuInfo {
   temp_c: number | null;
   fan_pct: number | null;
   /** user/cmdline: /proc enrichment added by the web layer (gpu-monitor
-   * lane, 2026-12-11) — honest nulls when the pid is gone or unreadable. */
+   * lane, 2026-12-11) — honest nulls when the pid is gone or unreadable.
+   * label: the additive F4 (D-F4-2) human-readable identity derived
+   * server-side from the cmdline; optional so a stale server still
+   * renders (the client falls back to the driver name). */
   processes: Array<{
     pid: number;
     name: string;
     used_mib: number | null;
     user?: string | null;
     cmdline?: string | null;
+    label?: string | null;
   }>;
 }
 

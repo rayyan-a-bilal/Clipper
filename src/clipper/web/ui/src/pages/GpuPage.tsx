@@ -1,5 +1,7 @@
 /** GPU monitor page (card ui-react-2026-12-10 lane R4, REBUILT by
- * ui-polish card P2 2026-12-11) — "all the data, one clean view".
+ * ui-polish card P2 2026-12-11, RESTYLED onto the glass paradigm by
+ * product-refinement F4 2026-12-13 — D-F4-1…4) — "all the data, one
+ * clean view".
  *
  * User directive: NO per-GPU switching, NO per-metric toggle — every GPU's
  * full telemetry (live values + the server-side history sparklines) renders
@@ -16,6 +18,7 @@
  * as TEXT only (S5 parity). */
 import { Activity, Cpu, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { GlassCard, PillInput } from "../components/bits";
 import {
   getJson,
   postApi,
@@ -115,9 +118,11 @@ function MetricRow({
 }
 
 const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
-const inputCls =
-  "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink";
+  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-semibold text-ink";
+/* D-F4-1: the GPU select takes the glass material at its native density
+ * (D-F3-3 precedent); the watts input is the S0 PillInput. */
+const selectCls =
+  "w-full rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-2 py-1.5 text-sm text-ink";
 
 /* P5d (multigpu card lane C2): the attribution copy — derived client-
  * side from the server's `gpus` list so the panel never invents a GPU
@@ -130,10 +135,8 @@ function gpuLabel(j: UiOccupancyJob): string {
 
 function OccupancyPanel({ jobs, gpu0 }: { jobs: UiOccupancyJob[]; gpu0: boolean }) {
   return (
-    <section
-      data-role="occupancy"
-      className="min-w-0 rounded border border-line bg-card p-3"
-    >
+    <div data-role="occupancy">
+      <GlassCard className="min-w-0 p-3">
       <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
         Pipeline occupancy
         {gpu0 && (
@@ -187,7 +190,8 @@ function OccupancyPanel({ jobs, gpu0 }: { jobs: UiOccupancyJob[]; gpu0: boolean 
         live runs only — the run locks are the truth; a stranded row after
         a server restart is labelled stale until reconcile clears it.
       </p>
-    </section>
+      </GlassCard>
+    </div>
   );
 }
 
@@ -250,7 +254,7 @@ export function GpuPage() {
       (j) => j.live && j.gpus.includes(g.index)
     );
     return (
-      <div key={g.uuid} className="min-w-0 rounded border border-line bg-card p-3">
+      <GlassCard key={g.uuid} className="min-w-0 p-3">
         <p className="truncate text-sm font-semibold text-ink" title={g.name}>
           #{g.index} · {g.name}
         </p>
@@ -299,10 +303,12 @@ export function GpuPage() {
             max={100}
           />
         </div>
-        {/* the REAL process list (gpu-monitor lane): pid / user / name /
-            MiB, full command line on hover. The driver's name stays the
-            primary label; /proc user+cmdline are additive context and an
-            honest null when the pid is gone. */}
+        {/* the REAL process list (gpu-monitor lane): pid / user / label /
+            MiB, full command line on hover. F4 (D-F4-3): the human-
+            readable label is INLINE — derived server-side from the
+            cmdline (pure hostmon.process_label), honest fallback to the
+            driver name when the pid is gone; the full cmdline stays the
+            tooltip. Driver strings render as TEXT only (S5 parity). */}
         {g.processes.length > 0 ? (
           <div className="mt-2 flex min-w-0 flex-col gap-0.5">
             <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
@@ -320,7 +326,12 @@ export function GpuPage() {
                 <span className="w-20 shrink-0 truncate text-ink-soft">
                   {p.user ?? "—"}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                <span
+                  data-role="gpu-process-label"
+                  className="min-w-0 flex-1 truncate font-semibold"
+                >
+                  {p.label ?? p.name}
+                </span>
                 <span className="shrink-0 tabular-nums text-ink-soft">
                   {gib(p.used_mib)}
                 </span>
@@ -356,15 +367,15 @@ export function GpuPage() {
             ))}
           </div>
         )}
-      </div>
+      </GlassCard>
     );
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-role="gpu-page">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="flex items-center gap-2 text-lg font-semibold text-ink">
-          <Cpu size={18} aria-hidden className="text-accent-deep" /> GPUs — all
+        <h1 className="flex items-center gap-2 text-2xl font-medium tracking-tight text-ink">
+          <Cpu size={20} aria-hidden className="text-accent-deep" /> GPUs — all
           GPUs, one view
         </h1>
       </div>
@@ -376,9 +387,9 @@ export function GpuPage() {
       )}
 
       {gpus.length === 0 && !error && (
-        <p className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
+        <GlassCard className="p-6 text-center text-sm text-ink-soft">
           no GPUs reported by the driver.
-        </p>
+        </GlassCard>
       )}
 
       {/* HOST panel (gpu-monitor lane, 2026-12-11 user ask): CPU / RAM /
@@ -386,7 +397,7 @@ export function GpuPage() {
           sparkline discipline. cpu_pct is a DELTA — the first poll after
           a server restart reports "—", never a fake zero. */}
       {host && (
-        <section className="min-w-0 rounded border border-line bg-card p-3">
+        <GlassCard className="min-w-0 p-3">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
             <Activity size={15} aria-hidden className="text-accent-deep" /> Host
             — CPU / RAM
@@ -423,7 +434,7 @@ export function GpuPage() {
               </span>
             </div>
           </div>
-        </section>
+        </GlassCard>
       )}
 
       {/* PIPELINE OCCUPANCY (P5d, multigpu card lane C2): which clipper
@@ -453,7 +464,7 @@ export function GpuPage() {
 
       {/* power limit — admin-only mirror; the server re-checks the gate */}
       {admin && gpus.length > 0 && (
-        <section className="rounded border border-line bg-card p-4">
+        <GlassCard className="p-4">
           <h2 className="mb-2 flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
             <Zap size={13} aria-hidden /> power limit (admin)
           </h2>
@@ -463,7 +474,7 @@ export function GpuPage() {
               <select
                 value={gpuIndex}
                 onChange={(e) => setGpuIndex(e.target.value)}
-                className={inputCls}
+                className={selectCls}
               >
                 {gpus.map((g) => (
                   <option key={g.uuid} value={String(g.index)}>
@@ -477,12 +488,11 @@ export function GpuPage() {
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft">
               watts (whole, inside the driver envelope)
-              <input
+              <PillInput
                 value={watts}
                 onChange={(e) => setWatts(e.target.value)}
                 inputMode="numeric"
                 placeholder="e.g. 200"
-                className={inputCls}
               />
             </label>
             <button
@@ -498,7 +508,7 @@ export function GpuPage() {
             validation runs BEFORE any subprocess; every attempt (ok or
             refused) lands in the audit log with the numbers.
           </p>
-        </section>
+        </GlassCard>
       )}
     </div>
   );
