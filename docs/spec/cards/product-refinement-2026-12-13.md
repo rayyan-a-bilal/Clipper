@@ -180,6 +180,42 @@ SHIPPED + merged under the standing GO. Shipped:
 - Acceptance: ban-guard clean, pins for the glass structure (source-level),
   CDP both themes + 390px, zero behaviour drift (same requests, same states).
 
+**Lane decisions (recorded BEFORE code, session 16, 2026-12-13):**
+- **D-F3-1 — surface mapping.** The two big containers per page (the posts
+  table, the users table + the add-user section, the admin-denied state) move
+  from `rounded border border-line bg-card` to the S0 `GlassCard` primitive
+  (glass-1 surface + sheen + concentric radius law).
+  `GlassPanel`/`GlassTabs` do NOT apply — these pages have no workspace-level
+  panel and no tabs (the card lists the vocabulary, the page picks what fits;
+  ProjectsPage/AssetLibraryPage set the precedent of GlassCard-on-page-bg).
+  Inline notices (lock-held, error, empty state) keep the small bordered
+  treatment (D3 shipped exactly this on a glass page — notices are not
+  surfaces).
+- **D-F3-2 — button vocabulary = the established glass control string.**
+  Both pages adopt the per-file `btnCls` copy used by CaptionsStage /
+  ExportStage / ReframeStage verbatim: `glass-ctl … rounded-r1 border
+  border-glass-edge bg-glass-2 glass-surface-strong …` — interaction states
+  live once in index.css `.glass-ctl`, never re-invented. (Extracting ONE
+  shared export into bits.tsx would touch three other files — recorded as a
+  candidate follow-up, NOT this lane.)
+- **D-F3-3 — form controls.** Users add-form text inputs use the S0
+  `PillInput` primitive (the intake pill IS the input primitive); the role
+  selects (add-form + in-table RoleCell) take the glass-ctl treatment at
+  their native density (`rounded-pill` for the form select per the NewJobForm
+  precedent; compact `rounded-r1` inside the table row). No new CSS.
+- **D-F3-4 — headline parity.** The page `<h1>`s move to the new-page
+  convention `text-2xl font-medium tracking-tight` (Home/Projects/Assets/
+  JobDetail all carry it since D1); the outbox counts line keeps its
+  `data-role="outbox-counts"` and copy untouched. Page roots gain
+  `data-role="posts-page"` / `data-role="users-page"` CDP hooks (D3 pattern).
+- **D-F3-5 — behaviour-identical fence.** The lane changes ONLY markup:
+  every request URL, the 5 s non-terminal poll gate, the `busy` gating, the
+  TERMINAL set, the m10-5 retry copy, the admin-denied branch, and the
+  two-step LIVE confirm (which lives on ClipPostingPage — NOT restyled here,
+  out of F3 scope; recorded so the next session doesn't widen the lane by
+  accident) are pinned unchanged by `tests/test_refinement_f3_2026_12_13.py`.
+  The O2 pins (counts/external link/one-primary) must pass untouched.
+
 ### F4 — GPU page: glass + VISIBLE process identity  [`- [ ]`]
 - Restyle `GpuPage` onto the glass paradigm (sparkline panels, occupancy
   panel, admin power form — behaviour identical).
