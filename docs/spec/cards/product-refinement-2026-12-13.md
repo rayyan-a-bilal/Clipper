@@ -192,12 +192,12 @@ SHIPPED + merged under the standing GO. Shipped:
   treatment (D3 shipped exactly this on a glass page — notices are not
   surfaces).
 - **D-F3-2 — button vocabulary = the established glass control string.**
-  Both pages adopt the per-file `btnCls` copy used by CaptionsStage /
-  ExportStage / ReframeStage verbatim: `glass-ctl … rounded-r1 border
-  border-glass-edge bg-glass-2 glass-surface-strong …` — interaction states
-  live once in index.css `.glass-ctl`, never re-invented. (Extracting ONE
-  shared export into bits.tsx would touch three other files — recorded as a
-  candidate follow-up, NOT this lane.)
+  Both pages adopt the CaptionsStage / ExportStage / ReframeStage `btnCls`
+  material + states verbatim: `glass-ctl … rounded-r1 border
+  border-glass-edge bg-glass-2 glass-surface-strong …` (row density may stay
+  compact) — interaction states live once in index.css `.glass-ctl`, never
+  re-invented. (Extracting ONE shared export into bits.tsx would touch three
+  other files — recorded as a candidate follow-up, NOT this lane.)
 - **D-F3-3 — form controls.** Users add-form text inputs use the S0
   `PillInput` primitive (the intake pill IS the input primitive); the role
   selects (add-form + in-table RoleCell) take the glass-ctl treatment at

@@ -9,7 +9,7 @@
 import { ExternalLink, RotateCcw, Send, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getJson, postApi, type UiPostsEnvelope } from "../lib/api";
-import { StateBadge } from "../components/bits";
+import { GlassCard, StateBadge } from "../components/bits";
 import { useNotify } from "../lib/notify";
 import { ago } from "../lib/util";
 
@@ -17,7 +17,7 @@ const POLL_MS = 5000;
 const TERMINAL = new Set(["published", "cancelled"]);
 
 const btnCls =
-  "inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 text-[0.6875rem] font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+  "glass-ctl inline-flex items-center gap-1 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-2 py-1 text-[0.6875rem] font-semibold text-ink";
 
 export function PostsPage() {
   const { toast } = useNotify();
@@ -63,9 +63,9 @@ export function PostsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4" data-role="posts-page">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-lg font-semibold text-ink">Posting outbox</h1>
+        <h1 className="text-2xl font-medium tracking-tight">Posting outbox</h1>
         {records.length > 0 && (
           <p className="text-xs tabular-nums text-ink-soft" data-role="outbox-counts">
             {records.length} {records.length === 1 ? "post" : "posts"} · {pending}{" "}
@@ -93,7 +93,7 @@ export function PostsPage() {
       )}
 
       {records.length > 0 && (
-        <div className="overflow-x-auto rounded border border-line bg-card">
+        <GlassCard className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-[0.6875rem] uppercase tracking-wide text-ink-soft">
@@ -186,7 +186,7 @@ export function PostsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </GlassCard>
       )}
     </div>
   );
