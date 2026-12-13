@@ -258,6 +258,24 @@ export interface UiStudioRegion {
   duration_s?: number | null;
   /** The shipped platform vocabulary (posts.POST_PLATFORMS). */
   platforms?: string[];
+  /* -- F8 (product-refinement D-F8-2, additive): the CARRY fields the
+     studio's batch reframe section needs — the layout mirror REPLACES
+     style + the font/platform caption merge + the layout layer, so a
+     batch request carries each clip's current values. Optional so a
+     stale server degrades to an honest "batch unavailable" note,
+     never a silent wipe. --------------------------------------------- */
+  /** The clip's current style preset id (null = none). */
+  style_id?: string | null;
+  /** The clip's current caption font (null = inherit). */
+  font?: string | null;
+  /** The clip's current safe-zone platform (null = inherit). */
+  safe_zone_platform?: string | null;
+  /** The clip's current layout-override layer (null = none). */
+  layout_overrides?: {
+    score_threshold: number | null;
+    face_follow_enabled: boolean | null;
+    follow_persistence_min: number | null;
+  } | null;
 }
 
 export interface UiStudioEnvelope {

@@ -197,6 +197,7 @@ export function StudioPage({
           proxyUrl={data.proxy_url}
           vTime={vTime}
           onTracking={setTracking}
+          onMutated={load}
         />
       ) : stage === "candidates" ? (
         /* F5 (D-F5-1): the registry renders from the studio envelope the

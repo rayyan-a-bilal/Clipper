@@ -22,6 +22,7 @@ import { Camera, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassPanel, QuietBadge } from "./bits";
+import { BatchReframeSection } from "./BatchReframeSection";
 import type { TrackingHostState } from "./TrackingBoundary";
 import { VideoPreview } from "./VideoPreview";
 import {
@@ -57,6 +58,7 @@ export function ReframeStage({
   proxyUrl,
   vTime,
   onTracking,
+  onMutated,
 }: {
   jobId: string;
   regions: UiStudioRegion[];
@@ -67,6 +69,8 @@ export function ReframeStage({
   /** Lift the selected clip's overlay so the shell can mount the
    * boundary on the workspace player (null = hide it). */
   onTracking: (state: TrackingHostState | null) => void;
+  /** StudioPage's envelope refetch after a batch apply (F8). */
+  onMutated: () => void;
 }) {
   const { toast, note } = useNotify();
   const [clipId, setClipId] = useState<string | null>(null);
@@ -385,6 +389,17 @@ export function ReframeStage({
             </div>
           </div>
         </>
+      )}
+
+      {/* F8 — batch layout updates across the clips (two-phase over the
+          EXISTING per-clip mirrors; the section stands down with an
+          honest note on a stale envelope) */}
+      {regions.length > 0 && (
+        <BatchReframeSection
+          regions={regions}
+          aspects={ASPECTS}
+          onMutated={onMutated}
+        />
       )}
     </GlassPanel>
   );

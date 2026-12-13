@@ -322,6 +322,30 @@ def register(app: FastAPI) -> None:
                 # clip's CURRENT output-format preset — the reframe
                 # stage (S4b) reads it per region. Additive.
                 "format": r["plan"].format.value,
+                # F8 (product-refinement D-F8-2): the CARRY fields the
+                # studio's batch reframe section needs — the layout
+                # mirror REPLACES style + the font/platform caption
+                # merge + the layout layer, so a batch request must
+                # carry each clip's current values. All read from the
+                # SAME rail plan (one artifact reader, zero new
+                # queries — the S7/F5 additive precedent). Null = the
+                # clip genuinely has no override (zero-is-valid).
+                "style_id": r["plan"].style_id,
+                "font": (
+                    r["plan"].caption_overrides.font
+                    if r["plan"].caption_overrides
+                    else None
+                ),
+                "safe_zone_platform": (
+                    r["plan"].caption_overrides.safe_zone_platform
+                    if r["plan"].caption_overrides
+                    else None
+                ),
+                "layout_overrides": (
+                    r["plan"].layout_overrides.model_dump(mode="json")
+                    if r["plan"].layout_overrides
+                    else None
+                ),
                 "effective_cut": (
                     [float(r["effective_cut"][0]), float(r["effective_cut"][1])]
                     if r["effective_cut"]
