@@ -1,7 +1,8 @@
 # Product Refinement card (2026-12-13) — user-review feedback → lanes F1–F9
 
-**Status: IN FLIGHT — F1 + F2 SHIPPED 2026-12-13 (sessions 14–15, branches
-`product-refinement-f1` / `product-refinement-f2`); F3–F9 queued in
+**Status: IN FLIGHT — F1 + F2 + F3 SHIPPED 2026-12-13 (sessions 14–16,
+branches `product-refinement-f1` / `product-refinement-f2` /
+`product-refinement-f3`); F4–F9 queued in
 `docs/spec/loop-plan-2026-12-12.md` Phase F.**
 Source: the user's first hands-on review of the post-loop UI (2026-12-13, prod
 still pre-restart — reviewed against a local build). Every claim below was
@@ -172,7 +173,7 @@ SHIPPED + merged under the standing GO. Shipped:
   PID from `ps`).
 - Prod viewing needs `clipwebrestart` (user-managed).
 
-### F3 — Glass unification: Outbox + Users  [`- [ ]`]
+### F3 — Glass unification: Outbox + Users  [`- [x]` SHIPPED 2026-12-13, session 16]
 - Restyle `PostsPage` + `UsersPage` onto the S0 primitives (GlassPanel/
   GlassCard/GlassTabs, tokens, concentric radius law) — behaviour IDENTICAL
   (polling cadence, retry/cancel delegates, admin gating, two-step LIVE
@@ -215,6 +216,33 @@ SHIPPED + merged under the standing GO. Shipped:
   out of F3 scope; recorded so the next session doesn't widen the lane by
   accident) are pinned unchanged by `tests/test_refinement_f3_2026_12_13.py`.
   The O2 pins (counts/external link/one-primary) must pass untouched.
+
+**Lane outcome (2026-12-13, session 16, branch `product-refinement-f3`,
+key commits `ec591cb` decisions → `e4c32e2` code):**
+- Shipped per D-F3-1…5: both pages' containers on `GlassCard`; buttons on
+  the established glass-ctl material (row density kept compact); add-form
+  inputs are `PillInput`, role selects glass at native density; h1s on the
+  new-page convention; `data-role="posts-page"` / `"users-page"` CDP hooks.
+  Notices keep the small bordered treatment (D3 precedent — not surfaces).
+- 10 fence pins red-first (`tests/test_refinement_f3_2026_12_13.py`):
+  glass surfaces + old-container absence, button vocabulary, PillInput,
+  headline convention, behaviour-unchanged fences (endpoints/poll/TERMINAL/
+  m10-5/admin branches), ClipPostingPage scope fence, dist freshness,
+  ban-guard on the real dist.
+- Evidence: suite **1994 passed / 1 skipped**, ruff + ban-guard + tsc +
+  build clean; **CDP 21/21** on a fresh-seeded throwaway server (:8613,
+  `/tmp/f3data`, auth off — glass surface COMPUTED blur (not just class)
+  on both pages · counts 4 posts · 3 pending → 2 after a real cancel
+  click (delegate proven, row flips to cancelled) · retry on failed ·
+  zero-network note on the dry_run row · published view-post external
+  link (https + _blank + noopener) · users: 2 rows, create gated empty,
+  add-user end-to-end via PillInput, remove end-to-end · light-theme flip
+  keeps the glass material · 390px ×2 no overflow · console clean).
+- Review: 0 hard / 2 judgements (the per-file `btnCls` copy — recorded
+  follow-up in D-F3-2; `disabled:opacity-50` dropped from btnCls because
+  `.glass-ctl:disabled` codifies it once) + 0 spec-missing (the headline
+  + data-role additions were recorded pre-code as D-F3-4).
+- Prod viewing needs `clipwebrestart` (user-managed).
 
 ### F4 — GPU page: glass + VISIBLE process identity  [`- [ ]`]
 - Restyle `GpuPage` onto the glass paradigm (sparkline panels, occupancy

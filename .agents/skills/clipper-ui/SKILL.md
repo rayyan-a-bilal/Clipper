@@ -923,5 +923,7 @@ future dashboard lanes:
   ROUTING — never a jobs list); **Projects** = the only jobs-list surface
   (states/clients/search/filter/sort/RUN); **Assets** = reusable material
   index (disk-truth rows; jobs only as used-in context). Studio = the
-  assembly place (project cards open it directly from F2). Glass paradigm
-  extends to Outbox/Users/GPU (F3/F4).
+  assembly place (project cards open it directly from F2). Glass paradigm extended to
+  Outbox/Users in F3 (2026-12-13: GlassCard containers + glass-ctl buttons + PillInput,
+  behaviour-identical — pins in `tests/test_refinement_f3_2026_12_13.py`); GPU remains
+  (F4 — restyle + VISIBLE process identity from cmdline, card §F4).

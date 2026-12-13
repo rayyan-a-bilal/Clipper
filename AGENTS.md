@@ -1906,3 +1906,45 @@ the invoking shell's own cmdline — kill by PID from `ps`). Merged
 `--ff-only` + pushed under the standing GO. Prod is pre-F1/F2 (and
 pre-everything since session 3r) until the user runs `clipwebrestart`.
 NEXT lane: F3 Glass unification: Outbox + Users.
+
+## 2026-12-13 (session 16) — product-refinement F3 SHIPPED: glass unification — Outbox + Users (branch `product-refinement-f3`, loop lane F3, standing merge GO)
+
+Card `docs/spec/cards/product-refinement-2026-12-13.md` §F3. Baseline green
+first (1984/1 + ruff). Spec-first commit `ec591cb` recorded **D-F3-1…5** in
+the card BEFORE code: surface mapping (the posts-table / users-table /
+add-user / denied containers move from `rounded border border-line bg-card`
+to the S0 `GlassCard` primitive; inline notices keep the small bordered
+treatment per the D3 precedent — notices are not surfaces; GlassPanel/
+GlassTabs do NOT apply — no workspace panel, no tabs on these pages), the
+ONE established glass-ctl button material (CaptionsStage/ExportStage/
+ReframeStage precedent — per-file `btnCls` copy; extracting a shared export
+into bits.tsx recorded as a follow-up, NOT this lane), PillInput for the
+add-form text inputs + glass selects at native density (rounded-pill form
+select per the NewJobForm precedent; compact rounded-r1 in the table row),
+headline parity (`text-2xl font-medium tracking-tight` — the Home/Projects/
+Assets/JobDetail convention) + `data-role="posts-page"`/`"users-page"` CDP
+hooks, and the behaviour-identical fence (every request URL, the 5 s
+non-terminal poll gate, `busy` gating, the TERMINAL set, the m10-5 retry
+surface, the admin-denied branch, and the two-step LIVE confirm — which
+lives on ClipPostingPage, NOT restyled here, scope-fenced by a pin).
+
+Code `e4c32e2`: PostsPage + UsersPage restyled (markup-only, zero logic
+movement) + rebuilt dist. 10 red-first pins
+`tests/test_refinement_f3_2026_12_13.py` (glass surfaces + old-container
+absence, button vocabulary, PillInput, headline convention, behaviour
+fences, ClipPostingPage scope fence, dist freshness, ban-guard on the real
+dist). Evidence: suite **1994 passed / 1 skipped**, ruff + ban-guard + tsc
++ build clean; **CDP 21/21** on a fresh-seeded throwaway server (:8613,
+`/tmp/f3data`, auth off — COMPUTED blur (not just class) on both pages'
+glass surfaces · counts 4 posts · 3 pending → a REAL cancel click flips
+the row to cancelled and the counts follow (delegate proven) · retry on
+failed · zero-network note on the dry_run row · published view-post
+external link (https + _blank + noopener) · users: 2 seeded rows, create
+gated empty, add-user end-to-end through the PillInput form, remove
+end-to-end · light-theme flip keeps the glass material · 390px ×2 no
+overflow · console clean). Review: 0 hard / 2 judgements (per-file btnCls
+copy — recorded follow-up; `disabled:opacity-50` dropped from btnCls
+because `.glass-ctl:disabled` codifies it once) + 0 spec-missing. Merged
+`--ff-only` + pushed under the standing GO. Prod is pre-F3 (and
+pre-everything since session 3r) until the user runs `clipwebrestart`.
+NEXT lane: F4 GPU page: glass + VISIBLE process identity.
