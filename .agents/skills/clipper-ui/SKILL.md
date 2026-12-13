@@ -931,7 +931,16 @@ future dashboard lanes:
   PURE BACKEND function `hostmon.process_label` surfaced as the ADDITIVE
   `label` field on every `GET /api/gpu` process row (zero new endpoints),
   rendered INLINE (`p.label ?? p.name`, full cmdline as tooltip).
-  Pins: `tests/test_refinement_f4_2026_12_13.py`.
+  Pins: `tests/test_refinement_f4_2026_12_13.py`. The studio Candidates
+  stage landed in F5 (2026-12-13): the ADDITIVE `registry` field on the
+  studio envelope via the SAME `routes.candidate_registry` helper as the
+  job-detail envelope (parity-pinned; zero new endpoints/fetch families);
+  `CandidatesStage.tsx` is NAVIGATION-ONLY (selected rows deep-link to
+  the clip editor through an exact refined-cut→region join ≤0.01 s, miss
+  → job page; QC mutations stay on the job page until its retirement
+  lane); quick-mode gates the score pill (QuietBadge); the decision
+  vocabulary is a parity-pinned copy of the job page's. Pins:
+  `tests/test_refinement_f5_2026_12_13.py`.
 - **Phone-fit law applies to data tables too** (F4 CDP lesson): fixed
   columns (pid/user/MiB) escaped the GPU card at 390px — non-identity
   columns collapse below `sm` (`hidden sm:block` + `truncate`), identity

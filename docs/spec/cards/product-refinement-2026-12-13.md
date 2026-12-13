@@ -333,7 +333,7 @@ review fixes):**
 - Review: 0 hard / 4 judgements (above) / 0 spec-missing.
 - Prod viewing needs `clipwebrestart` (user-managed).
 
-### F5 — Candidates stage: the registry inside the studio  [`- [ ]`]
+### F5 — Candidates stage: the registry inside the studio  [`- [x]` SHIPPED 2026-12-13, session 18]
 - Render the candidate registry in the studio's Candidates stage from the
   EXISTING envelope field (`registry.available` + `rows` — zero new
   endpoints), glass look (GlassCard rows, shared `scoreTone`, honest
@@ -380,6 +380,52 @@ review fixes):**
   valid everywhere: `available:false` → the helper's own note verbatim;
   zero rows → "no candidates yet"; stale server → the caught-up note.
   Layout law: flex-wrap + `min-w-0` rows (S2d phone-fit; 390px probe).
+
+**Lane outcome (session 18, 2026-12-13, branch `product-refinement-f5` off
+`922b39b`) — SHIPPED:**
+
+- Commits: `e482b57` spec-first (D-F5-1…3 above, BEFORE code) →
+  `fa551d3` feat (backend + stage + pins + rebuilt dist).
+- Backend: the studio envelope ships `"registry":
+  ro.candidate_registry(app, job_id)` — the EXACT same helper the
+  job-detail envelope calls (parity-pinned in
+  `tests/test_refinement_f5_2026_12_13.py`); zero new endpoints, zero new
+  fetch families. TS: additive optional `refined?` on `UiRegistryRow`
+  (the helper already shipped it; the type never declared it) + optional
+  `registry?` on `UiStudioEnvelope`.
+- Frontend: `components/CandidatesStage.tsx` — GlassCard rows, shared
+  `scoreTone` pill, `decisionOf` = the job page's exact vocabulary
+  (parity-pinned source fences), navigation-only fence (no mutation
+  calls), refined-cut→region join at ≤0.01 s (a miss or an unselected row
+  falls back to the job page), quick-mode gating (QuietBadge + honest
+  note, no score pill), zero-is-valid triad (helper note verbatim /
+  designed empty state / stale-server caught-up note). `StudioPage` wires
+  the stage and the candidates stub is REMOVED (the S7 stub-survival pin
+  re-aimed: the stub must stay removed; discover survives until S6b).
+- Evidence: 14 red-first pins (12 red pre-implementation); suite
+  **2024 passed / 1 skipped**; ruff + ban-guard + tsc + build clean;
+  **CDP 16/16 first run** on a throwaway server (:8595, fresh `/tmp/f5cdp`,
+  auth off): stage renders (stub gone) with the 3-row registry story ·
+  exact decision vocabulary · score pills on the smart job · the SELECTED
+  row's refined window (30.0–62.0) joins the rendered plan window →
+  `#/clip/F5JOB-A-clip01` and the click LANDS on the editor · unselected
+  rows fall back to the job page ×2 · quick job: quiet badges, ZERO score
+  pills, honest note · artifact-less job: the helper's pending note, no
+  fake rows · 390px no horizontal overflow, rows survive · console clean.
+- Review: 0 hard / 2 judgements — (1) `decisionOf` duplicates the job
+  page's vocabulary strings rather than importing them (accepted BY
+  DESIGN: D-F5-3 says parity-PINNED, not shared-module; collapsing the
+  copy would touch JobDetailPage outside this lane); (2) `ScorePill`
+  chrome is stage-local (only `scoreTone` is shared, the S3 one-copy
+  rule). Flagged addition: `StageStub` lost its now-unused `jobId` prop
+  (required once the candidates stub died).
+- Harness lessons: (a) the seed's long-lived sqlite connection held the
+  WAL write lock across iterations and `Database.create_job` SILENTLY
+  swallows the resulting "database is locked" (returns False) — seeds
+  must commit per-iteration and assert create_job's return; (b) the
+  force-select scanner trap recurred — the word lives in tsx COMMENTS.
+- Prod viewing needs `clipwebrestart` (user-managed; still pending since
+  before F1).
 
 ### F6 — Discover stage: gated wiring (S6a-dependent)  [`- [ ]`]
 - HARD GATE: this lane's shape depends on the S6a eval verdict

@@ -1993,3 +1993,45 @@ Review: 0 hard / 4 judgements (all recorded in card §F4 lane outcome) /
 pre-F4 (and pre-everything since session 3r) until the user runs
 `clipwebrestart`. NEXT lane: F5 Candidates stage: registry inside the
 studio.
+
+## 2026-12-13 (session 18) — product-refinement F5 SHIPPED: Candidates stage — the registry inside the studio (branch `product-refinement-f5`, loop lane F5, standing merge GO)
+
+Card `docs/spec/cards/product-refinement-2026-12-13.md` §F5. Baseline green
+first (2010/1 + ruff). Spec-first commit `e482b57` recorded **D-F5-1…3** in
+the card BEFORE code: (1) the studio envelope gains ONE ADDITIVE `registry`
+field built by the EXACT SAME `routes.candidate_registry(app, job_id)`
+helper the job-detail envelope already calls — one artifact reader, parity
+pin, zero new endpoints AND zero new fetch families; additive optional
+`registry?` on `UiStudioEnvelope` + `refined?` on `UiRegistryRow` so a
+stale server degrades honestly; (2) navigation-only — the stage renders
+and links, never mutates; a SELECTED row whose persisted refined cut
+matches a studio region window (≤0.01 s, exact data join) deep-links to
+the clip editor, a miss or an unselected row falls back to the job page;
+(3) honesty — quick-mode score-pill gate (QuietBadge, the S3 convention),
+the job page's EXACT decision vocabulary parity-pinned, zero-is-valid
+triad (helper note verbatim / designed empty state / caught-up note).
+Shipped in `fa551d3`: `"registry": ro.candidate_registry(...)` on the
+studio envelope (uimutate) + `components/CandidatesStage.tsx` (GlassCard
+rows, shared `scoreTone`, `decisionOf` parity copy, `JOIN_EPS_S = 0.01`,
+quick gate, min-w-0/flex-wrap phone rows) + StudioPage wiring with the
+candidates stub REMOVED (`StageStub` slimmed; the S7 stub-survival pin
+re-aimed — discover survives until S6b) + rebuilt dist. 14 red-first pins
+`tests/test_refinement_f5_2026_12_13.py` (12 red pre-implementation).
+Suite **2024 passed / 1 skipped**, ruff + ban-guard + tsc + build clean,
+**CDP 16/16 first run** on a throwaway server (:8595, fresh `/tmp/f5cdp`,
+auth off — 3-row registry story; exact vocabulary; score pills on the
+smart job; the selected row's refined window 30.0–62.0 joins the
+rendered plan window and the click LANDS on `#/clip/F5JOB-A-clip01`;
+unselected fallback ×2; quick job zero pills + quiet badges + honest
+note; artifact-less job shows the helper's pending note, no fake rows;
+390px no overflow; console clean). Review 0 hard / 2 judgements (vocabulary
+copy parity-pinned by design; ScorePill chrome stage-local) + 1 flagged
+addition (StageStub prop). Harness lessons: (a) a long-lived sqlite
+connection in a seed script held the WAL write lock across iterations and
+`Database.create_job` SILENTLY swallows "database is locked" (returns
+False) — seeds must commit per-iteration and assert create_job's return;
+(b) the force-select word in a tsx COMMENT re-tripped the scanner fence
+(recurrence). Merged `--ff-only` to `main` + pushed. NEXT lane: F6
+Discover (HARD GATE: S6a eval verdict — SKIP-record candidate until the
+user-supervised GPU eval lands). Prod STILL pre-restart (pre-F1 +
+everything since session 3r) until the user runs `clipwebrestart`.
