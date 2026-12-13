@@ -98,6 +98,43 @@ Recommended defaults (the lanes pin these or record a dated amendment):
 - Acceptance: red-first pure pins (merge, clamp, overlap error, gap
   fallback, format-derived w/h), suite green, docs sync. No I/O.
 
+  **G1 lane verdicts (2026-12-13, session 24, branch `manual-crop-g1` —
+  recorded BEFORE code per the lane's spec-first rule):**
+  1. **Module home = NEW pure `src/clipper/manualcrop.py`** (the card's
+     "`overrides.py` or a new module — lane's call"): `overrides.py` stays
+     the resolution/dirty-set surface (G2 adds the CLIP-layer field +
+     token THERE); the geometry/validation core follows the established
+     pure-module precedent (`render_paths.py`, `layouts.py` — imports
+     only `clipper.models`, no I/O).
+  2. **Models live in `models/__init__.py`** beside `CropKey` (`ManualCropWindow`,
+     `ManualCrop`, both `extra="forbid"` per the M9 pattern) because
+     `ClipPlan` references the type directly; `m9_models.py` is NOT
+     extended (it is the overrides surface, not the plan contract).
+  3. **Even-rounding amendment note (D-MC-3 wording vs code):** D-MC-3
+     says "rounded to even ints like the AI grid" — VERIFIED: the AI grid
+     actually rounds x/y to ARBITRARY ints (`layouts.py` `_build_face_track`
+     `int(round(...))`; evenness appears only in `render.py` `_fit_into` /
+     the M7b crop expression). The manual path applies D-MC-3's EVEN
+     rounding for real (4:2:0-chroma-safe): x/y clamped to
+     `[0, source−w/h]` then floored to even. Pinned. The AI path is NOT
+     changed (unset → byte-identical is the binding product contract).
+  4. **Window containment:** a key `t` is inside window `w` iff
+     `w.start_s <= t <= w.end_s`; on adjacent windows (allowed; only
+     OVERLAP is a hard error) the FIRST list-order match wins —
+     deterministic. `validate_manual_crop` rejects unsorted windows,
+     overlaps, `start_s < 0`, `start_s >= end_s`, centers outside 0..1,
+     and (when `duration_s` is passed) windows ending past the clip.
+  5. **w/h semantics:** merged keys KEEP the input key's w/h (the AI
+     path's format-derived window size — same `_FORMAT_RATIONAL` cell).
+     No re-derivation: guarantees out-of-window keys byte-identical and
+     is pinned equal to `_track_window(source, format.rational)` when the
+     path is current.
+  6. **Error type:** `ManualCropError(ValueError)` — the G4 mirror maps
+     it to a verbatim 422 like the existing validation surfaces.
+  7. **Zero-is-valid:** `manual_crop` None OR `windows == []` → the input
+     `crop_path` is returned UNCHANGED (identity pinned), no validation
+     errors possible on the unset shape.
+
 ### G2 — resolution + dirty-set + rerender wiring  [`- [ ]`]
 - Manual crop resolves at the CLIP layer (top precedence, m9-9 provenance);
   `dirty_set` gains the `"manual_crop"` token (invalidates the layout/render
