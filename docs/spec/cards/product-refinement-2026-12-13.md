@@ -427,7 +427,7 @@ review fixes):**
 - Prod viewing needs `clipwebrestart` (user-managed; still pending since
   before F1).
 
-### F6 — Discover stage: gated wiring (S6a-dependent)  [`- [ ]`]
+### F6 — Discover stage: gated wiring (S6a-dependent)  [`- [x]` SHIPPED 2026-12-13, session 19 — PENDING branch + BLOCK recorded]
 - HARD GATE: this lane's shape depends on the S6a eval verdict
   (`docs/spec/studio-discovery.md`; eval is USER-SUPERVISED — strata holds
   the GPUs; the loop must NEVER run the inference itself).
@@ -475,6 +475,25 @@ and records the block in the loop ledger. Decisions, dated BEFORE code:
 Block record (ledger + plan): the S6a EVAL remains PENDING — the F6 lane
 outcome is a recorded block, not a failure; the SKIP-section entry for
 "S6a EVAL+BUILD" stays exactly as written.
+
+- Evidence: 8 red-first pins (6 red pre-implementation; the 2 green = the
+  contract-frozen fences); suite **2032 passed / 1 skipped**; ruff +
+  ban-guard + tsc + build clean; **CDP 15/15 first run** on a throwaway
+  server (:8641, fresh `/tmp/f6cdp`, auth off): panel renders (stub copy
+  gone) · EVAL-PENDING badge · M4/advisory/rank-limit copy · D-S6a-1…5
+  named · G1–G5 named · BLOCKED.md + studio-discovery.md pointers ·
+  user-supervised reason · zero form furniture · zero fake candidate rows
+  · candidates + source stages regress clean · 390px no overflow ·
+  console clean.
+- Review: 0 hard / 2 judgements — (1) the panel is a static no-props
+  component (accepted BY DESIGN: D-F6-3 — verdict-reactive by replacement,
+  not by props); (2) the S7 stub-survival pin's STUBS regex was relaxed to
+  accept the now-empty table (comment-recorded in that test; the
+  must-stay-removed assertions are the load-bearing half).
+- Commits: `a80e0de` spec-first (D-F6-1…3, BEFORE code) → `c6b1d74`
+  (feat + pins + dist). Merged `--ff-only` + pushed.
+- Prod viewing needs `clipwebrestart` (user-managed; still pending since
+  before F1).
 
 ### F7 — Reframe: manual crop fine-tuning (OpusClip "Crop" parity)  [`- [ ]`]
 - In the studio Reframe stage: drag + resize the crop rectangle over the

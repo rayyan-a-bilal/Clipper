@@ -2035,3 +2035,49 @@ False) — seeds must commit per-iteration and assert create_job's return;
 Discover (HARD GATE: S6a eval verdict — SKIP-record candidate until the
 user-supervised GPU eval lands). Prod STILL pre-restart (pre-F1 +
 everything since session 3r) until the user runs `clipwebrestart`.
+
+## 2026-12-13 (session 19) — product-refinement F6 SHIPPED (PENDING branch): Discover stage honest status panel + BLOCK recorded (branch `product-refinement-f6`, loop lane F6, standing merge GO)
+
+Card `docs/spec/cards/product-refinement-2026-12-13.md` §F6. Lane state at
+time: the S6a eval verdict is **EVAL-PENDING** (checked `studio-discovery.md`
++ `BLOCKED.md`: no verdict recorded; the eval remains a user-supervised GPU
+session — the loop never runs the inference). Per the card's PENDING branch
+this lane shipped the honest status panel and records the block (a recorded
+block, not a failure). Baseline green first (2024/1 + ruff). Spec-first
+commit `a80e0de` recorded **D-F6-1…3** in the card BEFORE code: (1) the
+PENDING shape = a status panel with ZERO backend surface — no envelope
+field, no new fetch family, contract-frozen pins fence `api.ts` +
+`uimutate.py`/`routes.py` against premature `discovery` wiring (the additive
+`discovery` field belongs to the BUILD sub-step, GO verdict only); (2) the
+content contract (pinned copy): what discovery IS (Option A re-ranks the
+EXISTING M4 candidate corpus for the prompt, advisory, degrades-to-absent,
+the honest rank-limit), the frozen decisions D-S6a-1…5, the frozen eval bar
+G1–G5, current status EVAL-PENDING + the concrete reason (strata holds all
+3 GPUs; the 12 GB free-VRAM guard fails; user-supervised session required),
+and the unblock path (BLOCKED.md + `studio-discovery.md` §6–§8) — no fake
+discovery entries, no prompt input implying a live pass (the B7 no-fake-UI
+rule binds); (3) verdict-reactive by construction — ONE static copy block
+(`data-role="discover-stage"`), a GO verdict replaces it with the built
+stage, NO-GO re-aims it to the permanent "discovery unavailable" state.
+Shipped in `c6b1d74`: `components/DiscoverStage.tsx` (GlassPanel + two
+GlassCard lists — decisions/eval bar — + status GlassCard with unblock
+pointers; QuietBadge EVAL-PENDING) + StudioPage wiring (`stage ===
+"discover"` branch; the generic discover stub REMOVED — STUBS now empty,
+`StageStub` fallback retained for unknown stages; the S7 stub-survival pin
+re-aimed twice: discover flipped to must-stay-removed + its STUBS regex
+relaxed for the empty table) + rebuilt dist. 8 red-first pins
+`tests/test_refinement_f6_2026_12_13.py` (6 red pre-implementation; the 2
+green = the contract-frozen fences). Suite **2032 passed / 1 skipped**,
+ruff + ban-guard + tsc + build clean, **CDP 15/15 first run** on a
+throwaway server (:8641, fresh `/tmp/f6cdp`, auth off — panel renders,
+stub copy gone, EVAL-PENDING badge, M4/advisory copy, D-S6a + G1–G5
+tokens, BLOCKED.md/studio-discovery.md pointers, user-supervised reason,
+zero form furniture, zero fake rows, candidates + source stages regress
+clean, 390px no overflow, console clean). Review 0 hard / 2 judgements
+(static no-props panel by D-F6-3 design; the empty-STUBS regex re-aim,
+comment-recorded). Merged `--ff-only` to `main` + pushed. NEXT lane: F7
+Reframe manual crop fine-tuning. **BLOCK RECORDED:** the S6a EVAL+BUILD
+skip entry stands unchanged (user-supervised session; protocol + paste
+section frozen in `docs/spec/studio-discovery.md` §6–§8). Prod STILL
+pre-restart (pre-F1 + everything since session 3r) until the user runs
+`clipwebrestart`.

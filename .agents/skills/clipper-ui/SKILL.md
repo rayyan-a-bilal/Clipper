@@ -946,3 +946,25 @@ future dashboard lanes:
   columns collapse below `sm` (`hidden sm:block` + `truncate`), identity
   columns stay. Probe EVERY route for `scrollWidth > clientWidth` — a
   control run (other routes clean) is how the offender was isolated.
+
+## Product-refinement F6 SHIPPED (2026-12-13, session 19 — Discover stage honest status panel, loop lane F6)
+Branch `product-refinement-f6` (standing merge GO). Long-lived facts for
+the Discover stage:
+- **The Discover stage is now `components/DiscoverStage.tsx` — a STATIC
+  honest status panel, not a stub** (the S7 stub-survival pin re-aimed:
+  `discover:` must stay out of STUBS; STUBS is now EMPTY `{}` — the
+  StageStub fallback still covers unknown stages). The S6a eval verdict is
+  EVAL-PENDING; the panel states what discovery is (Option A re-ranks the
+  EXISTING M4 corpus, advisory, rank-limit), the frozen decisions
+  D-S6a-1…5, the frozen eval bar G1–G5, the EVAL-PENDING status + reason,
+  and the unblock path (BLOCKED.md + `docs/spec/studio-discovery.md`
+  §6–§8).
+- **CONTRACT FROZEN (D-F6-1):** NO `discovery` field on the studio
+  envelope, no artifact reader, no fetch — pins in
+  `tests/test_refinement_f6_2026_12_13.py` fence `api.ts` +
+  `uimutate.py`/`routes.py` against premature wiring. The BUILD sub-step
+  (additive `discovery` envelope field per D-S6a-4) ships ONLY on a GO
+  verdict; a NO-GO verdict re-aims the panel to the permanent
+  "discovery unavailable" state (D-S6a-5 wording, D-F6-3).
+- CDP hook: `data-role="discover-stage"`. Evidence: 8 pins red-first,
+  suite **2032/1**, CDP 15/15 first run; review 0 hard / 2 judgements.
