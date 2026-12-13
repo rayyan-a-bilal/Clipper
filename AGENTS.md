@@ -2165,3 +2165,37 @@ dead holder reads as "lock not enforced"); browser console logs
 intentional non-2xx probe responses. Merged `--ff-only` to `main` +
 pushed. NEXT lane: **F9 Reframe intelligence: investigation** (S6a-shaped;
 PARTIAL/NO-GO are successful outcomes).
+
+## 2026-12-13 (session 22) — product-refinement F9 INVESTIGATION COMPLETE: Reframe intelligence map (branch `product-refinement-f9`, loop lane F9, docs-only)
+
+Card `docs/spec/cards/product-refinement-2026-12-13.md` §F9. Baseline
+green first (2048/1 + ruff). Deliverable = **`docs/spec/studio-reframe.md`**
+(S6a-shaped discipline): §2 capability map VERIFIED AGAINST CODE —
+facedec (YuNet) / tracking (associate + bridge + summarize incl.
+side-by-side-pair detection) / layouts (decide_layout precedence +
+build_tracks pan law) / shots.json / words+sentences / rms+silence /
+FormatPreset rational aspect cells — ALL already persisted per clip, so a
+reframe-intelligence pass needs ZERO new inference and ZERO GPU; §3
+tiered new-work map (Tier 1 pure correlation: speech-linked crop focus +
+deterministic genre heuristics + N-column panel extension; Tier 1b optional
+LLM genre fallback on eval evidence only; Tier 2 diarization/segmentation =
+user-gated future option ONLY); decisions **D-F9-1…5** (tiering; honest
+naming — "speech-linked crop focus", NEVER "active speaker detection";
+deterministic genre first; advisory/degrade-to-absent with the layout core
+FROZEN per card §3; eval bar frozen before any run); frozen contract draft
+(§6 — additive optional `focus` spans + `genre`/`genre_evidence`, Q4
+additive-default pattern, old artifacts validate unchanged); frozen eval
+bar **G1–G5** (§7 — plausibility ≥85 % focus / ≥70 % genre, no-regression,
+grounding, schema integrity, cost); latency estimate labelled as such;
+ReframeAnything honesty note in the header (proprietary — equivalent
+capabilities on our own stack, no cloning language anywhere). **Verdict:
+INVESTIGATION COMPLETE — BUILD PENDING, not NO-GO.** Unlike S6a the §7 eval
+is CPU-only runnable from existing artifacts (the missing piece is a
+one-page human labels file, not hardware); the other gate is a BUILD card
+of its own (card §3). No BLOCKED.md entry — nothing needs sudo/credentials/
+downloads/prod restart; it needs a user planning decision. No code; suite
+**2048/1** + ruff green pre/post; loop-tooling grammar pins 5/5 after the
+plan edits. **PHASE F COMPLETE — the ordered loop queue is EMPTY; the next
+`/next-lane` run prints LOOP-DONE.** User planning pass owed: F9 build
+decision, F7 un-skip decision, `clipwebrestart` (everything since session
+3r invisible in prod).

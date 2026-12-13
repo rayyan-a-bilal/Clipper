@@ -1013,3 +1013,25 @@ the Discover stage:
 - Evidence: 16 pins red-first (`tests/test_refinement_f8_2026_12_13.py`),
   suite **2048/1**, CDP **32/32** (held worker lock → 3 verbatim 409 rows +
   zero disk writes; carry preserved; format-only pass; 390px).
+
+## Product-refinement F9 INVESTIGATION COMPLETE (2026-12-13, session 22 — Reframe intelligence map, loop lane F9, docs-only)
+- **`docs/spec/studio-reframe.md` is the design record for any future
+  reframe-intelligence UI work.** Binding facts for the UI side:
+  - The honest feature name is **"speech-linked crop focus"** — NEVER
+    "active speaker detection" (D-F9-2: we correlate transcript speech
+    timing × face-track presence; there is no per-speaker voice
+    attribution). Any future UI copy must carry this limit.
+  - Contract draft (§6): additive optional `focus` spans +
+    `genre`/`genre_evidence` on the layout artifact — the SAME
+    additive-default/stale-server-degrades pattern as the F5 registry and
+    F8 carry fields. Zero new endpoint families expected.
+  - Everything is ADVISORY (D-F9-4): no build may alter `decide_layout` or
+    render output without the user's explicit opt-in via the existing
+    `layout_source="manual"` channel; a BUILD card of its own is required
+    (card §3). Eval bar G1–G5 is FROZEN (§7) — no UI ships over
+    hypothetical focus/genre data before a GO verdict (the S6b no-fake-UI
+    rule).
+  - Tier 1 needs ZERO GPU (pure correlation over persisted artifacts) —
+    the eval is CPU-only runnable, unlike S6a.
+- **PHASE F COMPLETE — the ordered loop queue is EMPTY; the next
+  `/next-lane` run prints LOOP-DONE.**
