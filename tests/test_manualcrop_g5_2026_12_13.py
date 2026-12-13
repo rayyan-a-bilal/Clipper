@@ -243,6 +243,19 @@ def test_panel_exists_with_the_cdp_hooks():
         assert f'data-role="{role}"' in src, role
 
 
+def test_panel_handles_are_keyboard_accessible():
+    """The card's a11y bar: EVERY drag action has a key path — the
+    window is a focusable group with arrow-key handling, the edge
+    handles are real sliders (role/aria-value) with their own keys."""
+    src = PANEL.read_text(encoding="utf-8")
+    assert 'tabIndex={0}' in src
+    assert 'onKeyDown={onWindowKeyDown}' in src
+    assert 'role="slider"' in src
+    assert src.count('role="slider"') == 2  # start + end handles
+    assert "aria-valuenow=" in src
+    assert "onKeyDown={onSegKeyDown(" in src
+
+
 def test_panel_commits_through_the_g4_mirror_only():
     """No new endpoints: the panel POSTs the EXISTING G4 mirror with
     the structured JSON body (replace-never-merge + clear is THE
