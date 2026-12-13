@@ -97,6 +97,10 @@ export function ManualCropPanel({
 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  /* two-phase honesty: a freshly seeded draft is NOT dirty — only a
+     real user interaction (drag/nudge/edge move) makes it one, so the
+     editor opens with APPLY honestly disabled ("no changes yet"). */
+  const [touched, setTouched] = useState(false);
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const dragRef = useRef<{
@@ -146,6 +150,7 @@ export function ManualCropPanel({
       }
     }
     setDraft({ cx, cy, start: 0, end: dur });
+    setTouched(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clipId, env, isManual]);
 
@@ -176,9 +181,11 @@ export function ManualCropPanel({
   const cell =
     dims !== null ? cropCellFractions(dims.w, dims.h, aw, ah) : null;
 
-  /* dirty vs the SAVED state (AUTO: any draft is a change). */
+  /* dirty vs the SAVED state (AUTO: any INTERACTED draft is a
+     change — the seed itself is not). */
   const dirty =
     draft !== null &&
+    touched &&
     (!isManual ||
       savedWindows.length !== 1 ||
       r4(draft.cx) !== r4(savedWindows[0].center_x) ||
@@ -191,11 +198,13 @@ export function ManualCropPanel({
   function setCenter(cx: number, cy: number) {
     if (draft === null || cell === null) return;
     const c = clampCenter(cx, cy, cell.w, cell.h);
+    setTouched(true);
     setDraft({ ...draft, cx: c.cx, cy: c.cy });
   }
 
   function setTime(which: "start" | "end", v: number) {
     if (draft === null) return;
+    setTouched(true);
     const clamped = Math.min(Math.max(v, 0), dur);
     setDraft((d) => {
       if (d === null) return d;
@@ -593,6 +602,7 @@ export function ManualCropPanel({
               onClick={() => {
                 setOpen(false);
                 setDraft(null);
+                setTouched(false);
               }}
               className={btnCls}
               title="close the editor — unsaved draft changes are discarded"
