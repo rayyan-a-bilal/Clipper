@@ -1,0 +1,192 @@
+# Product Refinement card (2026-12-13) — user-review feedback → lanes F1–F9
+
+**Status: PLANNED — queued as Phase F in `docs/spec/loop-plan-2026-12-12.md`.**
+Source: the user's first hands-on review of the post-loop UI (2026-12-13, prod
+still pre-restart — reviewed against a local build). Every claim below was
+verified against source on `main` @ `60dcb28` before this card was written.
+
+## 0. Design principles this card binds (user, 2026-12-13, verbatim gist)
+
+1. **Three surfaces, three distinct purposes — one data layer.** Home, My
+   Projects, and Asset Library must NOT be three ways of displaying the same
+   jobs database. Each owns a distinct job while reusing the underlying
+   project/job/clip data:
+   - **Home (`#/`)** = the *act-now* surface: intake (recipe pill + upload),
+     quick-start recipes, and RECENT activity. It routes attention (counts,
+     links) — it does not re-list jobs.
+   - **My Projects (`#/projects`)** = the *management* surface: every job,
+     states, clients, search/filter/sort, RUN/RE-RUN, delete. The only place
+     a job LIST lives.
+   - **Asset Library (`#/assets`)** = the *material* surface: reusable raw
+     material (sources, proxies, rendered clips, thumbnails, captions) with
+     disk-truth honesty. Jobs appear only as context (used-in links).
+2. **The studio is the assembly place.** Opening a project opens the studio.
+   Stages combine source + discovery + candidates + reframe + captions +
+   export into one workspace.
+3. **Assets enable reuse.** Common things (caption presets, fonts, layouts,
+   sources) are reusable from the studio; the asset index is the inventory.
+   (Deeper studio↔asset reuse is roadmap — §5.)
+4. **Studio glass paradigm is the bar for EVERY page** (standing directive
+   2026-12-12): GlassPanel/GlassCard/GlassTabs + S0 tokens, ban-guard clean,
+   dark default. Pre-glass pages (Outbox, Users, GPU) get unified.
+5. **Opus Clip is inspiration, never a copy.** ReframeAnything™ is
+   proprietary; we build the equivalent CAPABILITIES on our own stack (YuNet
+   face tracks, vision/energy adapters, layout engine, format presets) and
+   say honestly what is shipped vs researched vs roadmap.
+
+## 1. Verified current state (2026-12-13, `main` @ `60dcb28`)
+
+- **Home "Needs you"** (`HomePage.tsx` §3): the OLD attention group absorbed
+  wholesale via the shared JobRow — a second jobs list duplicating Projects'
+  attention filter. User: remove; it follows old conventions and is outdated.
+- **GPU process names** (`GpuPage.tsx` ~L302–330): rows render pid / user /
+  `p.name` / MiB; the driver `name` from nvidia-smi is often a bare
+  interpreter ("python3"), and the readable identity (cmdline) is HOVER-ONLY
+  (`title=`). Backend already ships `user` + `cmdline` per process
+  (`hostmon.py` L100–116, NUL-joined). User: the process name must be VISIBLE.
+- **Outbox / Users / GPU pages**: R4-era styling (`bg-card` + `border-line`,
+  zero `GlassPanel`/glass usage — grep-verified). Predate the glass
+  unification; everything else (Home/Projects/Assets/Studio) is glass.
+- **Candidates stage** (`StudioPage.tsx` STUBS): honest stub — "The candidate
+  registry and scores live on the job page today" + a link out. The registry
+  data ALREADY rides the `/api/ui/jobs/{id}` envelope (`data.registry` with
+  `available` + `rows`, consumed by `JobDetailPage.tsx` L398–433) — zero new
+  endpoints needed to render it in-studio.
+- **Discover stage**: honest stub — "Prompt-driven clip discovery is not
+  wired up yet". The design exists (`docs/spec/studio-discovery.md`, S6a
+  investigation: decisions D-S6a-1…5, `discovery.json` contract draft,
+  `DISCOVERY_SYSTEM`, frozen eval bar G1–G5) but EVAL+BUILD is user-gated
+  (strata holds all 3 GPUs; 12 GB VRAM guard) — BLOCKED.md.
+- **Project card nav** (`ProjectsPage.tsx` L303–332): primary click →
+  `#/job/<id>` (detail/QC page); studio is a separate smaller link (L362).
+  User: opening a project should open THE STUDIO automatically.
+- **Reframe stage** (S4b shipped): aspect selector + tracking overlay +
+  `TrackingBoundary`; commit path exists through the layout mirror
+  (`uimutate.py` layout path, `_layout_from_data`). No manual crop
+  drag/reposition, no batch layout updates yet.
+
+## 2. Lanes (Phase F — in order; one lane per session)
+
+### F1 — Home de-duplication + purpose pins  [`- [ ]`]
+- REMOVE the "Needs you" section from `HomePage.tsx` (the absorbed old
+  attention group). Home keeps: intake panel + recipe quick-starts + recent
+  projects/clips (recency IS Home's purpose) + a quiet attention ROUTE
+  (e.g. a count chip linking to Projects' attention filter — routing, not a
+  list).
+- Record + pin the three-purpose contract (§0.1) in the card +
+  `.agents/skills/clipper-ui/SKILL.md`; a drift pin asserting Home renders no
+  full jobs list (source-level, the established fence pattern).
+- Acceptance: suite green, pins red-first, CDP (Home without Needs-you,
+  attention chip routes, 390px clean, console clean), docs sync.
+
+### F2 — Projects open the studio directly  [`- [ ]`]
+- Primary project-card click/title → `#/job/<id>/studio` (user directive).
+- `JobDetailPage` (QC surface) stays reachable via an explicit secondary
+  action on the card ("QC / job detail") — its retirement is a separate
+  user-validation lane; do NOT delete it here.
+- Re-aim the D1 pins that asserted `#/job/<id>` as the primary target
+  (re-aim, never delete); CDP: card click lands on the studio, player node
+  persists, QC link still works.
+
+### F3 — Glass unification: Outbox + Users  [`- [ ]`]
+- Restyle `PostsPage` + `UsersPage` onto the S0 primitives (GlassPanel/
+  GlassCard/GlassTabs, tokens, concentric radius law) — behaviour IDENTICAL
+  (polling cadence, retry/cancel delegates, admin gating, two-step LIVE
+  confirm untouched — m10-7).
+- Acceptance: ban-guard clean, pins for the glass structure (source-level),
+  CDP both themes + 390px, zero behaviour drift (same requests, same states).
+
+### F4 — GPU page: glass + VISIBLE process identity  [`- [ ]`]
+- Restyle `GpuPage` onto the glass paradigm (sparkline panels, occupancy
+  panel, admin power form — behaviour identical).
+- Process rows: derive a human-readable label from `cmdline` — a PURE
+  function (e.g. first meaningful argv token: `clipper`, `strata-server`,
+  `python3 worker.py` …; honest fallback to the driver `name` when cmdline
+  is gone). Render the label INLINE (pid / user / label / MiB); keep the
+  full cmdline as tooltip. Pure-function pins: NUL-joined cmdline, empty
+  cmdline, dead pid, label truncation.
+- Acceptance: suite, CDP (a live process row shows a readable label inline),
+  390px, both themes.
+
+### F5 — Candidates stage: the registry inside the studio  [`- [ ]`]
+- Render the candidate registry in the studio's Candidates stage from the
+  EXISTING envelope field (`registry.available` + `rows` — zero new
+  endpoints), glass look (GlassCard rows, shared `scoreTone`, honest
+  quick-mode gating).
+- Navigation-only like the S2 entry rule: stage displays + deep-links
+  (clip editor / job page); QC mutations stay on the job page until its
+  retirement lane. Replace the stub; keep zero-is-valid (no registry →
+  honest empty state).
+- Acceptance: pins (envelope reuse — no new fetch family), CDP (registry
+  renders in-studio with scores, stub gone, 390px).
+
+### F6 — Discover stage: gated wiring (S6a-dependent)  [`- [ ]`]
+- HARD GATE: this lane's shape depends on the S6a eval verdict
+  (`docs/spec/studio-discovery.md`; eval is USER-SUPERVISED — strata holds
+  the GPUs; the loop must NEVER run the inference itself).
+- If eval is still PENDING: wire an honest status panel (what discovery is,
+  D-S6a-1…5, eval bar G1–G5, current status + how to unblock) and mark the
+  lane BLOCKED in the ledger — a recorded block, not a failure.
+- If the verdict is GO: build per the discovery contract (`discovery.json` +
+  `DISCOVERY_SYSTEM`, Option A = re-rank the existing M4 corpus).
+- If NO-GO: permanent honest skip (record the verdict).
+
+### F7 — Reframe: manual crop fine-tuning (OpusClip "Crop" parity)  [`- [ ]`]
+- In the studio Reframe stage: drag + resize the crop rectangle over the
+  proxy preview — ON THE FLY via CSS geometry over the EXISTING tracking/crop
+  data (no new vision, no new inference; the proxy is already loaded).
+- Commit through the EXISTING layout mirror (`uimutate.py` layout path);
+  server-side validation/clamping unchanged; crop clamped to source bounds;
+  keyboard-accessible handles (a11y bar: every drag action has a key path).
+- Acceptance: pure-geometry pins (clamp, round-trip), CDP drag probe
+  (pointer events → committed layout → re-render request shape), 390px.
+
+### F8 — Reframe: batch layout updates  [`- [ ]`]
+- Multi-select clips (candidates or reframe stage) → apply a preset/format/
+  layout to N clips through the EXISTING per-clip mirror; two-phase preview
+  (the BatchApplyPanel precedent: resolved diff → explicit APPLY) with
+  per-clip result rows and honest partial failures.
+- Acceptance: pins (preview shape, partial-failure honesty), CDP walk,
+  two-phase confirm pinned.
+
+### F9 — Reframe intelligence: investigation (OpusClip-style auto-reframe)  [`- [ ]`]
+- INVESTIGATION lane, S6a-shaped: genre/layout detection + panel/region
+  segmentation + active-speaker/motion tracking — what can the EXISTING
+  stack already deliver (facedec tracks, `vision.py`, energy/audio, layout
+  engine, format presets) vs what is genuinely new work?
+- Deliverable: dated design doc + frozen eval bar (same discipline as
+  `studio-discovery.md`); heavy inference is USER-GATED (strata GPU) — the
+  loop records PENDING/PARTIAL/NO-GO honestly; NO-GO is a successful outcome.
+- Explicit honesty note in the doc: ReframeAnything is proprietary — we
+  build equivalent capabilities on our own stack; no cloning language
+  anywhere in code/docs.
+
+## 3. Constraints (bind every F lane)
+
+- No pipeline-core changes without their own card (stages/adapters/models/
+  locks stay frozen — F7/F8 ride existing mirrors only).
+- No new dependencies, no sudo, no prod restart, no strata disturbance.
+- Glass paradigm + ban-guard (comments count) on every touched .tsx.
+- Committed `dist/` rebuilt in-lane; CDP browser check before merge
+  ("CDP or nothing" — five catches on record).
+- One lane per session; standing merge GO; living-doc rule (plan checkbox +
+  ledger line + card status in the SAME session).
+- Two-step LIVE posting confirm untouched (m10-7); server-side upload
+  allowlist remains the single authority.
+
+## 4. Execution order
+
+F1 → F2 → F3 → F4 → F5 → F6 (gated; skip-with-reason allowed) → F7 → F8 →
+F9 (investigation; PARTIAL/NO-GO allowed). F6 may run out of order only if
+the user has delivered an S6a verdict before then.
+
+## 5. Roadmap records (NO lanes — do not build, do not fake nav)
+
+- **XML export** (Premiere Pro / DaVinci Resolve from layout data) — user
+  asked; real work, own card when prioritised.
+- **4K output / sub-1080p upsampling** — pipeline change, own card.
+- **ReframeAnything™ clone** — proprietary; F9 covers the honest equivalent.
+- **Brand Kit** (D4, dashboard-evolution card) — roadmap only.
+- **Deep studio↔asset reuse** (pull a source/proxy/preset INTO a studio
+  stage beyond caption presets) — the principle is recorded (§0.3); the
+  first concrete slice gets its own card after user review of F5/F7.

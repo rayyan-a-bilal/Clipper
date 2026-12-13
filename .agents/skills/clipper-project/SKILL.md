@@ -674,3 +674,28 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
 - **NEXT: loop lane B6 = S6a ClipAnything backend** (investigate →
   evaluate → build; honest NO-GO gate). Prod viewing of S5b (and
   everything since O1) still needs `clipwebrestart` (user-managed).
+
+## Status addendum (2026-12-13 session 13 — USER REVIEW; product-refinement card PLANNED, Phase F queued)
+
+- The overnight loop FINISHED (13 sessions, 19:14→00:01 UTC): Phases A–D all
+  done, `main` @ `60dcb28`, suite **1970/1**, integration review clean
+  (pipeline core untouched, auth/path/traversal/LIVE-confirm verified, dist
+  fresh). Prod is STILL pre-restart — `clipwebrestart` is user-owed and
+  gates visibility of everything.
+- The user's first hands-on review produced **Phase F** (card
+  `docs/spec/cards/product-refinement-2026-12-13.md`): F1 Home de-dup
+  (remove the absorbed "Needs you" jobs list; Home/Projects/Assets get
+  pinned DISTINCT purposes over one data layer) → F2 project cards open the
+  STUDIO directly → F3 glass-unify Outbox+Users → F4 GPU glass + VISIBLE
+  process identity (pure cmdline→label, inline not hover-only) → F5
+  candidates registry inside the studio (existing envelope `registry` field,
+  zero new endpoints) → F6 discover stage GATED on the S6a eval verdict
+  (user-supervised; the loop never runs the inference) → F7 manual crop
+  fine-tuning (CSS geometry over existing tracking data; commit via the
+  existing layout mirror) → F8 batch layout updates (two-phase) → F9
+  reframe-intelligence investigation (S6a-shaped; ReframeAnything is
+  proprietary — equivalent capabilities on our own stack, no cloning
+  language). Roadmap records (no lanes): XML export, 4K/upsampling, Brand
+  Kit, deep studio↔asset reuse.
+- **NEXT: loop relaunch from F1.** Grammar pins (`tests/test_loop_tooling.py`)
+  re-run green after the Phase F queue edits.

@@ -1798,3 +1798,32 @@ needs `clipwebrestart` (user-managed).**
 `docs/spec/loop-plan-2026-12-12.md` is checked (D4 = roadmap-only, no
 lane). SKIP list unchanged (S6a eval = user-supervised GPU session).
 skills synced. **NEXT: no unchecked lanes — await user direction / new card.**
+
+## 2026-12-13 (session 13) — USER REVIEW → product-refinement card PLANNED (lanes F1–F9, docs-only)
+First hands-on UI review from the user (prod still pre-restart; reviewed
+against the local build). Feedback → verified against source on `main` @
+`60dcb28` → new card **`docs/spec/cards/product-refinement-2026-12-13.md`**
+(PLANNED, queued as **Phase F** in the loop plan). Findings verified:
+(1) Home "Needs you" = the OLD attention group absorbed wholesale — a second
+jobs list duplicating Projects; (2) GPU process rows show only the bare
+driver name, cmdline is HOVER-ONLY despite the backend shipping it
+(`hostmon.py`); (3) Outbox/Users/GPU pages are pre-glass (R4 era, zero
+GlassPanel usage — grep-verified); (4) Candidates stage is a stub even though
+the registry already rides the `/api/ui/jobs/{id}` envelope (`registry`
+field) — zero new endpoints needed; (5) Discover stage stub is correctly
+gated on the user-supervised S6a eval; (6) project cards navigate to
+`#/job/<id>` detail, studio is a secondary link. **Card carries the design
+principles** (three surfaces / three distinct purposes over one data layer;
+studio = assembly place; assets = reuse; glass paradigm everywhere; Opus Clip
+= inspiration, never a copy — ReframeAnything is proprietary). **Lanes:**
+F1 Home de-dup + purpose pins → F2 Projects→studio direct open → F3 glass
+unification Outbox+Users → F4 GPU glass + VISIBLE process identity (pure
+cmdline→label function) → F5 candidates registry in-studio (existing envelope)
+→ F6 discover gated wiring (S6a verdict; loop never runs the inference) →
+F7 manual crop fine-tuning (CSS geometry over existing tracking data, commit
+via existing layout mirror) → F8 batch layout updates (two-phase, existing
+per-clip mirror) → F9 reframe-intelligence investigation (S6a-shaped;
+PARTIAL/NO-GO valid). **Roadmap records, no lanes:** XML export, 4K/
+upsampling, ReframeAnything clone, Brand Kit (D4), deep studio↔asset reuse.
+Docs-only session — suite untouched (grammar pins re-run green: 5/5).
+NEXT: loop relaunch from F1.

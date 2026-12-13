@@ -912,3 +912,14 @@ future dashboard lanes:
   off). Harness lessons: CDP runs need a FRESH seed + FRESH browser profile
   (localStorage prefs + deleted rows survive re-seeds otherwise); probe the
   component's REAL DOM contract, not assumed markup.
+
+## Addendum (2026-12-13 session 13 — surface-purpose contract + Phase F)
+
+- **Surface purposes are now a pinned contract** (card
+  `docs/spec/cards/product-refinement-2026-12-13.md` §0.1, enforced from
+  lane F1): **Home** = act-now (intake + recipes + RECENT activity + attention
+  ROUTING — never a jobs list); **Projects** = the only jobs-list surface
+  (states/clients/search/filter/sort/RUN); **Assets** = reusable material
+  index (disk-truth rows; jobs only as used-in context). Studio = the
+  assembly place (project cards open it directly from F2). Glass paradigm
+  extends to Outbox/Users/GPU (F3/F4).
