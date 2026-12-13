@@ -1866,3 +1866,43 @@ action words, not raw button counts; no `sqlite3` CLI on this box (mutate
 seeds via python). Merged `--ff-only` + pushed under the standing GO.
 Prod is pre-F1 (and pre-everything since session 3r) until the user runs
 `clipwebrestart`. NEXT lane: F2 Projects → studio direct open.
+
+## 2026-12-13 (session 15) — product-refinement F2 SHIPPED: Projects open the studio directly (branch `product-refinement-f2`, loop lane F2, standing merge GO)
+Second lane of Phase F. User review finding: opening a project should open
+THE STUDIO — the QC/job-detail page was the primary card target.
+**Shipped:** `ProjectCard` (grid) — the primary anchors (media thumbs,
+clip-count tile, title) route through ONE named `primary` var →
+`#/job/<id>/studio`; the footer link becomes the EXPLICIT secondary
+`QC / job detail →`; the old separate "open studio →" link is ABSORBED
+into the primary (one destination, one copy — pinned absent). `JobRow`
+(list view) carries the SAME parity (JobRow is the Projects list surface;
+Home imports ClipThumbs/RunqSummary, not the row — recorded as a
+sanctioned judgement, not scope creep). Home `recent-project` cards also
+re-aimed to the studio per card §0.2 ("Opening a project opens the
+studio" binds the whole card; Home stays routing/recency-only — the F1
+three-purpose contract untouched). **Retirement gate honoured + pinned:**
+`JobDetailPage` + the `#/job/<id>` route are untouched (its retirement is
+a separate user-validation lane). Lane-time verification: NO D1 pin
+asserted `#/job/<id>` as the primary target — the card's re-aim clause was
+defensive; the D1 suite passes unchanged. **7 fence pins red-first**
+(`tests/test_refinement_f2_2026_12_13.py` — primary vars + href counts,
+QC secondary, no duplicate studio link, JobRow parity, Home §0.2 aim,
+retirement gate, dist freshness; 6 red pre-implementation). Evidence:
+suite **1984 passed / 1 skipped**, ruff + ban-guard + tsc + build clean,
+**CDP 13/13** on a fresh-seeded throwaway server (:8591, `/tmp/f2data`,
+auth off — grid primaries → studio · QC secondary ×3 · Alpha card click →
+studio route with a REAL player node persisting across a stage switch ·
+QC link → job-detail page · list-view parity · Home recent → studio ·
+390px · console clean). Review: 1 hard — the first JobRow draft nested
+the QC anchor INSIDE the primary `<a>` (invalid DOM; CDP passed anyway
+because React builds the DOM without parser correction — the review
+caught what the browser check couldn't); FIXED in-lane (anchor moved
+outside). 1 judgement (the `primary`/`qc` const pair duplicated across
+the two components — trivial, pin-fenced, accepted) + 2 flagged spec
+additions recorded in the card §F2 outcome. Harness lessons: project
+cards sort NEWEST-FIRST (target the probe job by title text, not
+position); the `pkill -f` self-match trap recurred (the pattern matched
+the invoking shell's own cmdline — kill by PID from `ps`). Merged
+`--ff-only` + pushed under the standing GO. Prod is pre-F1/F2 (and
+pre-everything since session 3r) until the user runs `clipwebrestart`.
+NEXT lane: F3 Glass unification: Outbox + Users.

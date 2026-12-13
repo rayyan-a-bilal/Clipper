@@ -1,7 +1,8 @@
 # Product Refinement card (2026-12-13) — user-review feedback → lanes F1–F9
 
-**Status: IN FLIGHT — F1 SHIPPED 2026-12-13 (session 14, branch `product-refinement-f1`);
-F2–F9 queued in `docs/spec/loop-plan-2026-12-12.md` Phase F.**
+**Status: IN FLIGHT — F1 + F2 SHIPPED 2026-12-13 (sessions 14–15, branches
+`product-refinement-f1` / `product-refinement-f2`); F3–F9 queued in
+`docs/spec/loop-plan-2026-12-12.md` Phase F.**
 Source: the user's first hands-on review of the post-loop UI (2026-12-13, prod
 still pre-restart — reviewed against a local build). Every claim below was
 verified against source on `main` @ `60dcb28` before this card was written.
@@ -120,7 +121,7 @@ SHIPPED + merged under the standing GO. Shipped:
 - Prod viewing needs `clipwebrestart` (user-managed) — F1 is invisible in
   prod until then, like everything since session 3r.
 
-### F2 — Projects open the studio directly  [`- [ ]`]
+### F2 — Projects open the studio directly  [`- [x]`] — SHIPPED 2026-12-13
 - Primary project-card click/title → `#/job/<id>/studio` (user directive).
 - `JobDetailPage` (QC surface) stays reachable via an explicit secondary
   action on the card ("QC / job detail") — its retirement is a separate
@@ -128,6 +129,48 @@ SHIPPED + merged under the standing GO. Shipped:
 - Re-aim the D1 pins that asserted `#/job/<id>` as the primary target
   (re-aim, never delete); CDP: card click lands on the studio, player node
   persists, QC link still works.
+
+**F2 lane outcome (session 15, 2026-12-13, branch `product-refinement-f2`):**
+SHIPPED + merged under the standing GO. Shipped:
+- `ProjectCard` (grid): the primary anchors (media thumbs, clip-count tile,
+  title) route through ONE named `primary` var → `#/job/<id>/studio`;
+  the footer link becomes the EXPLICIT secondary `QC / job detail →`
+  (→ `#/job/<id>`). The old separate "open studio →" link is ABSORBED into
+  the primary (one destination, one copy) — pinned absent.
+- `JobRow` (list view): same behavior — grid and list agree. Sanctioned
+  judgement: the lane text says "project-card" but JobRow IS the Projects
+  list view (used ONLY by ProjectsPage — Home imports ClipThumbs/
+  RunqSummary, not the row), so parity here is the §0.2 principle, not
+  scope creep. QC secondary sits OUTSIDE the primary anchor (review
+  caught a nested-anchor first draft — invalid DOM, fixed before commit).
+- Home `recent-project` cards re-aimed to the studio too — §0.2 binds the
+  whole card ("Opening a project opens the studio"), and a recent-project
+  card IS opening a project; Home stays routing/recency-only (the F1
+  three-purpose contract is untouched — links, never a list).
+- Retirement gate HONOURED: `JobDetailPage` + the `#/job/<id>` route are
+  untouched and pinned present (`test_job_detail_surface_and_route_untouched`).
+- Lane-time verification: NO D1 pin asserted `#/job/<id>` as the primary
+  target (the D1 suite passes unchanged — nothing to re-aim; the card's
+  re-aim clause was defensive).
+- Fence: `tests/test_refinement_f2_2026_12_13.py` — 7 pins (primary vars +
+  href counts, QC secondary, no duplicate studio link, JobRow parity, Home
+  §0.2 aim, retirement gate, dist freshness). Red-first confirmed (6 red).
+- Evidence: suite **1984 passed / 1 skipped**, ruff + ban-guard + tsc +
+  build clean; **CDP 13/13** on a fresh-seeded throwaway server (:8591,
+  `/tmp/f2data`, auth off — grid primaries → studio · QC secondary on every
+  card · no duplicate studio link · Alpha card click lands on the studio
+  route with a REAL player node that persists across a stage switch · QC
+  link lands on the job-detail page · list-view parity · Home recent
+  projects → studio · 390px no overflow · console clean).
+- Review: 1 hard (nested `<a>` in JobRow — FIXED in-lane) / 1 judgement
+  (the `primary`/`qc` const pair duplicated across the two components —
+  trivial, pin-fenced, accepted) + 2 flagged spec additions recorded above
+  (JobRow parity, Home §0.2 aim).
+- Harness lessons: project cards sort NEWEST-FIRST — target the probe job
+  by its title text, not position; `pkill -f` self-match trap recurred
+  (the pkill pattern matched the invoking shell's own cmdline — kill by
+  PID from `ps`).
+- Prod viewing needs `clipwebrestart` (user-managed).
 
 ### F3 — Glass unification: Outbox + Users  [`- [ ]`]
 - Restyle `PostsPage` + `UsersPage` onto the S0 primitives (GlassPanel/
