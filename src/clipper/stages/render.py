@@ -60,6 +60,7 @@ from ..models import (
     WordsArtifact,
 )
 from ..models.gpu import GpuSnapshot
+from ..overrides import resolve_manual_crop
 from ..progress import write_progress
 from . import StageError
 from .analyze import (
@@ -377,7 +378,15 @@ def _process_clip(
     )
 
     artifact = partial.model_copy(
-        update={"clip_id": plan.clip_id, "thumbnail_path": timestamp}
+        update={
+            "clip_id": plan.clip_id,
+            "thumbnail_path": timestamp,
+            # G3 (manual-crop card D-MC-5): honesty flag. The worker
+            # first-render passes the STORED plan through UNTOUCHED
+            # (manual geometry is a QC-stage fix — G3 verdict 3), but
+            # render.json still records whether the clip resolves manual.
+            "manual_crop": resolve_manual_crop(plan).manual,
+        }
     )
     _write_artifact(clip_dir / _RENDER_FILE, artifact)
 

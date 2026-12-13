@@ -59,6 +59,7 @@ from ..models import (
     ShotsArtifact,
     VisionSegmentInfo,
 )
+from ..overrides import resolve_manual_crop
 from ..tracking import associate, bridge_tracks, summarize
 from . import StageError
 from .analyze import (
@@ -438,6 +439,10 @@ def _process_clip(
         layout_source="manual" if forced_layout is not None else "auto",
         # Q4: record the format the geometry was built for (skip rule).
         format=fmt.value,
+        # G3 (manual-crop card D-MC-5): honesty flag — the clip carried
+        # manual_crop windows at layout time (the crop geometry may come
+        # from a manual window downstream at render/rerender).
+        manual_crop=resolve_manual_crop(plan).manual,
     )
     _write_artifact(clip_dir / _LAYOUT_FILE, artifact)
 

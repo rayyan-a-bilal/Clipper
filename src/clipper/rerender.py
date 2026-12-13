@@ -82,7 +82,11 @@ from clipper.captions import words_to_ass
 from clipper.config import Config
 from clipper.cuts import CutError
 from clipper.db import get_job
-from clipper.manualcrop import ManualCropError, merge_manual_path
+from clipper.manualcrop import (
+    ManualCropError,
+    clamp_notes,
+    merge_manual_path,
+)
 from clipper.models import (
     CaptionOverrides,
     ClipLayoutArtifact,
@@ -631,6 +635,18 @@ def rerender_clip(
             # mutated — the merge lands on the render_plan copy only.
             if resolve_manual_crop(plan).manual:
                 try:
+                    # D-MC-5 (G3): a window that no longer fits the cell
+                    # DEGRADES (the merge clamps, never breaks) — but the
+                    # degradation is RECORDED: one warning per note.
+                    for note in clamp_notes(
+                        plan.manual_crop,
+                        plan.crop_path,
+                        source_w=layout_art.source_width,
+                        source_h=layout_art.source_height,
+                    ):
+                        logger.warning(
+                            "clip %s manual-crop: %s", clip_id, note
+                        )
                     effective_path = merge_manual_path(
                         plan.crop_path,
                         plan.manual_crop,
@@ -707,6 +723,9 @@ def rerender_clip(
                 "clip_id": clip_id,
                 "final_path": str((clip_dir / FINAL_FILENAME).resolve()),
                 "thumbnail_path": str(thumbnail),
+                # G3 (D-MC-5): honesty flag — the crop geometry that
+                # reached this render came from manual windows.
+                "manual_crop": resolve_manual_crop(plan).manual,
             }
         )
         try:

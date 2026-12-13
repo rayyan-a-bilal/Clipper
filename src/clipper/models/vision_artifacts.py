@@ -86,3 +86,8 @@ class ClipLayoutArtifact(BaseModel):
     # (D-S4a-1): the Literal is ADDITIVE — "portrait45" joins the Q4
     # trio; old layout.json files validate unchanged.
     format: Literal["tiktok", "landscape", "square", "portrait45"] = "tiktok"
+    # G3 (manual-crop card D-MC-5): honesty flag — True when the clip
+    # carried manual_crop windows at layout time (the crop geometry may
+    # come from a manual window downstream). Additive default: pre-G3
+    # layout.json files validate unchanged, schema_version stays 1.
+    manual_crop: bool = False

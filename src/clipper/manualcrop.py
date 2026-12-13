@@ -111,6 +111,88 @@ def _even_axis(center_norm: float, extent: int, win: int) -> int:
     return v
 
 
+def clamp_notes(
+    manual: ManualCrop | None,
+    crop_path: list[CropKey],
+    *,
+    source_w: int,
+    source_h: int,
+) -> list[str]:
+    """Recorded degradation notes for a manual merge (D-MC-5).
+
+    PURE: reports the windows whose intended geometry no longer fits
+    the AI cell — a clamp on either axis ("no longer fits" — merged
+    into the nearest valid position) or a degenerate axis (the cell
+    pins to 0). Degrading is the PINNED behaviour (never breaks the
+    crop); this helper only makes the degradation VISIBLE to the
+    operator (the rerender lane logs one line per note). Manual unset /
+    empty / a clean merge -> []. Zero-is-valid: a note is never an
+    error.
+
+    Mirrors merge_manual_path's merge set and clamp arithmetic exactly
+    (same window set, same even-int clamp) — the notes describe the
+    merge that ACTUALLY happens.
+    """
+    if manual is None or not manual.windows:
+        return []
+    validate_manual_crop(manual)
+    if source_w <= 0 or source_h <= 0:
+        raise ManualCropError(
+            f"source dims must be positive, got {source_w}x{source_h}"
+        )
+    # Mirror merge_manual_path EXACTLY (same match rule, same _even_axis
+    # arithmetic) — the notes describe the merge that ACTUALLY happens.
+    hits: dict[int, list[CropKey]] = {}
+    for key in crop_path:
+        w_index = next(
+            (
+                i
+                for i, w in enumerate(manual.windows)
+                if w.start_s <= key.t <= w.end_s
+            ),
+            None,
+        )
+        if w_index is None:
+            continue
+        hits.setdefault(w_index, []).append(key)
+    notes: list[str] = []
+    for w_index, keys in sorted(hits.items()):
+        window = manual.windows[w_index]
+        noted: set[str] = set()  # one note per window per axis
+        for key in keys:
+            x = _even_axis(window.center_x, source_w, key.w)
+            y = _even_axis(window.center_y, source_h, key.h)
+            if x != key.x and "x" not in noted:
+                noted.add("x")
+                notes.append(
+                    f"manual window {w_index}: x clamped to the cell "
+                    f"bounds ({key.x} -> {x}) — the window no longer "
+                    f"fits"
+                )
+            if y != key.y and "y" not in noted:
+                noted.add("y")
+                notes.append(
+                    f"manual window {w_index}: y clamped to the cell "
+                    f"bounds ({key.y} -> {y}) — the window no longer "
+                    f"fits"
+                )
+            if key.w >= source_w and "dx" not in noted:
+                noted.add("dx")
+                notes.append(
+                    f"manual window {w_index}: x axis pinned to 0 — the "
+                    f"AI cell width {key.w} does not fit the source "
+                    f"width {source_w}"
+                )
+            if key.h >= source_h and "dy" not in noted:
+                noted.add("dy")
+                notes.append(
+                    f"manual window {w_index}: y axis pinned to 0 — the "
+                    f"AI cell height {key.h} does not fit the source "
+                    f"height {source_h}"
+                )
+    return notes
+
+
 def merge_manual_path(
     crop_path: list[CropKey],
     manual: ManualCrop | None,

@@ -58,3 +58,8 @@ class RenderArtifact(BaseModel):
     encoder: str
     hwaccel: str
     render_seconds: float
+    # G3 (manual-crop card D-MC-5): honesty flag — True when the crop
+    # geometry that reached this render came from a manual window (the
+    # winning layer), False for the AI/layout path (including every
+    # pre-G3 artifact — additive default keeps schema_version at 1).
+    manual_crop: bool = False

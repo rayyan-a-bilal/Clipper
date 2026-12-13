@@ -77,6 +77,7 @@ from ..models import (
     RegionTrack,
     RenderArtifact,
 )
+from ..overrides import resolve_manual_crop
 from ..render_paths import CROP_CMD_FILENAME, crop_cmd_from_path
 from .media import FFmpegMediaAdapter, MediaError
 
@@ -569,7 +570,32 @@ class FFmpegRenderAdapter:
                     f"x={int(first.x)}:y={int(first.y)}"
                 )
             elif resolved is Layout.center_crop:
-                crop_vf = _CENTER_CROP_VF
+                # G3 (manual-crop card D-MC-4): when the clip resolves
+                # MANUAL, the tiktok static variant consumes the
+                # EFFECTIVE path's t=0 key — w/h from the M6e cell
+                # (the merged window from G2/G4 lands on crop_path);
+                # the hardcoded expression stays the fallback. Manual
+                # UNSET -> _CENTER_CROP_VF byte-identically (the
+                # binding product contract). Limitations (card §G3
+                # verdict 2): a static vf is driven by the t=0 key
+                # only — later manual windows have no effect here;
+                # landscape/square center_crop keeps fit+pad (no crop),
+                # so manual is a no-op there.
+                if resolve_manual_crop(plan).manual:
+                    if not plan.crop_path:
+                        raise MediaError(
+                            "center_crop layout with manual_crop needs "
+                            "plan.crop_path (the M6e main-track keys "
+                            "starting at t=0) — produced by the M6e "
+                            "layout stage (scripts/layout_job.py)"
+                        )
+                    first = plan.crop_path[0]
+                    crop_vf = (
+                        f"crop=w={int(first.w)}:h={int(first.h)}:"
+                        f"x={int(first.x)}:y={int(first.y)}"
+                    )
+                else:
+                    crop_vf = _CENTER_CROP_VF
             elif resolved in DYNAMIC_CROP_LAYOUTS:
                 first = self._face_track_first_key(plan)
                 crop_cmd_path = Path(dst).resolve().parent / CROP_CMD_FILENAME
