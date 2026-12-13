@@ -153,7 +153,7 @@ Recommended defaults (the lanes pin these or record a dated amendment):
   wiring** (`overrides.py`: CLIP-layer precedence + `"manual_crop"` dirty
   token + effective path through the rerender lane).
 
-### G2 — resolution + dirty-set + rerender wiring  [`- [ ]`]
+### G2 — resolution + dirty-set + rerender wiring  [`- [x]` SHIPPED session 25]
 - Manual crop resolves at the CLIP layer (top precedence, m9-9 provenance);
   `dirty_set` gains the `"manual_crop"` token (invalidates the layout/render
   pass like `"layout"`); the rerender lane consumes the EFFECTIVE path
@@ -212,6 +212,35 @@ Recommended defaults (the lanes pin these or record a dated amendment):
   7. **Artifact honesty flags stay in G3:** `render.json`/`layout.json`
      `manual_crop` records (D-MC-5) are the G3 lane's "render.json
      honesty" item — G2 changes NO artifact contract.
+
+  **G2 outcome (2026-12-13, session 25, branch `manual-crop-g2`, commits
+  `17b6dac` decisions → `482cddc` feat):** SHIPPED per the verdicts above.
+  `overrides.resolve_manual_crop(plan) -> ResolvedManualCrop` (NEW model beside
+  `ManualCrop` in `models/__init__.py`, m9-9 shape: `manual` / merged
+  `windows` / `sources: {"crop_path": "clip"|"ai"}` — resolution NEVER rejects;
+  validation stays in `manualcrop.validate_manual_crop`, G4 owns the 422
+  coercion). `"manual_crop"` = its OWN dirty token (verdict 2 — NOT a
+  `"layout"` alias): triggers the video pass, never relayout. `rerender_clip`
+  merges the EFFECTIVE path via `merge_manual_path` with source dims from the
+  clip's OWN `layout.json` (`source_width`/`source_height`), lands the merge on
+  the `render_plan` copy (input plan never mutated — verdict 4), coerces
+  `ManualCropError` → concrete `RerenderError`. `None` ≡ `ManualCrop(windows=[]`
+  ) — one normalized comparison (verdict 3). `"manual_crop"` added to
+  `_FIRST_RENDER_CLEARED_FIELDS` (verdict 5) + preview staleness honours the
+  pending token (verdict 6). 18 red-first pins
+  `tests/test_manualcrop_g2_2026_12_13.py` incl. end-to-end through the REAL
+  `FixtureRenderAdapter`: `crop.cmd` differs for in-window keys, BYTE-IDENTICAL
+  when manual is unset (trim-only dirty proves identity), no-op error path
+  never reaches the adapter. Suite **2092/1**, ruff + ban-guard clean.
+  Review: 0 hard / 2 judgements (token condition duplicated between
+  `rerender_clip` and `_stale_reason` — deliberately different semantics,
+  caption-only never stales the mezzanine; `_normalized_manual_crop` defined
+  below its caller — module style) / 1 flagged: a `center_crop` clip with
+  manual windows is a geometry no-op until **G3**'s explicit-window static
+  variant (the card's own lane order — merge over an empty AI crop_path is
+  identity by design). Merged `--ff-only` under the standing GO. NEXT lane:
+  **G3 render consumption** (center_crop static variant + D-MC-5 honesty
+  flags — verdict 7 deferred them here).
 
 ### G3 — render consumption  [`- [ ]`]
 - `face_track`: ZERO filter changes — it consumes the effective path;
