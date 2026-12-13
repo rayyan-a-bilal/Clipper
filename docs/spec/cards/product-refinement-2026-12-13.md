@@ -550,7 +550,7 @@ F8 is UNAFFECTED (it applies presets/format/layout through mirrors that DO
 exist — `/format` + the layout knobs; no geometry). NEXT lane after this skip:
 **F8 batch layout updates** unless the user re-plans F7 first.
 
-### F8 — Reframe: batch layout updates  [`- [ ]`]
+### F8 — Reframe: batch layout updates  [`- [x]` SHIPPED 2026-12-13, session 21]
 - Multi-select clips (candidates or reframe stage) → apply a preset/format/
   layout to N clips through the EXISTING per-clip mirror; two-phase preview
   (the BatchApplyPanel precedent: resolved diff → explicit APPLY) with
@@ -609,6 +609,51 @@ fences (preview is zero-network, apply gated on the preview, the loop
 continues past per-clip failures, data-role hooks, additive optional TS
 fields, committed-dist hooks, ban-guard). CDP walk: preview → zero writes
 on disk → apply → per-clip rows → held worker lock → honest failures.
+
+#### F8 lane outcome — SHIPPED 2026-12-13 (session 21, lane F8, branch `product-refinement-f8`)
+
+Baseline green first (2032/1 + ruff). Spec-first `72a2813` (D-F8-1…4 above,
+recorded BEFORE code); code `4e89f1b`:
+- **Backend:** the studio envelope's regions gain the four additive carry
+  fields (`style_id`/`font`/`safe_zone_platform`/`layout_overrides`) from
+  the SAME rail plan — one artifact reader, zero new endpoints/queries;
+  all None-safe (a clip with no override layer reads null, zero-is-valid).
+- **Frontend:** `components/BatchReframeSection.tsx` — checkbox multi-select
+  (+select all/none), the format select over the ReframeStage `ASPECTS`
+  prop (same drift-fenced vocabulary, no circular import), the style select
+  over the EXISTING `GET /api/styles` (failure → keep-only + honest note),
+  the 3 layout knobs. `computeBatchPlan` is a PURE export (zero network).
+  `applyAll`: sequential `for` loop, per-clip try/catch, `ok: false` rows
+  with the verbatim server message, "N updated · M failed" summary,
+  `onMutated` refetch (StudioPage `load`). No `Promise.all` anywhere
+  (pinned). Wired into ReframeStage; `onMutated={load}` appears exactly
+  twice in StudioPage (ExportStage + ReframeStage, pinned).
+- **Evidence:** 16 red-first pins (`tests/test_refinement_f8_2026_12_13.py`;
+  12 red pre-implementation — including the partial-POST wipe HAZARD pin on
+  the real server and the carry-saves-it guard). Suite **2048/1**, ruff +
+  ban-guard + tsc + build clean. **CDP 32/32** (:8597, fresh `/tmp/f8cdp`,
+  auth off): vocabulary + select-all; no-change preview note; ZERO-write
+  preview (clip_plans.json sha256 pinned unchanged twice); resolved diff
+  rows (clip01 score-only — its style was already compact; clip02 style
+  none→compact; clip03 0.5→0.7); **HELD worker lock** (sidecar flock) →
+  all 3 rows fail with the verbatim 409 "worker lock held" message, zero
+  disk writes, loop ran every clip; released → 3 ok + DISK proof (style
+  compact + score 0.7 on all 3, **clip01's font PRESERVED** = the carry
+  works, clip02 stays null = nothing fabricated, clip03 keep-current knobs
+  kept); format-only portrait45 pass rides `/format` with style untouched;
+  390px no overflow; console clean (only the intentional probe 409s).
+- **Review:** 0 hard / 2 judgements — (1) a non-numeric knob input would
+  serialize `NaN` → the server answers a verbatim 422 row (honest by
+  construction, not pre-validated client-side); (2) after a successful
+  apply the plan rows stay on screen until the next preview (they record
+  what ACTUALLY happened; re-clicking APPLY re-sends the same values —
+  idempotent).
+- **Harness lessons (for future seeds/CDPs):** the mutation mirrors 404
+  with "no row in the clips table" unless the seed writes `create_clip`
+  DB twins for every plan; a flock-holder sidecar must `mkdir -p run/`
+  first — a dead holder silently reads as "lock not enforced" (first CDP
+  run proved nothing); the browser console logs intentional non-2xx probe
+  responses — filter probe artifacts from the console-clean check.
 
 ### F9 — Reframe intelligence: investigation (OpusClip-style auto-reframe)  [`- [ ]`]
 - INVESTIGATION lane, S6a-shaped: genre/layout detection + panel/region

@@ -2118,3 +2118,50 @@ plus branches `product-refinement-f6` + `loop-f7-skip`. Nothing pending.
 NEXT lane: **F8 Reframe batch layout updates**. Prod STILL pre-
 restart (pre-F1 + everything since session 3r) until the user runs
 `clipwebrestart`.
+
+## 2026-12-13 (session 21) — product-refinement F8 SHIPPED: Reframe batch layout updates (branch `product-refinement-f8`, loop lane F8, standing merge GO)
+
+Card `docs/spec/cards/product-refinement-2026-12-13.md` §F8. Baseline green
+first (2032/1 + ruff). Spec-first commit `72a2813` recorded **D-F8-1…4** in
+the card BEFORE code: (1) placement/vocabulary/no-duplication — the batch
+lives on the studio ReframeStage; vocabulary = output format (ASPECTS
+drift-fence) + style preset (existing `GET /api/styles`) + the 3 layout
+knobs; rides the EXISTING per-clip mirrors; the job-page m9-13
+BatchApplyPanel is a DIFFERENT surface and is NOT duplicated; (2) the CARRY
+(layer-replacement trap) — `apply_layout` REPLACES style + the font/
+platform caption merge + the layout layer, so the studio region gains FOUR
+additive carry fields (`style_id`/`font`/`safe_zone_platform`/
+`layout_overrides`, all from the SAME rail plan, zero new
+endpoints/queries, optional in TS, stale server degrades to an honest
+note); default keep-current-per-clip so a batch never clears what the user
+did not touch; (3) two-phase — phase 1 preview is a PURE client
+computation (zero network/writes, source-pinned), phase 2 "APPLY TO N
+CLIP(S) — explicit confirm" gated on the preview with ≥1 changed clip;
+format-only → `/format`, style/layout → ONE `/layout` carrying everything;
+(4) honest partial failure — SEQUENTIAL per-clip loop (the worker lock
+forbids parallel), own try/catch, verbatim server rows, "N updated · M
+failed" summary, NO fake undo (revert = re-apply the previous values).
+Shipped in `4e89f1b`: backend carry fields in `uimutate.py` +
+`components/BatchReframeSection.tsx` (checkbox multi-select + select
+all/none, `computeBatchPlan` pure export, style inventory with an honest
+keep-only degradation, sequential `applyAll`, `onMutated` refetch) +
+ReframeStage/StudioPage wiring + rebuilt dist. 16 red-first pins
+(`tests/test_refinement_f8_2026_12_13.py`; 12 red pre-implementation —
+including the partial-POST wipe HAZARD pin against the real server and
+the carry-saves-it guard). Suite **2048 passed / 1 skipped**, ruff +
+ban-guard + tsc + build clean, **CDP 32/32** on a throwaway server (:8597,
+fresh `/tmp/f8cdp`, auth off — vocabulary + select-all; no-change preview
+note; ZERO-write preview (disk sha256 pinned twice); resolved diff rows
+per clip; HELD worker lock via a sidecar flock → all 3 rows fail with the
+verbatim 409 message + zero disk writes + the loop ran every clip;
+released → 3 ok + DISK proof: style/score applied on all 3, clip01's font
+PRESERVED (the carry works), clip02 stays null (nothing fabricated),
+clip03 keep-current knobs kept; format-only portrait45 pass rides
+`/format`; 390px clean; console clean). Review 0 hard / 2 judgements
+(NaN knob → verbatim server 422 row; applied plan rows stay until the
+next preview). Harness lessons: the mutation mirrors 404 without `clips`
+DB row twins in the seed; a flock holder must `mkdir -p run/` first (a
+dead holder reads as "lock not enforced"); browser console logs
+intentional non-2xx probe responses. Merged `--ff-only` to `main` +
+pushed. NEXT lane: **F9 Reframe intelligence: investigation** (S6a-shaped;
+PARTIAL/NO-GO are successful outcomes).

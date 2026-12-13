@@ -981,3 +981,35 @@ the Discover stage:
   consumption) BEFORE UI — scoping sketch in card §F7. Do NOT ship a drag
   editor without its commit channel (no-op control = the trim-incident class).
   F8 (batch layout) is unaffected — it rides `/format` + the layout knobs.
+
+## Product-refinement F8 SHIPPED (2026-12-13, session 21 — Reframe batch layout updates, loop lane F8)
+- **`components/BatchReframeSection.tsx`** — studio ReframeStage multi-select
+  applying format/style-preset/layout-knobs to N clips through the EXISTING
+  per-clip mirrors ONLY (`POST /api/ui/clips/{id}/format` for format-only
+  changes; ONE `POST /api/ui/clips/{id}/layout` for style/layout, which also
+  consumes `format`). The job-page m9-13 BatchApplyPanel is a DIFFERENT
+  surface (server-side two-phase + one-step undo) and is NOT duplicated.
+- **THE CARRY (D-F8-2, binds any future /layout caller):** `apply_layout`
+  REPLACES the style + MERGES font/platform onto the caption layer + REPLACES
+  the layout layer — a partial POST wipes what it does not carry. The studio
+  envelope's regions therefore ship FOUR additive carry fields
+  (`style_id`/`font`/`safe_zone_platform`/`layout_overrides`, same rail plan,
+  zero new endpoints; optional in TS — a stale server degrades to an honest
+  note, format-only batch). Batch default = keep-current-PER-CLIP (an
+  untouched knob carries that clip's current value; never clears).
+- **Two-phase (D-F8-3/4):** `computeBatchPlan` is a PURE export (zero
+  network/writes — source-pinned); APPLY is gated on the preview + ≥1
+  changed clip; `applyAll` is a SEQUENTIAL per-clip loop (the worker lock
+  forbids parallel — `Promise.all` is fence-forbidden), own try/catch,
+  verbatim server rows, "N updated · M failed" summary, NO fake undo.
+- **`onMutated={load}` appears exactly twice in StudioPage** (ExportStage +
+  ReframeStage — pinned; a third mutating stage follows the same pattern).
+- **Seed/CDP lessons (recurrence-proof):** the mutation mirrors 404 with
+  "no row in the clips table" unless the seed writes `db.create_clip` twins
+  for every plan; a flock-holding sidecar must `mkdir -p <data>/run/` FIRST
+  (a dead holder silently reads as "lock not enforced"); the browser console
+  logs intentional non-2xx probe responses — filter probe artifacts from
+  console-clean checks.
+- Evidence: 16 pins red-first (`tests/test_refinement_f8_2026_12_13.py`),
+  suite **2048/1**, CDP **32/32** (held worker lock → 3 verbatim 409 rows +
+  zero disk writes; carry preserved; format-only pass; 390px).
