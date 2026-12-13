@@ -5,7 +5,7 @@ Data models for clipper pipeline.
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # M9a — M9 QC-dashboard contracts (docs/spec/m9.md m9-1…m9-11). Defined in
 # their own module (pure pydantic, no circular imports) and re-exported
@@ -121,6 +121,43 @@ class CropKey(BaseModel):
     w: int
     h: int
 
+
+class ManualCropWindow(BaseModel):
+    """One human-authored crop window (manual-crop card G1, D-MC-2).
+
+    `extra="forbid"` (M9 pattern). Times are CLIP-RELATIVE seconds;
+    the center is in NORMALIZED 0..1 source-relative units (D-MC-1) —
+    resolution-independent. Window w/h are NOT stored: they derive from
+    the clip's format (the same `_FORMAT_RATIONAL` cell the AI path
+    uses). Validation (sorted / disjoint / in-bounds / center range)
+    lives in the pure `clipper.manualcrop` module — one copy, concrete
+    messages, `ManualCropError`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_s: float
+    end_s: float
+    center_x: float
+    center_y: float
+
+
+class ManualCrop(BaseModel):
+    """Human override of the AI crop geometry (manual-crop card G1).
+
+    An ORDERED list of windows (D-MC-2): a window overrides the AI crop
+    over its time range; GAPS fall back to the AI path; OVERLAPS are a
+    hard commit error, never silently resolved. `windows == []` is
+    zero-is-valid — same semantics as the field being absent.
+    Additive with default: pre-G1 `clip_plans.json` rows read back
+    `ClipPlan.manual_crop is None`; `ClipPlansArtifact.schema_version`
+    stays 1 (M9 additive-override precedent).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    windows: list[ManualCropWindow]
+
 # Pipeline artifacts - M1 contracts
 class IngestRecord(BaseModel):
     job_id: str
@@ -203,6 +240,12 @@ class ClipPlan(BaseModel):
     # DEFAULT — pre-Q4 clips read back tiktok (the old behaviour).
     # A format change dirties the LAYOUT render pass (dirty_set).
     format: FormatPreset = FormatPreset.tiktok
+    # G1 (manual-crop card 2026-12-13): human-authored crop windows.
+    # Additive WITH DEFAULT — unset (None / empty windows) = the AI crop
+    # path stands and the render is byte-identical (pinned). Merged per
+    # KEY by the pure `clipper.manualcrop.merge_manual_path`; the
+    # CLIP-layer resolution + "manual_crop" dirty token are G2.
+    manual_crop: ManualCrop | None = None
 
 class Job(BaseModel):
     job_id: str
