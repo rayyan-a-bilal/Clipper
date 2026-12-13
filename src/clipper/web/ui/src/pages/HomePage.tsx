@@ -262,8 +262,9 @@ export function HomePage() {
             {recent.map((j) => (
               <li key={j.job_id} className="min-w-0">
                 <a
-                  href={`#/job/${encodeURIComponent(j.job_id)}`}
+                  href={`#/job/${encodeURIComponent(j.job_id)}/studio`}
                   data-role="recent-project"
+                  title="open the studio for this project"
                   className="glass-nested glass-surface flex h-full min-w-0 flex-col gap-2 rounded-r2 border border-glass-edge bg-glass-1 p-3 hover:border-accent-deep/50"
                 >
                   <ClipThumbs

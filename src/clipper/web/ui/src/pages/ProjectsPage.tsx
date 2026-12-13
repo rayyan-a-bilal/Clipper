@@ -292,8 +292,10 @@ export function ProjectsPage() {
 }
 
 /** Grid card (D-D1-5): media leads when it exists (rendered thumbs), the
- * clip-count tile otherwise; badges/chips on real envelope fields only;
- * actions = parity with the row + the named open-studio link. */
+ * clip-count tile otherwise; badges/chips on real envelope fields only.
+ * F2 (card §0.2): the PRIMARY target IS the studio — opening a project
+ * opens the assembly place; the QC/job-detail surface stays an explicit
+ * secondary action (its retirement is a separate user-gated lane). */
 function ProjectCard({
   job,
   runq,
@@ -308,7 +310,8 @@ function ProjectCard({
   onAct: (action: "run" | "rerun" | "delete") => void;
 }) {
   const title = prettyTitle(job.source_path) || job.job_id;
-  const detail = `#/job/${job.job_id}`;
+  const primary = `#/job/${job.job_id}/studio`;
+  const qc = `#/job/${job.job_id}`;
   const rendered = job.rendered_count ?? 0;
   return (
     <li
@@ -319,13 +322,13 @@ function ProjectCard({
     >
       <GlassCard className="flex h-full min-w-0 flex-col gap-2 p-4">
         {job.thumbs && job.thumbs.length > 0 ? (
-          <a href={detail} title={`open ${title}`} className="min-w-0">
+          <a href={primary} title={`open the studio — ${title}`} className="min-w-0">
             <ClipThumbs thumbs={job.thumbs} renderedCount={rendered} />
           </a>
         ) : (
           <a
-            href={detail}
-            title={`open ${title}`}
+            href={primary}
+            title={`open the studio — ${title}`}
             className="flex w-14 flex-col items-center rounded bg-paper py-1.5"
           >
             <b className="text-lg font-semibold tabular-nums leading-none">
@@ -337,7 +340,7 @@ function ProjectCard({
           </a>
         )}
         <a
-          href={detail}
+          href={primary}
           title={title}
           className="truncate text-sm font-medium text-ink hover:text-accent-deep"
         >
@@ -367,11 +370,11 @@ function ProjectCard({
         </span>
         <span className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2">
           <a
-            href={`#/job/${job.job_id}/studio`}
+            href={qc}
             className="text-xs font-medium text-ink-soft hover:text-accent-deep"
-            title="open the studio workspace for this project"
+            title="open the QC / job detail page (clip registry, stages, QC actions)"
           >
-            open studio →
+            QC / job detail →
           </a>
           <JobActions job={job} runq={runq} busy={busy} onAct={onAct} vertical={false} />
         </span>

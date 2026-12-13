@@ -128,6 +128,11 @@ export function JobRow({
   onAct: (action: JobAction) => void;
 }) {
   const title = prettyTitle(job.source_path) || job.job_id;
+  // F2 (card §0.2): the row's primary target IS the studio — grid and
+  // list agree (JobRow is the Projects list view); the QC/job-detail
+  // surface stays an explicit secondary action (retirement is user-gated).
+  const primary = `#/job/${job.job_id}/studio`;
+  const qc = `#/job/${job.job_id}`;
   return (
     <li
       className={`transform-gpu rounded border border-line bg-card transition-all duration-150 ${
@@ -139,8 +144,8 @@ export function JobRow({
        * title/thumb column to ~59px. Desktop (sm+) keeps the one-line row. */}
       <div className="flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3">
         <a
-          href={`#/job/${job.job_id}`}
-          title="open the job in the React UI"
+          href={primary}
+          title="open the studio for this project"
           className="flex min-w-0 flex-1 items-start gap-3"
         >
           <span className="flex w-14 shrink-0 flex-col items-center rounded bg-paper py-1.5">
@@ -174,6 +179,13 @@ export function JobRow({
               {job.job_id}
             </span>
           </span>
+        </a>
+        <a
+          href={qc}
+          className="self-start text-xs font-medium text-ink-soft hover:text-accent-deep"
+          title="open the QC / job detail page (clip registry, stages, QC actions)"
+        >
+          QC / job detail
         </a>
         <JobActions
           job={job}
