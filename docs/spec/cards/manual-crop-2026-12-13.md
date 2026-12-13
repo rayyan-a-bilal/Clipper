@@ -242,7 +242,7 @@ Recommended defaults (the lanes pin these or record a dated amendment):
   **G3 render consumption** (center_crop static variant + D-MC-5 honesty
   flags — verdict 7 deferred them here).
 
-### G3 — render consumption  [`- [ ]`]
+### G3 — render consumption  [`- [x]`]
 - `face_track`: ZERO filter changes — it consumes the effective path;
   pin byte-identical `crop.cmd` when manual is unset, correct sendcmd
   lines when set.
@@ -330,6 +330,40 @@ Recommended defaults (the lanes pin these or record a dated amendment):
   7. **`FixtureRenderAdapter` UNCHANGED** (placeholder discipline); the
      geometry proofs live in the command-builder pins + the real-ffmpeg
      CPU test.
+
+  **G3 outcome (2026-12-13, session 26, branch `manual-crop-g3`, commits
+  `c226755` spec-first → `6506c0a` feat, ff-merged under the standing
+  GO):** ALL 7 verdicts shipped as recorded. `adapters/render.py` tiktok
+  static branch now consumes the EFFECTIVE path's t=0 key (w/h = the M6e
+  cell) when `resolve_manual_crop(plan).manual`; manual + empty
+  `crop_path` → clean `MediaError` naming the M6e producer; manual UNSET
+  → `_CENTER_CROP_VF` byte-identical (pinned); portrait45 (S4a) and the
+  landscape fit_pad branches flow unchanged (both pinned). NEW pure
+  `manualcrop.clamp_notes` mirrors the merge's `_even_axis` arithmetic
+  exactly (one note per window per axis; degenerate axes = "pinned to 0"
+  notes); `rerender_clip` logs one warning per note before merging.
+  ADDITIVE `manual_crop: bool = False` on `RenderArtifact` +
+  `ClipLayoutArtifact` (schema_version stays 1; pre-G3 artifacts validate
+  at the default — pinned); writers: `stages/render.py` + `rerender.py`
+  (render.json) + `stages/layout.py` (layout.json) record
+  `resolve_manual_crop(plan).manual`. Worker first-render does NOT merge
+  (verdict 3 — pinned: the adapter receives the RAW AI path, the flag is
+  still honest). face_track/face_follow: ZERO adapter changes (boundary
+  pins). 23 red-first pins `tests/test_manualcrop_g3_2026_12_13.py`
+  including the REAL-ffmpeg CPU proof (skipif-guarded, no GPU/CUDA):
+  red|green split 1920×1080 source — the cx=0.9 manual window provably
+  MOVED the crop (average-output-color probe, green) vs the mixed unset
+  control, plus face_track sendcmd consumption of a merged path (clamped
+  x=0 lands red; the crop.cmd bytes pinned). Suite **2115 passed /
+  1 skipped**, ruff + ban-guard clean. Review 0 hard / 2 judgements
+  (crop_vf f-string duplication with the S4a branch — kept for
+  byte-auditability; `clamp_notes` re-walks the merge matcher — the
+  docstring pins the mirror, sharing would refactor the fence-pinned G1
+  core). **HANDOFF — USER-SUPERVISED GPU proof still owed:** render a
+  manual-windowed clip on the GPUs (`source scripts/cuda_env.sh`)
+  through the real NVDEC/NVENC path and confirm the manual geometry in
+  the output; per verdict 6 this is recorded-not-blocking. NEXT lane:
+  **G4 mirror + service**.
 
 ### G4 — mirror + service  [`- [ ]`]
 - `POST /api/ui/clips/{id}/manual-crop` (the `apply_*` mutations.py
