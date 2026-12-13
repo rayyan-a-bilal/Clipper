@@ -2081,3 +2081,40 @@ skip entry stands unchanged (user-supervised session; protocol + paste
 section frozen in `docs/spec/studio-discovery.md` §6–§8). Prod STILL
 pre-restart (pre-F1 + everything since session 3r) until the user runs
 `clipwebrestart`.
+
+## 2026-12-13 (session 20) — product-refinement F7 SKIPPED: manual-crop commit channel does not exist (branch `loop-f7-skip`, docs-only, standing merge GO)
+
+Card `docs/spec/cards/product-refinement-2026-12-13.md` §F7. Baseline green
+first (suite **2032/1** + ruff + no code). The lane's acceptance criterion —
+"commit through the EXISTING layout mirror (`uimutate.py` layout path);
+server-side validation/clamping unchanged" — presupposes a geometry commit
+channel that **does not exist**; verified against the code before any attempt:
+(1) `uimutate.api_layout` → `mutations.apply_layout` → `_layout_from_data`
+parses EXACTLY three knobs (`score_threshold`, `face_follow_enabled`,
+`follow_persistence_min`) into `LayoutOverrides`, which is `extra="forbid"`
+(`models/m9_models.py`); (2) NO clamp logic exists anywhere on the layout path
+(the codebase's clamps live in `cuts.py` — temporal — and `facedec.py` —
+detector boxes); (3) `layout_source="manual"` means a FORCED LAYOUT CHOICE
+(`stages/layout.py` `forced_layout`), not manual geometry; (4) persisting a
+manual crop window is a CONTRACT change — additive `LayoutOverrides`/artifact
+field + service write + layout/render consumption + explicit `--relayout`
+clobber semantics — and card §3 forbids exactly that without its own card
+("stages/adapters/models/locks stay frozen — F7/F8 ride existing mirrors
+only"). Shipping the drag UI without a commit channel = a no-op control at
+render time (the trim "does nothing" dishonest-UX class) — not attempted.
+**Recorded in card §F7:** the four-point evidence + the un-skip decision the
+USER owes — (a) an own card for the manual-crop contract (scoping sketch in
+the card: additive defaulted fields per the Q4/S4a precedent, pure
+clamp-to-source-bounds geometry helper, service write under the existing
+lock, decided `--relayout` interaction, render consumption via the existing
+artifact — then the F7 UI lane becomes buildable as specced), or (b) drop F7.
+**F8 verified UNAFFECTED** — batch layout applies presets/format/knobs through
+mirrors that DO exist (`/format` + the layout knobs). Loop plan: F7 checkbox
+checked with the skip reason + ledger line; living-doc note records the ops
+state. **PENDING PUSH GROWS:** github.com was unreachable from this host for
+the whole session (connect timeout on fetch + both closing pushes) — local
+`main` (F6 docs + this session) AND branches `product-refinement-f6` +
+`loop-f7-skip` must be pushed (`--no-verify origin main`) when the network
+returns. NEXT lane: **F8 Reframe batch layout updates**. Prod STILL pre-
+restart (pre-F1 + everything since session 3r) until the user runs
+`clipwebrestart`.

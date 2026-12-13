@@ -495,7 +495,7 @@ outcome is a recorded block, not a failure; the SKIP-section entry for
 - Prod viewing needs `clipwebrestart` (user-managed; still pending since
   before F1).
 
-### F7 — Reframe: manual crop fine-tuning (OpusClip "Crop" parity)  [`- [ ]`]
+### F7 — Reframe: manual crop fine-tuning (OpusClip "Crop" parity)  [`skipped 2026-12-13 — see the lane finding below`]
 - In the studio Reframe stage: drag + resize the crop rectangle over the
   proxy preview — ON THE FLY via CSS geometry over the EXISTING tracking/crop
   data (no new vision, no new inference; the proxy is already loaded).
@@ -504,6 +504,51 @@ outcome is a recorded block, not a failure; the SKIP-section entry for
   keyboard-accessible handles (a11y bar: every drag action has a key path).
 - Acceptance: pure-geometry pins (clamp, round-trip), CDP drag probe
   (pointer events → committed layout → re-render request shape), 390px.
+
+**F7 LANE FINDING (session 20, 2026-12-13, docs-only — SKIPPED, un-attemptable
+as written):** the lane's acceptance criterion presupposes a geometry commit
+channel that DOES NOT EXIST. Verified against the code, not assumed:
+
+1. **The layout mirror carries NO geometry.** `uimutate.api_layout` →
+   `mutations.apply_layout` → `_layout_from_data` parses EXACTLY three knobs
+   (`score_threshold`, `face_follow_enabled`, `follow_persistence_min`) into
+   `LayoutOverrides`, which is `extra="forbid"` (`models/m9_models.py` L150).
+   There is no crop/window/offset field and none can be smuggled through.
+2. **"Server-side validation/clamping unchanged" has no referent** — no clamp
+   logic exists anywhere on the layout path (the codebase's clamps live in
+   `cuts.py` (temporal) and `facedec.py` (detector boxes), never crop geometry).
+3. **`layout_source="manual"` means a FORCED LAYOUT CHOICE** (algorithm:
+   `stages/layout.py` L381–438, `forced_layout`), NOT manual geometry. The crop
+   window itself is computed by the M6e layout stage and consumed by render via
+   `layout.json`/`crop_path` — pipeline core.
+4. **Persisting a manual crop window is a contract change**: an additive field
+   on `LayoutOverrides` (or a new artifact) + a service write path + layout/render
+   consumption + defined semantics against `--relayout` (a re-layout pass would
+   clobber a manual window — the dirty-set/staleness rules must say what wins).
+   Card §3 forbids exactly this without its own card: "stages/adapters/models/
+   locks stay frozen — F7/F8 ride existing mirrors only".
+
+**Why not ship the UI half anyway:** a drag/resize rectangle that cannot commit
+is a no-op control at render time — the exact dishonest-UX class this project
+fences (the trim "does nothing" 422 incident, `trim-visibility` card). Shipping
+it would also strand the card's own acceptance ("committed layout → re-render
+request shape") untestable.
+
+**What the un-skip needs (user decision, one of):**
+- **(a) Own card for the manual-crop contract** (the shape it would take, for
+  scoping only — NOT approved): additive optional window field(s) with
+  defaults preserving today's behaviour byte-identically (the Q4/S4a additive
+  precedent); pure clamp-to-source-bounds geometry helper + round-trip pins;
+  service write under the existing lock; explicit `--relayout` interaction
+  (manual window survives re-layout or is dropped WITH a visible notice —
+  decide in the card); render consumption via the existing layout artifact;
+  THEN the F7 UI lane becomes buildable exactly as specced here.
+- **(b) Drop F7** (the studio keeps the shipped S4b surface: aspect selector +
+  offline tracking boundary + re-layout/burn-proof actions).
+
+F8 is UNAFFECTED (it applies presets/format/layout through mirrors that DO
+exist — `/format` + the layout knobs; no geometry). NEXT lane after this skip:
+**F8 batch layout updates** unless the user re-plans F7 first.
 
 ### F8 — Reframe: batch layout updates  [`- [ ]`]
 - Multi-select clips (candidates or reframe stage) → apply a preset/format/

@@ -968,3 +968,16 @@ the Discover stage:
   "discovery unavailable" state (D-S6a-5 wording, D-F6-3).
 - CDP hook: `data-role="discover-stage"`. Evidence: 8 pins red-first,
   suite **2032/1**, CDP 15/15 first run; review 0 hard / 2 judgements.
+- **F7 SKIP fact (product-refinement, 2026-12-13, session 20 — binds any
+  future manual-crop work):** the studio Reframe stage has NO manual crop
+  drag/commit surface, BY DESIGN of the skip: the layout mirror
+  (`uimutate.api_layout` → `mutations.apply_layout` → `_layout_from_data`)
+  carries ONLY `score_threshold`/`face_follow_enabled`/`follow_persistence_min`
+  (`LayoutOverrides`, `extra="forbid"` — no geometry, nothing smugglable);
+  `layout_source="manual"` means a forced layout CHOICE, not a manual crop
+  window; crop geometry is owned by the M6e layout stage + render
+  (`layout.json`/`crop_path`). Any manual-crop feature needs an own card
+  (additive contract field + clamp helper + `--relayout` semantics + render
+  consumption) BEFORE UI — scoping sketch in card §F7. Do NOT ship a drag
+  editor without its commit channel (no-op control = the trim-incident class).
+  F8 (batch layout) is unaffected — it rides `/format` + the layout knobs.
