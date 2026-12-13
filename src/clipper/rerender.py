@@ -16,6 +16,11 @@ Service layer for the CLI commands `clipper rerender CLIP [--relayout]
                                                  → layout (run_layout, THIS clip only)
                                                    → mezzanine → audio
                                                     → ASS → compose → thumbnail
+    - `manual_crop` (G2, manual-crop card §G2)  → video pass on the
+      EFFECTIVE crop path (the AI path merged with the human windows,
+      D-MC-3) — like `layout` it invalidates the mezzanine, but the AI
+      layout stage does NOT re-run (verdict 2: the merge rides the
+      EXISTING path).
 
   Multiple tokens take the UNION. The only stage artifact rerender may
   rewrite is THAT clip's `layout.json`, and only via the EXISTING
@@ -77,6 +82,7 @@ from clipper.captions import words_to_ass
 from clipper.config import Config
 from clipper.cuts import CutError
 from clipper.db import get_job
+from clipper.manualcrop import ManualCropError, merge_manual_path
 from clipper.models import (
     CaptionOverrides,
     ClipLayoutArtifact,
@@ -94,6 +100,7 @@ from clipper.overrides import (
     effective_cut,
     resolve_caption,
     resolve_layout,
+    resolve_manual_crop,
 )
 from clipper.stages.layout import run_layout
 
@@ -248,14 +255,18 @@ def _write_render_json(clip_dir: Path, artifact: RenderArtifact) -> Path:
 # ---------------------------------------------------------------------------
 
 # The M9 additive ClipPlan knobs a rerender is responsible for re-deriving
-# (m9-1 / m9-2 / m9-8 / m9-9). `forced` / `force_reason` are metadata-only
-# and never dirty anything (m9-5 / M9b `dirty_set`).
+# (m9-1 / m9-2 / m9-8 / m9-9) + the G2 manual-crop field. `forced` /
+# `force_reason` are metadata-only and never dirty anything (m9-5 /
+# M9b `dirty_set`).
 _FIRST_RENDER_CLEARED_FIELDS: dict[str, object] = {
     "caption_overrides": None,
     "layout_overrides": None,
     "manual_start": None,
     "manual_end": None,
     "style_id": None,
+    # G2 verdict 5: a pre-G2 clip's render ran WITHOUT manual geometry —
+    # adding windows later must dirty the video pass.
+    "manual_crop": None,
 }
 
 
@@ -598,8 +609,8 @@ def rerender_clip(
             )
             layout_ran = True
 
-        # ---- video pass (trim | layout): mezzanine + audio --------------
-        if "trim" in dirty or "layout" in dirty:
+        # ---- video pass (trim | layout | manual_crop): mezzanine + audio --
+        if "trim" in dirty or "layout" in dirty or "manual_crop" in dirty:
             source_path = job.get("source_path") or ""
             if not source_path or not Path(source_path).is_file():
                 raise RerenderError(
@@ -610,6 +621,30 @@ def rerender_clip(
             words = _read_words(job_dir)
             probe = _read_probe(job_dir)
             layout_art = _read_layout(clip_dir, clip_id)
+            # G2 (manual-crop card §G2 verdict 4): the mezzanine consumes
+            # the EFFECTIVE crop path — the AI path merged with the human
+            # windows (D-MC-3) whenever the CLIP layer resolves manual;
+            # unset -> the AI path stands, byte-identical. Source dims come
+            # from THIS clip's layout.json (the artifact the pass already
+            # reads). Merging on every manual-resolving video pass is
+            # idempotent on unchanged input; the stored plan is never
+            # mutated — the merge lands on the render_plan copy only.
+            if resolve_manual_crop(plan).manual:
+                try:
+                    effective_path = merge_manual_path(
+                        plan.crop_path,
+                        plan.manual_crop,
+                        source_w=layout_art.source_width,
+                        source_h=layout_art.source_height,
+                    )
+                except ManualCropError as exc:
+                    raise RerenderError(
+                        f"invalid manual crop for {clip_id}: {exc} — fix "
+                        "the manual crop windows and rerender"
+                    ) from exc
+                render_plan = render_plan.model_copy(
+                    update={"crop_path": effective_path}
+                )
             adapter.render_mezzanine(
                 source_path,
                 render_plan,
@@ -747,14 +782,16 @@ def _stale_reason(
             "clips/"
             f"{clip_id}/captions.ass is missing — the clip was never rendered here"
         )
-    # Pending trim/layout change relative to the recorded before state
-    # (m9-12 snapshot) → the on-disk mezzanine does not reflect it anymore.
+    # Pending trim/layout/manual-crop change relative to the recorded
+    # before state (m9-12 snapshot) → the on-disk mezzanine does not
+    # reflect it anymore (G2 verdict 6: a pending manual-crop change is
+    # stale exactly like a pending trim/layout).
     before = _before_plan(plan, history)
     try:
         pending = dirty_set(before, plan)
     except Exception:
         pending = set()
-    if "trim" in pending or "layout" in pending:
+    if "trim" in pending or "layout" in pending or "manual_crop" in pending:
         return (
             f"the mezzanine is stale relative to a pending change "
             f"(dirty={sorted(pending)})"

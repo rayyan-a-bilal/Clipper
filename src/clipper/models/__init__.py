@@ -158,6 +158,24 @@ class ManualCrop(BaseModel):
 
     windows: list[ManualCropWindow]
 
+
+class ResolvedManualCrop(BaseModel):
+    """Result of `overrides.resolve_manual_crop` (G2, manual-crop card
+    §G2 lane verdict 1): the CLIP-layer resolution of the crop-geometry
+    source, m9-9 pattern.
+
+    `manual=True` ONLY when the clip carries a non-empty window list;
+    unset/empty is the SAME semantic state (AI wins, zero-is-valid).
+    `sources` follows the m9-9 provenance shape with the TWO layers that
+    can actually win — `manual_crop` is a CLIP-only field by contract
+    (no config/preset/job layer exists for it). Resolution never
+    validates: window validation lives in the pure
+    `clipper.manualcrop.validate_manual_crop` (merge/commit time)."""
+
+    manual: bool
+    windows: list[ManualCropWindow]
+    sources: dict[str, Literal["clip", "ai"]]
+
 # Pipeline artifacts - M1 contracts
 class IngestRecord(BaseModel):
     job_id: str

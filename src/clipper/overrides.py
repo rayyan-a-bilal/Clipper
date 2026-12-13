@@ -19,7 +19,14 @@ Implements the M9 pure-resolution surface from ``docs/spec/m9.md``:
   NO clamping.
 - ``dirty_set`` (m9-5): rerender invalidation tokens ``"caption"`` /
   ``"trim"`` / ``"layout"`` (``forced``/``force_reason`` alone are
-  metadata-only and produce an EMPTY set).
+  metadata-only and produce an EMPTY set), plus the G2 manual-crop token
+  ``"manual_crop"`` (manual-crop card §G2 lane verdict 2: its OWN token —
+  it invalidates the video pass like ``"layout"`` but never re-runs the
+  AI layout stage; the merge rides the EXISTING path).
+- ``resolve_manual_crop`` (G2, manual-crop card §G2): the CLIP-layer
+  resolution of the crop-geometry source with m9-9 provenance —
+  ``manual_crop`` set with non-empty windows wins (``"clip"``);
+  unset/empty is the SAME semantic state (``"ai"``, zero-is-valid).
 
 PURE module: takes already-parsed objects (config models, ``StylePreset``,
 ``JobOverrides``, ``ClipPlan``, plain ``safe_zones`` dict).  Never paths,
@@ -69,8 +76,10 @@ from .models import (
     ClipPlan,
     JobOverrides,
     LayoutOverrides,
+    ManualCrop,
     ResolvedCaption,
     ResolvedLayout,
+    ResolvedManualCrop,
     StylePreset,
 )
 
@@ -78,6 +87,7 @@ __all__ = [
     "effective_cut",
     "resolve_caption",
     "resolve_layout",
+    "resolve_manual_crop",
     "dirty_set",
 ]
 
@@ -233,6 +243,31 @@ def resolve_layout(
     return ResolvedLayout(**values, sources=sources)
 
 
+def resolve_manual_crop(plan: ClipPlan) -> ResolvedManualCrop:
+    """Resolve WHICH crop-geometry source wins for this clip (G2).
+
+    ``manual_crop`` is a CLIP-layer field (manual-crop card §G2 lane
+    verdict 1): a non-empty window list wins at the top precedence
+    (``sources = {"crop_path": "clip"}``); unset OR empty windows are the
+    SAME semantic state — the AI tracking/layout path stands
+    (``"ai"``, zero-is-valid). There is no config/preset/job layer for
+    this field, so two layers are the whole vocabulary.
+
+    Resolution NEVER rejects: window validation is the pure
+    ``manualcrop.validate_manual_crop``, called at merge/commit time.
+    """
+    manual = plan.manual_crop
+    if manual is not None and manual.windows:
+        return ResolvedManualCrop(
+            manual=True,
+            windows=list(manual.windows),
+            sources={"crop_path": "clip"},
+        )
+    return ResolvedManualCrop(
+        manual=False, windows=[], sources={"crop_path": "ai"}
+    )
+
+
 # ---------------------------------------------------------------------------
 # m9-2 — effective cut (manual trims, validated, no clamping)
 # ---------------------------------------------------------------------------
@@ -280,6 +315,13 @@ def dirty_set(before: ClipPlan, after: ClipPlan) -> set[str]:
       changed (=> layout -> mezzanine -> ASS -> compose -> thumbnail);
       Q4 added ``format`` here — a format change re-cuts the mezzanine
       and rebuilds the caption PlayRes, exactly like a layout change.
+    - ``"manual_crop"`` (G2, manual-crop card §G2) -> the clip's
+      ``manual_crop`` windows changed (=> video pass on the EFFECTIVE
+      merged path). Its OWN token, NOT a ``"layout"`` alias: the AI
+      layout stage does NOT re-run — the merge rides the EXISTING
+      ``crop_path`` (D-MC-3). Zero-is-valid normalization (verdict 3):
+      ``None`` and ``ManualCrop(windows=[])`` are the SAME state, so
+      moving between them never dirties.
 
     ``forced`` / ``force_reason`` changes alone are metadata-only: EMPTY
     set.  No change -> empty set.
@@ -301,4 +343,21 @@ def dirty_set(before: ClipPlan, after: ClipPlan) -> set[str]:
         or before.format != after.format  # Q4: format = layout pass
     ):
         dirty.add("layout")
+    # G2 (manual-crop card §G2): the "manual_crop" token — its own
+    # invalidation for the video pass; zero-is-valid normalization
+    # (None == empty windows == AI wins; verdict 3).
+    if (
+        _normalized_manual_crop(before.manual_crop)
+        != _normalized_manual_crop(after.manual_crop)
+    ):
+        dirty.add("manual_crop")
     return dirty
+
+
+def _normalized_manual_crop(manual: ManualCrop | None) -> ManualCrop | None:
+    """``None`` and ``ManualCrop(windows=[])`` normalize to the SAME state
+    (the AI path stands — G2 verdict 3): moving between the two spellings
+    of "unset" never fires a pointless rerender."""
+    if manual is None or not manual.windows:
+        return None
+    return manual
