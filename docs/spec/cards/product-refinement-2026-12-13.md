@@ -256,6 +256,44 @@ key commits `ec591cb` decisions → `e4c32e2` code):**
 - Acceptance: suite, CDP (a live process row shows a readable label inline),
   390px, both themes.
 
+**Lane decisions (2026-12-13, session 17 — recorded BEFORE code):**
+- **D-F4-1 — glass surfaces + material.** The GpuPage containers (per-GPU
+  cards, Host panel, occupancy panel, admin power section) move onto the S0
+  `GlassCard`; the driver-error and no-GPU states KEEP the small bordered
+  treatment (D3/F3 precedent — notices are not surfaces). Buttons take the
+  ONE established glass-ctl material (PostsPage F3 copy, per-file copy —
+  shared-export extraction stays the recorded F3 follow-up, not this lane).
+  Power form: the GPU select is glass at native density (`rounded-r1`,
+  D-F3-3 precedent); the watts input is `PillInput`. No new CSS.
+- **D-F4-2 — the label is a PURE BACKEND function, not frontend logic.**
+  `hostmon.process_label(cmdline, name, max_len=40)` (pure, I/O-free, in
+  the module that already owns the /proc contract): accepts the raw
+  NUL-joined /proc cmdline OR the space-joined form `describe_pid` ships;
+  picks the FIRST MEANINGFUL token (flags skipped); basename kills long
+  path prefixes; an interpreter-like first token (`python`/`python3`/`node`/
+  `bash`/`sh`/`zsh`/`uvicorn`/`gunicorn`, or a `.py` path) joins the next
+  meaningful token's basename (`python3 worker.py`); empty/None cmdline OR
+  an all-flag cmdline falls back to the driver `name` (dead pid = honest
+  null enrichment); truncation with `…` at `max_len`. `web/gpu.py
+  ._enrich_processes` gains the ADDITIVE `label` field on every process
+  row (P5d/O2 additive-envelope precedent — zero new endpoints, zero new
+  fetch families; `label` optional in the TS type, `p.label ?? p.name`
+  renders for a stale server).
+- **D-F4-3 — frontend rendering.** Process rows render
+  `p.label ?? p.name` INLINE (pid / user / label / MiB) — the label is
+  never hover-only; the full cmdline stays the row tooltip. Page root
+  gains `data-role="gpu-page"`, the label span `data-role="gpu-process-label"`
+  (CDP hooks, D-F3-4 pattern). The driver `name` remains in the DOM (as the
+  fallback) — S5 text-only rendering unchanged (textContent, never argv
+  into an attribute other than the existing cmdline `title`).
+- **D-F4-4 — behaviour-identical fence.** The restyle moves no logic:
+  `/api/gpu` + `/api/ui/me` + `/api/ui/gpu/power` endpoints, the 2.5 s
+  poll, the quiet-when-idle occupancy gate (M12-5), the admin gate (server
+  re-checks), the sparkline algorithm, and the honest-null rules are pinned
+  unchanged by `tests/test_refinement_f4_2026_12_13.py`. Pure-function
+  pins per the card: NUL-joined cmdline, empty cmdline, dead pid, label
+  truncation (+ flag-skipping, interpreter join, envelope `label` presence).
+
 ### F5 — Candidates stage: the registry inside the studio  [`- [ ]`]
 - Render the candidate registry in the studio's Candidates stage from the
   EXISTING envelope field (`registry.available` + `rows` — zero new
