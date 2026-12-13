@@ -22,12 +22,14 @@ import { UsersPage } from "./pages/UsersPage";
  * Router: deliberately hand-rolled — the card approved React/Vite/
  * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
  * in a real router only if a lane ever needs nested routes. Routes:
- *   #/            the real Home (D2, D-D2-1: create panel + quick-start
- *                 recipes + needs-you + recent projects/clips; the old
- *                 jobs list is retired — project management lives at
- *                 #/projects)
+ *   #/            the real Home (D2, D-D2-1; F1: create panel +
+ *                 quick-start recipes + an attention ROUTE + recent
+ *                 projects/clips — NO job list; project management
+ *                 lives at #/projects)
  *   #/projects    my projects — the project view layer (D1: grid/list,
- *                 search, state filters, sort over the same jobs envelope)
+ *                 search, state filters, sort over the same jobs
+ *                 envelope). `?filter=<key>` deep link (F1): seeds the
+ *                 state filter — the Home attention chip rides it.
  *   #/assets      asset library — the honest disk index (D3, D-D3-3:
  *                 read-only GET /api/ui/assets over sources/proxies/
  *                 rendered clips/thumbnails/captions)
@@ -102,9 +104,12 @@ function Shell() {
             <ClipPostingPage key={postingClipId} clipId={postingClipId} />
           ) : clipId ? (
             <ClipEditorPage key={clipId} clipId={clipId} />
-          ) : route === "#/projects" ? (
+          ) : route === "#/projects" || route.startsWith("#/projects?") ? (
             /* D1 (D-D1-1): the dedicated project view — the absorption
-               point promised in D-D1-1 shipped in D2 (D-D2-1). */
+               point promised in D-D1-1 shipped in D2 (D-D2-1). The
+               query form (`?filter=<key>`, product-refinement F1) is the
+               Home attention chip's deep link — ProjectsPage seeds its
+               filter from it (unknown keys → "all"). */
             <ProjectsPage />
           ) : route === "#/assets" ? (
             <AssetLibraryPage />

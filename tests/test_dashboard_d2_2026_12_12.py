@@ -1,11 +1,17 @@
 """Dashboard-evolution D2 (2026-12-12) — Home page lane pins.
 
 `#/` becomes the real Home (D-D2-1): Create panel (the existing NewJobForm
-reused) + recipe quick-start cards over lib/recipes.ts (D-D2-3) + Needs-you
-via the SHARED JobRow module (D-D2-4) + recent projects + recent clips over
+reused) + recipe quick-start cards over lib/recipes.ts (D-D2-3) + recent
+projects + recent clips over
 the ONE sanctioned additive `recent_clips` field on the EXISTING
 /api/ui/jobs envelope (D-D2-2, zero new endpoints) + client-side stats
 (D-D2-5). JobsPage.tsx is retired; its pins re-aim at HomePage.
+
+PRODUCT-REFINEMENT F1 RE-AIM (2026-12-13): the D2 "Needs you" absorption
+(the shared JobRow list + useJobActions on Home) was REMOVED by user review
+— the attention surface is now a routing chip (see
+tests/test_refinement_f1_2026_12_13.py). The shared-module pins below
+re-aim at what Home still shares (ClipThumbs/RunqSummary), not deleted.
 
 Backend contract pins first, then source pins, then the dist-freshness pin
 (the built bundle must actually contain the new page).
@@ -157,10 +163,13 @@ def test_root_route_is_homepage_and_jobs_page_is_retired():
 
 
 def test_homepage_uses_shared_modules_not_copies():
-    """One behavior copy: JobRow + useJobActions from components/JobRow,
-    the recipe vocabulary from lib/recipes.ts, no duplicated recipe list."""
+    """One behavior copy: the primitives Home still renders (ClipThumbs,
+    RunqSummary) come from components/JobRow; the recipe vocabulary from
+    lib/recipes.ts; no duplicated recipe list. (F1 2026-12-13 re-aim:
+    Home no longer renders job ROWS or action machinery — Projects owns
+    both; the fence for that lives in test_refinement_f1.)"""
     assert 'from "../components/JobRow"' in HOME_PAGE
-    assert "JobRow" in HOME_PAGE and "useJobActions" in HOME_PAGE
+    assert "ClipThumbs" in HOME_PAGE and "RunqSummary" in HOME_PAGE
     assert 'from "../lib/recipes"' in HOME_PAGE
     assert "RECIPES" in HOME_PAGE
     # No hardcoded recipe labels re-listed here (source-of-truth rule, O1).
@@ -193,8 +202,9 @@ def test_score_tone_has_one_copy():
 
 def test_homepage_honesty_markers():
     """D-D2 honesty: score badge gated on real scores (quick never dressed
-    up); duration fallback labeled honestly; needs-you omits when quiet;
-    stats computed from existing fields (no fabricated envelope fields)."""
+    up); duration fallback labeled honestly; the attention count stays
+    quiet-when-idle (F1 chip renders only above zero); stats computed from
+    existing fields (no fabricated envelope fields)."""
     assert "weighted_score" in HOME_PAGE
     assert "awaiting_qc" in HOME_PAGE and "failed" in HOME_PAGE
     # explicit grid columns on phones (S0 lesson: implicit grids overflow)

@@ -1,7 +1,10 @@
-/** Home (dashboard-evolution D2, Deliverable 3) — `#/` reworked from the
- * old jobs list into the real landing (D-D2-1: the old page's Create
- * panel + Needs-you sections are ABSORBED here; project management lives
- * at `#/projects`).
+/** Home — the ACT-NOW surface (three-purpose contract, product-refinement
+ * F1, card §0.1: Home routes attention, `#/projects` owns every job list,
+ * `#/assets` is the material inventory). Built on D2's landing (D-D2-1);
+ * F1 removed the absorbed Needs-you jobs list (2026-12-13, user review):
+ * a second jobs list duplicated Projects' attention filter and followed
+ * old conventions — Home keeps a quiet attention ROUTE instead (a count
+ * chip into Projects' attention filter; routing, never a list).
  *
  *  1. Create panel — the EXISTING NewJobForm (prominent), reused as-is;
  *     the quick-start recipe cards below drive it through the
@@ -10,9 +13,10 @@
  *  2. Quick-start recipe cards — read lib/recipes.ts (the one list):
  *     live cards apply their knobs to the Create panel + focus it;
  *     coming ones render DISABLED with a soon badge and zero knobs.
- *  3. Needs you — the old attention group (awaiting_qc + failed) via
- *     the SHARED JobRow module; omits itself when nothing needs you
- *     (quiet-when-idle).
+ *  3. Attention ROUTE (F1) — when awaiting_qc/failed jobs exist, a quiet
+ *     count chip in the header links to `#/projects?filter=attention`.
+ *     Quiet-when-idle (no chip at zero). NO job rows here — the list
+ *     lives on Projects (the F1 drift fence pins this).
  *  4. Recent projects — up to 4 newest job cards from the shared
  *     primitives (ClipThumbs/StateBadge/ago), read-only; the action
  *     surface lives at `#/projects` (no duplication).
@@ -36,12 +40,7 @@ import {
   type UiRecentClip,
   type UiRunQueue,
 } from "../lib/api";
-import {
-  ClipThumbs,
-  JobRow,
-  RunqSummary,
-  useJobActions,
-} from "../components/JobRow";
+import { ClipThumbs, RunqSummary } from "../components/JobRow";
 import { QuietBadge, StateBadge, scoreTone } from "../components/bits";
 import { RECIPES } from "../lib/recipes";
 import { ago, fmtTime, prettyTitle } from "../lib/util";
@@ -143,14 +142,8 @@ export function HomePage() {
     return () => clearInterval(t);
   }, [shouldPoll, load]);
 
-  /* D-D1-3: the action machinery is the SHARED hook (confirm → mirror →
-   * R-a exit animation → dock inbox) — Home keeps ONE copy via the
-   * module, exactly like the pages it replaces. */
-  const { act, busyId, leaving } = useJobActions(
-    (job) => setJobs((js) => (js ? js.filter((j) => j.job_id !== job.job_id) : js)),
-    () => void load(),
-  );
-
+  /* F1: Home has no action machinery — mutation actions live on Projects
+   * (the management surface). The attention count only FEEDS the chip. */
   const attention = (jobs ?? []).filter(
     (j) => j.state === "awaiting_qc" || j.state === "failed",
   );
@@ -170,8 +163,23 @@ export function HomePage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5" data-role="home-page">
-      <header>
+      <header className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-medium tracking-tight">Home</h1>
+        {/* F1 — the quiet attention ROUTE: a count + a link, never a list
+         * (Projects owns job lists). Quiet-when-idle: no chip at zero. */}
+        {attention.length > 0 && (
+          <a
+            href="#/projects?filter=attention"
+            data-role="attention-chip"
+            title="Open My Projects with the Needs-you filter applied"
+            className="glass-nested glass-surface inline-flex items-center gap-1 rounded-r2 border border-glass-edge bg-glass-1 px-2.5 py-1 text-xs font-medium text-ink hover:border-accent-deep/50"
+          >
+            <span className="tabular-nums">{attention.length}</span>
+            project{attention.length === 1 ? "" : "s"} need
+            {attention.length === 1 ? "s" : ""} you
+            <ChevronRight aria-hidden size={13} />
+          </a>
+        )}
       </header>
 
       {/* C1/P5c (D-C1-1): quiet-when-idle queue line (M12-5). */}
@@ -233,25 +241,9 @@ export function HomePage() {
         </ul>
       </section>
 
-      {/* §3 — needs you (the old attention group, wholesale). Quiet
-       * when idle: no section, no fake empty-state. */}
-      {attention.length > 0 && (
-        <section aria-label="needs you">
-          <h2 className={h2Cls}>Needs you — {attention.length}</h2>
-          <ul className="flex flex-col gap-2">
-            {attention.map((job) => (
-              <JobRow
-                key={job.job_id}
-                job={job}
-                runq={runq}
-                leaving={leaving.has(job.job_id)}
-                busy={busyId === job.job_id}
-                onAct={(a) => void act(job, a)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* §3 removed by F1 (2026-12-13): the Needs-you job list — the
+       * attention count now lives ONLY in the header chip (a route).
+       * The F1 drift fence pins the absence of any list here. */}
 
       {/* §4 — recent projects (read-only; management lives at #/projects). */}
       {jobs !== null && recent.length > 0 && (

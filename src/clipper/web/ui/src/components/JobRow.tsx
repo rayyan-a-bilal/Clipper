@@ -1,12 +1,14 @@
 /** Shared job-row surface (dashboard-evolution D1, D-D1-3, 2026-12-12).
  *
- * ONE copy of the jobs-list behavior consumed by BOTH the Home landing
- * (`#/`, D-D2-1) and
- * ProjectsPage (`#/projects`): the row, the rendered-clip thumbnail strip,
- * the RUN/RE-RUN/delete action hook (C1/P5c runq derivation, R-a delete
- * animation → dock inbox, the T1mirror JSON endpoints), the pure RUN-gating
- * derivation, and the quiet-when-idle queue summary line (M12-5).
- * Extracted wholesale from JobsPage — no second copy of any of it. */
+ * ONE copy of the jobs-list behavior, consumed by ProjectsPage
+ * (`#/projects` — the management surface; since product-refinement F1,
+ * 2026-12-13, Home no longer renders job rows or action machinery — it
+ * only shares ClipThumbs + RunqSummary): the row, the rendered-clip
+ * thumbnail strip, the RUN/RE-RUN/delete action hook (C1/P5c runq
+ * derivation, R-a delete animation → dock inbox, the T1mirror JSON
+ * endpoints), the pure RUN-gating derivation, and the quiet-when-idle
+ * queue summary line (M12-5). Extracted wholesale from JobsPage — no
+ * second copy of any of it. */
 import { useState } from "react";
 import { postApi, type UiJob, type UiRunQueue } from "../lib/api";
 import { useNotify } from "../lib/notify";

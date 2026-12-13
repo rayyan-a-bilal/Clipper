@@ -64,7 +64,15 @@ export function ProjectsPage() {
   const [view, setView] = useState<View>(() =>
     localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
   );
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(() => {
+    /* F1 (product-refinement): the Home attention chip deep-links here
+     * as `#/projects?filter=<key>` — the key must be in the FILTERS
+     * vocabulary; anything unknown falls back to "all" (zero-is-valid:
+     * a bad param never hides projects). */
+    const m = /[?&]filter=([a-z-]+)/.exec(window.location.hash || "");
+    const key = m ? m[1] : "all";
+    return FILTERS.some((f) => f.key === key) ? key : "all";
+  });
   const [sort, setSort] = useState<SortKey>("newest");
   const [q, setQ] = useState("");
 
