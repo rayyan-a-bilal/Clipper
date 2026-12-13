@@ -87,7 +87,7 @@ Recommended defaults (the lanes pin these or record a dated amendment):
 
 ## 3. Lanes (Phase G — in order; one lane per session; each merges green)
 
-### G1 — contract + pure core  [`- [ ]`]
+### G1 — contract + pure core  [`- [x]` — SHIPPED session 24, 2026-12-13]
 - `ManualCrop` model (additive optional `ClipPlan.manual_crop`, M9
   pattern, schema_version stays 1); pure validation (windows sorted/in
   bounds, overlaps → error, center in 0..1) + `merge_manual_path`
@@ -134,6 +134,24 @@ Recommended defaults (the lanes pin these or record a dated amendment):
   7. **Zero-is-valid:** `manual_crop` None OR `windows == []` → the input
      `crop_path` is returned UNCHANGED (identity pinned), no validation
      errors possible on the unset shape.
+
+  **G1 lane outcome (session 24, branch `manual-crop-g1`, commits
+  `a44ea47` decisions → `1423bba` feat):** SHIPPED. `ManualCropWindow` +
+  `ManualCrop` in `models/__init__.py` (beside `CropKey`, `extra="forbid"`)
+  + additive `ClipPlan.manual_crop: ManualCrop | None = None` (schema_version
+  stays 1; pre-G1 rows read back None — pinned). Pure `src/clipper/manualcrop.py`:
+  `ManualCropError(ValueError)` + `validate_manual_crop` (sorted/disjoint/
+  in-bounds/finite-centers/optional duration bound) + `merge_manual_path`
+  (per-KEY D-MC-3, even-int clamp, gap fallback, first-match adjacency,
+  degenerate-axis → 0, input never mutated). 26 red-first pins
+  (`tests/test_manualcrop_g1_2026_12_13.py`); the two m9 additive-field
+  fences re-aimed per the Q4 precedent. Suite **2074/1**, ruff + ban-guard
+  clean. Review: 0 hard / 2 judgements (ValueError base = G4 coercion
+  intent; identity-return is the pinned zero-is-valid contract) / 1 flagged
+  (w/h keep-input semantics = lane verdict 5, recorded pre-code). Merged
+  under the standing GO. NEXT lane: **G2 resolution + dirty-set + rerender
+  wiring** (`overrides.py`: CLIP-layer precedence + `"manual_crop"` dirty
+  token + effective path through the rerender lane).
 
 ### G2 — resolution + dirty-set + rerender wiring  [`- [ ]`]
 - Manual crop resolves at the CLIP layer (top precedence, m9-9 provenance);

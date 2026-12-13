@@ -2234,3 +2234,38 @@ the proxy, zero inference, keyboard-accessible, reset-to-AI).** Un-skips
 product-refinement F7 via its path (a) — F7 there stays skipped, its build
 lives here. Docs-only session (grammar pins 5/5 green after the queue edit).
 NEXT: loop relaunch from G1.
+
+### 2026-12-13 — manual-crop G1 SHIPPED (session 24, loop lane G1, branch `manual-crop-g1`)
+Contract + pure core for human-overridable crop geometry. Baseline green first
+(2048/1 + ruff). Spec-first commit `a44ea47` recorded the G1 lane verdicts in
+`docs/spec/cards/manual-crop-2026-12-13.md` BEFORE code: module home = NEW pure
+`src/clipper/manualcrop.py` (render_paths/layouts precedent; `overrides.py` stays
+the resolution surface G2 will extend); models beside `CropKey` in
+`models/__init__.py`; **even-rounding amendment note** — D-MC-3 says "rounded to
+even ints like the AI grid" but VERIFIED against code the AI grid rounds x/y to
+ARBITRARY ints (`layouts.py` `int(round(...))`; evenness only in `render.py`
+`_fit_into`/M7b) — the manual path applies D-MC-3's EVEN rounding for real
+(4:2:0-chroma-safe: clamp to `[0, source−w]` then floor to even), the AI path is
+NOT changed (unset → byte-identical is the binding product contract); first-match
+adjacency rule for boundary-inclusive containment; merged keys keep the input
+w/h (format-derived, pinned equal to `_track_window` when the path is current);
+`ManualCropError(ValueError)` (G4's verbatim-422 coercion type); zero-is-valid =
+input list returned by IDENTITY.
+
+Code `1423bba`: `ManualCropWindow`/`ManualCrop` (`extra="forbid"`, M9 pattern,
+windows list from day one per D-MC-2) + additive `ClipPlan.manual_crop:
+ManualCrop | None = None` (schema_version stays 1; pre-G1 `clip_plans.json` rows
+read back None — pinned) + pure core: `validate_manual_crop` (sorted / disjoint —
+overlaps are a HARD error per D-MC-2 / `start>=0`, `start<end` / finite centers
+in 0..1 per D-MC-1 / optional `duration_s` bound) + `merge_manual_path` (per-KEY
+D-MC-3 walk: inside-window keys take clamped even-int x/y, t/w/h kept; gaps and
+out-of-window keys byte-identical; degenerate axis → 0, never a negative origin;
+input never mutated). 26 red-first pins
+(`tests/test_manualcrop_g1_2026_12_13.py`); the two m9 additive-field fences
+re-aimed per the Q4 precedent. Suite **2074/1**, ruff + ban-guard clean.
+Pre-landing review: 0 hard / 2 judgements (ValueError base = G4 intent;
+identity-return is the pinned contract) / 1 flagged (keep-input w/h = recorded
+verdict 5). Merged `--ff-only` + pushed under the standing GO. **NEXT lane: G2 —
+resolution + dirty-set + rerender wiring** (CLIP-layer precedence in
+`overrides.py` + `"manual_crop"` dirty token + effective path through the
+rerender lane; still no GPU). Prod untouched; no UI surface yet (G4/G5).
