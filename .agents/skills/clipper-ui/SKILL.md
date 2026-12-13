@@ -1071,3 +1071,49 @@ crop work:
 - Evidence: 15 red-first pins (`tests/test_manualcrop_g4_2026_12_13.py`),
   suite **2130/1**, ruff + ban-guard clean; spec-first verdicts `eb953eb`,
   feat `0603efb`; review 0 hard / 3 judgements.
+
+## Manual-crop G5 SHIPPED (2026-12-13, session 28 — studio ReframeStage manual controls, loop lane G5; PHASE G COMPLETE)
+- **Envelope:** ADDITIVE `manual_crop` on the CLIP EDITOR envelope
+  (`uimutate.py` `_clip_editor` — `resolve_manual_crop(plan)`, always present;
+  `manual:false` IS the AUTO state; the STUDIO region is fenced untouched by
+  a pin). TS: optional `manual_crop?` on the editor clip type → stale server
+  degrades to honest AUTO. Settles the G4 verdict-7 deferred decision.
+- **`components/ManualCropPanel.tsx`** (studio Reframe stage, renders when
+  the envelope is in): AUTO/MANUAL QuietBadge (reads the RELOADED envelope,
+  never the toast) → on-demand opener → own native-aspect VideoPreview over
+  the FULL proxy (the panel's player is the drag surface; stage player keeps
+  the format frame) + normalized window rect (four dimmed scrims + hairline
+  rim) + pointer-capture drag (`setPointerCapture`) + arrow-key nudge +
+  TIME-EXTENT segment strip (two `role="slider"` edge handles — "resize" =
+  duration per D-G5-2; spatial w/h stays format-derived per D-MC-1) +
+  TWO-PHASE LOCAL draft → explicit APPLY (a fresh seed is NOT dirty —
+  `touched` flag; CDP-caught) + RESET TO AI = POST `{clear:true}` on the
+  SAME G4 mirror (no second endpoint) + >1 SAVED window BLOCKS the editor
+  with an honest note (no silent loss, D-G5-4) + re-render queued message
+  (`onCommitted` clears previewAt + reloads the envelope).
+- **`lib/manualcrop.ts`** (JSX-free pure helpers, node-testable):
+  `cropCellFractions` — MIRRORED FROM `layouts._track_window` (w = source_w
+  − 2·max(x,0), h likewise; degenerate axis = full extent); `clampCenter` —
+  MIRRORED FROM the merge origin clamp (center ∈ [w/2, 1−w/2], degenerate
+  axis pinned 0.5); `clipDuration` (mirrors `overrides.effective_cut`);
+  `ratioParts` (FormatPreset w/h split for the strip); r2/r4 FLOOR rounding
+  (never UP past the server's duration bound); STEP_PX=1, EDGE_STEP_S=1,
+  NUDGE=0.001 (Shift ×10). THE NODE HARNESS IS THE FENCE:
+  `tests/test_manualcrop_g5_2026_12_13.py` runs the REAL TS through
+  `node --experimental-strip-types` against the ACTUAL Python `_track_window`
+  + `resolve_manual_crop` + `effective_cut` — client/server drift fails the
+  suite (node-missing → skipif, not a silent pass).
+- **CDP 22/22 lessons (all three cost time this lane):** (1) CDP
+  `Input.dispatchMouseEvent` coords are VIEWPORT coords — a below-the-fold
+  panel drags into the void; scroll it into view first (or a tall viewport).
+  (2) Orphan chrome from a crashed smoke run keeps polling the STOPPED
+  server; its `ERR_CONNECTION_REFUSED` console noise lands in the NEXT
+  run's buffer — check for orphans before blaming the app. (3) Re-seed
+  between runs (a crashed run can leave 2 windows on disk → the panel
+  correctly opens BLOCKED); bracket pkill patterns (`chrome-headless-shel[l]`)
+  or pkill matches your own shell.
+- Evidence: 15 red-first pins, suite **2145/1**, ruff + ban-guard + tsc +
+  build clean; verdicts `3dded75` → feat `3609db2` + `f3cf4f2`; review
+  0 hard / 3 judgements (card §G5 lane outcome). **PHASE G COMPLETE — the
+  ordered loop queue is EMPTY (LOOP-DONE).** Viewing needs `clipwebrestart`
+  (user-managed).

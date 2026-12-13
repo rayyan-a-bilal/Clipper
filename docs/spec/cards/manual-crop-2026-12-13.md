@@ -466,7 +466,7 @@ Recommended defaults (the lanes pin these or record a dated amendment):
   manual controls** (the last G lane; drag/resize over the proxy, CDP
   drag probe end-to-end through this mirror).
 
-### G5 — studio UI: ReframeStage manual controls  [`- [ ]`]
+### G5 — studio UI: ReframeStage manual controls  [`- [x]` — SHIPPED 2026-12-13, session 28]
 - AUTO/MANUAL state (default AUTO = today; honest badge, the caption
   preview-badge precedent). Drag + resize the window over the proxy
   preview — CSS geometry over the already-loaded proxy, ON THE FLY, zero
@@ -538,6 +538,56 @@ Recommended defaults (the lanes pin these or record a dated amendment):
      here; the layout-knobs link stays as the secondary it always was).
      data-role hooks: `manual-crop-panel/-badge/-window/-apply/-reset/
      -open/-seg/-start/-end` (CDP + a11y probes).
+
+  **G5 lane outcome (2026-12-13, session 28, branch `manual-crop-g5`
+  off `d6143e4` — verdicts above committed spec-first at `3dded75`):**
+
+  Shipped `3609db2` (+`f3cf4f2` CDP fix, +a11y pin): editor envelope
+  carries `manual_crop` = `resolve_manual_crop(plan)` (always present,
+  schema_version 1; optional TS field → stale server degrades to honest
+  AUTO); NEW `components/ManualCropPanel.tsx` (badge, on-demand opener,
+  native-aspect proxy preview + normalized window rect over dimmed
+  scrims, pointer-capture drag + arrow-key nudge, TIME-extent segment
+  strip with `role="slider"` handles, two-phase LOCAL draft, APPLY /
+  RESET TO AI over the G4 mirror, >1-window BLOCK note) + NEW pure
+  `lib/manualcrop.ts` (JSX-free — `cropCellFractions` mirrors
+  `layouts._track_window`, `clampCenter` mirrors the origin clamp,
+  `r2`/`r4` floor rounding); ReframeStage wiring + S4b copy re-aim.
+
+  **Mid-lane amendments (recorded here, the living-doc rule):**
+  - **`touched` flag** (`f3cf4f2`, CDP-caught): a freshly seeded draft
+    is NOT dirty — APPLY stays honestly disabled ("no changes yet")
+    until a real drag/nudge/edge move; the seed itself never counts as
+    an edit (the first run of the CDP probe caught the inconsistency).
+  - **Parity is a REAL behaviour test**: the pure helpers live in a
+    JSX-free module so the pins run them through `node
+    --experimental-strip-types` and compare against the actual Python
+    `layouts._track_window` across 8 (source × aspect) cases — parity
+    drift can no longer hide behind string pins. Banker's-vs-half-up
+    rounding noted in the module docstring (no real proxy dims hit .5).
+
+  Evidence: 15 red-first pins `tests/test_manualcrop_g5_2026_12_13.py`
+  (envelope shape ×3 incl. studio-region fence; node parity ×2; source
+  pins incl. a11y key paths, mirror reuse, two-phase, blocked note;
+  dist + ban-guard). Suite **2145 passed / 1 skipped**, ruff + ban-guard
+  + tsc + build clean. **CDP 22/22** on a seeded throwaway server
+  (:8601, fresh `/tmp/g5cdp`, auth off, real ffmpeg proxy + moving
+  layout track): panel + AUTO badge; opener; window seeded OFF-CENTER
+  from the AI track (left=6.3% = the seeded 0.22 center, NOT 0.5);
+  REAL pointer drag Δ=120.0px with ZERO disk writes (two-phase);
+  APPLY → badge MANUAL from the RELOADED envelope + disk window at the
+  dragged center (0.5371) + rerender task queued; ArrowRight nudge;
+  segment start-handle drag → 0:05 window; RESET → AUTO + disk cleared;
+  2-window API state → honest block note, no editor; 390px; console
+  clean. Review 0 hard / 3 judgements (envelope-identity reseed on
+  commit = by design; apply/reset catch duplication accepted; AUTO-state
+  "any interacted draft is dirty" semantics). Harness lessons: CDP mouse
+  coordinates are VIEWPORT coords — a below-the-fold panel drags into
+  the void (tall viewport or scroll-into-view first); a crashed smoke
+  run leaves an orphan chrome still polling → its stale console errors
+  land in the NEXT run's buffer (kill strays, bracket the pkill
+  pattern). Prod STILL pre-restart until the user runs
+  `clipwebrestart`.
 
 ## 4. Constraints (bind every G lane)
 
