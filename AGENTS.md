@@ -1948,3 +1948,48 @@ because `.glass-ctl:disabled` codifies it once) + 0 spec-missing. Merged
 `--ff-only` + pushed under the standing GO. Prod is pre-F3 (and
 pre-everything since session 3r) until the user runs `clipwebrestart`.
 NEXT lane: F4 GPU page: glass + VISIBLE process identity.
+
+## 2026-12-13 (session 17) — product-refinement F4 SHIPPED: GPU page glass + VISIBLE process identity (branch `product-refinement-f4`, loop lane F4, standing merge GO)
+
+Card `docs/spec/cards/product-refinement-2026-12-13.md` §F4. Baseline green
+first (1994/1 + ruff). Spec-first commit `de333fb` recorded **D-F4-1…4** in
+the card BEFORE code: (1) GPU cards / host panel / occupancy panel / admin
+power form from `rounded border border-line bg-card` → S0 `GlassCard`
+(notices keep the small bordered treatment — D-F3 precedent; no new CSS),
+buttons take the per-file `btnCls` glass-ctl copy, the GPU select + watts
+input go glass at native density (`PillInput`); (2) the process identity is
+a PURE BACKEND function `hostmon.process_label(cmdline, name, max_len=40)`
+— the module that owns the /proc contract gains the pure half: NUL- OR
+space-joined cmdline, first MEANINGFUL token (flags skipped), basename kills
+long path prefixes, an interpreter-like first token (or a `.py` path) joins
+the script's basename, empty/dead-pid → the driver `name` verbatim, `…`
+truncation; surfaced as the ADDITIVE `label` field on every `GET /api/gpu`
+process row in `_enrich_processes` (zero new endpoints, cached payload never
+mutated in place, TS type gains optional `label`); (3) inline rendering
+`p.label ?? p.name` (NOT hover-only) with the full cmdline as tooltip +
+`data-role="gpu-page"`/`"gpu-process-label"` CDP hooks; (4) behaviour
+IDENTICAL — endpoints, 1 s refresh, admin gating, power-form validation,
+occupancy semantics — fence-pinned.
+Code `d9b690a` + review fixes `e74a751` (pin-first: versioned interpreter
+names — `python3.11`, what the venv actually runs — exposed the
+interpreter gap in the CDP launcher itself; `python*` prefix test) +
+`22f874e` (CDP-caught REAL 390px overflow: the fixed pid/user/MiB columns
+escaped the GPU card at phone size — a control probe proved `#/gpu` was the
+only offending route; the user column now collapses below `sm` per the S2d
+phone-fit law, pid + INLINE label + MiB stay). 16 red-first pins
+`tests/test_refinement_f4_2026_12_13.py` — the card's named pure-function
+pins are REAL behaviour tests (NUL-joined, empty, dead pid, truncation,
+flag-skipping, interpreter join), plus the envelope `label` pin, glass/
+material source fences, dist freshness, and the phone-collapse rule.
+Evidence: suite **2010 passed / 1 skipped**, ruff + ban-guard + tsc + build
+clean; **CDP 14/14** on a throwaway server (:8627, fresh `/tmp/f4data`, auth
+off, REAL read-only `nvidia-smi` snapshot — the strata pid gave a REAL live
+process row: INLINE label `strata` (cmdline-derived) while the driver name
+stays the long path, full cmdline in the tooltip, real user column) +
+computed blur both themes + occupancy quiet-when-idle + power form glass/
+disabled-empty + 390px clean after the collapse fix + console clean.
+Review: 0 hard / 4 judgements (all recorded in card §F4 lane outcome) /
+0 spec-missing. Merged `--ff-only` + pushed under the standing GO. Prod is
+pre-F4 (and pre-everything since session 3r) until the user runs
+`clipwebrestart`. NEXT lane: F5 Candidates stage: registry inside the
+studio.

@@ -244,7 +244,7 @@ key commits `ec591cb` decisions → `e4c32e2` code):**
   + data-role additions were recorded pre-code as D-F3-4).
 - Prod viewing needs `clipwebrestart` (user-managed).
 
-### F4 — GPU page: glass + VISIBLE process identity  [`- [ ]`]
+### F4 — GPU page: glass + VISIBLE process identity  [`- [x]` SHIPPED 2026-12-13, session 17]
 - Restyle `GpuPage` onto the glass paradigm (sparkline panels, occupancy
   panel, admin power form — behaviour identical).
 - Process rows: derive a human-readable label from `cmdline` — a PURE
@@ -293,6 +293,45 @@ key commits `ec591cb` decisions → `e4c32e2` code):**
   unchanged by `tests/test_refinement_f4_2026_12_13.py`. Pure-function
   pins per the card: NUL-joined cmdline, empty cmdline, dead pid, label
   truncation (+ flag-skipping, interpreter join, envelope `label` presence).
+
+**Lane outcome (2026-12-13, session 17, branch `product-refinement-f4`,
+key commits `de333fb` decisions → `d9b690a` code → `e74a751` + `22f874e`
+review fixes):**
+- Shipped per D-F4-1…4: `hostmon.process_label` (pure, in the module that
+  owns the /proc contract) + the ADDITIVE `label` field on every /api/gpu
+  process row (`_enrich_processes`); GpuPage containers on `GlassCard`
+  (notices keep the bordered treatment), glass-ctl buttons, glass select +
+  `PillInput` on the power form, h1 on the new-page convention,
+  `data-role="gpu-page"`/`"gpu-process-label"` CDP hooks; process rows
+  render `p.label ?? p.name` INLINE with the full cmdline as tooltip.
+- Judgement calls recorded (beyond the card's letter):
+  1. **Versioned interpreter names** (`python3.11` — what this venv
+     actually runs) count as interpreters via a `python*` prefix test —
+     the CDP smoke's own launcher exposed the gap; pin-first fix
+     (`e74a751`).
+  2. **Phone-fit collapse (CDP-caught):** at 390px the fixed pid/user/MiB
+     columns overflowed the GPU card (a real 392/390 scrollWidth on the
+     page alone — control probe: Home/Projects/Posts clean). The user
+     column yields below `sm` (S2d collapse law); pid / INLINE label / MiB
+     stay. Pin `test_process_row_has_a_phone_collapse_rule`.
+  3. The no-GPU **empty state** moved onto GlassCard (it reads as a
+     surface, not a notice); the driver-error line stays a bordered notice.
+  4. The dead-pid fallback renders the driver `name` VERBATIM (e.g.
+     `/usr/bin/strata`) — honest as-is, same string the page showed
+     pre-F4; no basename pass on the fallback path.
+- Evidence: 16 pins red-first (`tests/test_refinement_f4_2026_12_13.py` —
+  the pure-function pins are REAL behaviour tests, not source fences).
+  Suite **2010 passed / 1 skipped**, ruff + ban-guard + tsc + build clean;
+  **CDP 14/14** on a throwaway server (:8627, fresh `/tmp/f4data`, auth
+  off, REAL read-only nvidia-smi snapshot — the strata pid gave a REAL
+  live process row): COMPUTED blur on the glass surfaces · inline label is
+  the cmdline-derived `strata` while the driver name is the long path +
+  full cmdline in the tooltip + real user column · host panel real data ·
+  occupancy quiet-when-idle · power form (admin, glass material, apply
+  disabled empty) · light-theme flip keeps the material · 390px no
+  overflow (after the collapse fix) · console clean.
+- Review: 0 hard / 4 judgements (above) / 0 spec-missing.
+- Prod viewing needs `clipwebrestart` (user-managed).
 
 ### F5 — Candidates stage: the registry inside the studio  [`- [ ]`]
 - Render the candidate registry in the studio's Candidates stage from the
