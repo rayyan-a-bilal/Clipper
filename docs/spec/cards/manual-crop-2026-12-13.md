@@ -477,6 +477,68 @@ Recommended defaults (the lanes pin these or record a dated amendment):
 - Acceptance: CDP drag probe end-to-end (drag → commit via G4 mirror →
   rerender task → honest state), a11y pins, ban-guard, dist rebuilt.
 
+  **G5 lane verdicts (2026-12-13, session 28, branch `manual-crop-g5` —
+  recorded BEFORE code per the lane's spec-first rule):**
+  1. **Envelope read = ADDITIVE `manual_crop` on the CLIP EDITOR envelope**
+     (`GET /api/ui/clips/{id}/editor`): `overrides.resolve_manual_crop(plan)`
+     dumped — the resolved m9-9 shape `{manual, windows, sources}`, ALWAYS
+     present (resolution never fails; `manual: false` IS the AUTO state).
+     This settles G4 verdict 7's deferred decision: ReframeStage already
+     fetches the editor envelope per selected clip (the tracking overlay
+     rides it) — zero new endpoints, zero new fetch families. The TS type
+     gains an OPTIONAL `manual_crop?` field: a stale server degrades to the
+     AUTO state (honest), never a blank. The studio region envelope is NOT
+     touched (the picker needs no crop data).
+  2. **"Resize" under the frozen contract = TIME-EXTENT resize, not
+     spatial.** `ManualCropWindow` stores ONLY center + time extent
+     (D-MC-1: w/h derive from the format; a spatial resize would need a
+     contract change this card forbids). So the lane's "drag + resize"
+     ships as: DRAG moves the window center over the proxy; RESIZE adjusts
+     the window's time extent (start_s/end_s) via draggable edge handles +
+     keyboard sliders on a clip-duration segment strip — exercising the
+     D-MC-2 gap semantics (AI fills what the window does not cover). The
+     v1 default is the WHOLE-CLIP window (the card's own v1 scope);
+     per-segment/multi-window editing stays the recorded follow-up.
+  3. **Editor surface + geometry = on-demand `ManualCropPanel`** inside
+     ReframeStage's control column: AUTO (= today's stage, unchanged)
+     shows a quiet section + an "adjust crop manually" opener; the editor
+     opens on demand (or automatically when the clip is already MANUAL) —
+     its own VideoPreview of the proxy at NATIVE aspect (aspect from
+     `loadedmetadata`; honest fallback until then), the window rect drawn
+     in source-normalized coordinates with dimmed surroundings, pointer-
+     capture drag + arrow-key nudging (±0.01, shift ±0.05 — the trim
+     precedent's key path). Cell size = a pure TS helper MIRRORING
+     `layouts._track_window`'s fit rule (recorded parity note: same rule,
+     client-side; drift would show as a preview/render mismatch and the
+     CDP geometry probe pins the clamp behavior). Center clamp mirrors the
+     merge's origin clamp: center ∈ [w/2, 1−w/2] per axis (degenerate axis
+     → pinned at 0.5). Draft edits are LOCAL until an explicit APPLY —
+     never per-drag commits (the standing render-cost rule; the F8
+     two-phase precedent).
+  4. **Commit + reset ride the G4 mirror, replace-never-merge.** APPLY →
+     `POST /api/ui/clips/{id}/manual-crop` with
+     `{"windows":[{start_s, end_s, center_x, center_y}]}` (ONE window;
+     times clip-relative over the clip's EFFECTIVE-CUT length — the same
+     bound G4 validates against); the server message is the toast (its
+     "· re-render queued" clause is the honest durable-task report), then
+     the envelope reloads (badge flips to MANUAL from real state).
+     RESET TO AI → `{"clear": true}` on the SAME mirror. An envelope with
+     MORE THAN ONE saved window (API-only state; the v1 UI never creates
+     one) BLOCKS the editor with an honest note — committing a single
+     window would silently delete the others (data loss is never the
+     two-phase preview's job).
+  5. **AUTO/MANUAL badge + seed + copy.** A QuietBadge shows the honest
+     state (`AUTO — AI crop` / `MANUAL — N window(s)`, the caption
+     preview-badge precedent). The draft seeds from the SAVED window when
+     manual; otherwise from the clip's CURRENT AI position — the latest
+     tracking-overlay box at/before the stage playhead (hold-step, the
+     TrackingBoundary discipline) when a layout exists, else dead center
+     (0.5/0.5). The S4b copy that deferred "manual framing" to the clip
+     editor's layout knobs is RE-AIMED (the real manual crop now lives
+     here; the layout-knobs link stays as the secondary it always was).
+     data-role hooks: `manual-crop-panel/-badge/-window/-apply/-reset/
+     -open/-seg/-start/-end` (CDP + a11y probes).
+
 ## 4. Constraints (bind every G lane)
 
 - Additive-only contract changes (M9 precedent); NO schema_version bump;
