@@ -124,9 +124,15 @@ def describe_pid(pid: int, proc_root: str = "/proc") -> dict | None:
 
 #: Interpreter-like first tokens: the process identity is the interpreter
 #: PLUS the script it runs (`python3 worker.py`), not the bare binary.
+#: `python*` is a prefix test so versioned names (python3.11 — what the
+#: project venv runs) count too.
 _LABEL_INTERPRETERS = frozenset(
-    {"python", "python3", "node", "bash", "sh", "zsh", "uvicorn", "gunicorn"}
+    {"node", "bash", "sh", "zsh", "uvicorn", "gunicorn"}
 )
+
+
+def _is_interpreter(basename: str) -> bool:
+    return basename in _LABEL_INTERPRETERS or basename.startswith("python")
 
 
 def _label_truncate(text: str, max_len: int) -> str:
@@ -153,7 +159,7 @@ def process_label(
     if not meaningful:
         return _label_truncate(name, max_len)
     first = meaningful[0].rsplit("/", 1)[-1]
-    if first in _LABEL_INTERPRETERS or meaningful[0].endswith(".py"):
+    if _is_interpreter(first) or meaningful[0].endswith(".py"):
         if len(meaningful) > 1:
             script = meaningful[1].rsplit("/", 1)[-1]
             return _label_truncate(f"{first} {script}", max_len)

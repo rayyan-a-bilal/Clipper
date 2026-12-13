@@ -65,6 +65,11 @@ def test_label_interpreter_joins_the_script():
         hostmon.process_label("/usr/bin/python3 /opt/app/render_job.py", "python3")
         == "python3 render_job.py"
     )
+    # versioned interpreter names (python3.11 — what this venv runs) count
+    assert (
+        hostmon.process_label("/usr/bin/python3.11 /srv/x/worker.py", "python3.11")
+        == "python3.11 worker.py"
+    )
 
 
 def test_label_empty_cmdline_falls_back_to_driver_name():
