@@ -558,6 +558,58 @@ exist — `/format` + the layout knobs; no geometry). NEXT lane after this skip:
 - Acceptance: pins (preview shape, partial-failure honesty), CDP walk,
   two-phase confirm pinned.
 
+**F8 DECISIONS (session 21, 2026-12-13, recorded BEFORE code):**
+
+- **D-F8-1 (placement + vocabulary + no duplication):** the batch lives on
+  the studio **ReframeStage** as a multi-select section (checkbox list over
+  the envelope's regions + select-all/none). Vocabulary = **output format**
+  (the FormatPreset enum via the existing ASPECTS drift-fence) + **style
+  preset** (inventory from the EXISTING read-only `GET /api/styles`) + the
+  **3 layout knobs** (`score_threshold`, `face_follow_enabled`,
+  `follow_persistence_min`). The job page's m9-13 BatchApplyPanel
+  (caption/style knobs, SERVER-side two-phase preview, one-step undo) is a
+  DIFFERENT surface and is NOT duplicated — F8 rides the per-clip mirrors
+  (`POST /api/ui/clips/{id}/format`, `POST /api/ui/clips/{id}/layout`)
+  with a client-side two-phase flow, per §3's "ride existing mirrors only".
+- **D-F8-2 (the carry — layer-replacement trap):** `apply_layout` REPLACES
+  the clip's style and caption-font/platform merge and REPLACES the layout
+  layer — a partial `/layout` POST silently wipes font/platform/style
+  (pinned as a hazard test). So the batch loop CARRIES each clip's current
+  values: the studio region gains FOUR additive fields — `style_id`,
+  `font`, `safe_zone_platform`, `layout_overrides` — all read from the
+  SAME rail plan (one artifact reader; S7/F5 additive precedent; zero new
+  endpoints/queries; OPTIONAL in the TS type). Default semantics = **keep
+  current per clip**: an untouched knob/style carries that clip's CURRENT
+  value, so a batch NEVER clears what the user did not touch (the job-page
+  BatchApplyPanel keeps the inherit/clear semantics for power users).
+  Stale server (fields absent) → the batch section degrades to an honest
+  note (format-only batch only while `format` is present).
+- **D-F8-3 (two-phase, zero-write preview):** phase 1 "Preview changes"
+  computes the per-clip resolved diff CLIENT-SIDE (before = the region's
+  carry fields, after = panel value or the keep-current default; only
+  changed rows; ZERO network, ZERO writes — source-pinned). Phase 2
+  "APPLY TO N CLIP(S) — explicit confirm" enables ONLY when a preview
+  exists with ≥1 changed clip. Per-clip request shape: format-only change
+  → `POST /format`; style/layout change → ONE `POST /layout` carrying the
+  carry fields + knobs (+ format when it changed — `apply_layout` step 4
+  consumes it). Clips with no change get NO request.
+- **D-F8-4 (honest partial failure; no fake undo):** apply is a SEQUENTIAL
+  per-clip loop; each clip is its own request with its own try/catch — one
+  clip's 404/409/422 never stops the rest; per-clip result rows show the
+  server's verbatim message or error; summary line "N updated · M failed".
+  The panel states honestly: changes save per clip and apply on the next
+  re-render; these mirrors have NO batch undo (m9-13's one-step undo
+  belongs to the job-page batch lane) — revert = re-apply the previous
+  values. Sequential (not parallel) on purpose: every mirror takes the
+  worker lock — parallel calls would 409 each other.
+
+Pins: backend (region carry parity vs the job-detail row, the partial-POST
+wipe hazard + the carry-saves-it guard, zero-is-valid) + frontend source
+fences (preview is zero-network, apply gated on the preview, the loop
+continues past per-clip failures, data-role hooks, additive optional TS
+fields, committed-dist hooks, ban-guard). CDP walk: preview → zero writes
+on disk → apply → per-clip rows → held worker lock → honest failures.
+
 ### F9 — Reframe intelligence: investigation (OpusClip-style auto-reframe)  [`- [ ]`]
 - INVESTIGATION lane, S6a-shaped: genre/layout detection + panel/region
   segmentation + active-speaker/motion tracking — what can the EXISTING
