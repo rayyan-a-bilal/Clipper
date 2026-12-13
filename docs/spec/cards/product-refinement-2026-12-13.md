@@ -345,6 +345,42 @@ review fixes):**
 - Acceptance: pins (envelope reuse — no new fetch family), CDP (registry
   renders in-studio with scores, stub gone, 390px).
 
+**Decisions (session 18, DATED 2026-12-13 — recorded BEFORE code):**
+
+- **D-F5-1 — envelope reuse, zero new endpoints AND zero new fetch
+  families.** The studio envelope (`GET /api/ui/jobs/{id}/studio`) gains
+  ONE ADDITIVE `registry` field built by the EXACT SAME
+  `routes.candidate_registry(app, job_id)` helper the job-detail
+  envelope already calls (R2 same-helper discipline — one artifact
+  reader; parity pin asserts the two payloads are identical). StudioPage
+  already holds the studio envelope, so the stage renders from data it
+  already has — the SPA makes NO second fetch to `/api/ui/jobs/{id}`
+  (fence-pinned). TS: `registry?` optional on `UiStudioEnvelope` +
+  additive optional `refined?` on `UiRegistryRow` (the helper already
+  ships it; the job-detail type just never declared it) — a stale server
+  degrades to the honest "server has not caught up" state (ExportStage
+  precedent), never blanks.
+- **D-F5-2 — navigation-only.** The stage renders and links; it never
+  mutates. force-select / QC actions stay on the job page until its
+  retirement lane (fence: no `postApi`/mutation calls in the stage
+  source). Row deep-links: a SELECTED row whose persisted refined cut
+  (`refined_start/end` on the decision, carried verbatim into the ClipPlan
+  by the M5c selection stage) matches a studio region window exactly
+  (≤0.01 s tolerance) deep-links to the clip editor
+  (`#/clip/<clip_id>`) — a true data join, never an inference; a miss
+  (trimmed plan, stale server) falls back to the job page. Unselected
+  rows link to the job page (the QC/force-select surface).
+- **D-F5-3 — honesty.** Quick jobs (`job.mode === "quick"`) write the
+  same artifacts but carry weighted 0.0 by construction (no scoring
+  pass) — the stage gates the score pill on mode (QuietBadge "quick ·
+  no scoring pass" instead, the S3/JobRow convention) and says so. The
+  decision vocabulary is EXACTLY the job page's (`selected` /
+  `suppressed by <cand>` / `gated out` / `cut rejected` / `not selected`,
+  gate reasons as tooltip) — parity-pinned, never re-invented. Zero-is-
+  valid everywhere: `available:false` → the helper's own note verbatim;
+  zero rows → "no candidates yet"; stale server → the caught-up note.
+  Layout law: flex-wrap + `min-w-0` rows (S2d phone-fit; 390px probe).
+
 ### F6 — Discover stage: gated wiring (S6a-dependent)  [`- [ ]`]
 - HARD GATE: this lane's shape depends on the S6a eval verdict
   (`docs/spec/studio-discovery.md`; eval is USER-SUPERVISED — strata holds
