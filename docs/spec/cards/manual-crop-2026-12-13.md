@@ -373,6 +373,63 @@ Recommended defaults (the lanes pin these or record a dated amendment):
 - Acceptance: contract pins (success shape, 422s, clear semantics, task
   enqueue), suite green. No UI yet — the API is testable standalone.
 
+  **G4 lane verdicts (2026-12-13, session 27, branch `manual-crop-g4` —
+  recorded BEFORE code per the lane's spec-first rule):**
+  1. **Service core = NEW `qc_edits.set_manual_crop(clip_id, manual,
+     cfg, conn)`** beside `set_manual_cut` — the trim-lane setter
+     discipline exactly: `worker.worker_lock`, 404 on unknown job,
+     validate BEFORE any write (rejected edit leaves `clip_plans.json`
+     and the `clips` row byte-identical), `_replace_plan_in_artifact` +
+     `_upsert_clip_row` under the lock. `manual=None` IS the clear/reset
+     path (the setter writes the field to None; one representation).
+  2. **Validation + 422 coercion = verbatim `ManualCropError` text via
+     `QCEditsError`** (the `set_manual_cut` CutError pattern): the pure
+     `manualcrop.validate_manual_crop` runs with the DURATION BOUND the
+     G1 verdict 4 reserved for this mirror — `duration_s` = the clip's
+     EFFECTIVE-CUT length (`overrides.effective_cut(legacy_ok=True)`;
+     windows are clip-relative, and a clip with an invalid cut refuses
+     the same way every other setter refuses). `ManualCropError` →
+     `QCEditsError(str(exc))` — the EXISTING dispatcher answers 422 with
+     the text verbatim; NO new exception type joins the dispatcher
+     (ManualCropError keeps its G1 ValueError base for pure callers).
+  3. **Body shape = structured JSON, parsed in the apply-half** (NOT
+     `_flat_form` — that vocabulary flattens scalars; `windows` is a
+     nested list): `{"windows": [{"start_s": …, "end_s": …,
+     "center_x": …, "center_y": …}], "clear": <bool?>}`. Numeric fields
+     must be JSON numbers (bools/strings/missing → concrete
+     `window {i}: {field} must be a number` errors); unknown window keys
+     hit the model's `extra="forbid"` → concrete "manual crop rejected —
+     …" text. `clear: true` OR an empty/absent `windows` list BOTH mean
+     clear (normalize to `None`, G2 verdict 3: None ≡ empty is one
+     semantic state; clear wins if both are sent).
+  4. **Apply-half = `mutations.apply_manual_crop(app, clip_id, body) ->
+     str`** (the ONE copy the mirror consumes): `_current_clip_layer`
+     first (404 before any 422), body → `ManualCrop | None`, then
+     `qc_edits.set_manual_crop`. Returns the message without the task
+     clause ("manual crop saved (N window(s))" / "manual crop cleared —
+     back to the AI crop").
+  5. **Mirror = `POST /api/ui/clips/{id}/manual-crop` in uimutate.py** →
+     apply-half → then ENQUEUE the durable rerender task through the
+     EXISTING Q6 lane: kind `"rerender"`, payload
+     `{"relayout": false, "cpu_render": false}` (G2 verdict 2 — a manual
+     crop NEVER relayouts), the same label/job_id/clip_id shape as the
+     rerender mirror, `_ok(message + task clause, "/clips/{id}")`.
+     Clear also enqueues: clearing after a manual render leaves the
+     mezzanine stale — the task's dirty-set/NOOP_NOTE logic decides
+     honestly whether anything re-renders.
+  6. **Dedupe honesty: never 409 AFTER a successful write.** The Q6
+     per-clip dedupe raises `TaskAlreadyQueued` when a rerender task is
+     already queued; the mirror catches it and answers 200 with
+     "· re-render already queued" (a 409 here would misreport a crop
+     that IS saved — the dishonest-response class). Fresh enqueue appends
+     "· re-render queued".
+  7. **No UI surface in this lane** (card scope: "No UI yet — the API
+     is testable standalone"). G5 owns the studio-side reads it needs:
+     if the ReframeStage AUTO/MANUAL badge requires the current
+     `manual_crop` on an envelope (studio regions or the clip rail),
+     that is an ADDITIVE field decision at G5 lane time (same rail-plan
+     discipline as F8's carry fields), not a G4 expansion.
+
 ### G5 — studio UI: ReframeStage manual controls  [`- [ ]`]
 - AUTO/MANUAL state (default AUTO = today; honest badge, the caption
   preview-badge precedent). Drag + resize the window over the proxy
