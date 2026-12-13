@@ -438,6 +438,44 @@ review fixes):**
   `DISCOVERY_SYSTEM`, Option A = re-rank the existing M4 corpus).
 - If NO-GO: permanent honest skip (record the verdict).
 
+#### F6 lane outcome — PENDING branch SHIPPED 2026-12-13 (session 19, lane F6)
+
+**Verdict state at lane time: EVAL-PENDING** (checked `docs/spec/
+studio-discovery.md` + `BLOCKED.md`: no verdict recorded anywhere; the eval
+remains a user-supervised GPU session — the loop never runs the inference).
+Per the card's own PENDING branch this lane ships the **honest status panel**
+and records the block in the loop ledger. Decisions, dated BEFORE code:
+
+- **D-F6-1 — the PENDING shape: a status panel, zero backend surface.**
+  New `components/DiscoverStage.tsx` replaces the generic Discover stub
+  (STUBS entry deleted; the S7 stub-survival pin re-aimed like F5 did for
+  candidates). NO backend change, NO envelope field, NO new fetch family —
+  the panel is static honest copy + doc pointers. The contract stays frozen
+  (D-S6a-4's additive `discovery` field ships with the BUILD sub-step only,
+  if the verdict is GO); a pin fences the SPA `api.ts` + backend sources
+  against premature `discovery` wiring.
+- **D-F6-2 — content contract (pinned copy, nothing invented).** The panel
+  states, per the card's PENDING branch: (a) what discovery IS — Option A
+  re-ranks the EXISTING M4 candidate corpus for the user's prompt, advisory
+  only, degrades-to-absent, and the honest limit (it can only rank what M4
+  found); (b) the frozen decisions D-S6a-1…5 in one compact list; (c) the
+  frozen eval bar G1–G5 in one compact list; (d) current status
+  **EVAL-PENDING** with the concrete reason (strata holds all 3 GPUs; the
+  runtime's 12 GB free-VRAM guard fails; eval needs a user-supervised
+  session); (e) how to unblock — pointer to `BLOCKED.md` +
+  `docs/spec/studio-discovery.md` §6–§8 (protocol + result-paste section).
+  NO fake discovery entries, no ranked rows, no prompt input that would
+  imply a live pass (the no-fake-UI rule from the B7 skip record binds).
+- **D-F6-3 — verdict-reactive by construction.** The panel is ONE static
+  copy block (`data-role="discover-stage"` CDP hook); a future GO lane
+  replaces the panel with the built stage and a NO-GO verdict re-aims it to
+  the permanent "discovery unavailable" state (D-S6a-5's wording). Recorded
+  here so neither future verdict needs archaeological work.
+
+Block record (ledger + plan): the S6a EVAL remains PENDING — the F6 lane
+outcome is a recorded block, not a failure; the SKIP-section entry for
+"S6a EVAL+BUILD" stays exactly as written.
+
 ### F7 — Reframe: manual crop fine-tuning (OpusClip "Crop" parity)  [`- [ ]`]
 - In the studio Reframe stage: drag + resize the crop rectangle over the
   proxy preview — ON THE FLY via CSS geometry over the EXISTING tracking/crop
