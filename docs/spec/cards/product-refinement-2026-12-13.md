@@ -655,7 +655,7 @@ recorded BEFORE code); code `4e89f1b`:
   run proved nothing); the browser console logs intentional non-2xx probe
   responses — filter probe artifacts from the console-clean check.
 
-### F9 — Reframe intelligence: investigation (OpusClip-style auto-reframe)  [`- [ ]`]
+### F9 — Reframe intelligence: investigation (OpusClip-style auto-reframe)  [`- [x]`]
 - INVESTIGATION lane, S6a-shaped: genre/layout detection + panel/region
   segmentation + active-speaker/motion tracking — what can the EXISTING
   stack already deliver (facedec tracks, `vision.py`, energy/audio, layout
@@ -666,6 +666,32 @@ recorded BEFORE code); code `4e89f1b`:
 - Explicit honesty note in the doc: ReframeAnything is proprietary — we
   build equivalent capabilities on our own stack; no cloning language
   anywhere in code/docs.
+
+**STATUS: INVESTIGATION COMPLETE 2026-12-13 (session 22, branch
+`product-refinement-f9`, docs-only).** Deliverable =
+**`docs/spec/studio-reframe.md`**: §2 capability map verified against code
+(facedec/tracking/layouts/shots/words/sentences/energy/FormatPreset — all
+persisted per clip ⇒ a focus pass is computable from existing artifacts,
+zero new inference, ZERO GPU); §3 tiered new-work map (Tier 1 pure
+correlation: speech-linked crop focus + deterministic genre heuristics +
+N-column panel extension; Tier 1b optional LLM genre fallback; Tier 2 heavy
+diarization/segmentation = user-gated future option only); decisions
+**D-F9-1…5** (tiering; honest naming — "speech-linked crop focus", never
+"active speaker detection"; deterministic genre first; advisory/
+degrade-to-absent with the layout core FROZEN per §3; eval bar frozen
+before any run); frozen contract draft (§6 — additive optional `focus` /
+`genre`/`genre_evidence` fields, Q4 additive-default pattern, old artifacts
+validate unchanged); frozen eval bar **G1–G5** (§7 — plausibility ≥85 %
+focus / ≥70 % genre, no-regression, grounding, schema integrity, cost);
+latency estimate labelled as such (§8). **Verdict: INVESTIGATION COMPLETE —
+BUILD PENDING, not NO-GO.** Unlike S6a the §7 eval is CPU-only runnable
+from existing artifacts (no GPU gate); the two standing gates to a build
+are the eval (needs a one-page human labels file) and a BUILD card of its
+own (§3 contract rule). No BLOCKED.md entry — nothing here needs sudo,
+credentials, downloads, or a prod restart; it needs a user planning
+decision. ReframeAnything honesty note carried in the doc header (no
+cloning language anywhere). No code; baseline suite **2048/1** + ruff green
+pre/post.
 
 ## 3. Constraints (bind every F lane)
 
