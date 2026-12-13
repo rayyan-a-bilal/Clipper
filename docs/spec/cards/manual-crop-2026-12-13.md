@@ -254,6 +254,83 @@ Recommended defaults (the lanes pin these or record a dated amendment):
 - `render.json` honesty (D-MC-5 flag); degradation note pinned.
 - Acceptance: fixture render pins (both layouts), suite green.
 
+  **G3 lane verdicts (2026-12-13, session 26, branch `manual-crop-g3` —
+  recorded BEFORE code per the lane's spec-first rule):**
+  1. **face_track / face_follow: ZERO adapter changes (verified).** The
+     G2 rerender lane already lands the EFFECTIVE (merged) path on
+     `render_plan.crop_path`, and both the FFmpeg adapter (`_write_crop_cmd`)
+     and the fixture adapter generate `crop.cmd` from exactly that path via
+     the pure `crop_cmd_from_path`. G3 adds the BOUNDARY pins (byte-identical
+     `crop.cmd` when manual is unset; correct sendcmd lines for in-window
+     keys when set) at the command level — no new code on this path.
+  2. **center_crop explicit-window static variant (D-MC-4) = the tiktok
+     static branch of `mezzanine_command` consumes the effective path's
+     FIRST key when the clip resolves manual** (`resolve_manual_crop(plan)`
+     `.manual` is True):
+     - manual set + non-empty `crop_path` → `crop=w={k.w}:h={k.h}:x={k.x}:y={k.y}`
+       with `k = crop_path[0]` (t=0). The G2 merge already put the manual
+       even-int geometry on in-window keys; a window that does NOT cover
+       t=0 leaves the first key at AI geometry → the static render shows
+       the AI cell (D-MC-3 gap semantics hold for the static variant).
+     - manual set + EMPTY `crop_path` → clean `MediaError` naming the M6e
+       producer (the S4a `_face_track_first_key` discipline — no silent
+       fallback).
+     - manual UNSET → `_CENTER_CROP_VF` hardcoded center, BYTE-IDENTICAL
+       (the binding product contract, pinned).
+     - **w/h = the M6e cell from the effective path** (format-derived per
+       D-MC-1 — the same `_center_window` cell the layout stage writes;
+       603×1072 on a 1080p source), NOT the legacy hardcoded
+       `trunc(ih*9/16/2)*2 × ih` expression (606×1080). Recorded: a
+       manual-set static render therefore uses the M6e window size —
+       manual WINS, size format-derived, one geometry vocabulary.
+     - **Static-variant limitation (recorded, not refused):** the static
+       vf is driven by the t=0 key only — windows starting after t=0 have
+       no visible effect on a center_crop render, and the clip is NEVER
+       promoted to sendcmd (D-MC-4 keeps the cheap static render). v1's UI
+       ships whole-clip windows (G5), so windows start at 0; multi-segment
+       static animation is a roadmap item (card §5).
+     - **Landscape/square center_crop (fit_pad, no crop exists):** a manual
+       window is a no-op there — nothing to move. Recorded limitation;
+       G4/G5 target portrait formats.
+     - portrait45 (S4a) branch: UNCHANGED — it already consumes
+       `crop_path[0]`, so manual geometry flows through automatically via
+       the G2 merge (pinned).
+  3. **The worker first-render does NOT merge manual geometry** (recorded):
+     manual crop is a QC-stage fix on an ALREADY-rendered clip — G2 verdict
+     5 (first-render fallback clears the field) + G4 (the mirror triggers
+     the rerender lane) define that product flow. The M7d render stage
+     passes the stored plan through untouched; a manual set pre-first-render
+     takes effect on the next rerender.
+  4. **D-MC-5 honesty flags — ADDITIVE bools, `schema_version` stays 1:**
+     `RenderArtifact.manual_crop: bool = False` (render.json) and
+     `ClipLayoutArtifact.manual_crop: bool = False` (layout.json); writers
+     record `resolve_manual_crop(plan).manual` — `stages/render.py`,
+     `stages/layout.py`, `rerender.py`. Pre-G3 artifacts validate unchanged
+     (additive default). The bool IS the m9-9 "which layer won" record —
+     `manual_crop` has a two-layer vocabulary (clip | ai), no richer
+     provenance table to write.
+  5. **Degradation note (D-MC-5) = new pure helper + logged warnings**:
+     `manualcrop.clamp_notes(manual, crop_path, *, source_w, source_h) ->
+     list[str]` — recomputes each in-window key's UNclamped intended origin
+     and reports edge-clamped axes and degenerate axes (window cell ≥
+     source extent) as concrete note strings; a clean merge returns `[]`.
+     `rerender_clip` logs one warning per note after the merge. The pure
+     behavior (clamped/degenerate geometry never breaks, G1 pins) + the
+     notes are pinned. Recorded judgement: the note surface is the log
+     (the project's warning discipline, cf. CPU_RENDER_WARNING); the
+     artifact contract stays a minimal bool.
+  6. **Real-ffmpeg CPU proof (the card's acceptance):** a skipif-guarded
+     test (real ffmpeg, `cpu_render=True`, NO GPU/CUDA) renders a red|green
+     split 1920×1080 source through the explicit-window static variant —
+     manual window centered at 0.9 lands fully in the green half (average
+     color of the output proves the window MOVED) while the unset control
+     stays mixed — plus the face_track sendcmd consumption of a merged
+     path. **GPU render proof = recorded USER-SUPERVISED item** (strata
+     holds all GPUs; per the card, NOT a blocker).
+  7. **`FixtureRenderAdapter` UNCHANGED** (placeholder discipline); the
+     geometry proofs live in the command-builder pins + the real-ffmpeg
+     CPU test.
+
 ### G4 — mirror + service  [`- [ ]`]
 - `POST /api/ui/clips/{id}/manual-crop` (the `apply_*` mutations.py
   pattern): set/replace windows OR clear (clear = back to AI, the reset
