@@ -1827,3 +1827,42 @@ PARTIAL/NO-GO valid). **Roadmap records, no lanes:** XML export, 4K/
 upsampling, ReframeAnything clone, Brand Kit (D4), deep studio↔asset reuse.
 Docs-only session — suite untouched (grammar pins re-run green: 5/5).
 NEXT: loop relaunch from F1.
+
+## 2026-12-13 (session 14) — product-refinement F1 SHIPPED: Home de-duplication + attention route (branch `product-refinement-f1`, loop lane F1, standing merge GO)
+First lane of the relaunched loop (Phase F). The user's review finding (1):
+Home repeated the Projects jobs list ("Needs you") — the D2 absorption.
+**Shipped:** the Needs-you section is GONE from `HomePage.tsx` (section,
+JobRow rows, and the `useJobActions` machinery — Home owns no action
+surface anymore); the attention signal survives as a ROUTE, not a list: a
+quiet header count chip (glass chip family, honest pluralization,
+quiet-when-idle) linking `#/projects?filter=attention`. **Sanctioned
+implementation detail (card example requires it):** the chip LANDS ON THE
+FILTERED VIEW — `App.tsx` routes the `#/projects?` query form,
+`ProjectsPage` seeds its filter from `?filter=<key>` validated against the
+FILTERS vocabulary (unknown key → "all", zero-is-valid — a bad param never
+hides projects), `Sidebar` keeps My Projects active on the query form.
+Recency purpose untouched (recipe cards, recent projects ≤4, recent-clips
+rail, stats). **Three-purpose contract RECORDED** (card §0.1 + a
+THREE-PURPOSE CONTRACT paragraph in `.agents/skills/clipper-ui/SKILL.md`)
+and fence-pinned: `tests/test_refinement_f1_2026_12_13.py` (7 pins — no job
+list in Home ever; purpose sections survive; chip routes; deep link seeds
+the filter; router+sidebar understand it; contract recorded in card AND
+skill; dist freshness). D2 pins RE-AIMED, not deleted (shared-module pin
+now asserts ClipThumbs/RunqSummary; Needs-you absorption noted superseded);
+`JobRow` docstring re-aimed (Projects-only consumer).
+**Evidence:** baseline green (1970/1 + ruff) at `main` @ `83fcc73`; pins
+red-first (6 red confirmed pre-implementation); suite **1977 passed /
+1 skipped**; ruff + ban-guard + tsc + build clean; **CDP 17/17** on a
+fresh-seeded throwaway server (:8581, `/tmp/f1data`, auth off — no
+Needs-you section/rows/actions · chip count 2 + href + pluralization · chip
+click → Needs-you chip aria-pressed + only the 2 attention jobs + sidebar
+active · bogus key → all 3 · quiet-when-idle after all-states-done · 390px
+home + deep-linked projects · console clean). Pre-landing review: 0 hard /
+1 standards judgement (`startsWith("#/projects?")` in both App.tsx and
+Sidebar.tsx — accepted, hand-rolled-router minimalism) + 1 flagged spec
+addition (the deep-link machinery). Harness lessons: NewJobForm carries its
+own buttons — probe recipe cards by `data-role="recipe-card"` + absence of
+action words, not raw button counts; no `sqlite3` CLI on this box (mutate
+seeds via python). Merged `--ff-only` + pushed under the standing GO.
+Prod is pre-F1 (and pre-everything since session 3r) until the user runs
+`clipwebrestart`. NEXT lane: F2 Projects → studio direct open.

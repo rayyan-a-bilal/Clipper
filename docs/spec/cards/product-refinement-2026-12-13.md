@@ -1,6 +1,7 @@
 # Product Refinement card (2026-12-13) — user-review feedback → lanes F1–F9
 
-**Status: PLANNED — queued as Phase F in `docs/spec/loop-plan-2026-12-12.md`.**
+**Status: IN FLIGHT — F1 SHIPPED 2026-12-13 (session 14, branch `product-refinement-f1`);
+F2–F9 queued in `docs/spec/loop-plan-2026-12-12.md` Phase F.**
 Source: the user's first hands-on review of the post-loop UI (2026-12-13, prod
 still pre-restart — reviewed against a local build). Every claim below was
 verified against source on `main` @ `60dcb28` before this card was written.
@@ -67,7 +68,7 @@ verified against source on `main` @ `60dcb28` before this card was written.
 
 ## 2. Lanes (Phase F — in order; one lane per session)
 
-### F1 — Home de-duplication + purpose pins  [`- [ ]`]
+### F1 — Home de-duplication + purpose pins  [`- [x]`] — SHIPPED 2026-12-13
 - REMOVE the "Needs you" section from `HomePage.tsx` (the absorbed old
   attention group). Home keeps: intake panel + recipe quick-starts + recent
   projects/clips (recency IS Home's purpose) + a quiet attention ROUTE
@@ -78,6 +79,46 @@ verified against source on `main` @ `60dcb28` before this card was written.
   full jobs list (source-level, the established fence pattern).
 - Acceptance: suite green, pins red-first, CDP (Home without Needs-you,
   attention chip routes, 390px clean, console clean), docs sync.
+
+**F1 lane outcome (session 14, 2026-12-13, branch `product-refinement-f1`):**
+SHIPPED + merged under the standing GO. Shipped:
+- `HomePage.tsx`: the Needs-you jobs list REMOVED (section, `JobRow` rows,
+  `useJobActions` machinery — Home no longer owns any action surface);
+  replaced by the quiet attention ROUTE — a header count chip
+  (`data-role="attention-chip"`, honest pluralization, glass token family)
+  linking `#/projects?filter=attention`; quiet-when-idle (no chip at zero).
+  Recency purpose untouched (recent projects ≤4 + recent clips strip +
+  stats unchanged).
+- **Sanctioned implementation detail (flagged, card example requires it):**
+  the deep link LANDS ON THE FILTERED VIEW — `App.tsx` routes the
+  `#/projects?` query form to ProjectsPage; `ProjectsPage` seeds its filter
+  from `?filter=<key>` validated against the FILTERS vocabulary (unknown
+  key → "all", zero-is-valid — a bad param never hides projects);
+  `Sidebar` keeps My Projects active on the query form. Zero new endpoints,
+  zero backend changes.
+- Contract recorded: §0.1 (this card, pre-existing) + a THREE-PURPOSE
+  CONTRACT paragraph in `.agents/skills/clipper-ui/SKILL.md`; D2 pins
+  RE-AIMED (shared-module pin now asserts ClipThumbs/RunqSummary; the
+  Needs-you absorption noted as superseded), not deleted.
+- Fence: `tests/test_refinement_f1_2026_12_13.py` — 7 pins (no job list in
+  Home ever; purpose sections survive; chip routes; deep link seeds the
+  filter; router+sidebar understand it; contract recorded in card AND skill;
+  dist freshness). Red-first confirmed (6 red pre-implementation).
+- Evidence: suite **1977 passed / 1 skipped**, ruff + ban-guard + tsc + build
+  clean; **CDP 17/17** on a fresh-seeded throwaway server (:8581, `/tmp/f1data`,
+  auth off — no Needs-you section/rows/actions · chip count 2 + href ·
+  pluralization · chip click → ProjectsPage with Needs-you chip aria-pressed
+  + only the 2 attention jobs + sidebar active · bogus key → all 3 ·
+  quiet-when-idle after all-states-done · 390px home + deep-linked projects ·
+  console clean).
+- Review: 0 hard / 1 standards judgement (the `startsWith("#/projects?")`
+  idiom lives in both App.tsx and Sidebar.tsx — accepted, hand-rolled-router
+  minimalism) + 1 flagged spec addition (the deep-link machinery above).
+- Harness notes: NewJobForm carries its own buttons — probe recipe cards by
+  `data-role="recipe-card"` + absence of action words, not raw button count;
+  this host has no `sqlite3` CLI (use python for seed mutations).
+- Prod viewing needs `clipwebrestart` (user-managed) — F1 is invisible in
+  prod until then, like everything since session 3r.
 
 ### F2 — Projects open the studio directly  [`- [ ]`]
 - Primary project-card click/title → `#/job/<id>/studio` (user directive).

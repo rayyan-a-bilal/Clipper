@@ -90,7 +90,9 @@ Opus-intake card COMPLETE (2026-12-12): O0 mirrors + O1 unified landing + O2 stu
 
 - **AMENDED 2026-12-10**: the "no sudo/systemd" line above predates 2026-12-08 ops changes — the dashboard now legitimately runs as systemd `clipper-web.service` (sudo restart: `echo '<pw>' | sudo -S systemctl restart clipper-web.service`; see `docs/OPS-RUNBOOK.md`). Still no *new* sudo/systemd units or model downloads without asking.
 
-## Current status (2026-12-13 session 13 — **USER REVIEW → product-refinement card PLANNED: card `docs/spec/cards/product-refinement-2026-12-13.md`, Phase F lanes F1–F9 queued in the loop plan; NEXT: loop relaunch from F1 (Home de-dup) — docs-only session, prod STILL pre-restart until user runs `clipwebrestart`**)
+## Current status (2026-12-13 session 14 — **product-refinement F1 SHIPPED + MERGED (loop lane F1, branch `product-refinement-f1`): Home Needs-you jobs list REMOVED — Projects owns job lists — replaced by a quiet attention count chip ROUTING to `#/projects?filter=attention`, landing on the pre-filtered view via a sanctioned `?filter=` deep-link (App routes the query form; ProjectsPage seeds + validates it, unknown key → all; sidebar stays active); three-purpose contract RECORDED (card §0.1 + clipper-ui SKILL.md) + 7 fence pins red-first (`tests/test_refinement_f1_2026_12_13.py`), D2 pins re-aimed not deleted. Suite 1977/1, ruff+ban-guard+tsc+build clean, CDP 17/17 on a seeded throwaway server; review 0 hard / 1 judgement + 1 flagged addition. Key commit `13fa695`. **NEXT lane: F2 Projects → studio direct open.** Prod STILL pre-restart (pre-F1 + everything since session 3r) until user runs `clipwebrestart`**)
+
+(prior, session 13 — **USER REVIEW → product-refinement card PLANNED: card `docs/spec/cards/product-refinement-2026-12-13.md`, Phase F lanes F1–F9 queued in the loop plan; NEXT: loop relaunch from F1 (Home de-dup) — docs-only session, prod STILL pre-restart until user runs `clipwebrestart`**)
 (prior, session 12 — dashboard D3 SHIPPED + MERGED; PHASE D COMPLETE; loop QUEUE EXHAUSTED after 13 sessions, main @ 60dcb28, suite 1970/1)
 
 
