@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from "react";
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
 import { CandidatesStage } from "../components/CandidatesStage";
 import { CaptionsStage } from "../components/CaptionsStage";
+import { DiscoverStage } from "../components/DiscoverStage";
 import { ExportStage } from "../components/ExportStage";
 import { ReframeStage } from "../components/ReframeStage";
 import { StudioAmbient } from "../components/StudioAmbient";
@@ -207,6 +208,12 @@ export function StudioPage({
           mode={data.job.mode}
           regions={data.clips}
         />
+      ) : stage === "discover" ? (
+        /* F6 (D-F6-1…3): the S6a eval verdict is EVAL-PENDING — the
+           stage states the honest status (design, frozen eval bar,
+           unblock path) instead of shipping fake UI over hypothetical
+           discovery data. The built stage ships only on a GO verdict. */
+        <DiscoverStage />
       ) : stage === "captions" ? (
         <CaptionsStage jobId={jobId} regions={data.clips} />
       ) : stage === "export" ? (
@@ -328,14 +335,10 @@ function RegionRow({ region }: { region: UiStudioRegion }) {
   );
 }
 
-/* -- honest stubs (stage contents are their own lanes, S3–S6) ------------- */
+/* -- honest stubs (every stage now has its own lane; the fallback
+   below covers any stage that appears before its lane lands) --------- */
 
-const STUBS: Record<string, { title: string; body: string }> = {
-  discover: {
-    title: "Discover",
-    body: "Prompt-driven clip discovery is not wired up yet — this stage lights up in a later studio pass.",
-  },
-};
+const STUBS: Record<string, { title: string; body: string }> = {};
 
 function StageStub({ stage }: { stage: string }) {
   const stub = STUBS[stage] ?? {

@@ -126,14 +126,19 @@ def test_studio_page_wires_export_stage():
     assert re.search(r'stage === "export"', src), (
         "the export stage must be wired into the stage panel switch"
     )
-    stubs = re.search(r"const STUBS[^=]*=\s*\{(.*?)\n\};", src, re.S)
-    assert stubs is not None, "the remaining stub table must still exist"
+    # F6 re-aim: the table may now be EMPTY (= {}) — every stage has its
+    # own lane; the regex accepts both the empty and the populated form.
+    stubs = re.search(r"const STUBS[^=]*=\s*\{(.*?)\n?\};", src, re.S)
+    assert stubs is not None, "the stub table (possibly empty) must still exist"
     assert "export:" not in stubs.group(1), (
         "the export stub must be REMOVED (S7 replaced it)"
     )
-    # F5 (product-refinement, 2026-12-13) replaced the candidates stub —
-    # the registry now renders in-studio; discover survives until S6b.
-    assert "discover:" in stubs.group(1)
+    # F5 (2026-12-13) replaced the candidates stub; F6 (2026-12-13)
+    # replaced the discover stub with the honest EVAL-PENDING status
+    # panel (card product-refinement §F6, D-F6-1). No stubs remain.
+    assert "discover:" not in stubs.group(1), (
+        "the discover stub must stay REMOVED (F6 replaced it)"
+    )
     assert "candidates:" not in stubs.group(1), (
         "the candidates stub must stay REMOVED (F5 replaced it)"
     )
