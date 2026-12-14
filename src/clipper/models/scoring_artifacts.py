@@ -49,3 +49,39 @@ class ScoresArtifact(BaseModel):
     schema_version: int = 1
     model: str
     scores: list[ScoredClip]
+
+
+# ---------------------------------------------------------------------------
+# Discovery (S6a — additive, docs/spec/studio-discovery.md §4 FROZEN contract)
+# ---------------------------------------------------------------------------
+
+
+class DiscoveryEntry(BaseModel):
+    """One discovery verdict per candidate (contract §4; additive).
+
+    ``relevance`` is the 0-10 relevance to the CURRENT prompt only.
+    ``suggested_in``/``suggested_out`` are optional tighter in/out points
+    within ``candidate ± cuts.SUGGEST_SLACK`` (validated by the caller).
+    """
+
+    cand_id: str
+    relevance: int = Field(ge=0, le=10)
+    reason: str
+    suggested_in: float | None = None
+    suggested_out: float | None = None
+
+
+class DiscoveryResponse(BaseModel):
+    """What the model returns per batch: one entry per candidate, in order."""
+
+    entries: list[DiscoveryEntry]
+
+
+class DiscoveryArtifact(BaseModel):
+    """The persisted discovery pass (contract §4; LATEST pass only, v1)."""
+
+    schema_version: int = 1
+    prompt: str
+    model: str
+    created_at: str
+    entries: list[DiscoveryEntry] = []

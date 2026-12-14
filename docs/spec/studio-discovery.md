@@ -123,6 +123,16 @@ records the real numbers.
 
 ## 6. EVALUATION protocol (frozen bar — user-supervised session)
 
+> **RUNNER (added 2026-12-14):** the whole protocol below is one command —
+> `scripts/discovery_eval.py --job-id <id> --out /tmp/discovery-eval.md`
+> (dry-run variant `--dry-run` proves the plumbing on CPU with MockLLM and
+> is NOT a verdict; it was proven against job `dc8a9a98…`, 6 candidates /
+> 2 batches). The runner executes the 4 frozen prompts, applies the M5b
+> retry-then-degrade shape, computes G2/G4/G5 automatically, marks G1 as
+> the human eyeball, and prints a report ready to paste into §8. The TED
+> fixture job dir no longer exists on disk — use `dc8a9a9884c04480b4ac07d572f621dd`
+> or any job with `candidates.json`.
+
 **Conditions (hardware rules):** strata server STOPPED (it holds GPU0 7 GB +
 GPU1 15.5 GB + GPU2 6.3 GB and serves the coding agent — an unattended
 session must never compete with it), coding agent stopped, GPU1 free

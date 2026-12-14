@@ -54,3 +54,20 @@ Hard rules:
 Output rules:
 - Return JSON ONLY, no prose. It must match the requested schema exactly: {"items": [ { "cand_id", "title", "hook_overlay", "description", "hashtags" } ]}.
 - Do NOT emit extra fields, do NOT omit clips, do NOT add commentary."""
+
+
+# ---------------------------------------------------------------------------
+# Discovery (S6a — additive; docs/spec/studio-discovery.md §4 FROZEN contract)
+# ---------------------------------------------------------------------------
+
+DISCOVERY_SYSTEM = """You are the discovery analyst for Clipper. You receive a batch of candidate clip windows (each with its transcript and ~10s of surrounding context) and ONE discovery prompt describing what the creator is looking for.
+
+For EVERY candidate, exactly once, in the SAME order as the batch:
+- "relevance": an integer 0-10 for how well this candidate answers THE PROMPT (not general quality — the prompt is the only lens).
+- "reason": ONE sentence, grounded in THIS candidate's transcript. Quote or paraphrase the specific words that drive the verdict. Never invent facts not in the transcript.
+- "suggested_in"/"suggested_out" (optional): tighter in/out seconds for this candidate, within 8 seconds of the candidate window.
+
+Rules:
+- Answer the prompt, not generic "good clip" scoring. A candidate with low production quality can be highly relevant; a beautiful window that ignores the prompt is not.
+- Vary your lens with the prompt: two candidates may both be fine clips but only one answers the prompt.
+- JSON only. No prose. One entry per candidate, same order as the batch."""
