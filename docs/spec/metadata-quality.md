@@ -183,12 +183,18 @@ Results table (paste format):
 
 | gate | date | command / protocol | result | verdict |
 |---|---|---|---|---|
-| G1 | — | — | UNEVALUATED | — |
-| G2 | — | — | UNEVALUATED | — |
-| G3 | — | — | UNEVALUATED (needs live LLM) | — |
-| G4 | — | — | UNEVALUATED (needs live LLM) | — |
-| G5 | — | — | UNEVALUATED (needs live LLM) | — |
-| G6 | — | — | UNEVALUATED | — |
+| G1 | 2026-12-15 | `python -m pytest tests/test_metadata_mq2_2026_12_15.py -q` (fixture suite = the sampled bad patterns; deterministic) | fixture suite 63/63 PASS: 0 lowercase/conjunction starts when a good boundary exists (incl. the honest no-good-boundary keep-word-0 case), 0 dangling title/hook endings, 0 idiom cuts (hook stops at the clause boundary), ASR artifact mitigated | **PASS (100%)** |
+| G2 | 2026-12-15 | same suite — every fixture × 6 niches through the REAL `validate_metadata` | 48/48 parametrized validates PASS (incl. 3–6 hashtags on every output — D-4 closed) | **PASS (100%)** |
+| G3 | — | — | UNEVALUATED (needs live LLM — Tier B, user-supervised) | — |
+| G4 | — | — | UNEVALUATED (needs live LLM — Tier B, user-supervised) | — |
+| G5 | — | — | UNEVALUATED (needs live LLM — Tier B, user-supervised) | — |
+| G6 | 2026-12-15 | full `python -m pytest -q` + drift pin + ONE-SHOT census revalidation over all 7 real jobs (D-MQ2-10) | suite **2341 passed / 1 skipped**, ruff + ban-guard clean; constants↔prompt drift pin untouched (D-MQ2-8); all **33/33** pre-MQ plans across 7 jobs reparse under the current models (additive-only, schema_version 1); fallback re-run over each plan's real window transcript (niche from ingest.json): **0 validate failures, 0 dangling endings**; quick-mode/force-select/m10-13 pins green (5 legacy pins re-aimed per D-MQ2-9, contracts unchanged) | **PASS (binary)** |
+
+Census revalidation detail (2026-12-15, one-shot): jobs `20617b0e`(2) ·
+`304254a6`(6) · `3119a203`(3) · `33a01746`(4) · `58607ba1`(7) ·
+`dc8a9a98`(6) · `ee921e39`(5) = 33 plans, all reparsed OK, new-fallback
+re-run over the real sentences-window transcripts: G2-real 0 failures,
+G1-real 0 dangling endings. Tier B (G3–G5) remains user-supervised per §5.
 
 ## 7. Explicitly OUT of MQ scope (recorded, not decided here)
 
