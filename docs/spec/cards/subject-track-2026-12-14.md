@@ -453,6 +453,95 @@ contracts stay stable):**
     404-before-422/body-shape); studio-envelope additive fields +
     thumbnail-URL honesty.
 
+### UR-4b lane verdicts (recorded 2026-12-15, BEFORE code — spec-first)
+
+1. **One additive SERVER field carries the cut markers — the client
+   never reimplements resolution.** The card's "multi-subject cut
+   markers on the timeline (resolved switch points)" needs the
+   `resolve_targets` output, which no artifact persists today. The
+   studio regions gain `subject_segments`: the resolved
+   `TargetSegment` dumps, computed ONLY when the region's plan has a
+   SET selection AND persisted candidates exist — same persisted-artifact
+   reads as verdict 8 (`layout.json` + `shots.json`, zero decode,
+   zero detector). ONE copy of the timeline build: the new
+   `rerender.resolve_subject_timeline` helper is extracted from
+   `_compile_subject_path` (shift + shot bounds + summarize +
+   resolve) and BOTH the compile lane and the envelope call it —
+   the envelope never grows a second parser beside the render path.
+   Time axis = the EFFECTIVE axis (0 = `cut_start`), the same axis the
+   compiled render lives on; the UI maps to source seconds via
+   `effective_cut`. ANY failure (SubjectError, malformed artifact, no
+   effective cut) → `null` — the envelope NEVER fails on the subject
+   fields (the verdict-8 honesty rule extended).
+2. **The mode toggle is mount-exclusion, not visibility.** "adjust
+   crop" (ManualCropPanel) vs "pick subject" (the new
+   `SubjectPickPanel`) — EXACTLY ONE panel is ever MOUNTED (the
+   card's binding "never simultaneous" is structural: the other
+   gesture's pointer handlers cannot exist while unmounted). Default
+   "adjust crop"; the pick button is disabled with a concrete reason
+   when the selected clip has NO candidates (prod today: no YOLO
+   model ⇒ every clip honestly disabled — the lane ships inert in
+   prod by construction, like UR-4a's producer).
+3. **Drag-pick semantics (the card's "same pointer-capture drag rect,
+   different semantics").** In pick mode a pointer drag draws a FREE
+   rect over the native-aspect proxy; on release it SNAPS to the
+   nearest persisted candidate's active box at the stage playhead
+   (hold-step sampling — the TrackingBoundary discipline, not new
+   inference) and pins that track id into the LOCAL draft queue.
+   No candidate near the rect / no detections at all → an honest note,
+   never a fabricated pin (D-ST-4). The prompt channel stays OUT of
+   this lane: UR-4a verdict 1 refuses prompts concretely, so a prompt
+   UI would be dishonest-UX — the card's ActivityDock-progress bullet
+   ships when prompt mode does (UR-3 propagation + a setter change).
+4. **Chip/overlay color parity from ONE palette.** A fixed queue
+   palette lives in the pure `lib/subjectpick.ts` (module-level
+   constant, cycled by queue index — cyan/violet/blue/fuchsia/soft
+   rose; amber stays RESERVED for degraded spans, D-ST-4). The chip
+   border, the candidate-strip pin state, the segment bands on the
+   subject timeline, and the workspace-player overlay boxes all read
+   the SAME `queueColor(index)` — chip color == overlay box color by
+   construction, not by discipline.
+5. **The subject timeline strip carries BOTH honesty layers.** Inside
+   the panel (the manual-crop segment-strip idiom — not the workspace
+   source timeline, which stays shot-markers-only): segment bands
+   colored by the followed subject (first queue-order present id) with
+   band edges = the cut markers (hover title answers "why did it cut
+   there": time + switch target); degraded spans (`subject.degraded`)
+   render OVERLAYING as amber segments with the reason in the title.
+   The strip reads ONLY saved state (`subject_segments` + `subject`)
+   — the render truth; the local draft queue is shown by the chips,
+   never painted as if rendered.
+6. **Two-phase commit through the UR-4a mirrors.** APPLY (disabled
+   until a real interaction made the draft dirty — the G5 touched
+   discipline) POSTs `{"track_ids": [...]}` to the existing selection
+   mirror; RESET POSTs `{"clear": true}` (≡ the DELETE route's
+   semantics through the ONE body-parse copy — no second delete
+   client needed). Orphan saved ids (saved ∉ candidates — artifact
+   replaced since) BLOCK apply with a concrete note (the G5 >1-window
+   block pattern — the server would 422, the UI says why first).
+   Success → envelope reload; the badge/strip/overlay flip from the
+   RELOADED state, never the response text (G5 verdict 1).
+7. **Overlay extension is additive and honest.** `TrackingHostState`
+   gains an optional `subjects` list (track_id, class_label, color,
+   boxes) lifted by ReframeStage from the region's SAVED selection +
+   candidates; `TrackingBoundary` renders them with the SAME
+   hold-step + window-clamp + downsampling discipline as the crop
+   boundary (boxes are persisted truth — zero fabrication), labeled
+   `class · #id` in the queue color. Unset/stale server → no subject
+   boxes, the green crop boundary untouched.
+8. **Tests.** Server: envelope `subject_segments` pins (present with
+   real switches over a seeded two-candidate artifact; null for unset
+   selection / no candidates / invalid selection — never a 500) + the
+   refactor stays byte-green under the UR-4a compile pins. Client:
+   source-level pins (mount-exclusion, mirror bodies `{track_ids}` /
+   `{clear: true}`, thumbnail onerror-hide, amber data-roles, palette
+   parity) + the `lib/subjectpick.ts` pure helpers run through node
+   against REAL Python `resolve_targets` output (the G5 node-harness
+   pattern — drift fails the suite). Web gates: ruff + ban-guard +
+   tsc + build; CDP acceptance on a seeded throwaway server (pick →
+   apply → persisted selection + reloaded badge; clear path; 390px;
+   console clean).
+
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
 - [x] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
