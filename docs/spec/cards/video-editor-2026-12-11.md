@@ -97,16 +97,16 @@
       clip regions + click-to-seek) shipped there; the transcript
       density strip + DRAG handles + the "create clip here" wiring ride
       S4a/S4b (loop-plan B2/B3) over the V0 core.
-- [ ] **V2 — crop & format overlay**: pick target format → crop-frame
+- [x] **V2 — crop & format overlay** (absorbed → S4b SHIPPED 2026-12-12; checkbox hygiene 2026-12-15): pick target format → crop-frame
       overlay + safe-area guides on the player; "preview crop" burns
       one tier-2 frame (V0 preview core); per-format boundary presets.
       — ABSORBED into **S4b** (loop-plan B3; V0's format mirror is its
       backend).
-- [ ] **V3 — tracking visibility**: crop-track keyframes rendered on
+- [x] **V3 — tracking visibility** (absorbed → S4a SHIPPED 2026-12-12; checkbox hygiene 2026-12-15): crop-track keyframes rendered on
       the timeline; per-window face-follow toggle; honest copy
       ("tracking = face-follow re-layout", no invented transitions).
       — ABSORBED into **S4a** (loop-plan B2; tracking-overlay data).
-- [ ] **V4 — consolidation**: subtitles + QC actions + posting sheet
+- [x] **V4 — consolidation** (absorbed → S7 SHIPPED 2026-12-12; deletion half stays its own user-GO lane; checkbox hygiene 2026-12-15): subtitles + QC actions + posting sheet
       move into the studio page; R3 editor + job-detail edit forms
       retire AFTER user validation (deletion lane, same rule as Jinja).
       — ABSORBED into **S7** (loop-plan B8; deletion stays its own
