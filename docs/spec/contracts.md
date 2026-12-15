@@ -509,3 +509,89 @@ the raw dims echoed (normalization undefined — honest, never raises).
   byte-identical.
 - face_track / face_follow crop via `crop_path` for every format —
   unchanged (Q4).
+
+## UR — subject-track contracts (subject-track card, 2026-12-14; see the card's decisions D-UR-1…9 + §UR-1 lane verdicts)
+
+UR-1 SHIPPED the contracts + pure core ONLY (`src/clipper/subjects.py`,
+`src/clipper/models/subject_models.py`). Additive fields; every
+`schema_version` stays 1; pre-UR artifacts revalidate unchanged.
+
+### Detection (D-UR-1 — contract-only in UR-1; UR-2 produces it)
+
+```python
+class Detection(BaseModel):        # extra="forbid"
+    t: float                        # clip-relative seconds
+    box: tuple[float, float, float, float]  # x, y, w, h normalized 0..1
+    conf: float
+    class_label: str                # "face", "dog", "person", …
+    source: str                     # detector provenance ("yunet", "yolo", "csrt", …)
+```
+
+### SubjectSelection + SubjectPrompt (D-UR-5 — per-clip, on ClipPlan)
+
+```python
+class SubjectPrompt(BaseModel):     # extra="forbid"
+    t: float                        # clip-relative seconds of the pick
+    box: tuple[float, float, float, float]  # normalized 0..1 clicked rect
+
+class SubjectSelection(BaseModel):  # extra="forbid"
+    track_ids: list[int] = []       # ORDERED = the cut queue (priority order)
+    prompt: SubjectPrompt | None = None  # UR-3 propagation (UR-1: raises, never silent)
+```
+
+`ClipPlan.selection: SubjectSelection | None = None` (additive). UNSET
+(`None`, or empty track_ids and no prompt) ⇒ today's behaviour
+byte-identical (pinned).
+
+### SubjectFocus + DegradedSpan (D-ST-4 — on ClipLayoutArtifact)
+
+```python
+class DegradedSpan(BaseModel):      # extra="forbid"
+    start_s: float
+    end_s: float
+    reason: str                     # "drift_forward" | "no_detections" | …
+
+class SubjectFocus(BaseModel):      # extra="forbid"
+    track_ids: list[int] = []       # followed/pinned queue
+    degraded: list[DegradedSpan] = []  # honest loss evidence, never silent
+```
+
+`ClipLayoutArtifact.subject: SubjectFocus | None = None` (additive).
+
+### CandidateTrack (D-UR-7 — field in UR-1; the writer ships in UR-3)
+
+```python
+class CandidateTrack(BaseModel):    # extra="forbid"
+    track_id: int
+    class_label: str
+    boxes: list[tuple[float, float, float, float, float]]  # t, x, y, w, h (FaceTrack shape)
+    thumbnail: str | None = None    # peak-conf thumbnail ref (served in UR-4a)
+```
+
+`ClipLayoutArtifact.candidates: list[CandidateTrack] | None = None`
+(additive; default None — old artifacts revalidate).
+
+### TargetSegment (pure in-memory timeline — no schema_version, TrackSummary status)
+
+```python
+class TargetSegment(BaseModel):     # extra="forbid"
+    start_s: float
+    end_s: float
+    target_track_ids: list[int] = []  # queue-order ids present in the segment ([] = degraded)
+    mode: Literal["auto", "follow", "cut"]
+```
+
+### Pure core — `clipper.subjects` (UR-1)
+
+- `SubjectError(ValueError)` — the typed lane error (UR-4a coerces verbatim to 422).
+- `resolve_targets(tracks, summary, selection, shot_boundaries, *, duration_s) -> list[TargetSegment]`
+  — clip-relative boundaries; unset ⇒ one auto segment; single id ⇒ one
+  follow segment; multi ids ⇒ shot-boundary split with queue-order
+  presence assignment (card §UR-1 verdicts 1–4).
+- `compile_crop_law(timeline, tracks, *, source_w, source_h, native_fps,
+  shot_boundaries, fmt=FormatPreset.tiktok) -> tuple[RegionTrack, list[DegradedSpan]]`
+  — per segment, the EXISTING M6d pan law via `build_tracks(face_track)`
+  on the in-segment boxes (segment boundaries = hard cuts, D-UR-6);
+  `LOSS_GAP_S = tracking.BRIDGE_MAX_GAP_S` coverage gaps emit
+  `drift_forward` spans; absent target ⇒ M6f-J1 static centered window
+  + `no_detections` span (verdicts 5–6).

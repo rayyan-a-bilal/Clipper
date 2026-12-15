@@ -134,6 +134,61 @@ contracts stay stable):**
   rewrite of the pure core stays a port, not a redesign. (No Rust work is
   proposed or scheduled by this card.)
 
+### UR-1 lane verdicts (recorded 2026-12-14, BEFORE code — spec-first)
+
+1. **Time base:** the pure core takes CLIP-RELATIVE shot boundaries
+   (the `build_tracks` convention), not absolute `Shot` objects — the
+   card's `resolve_targets(…, shots)` sketch is refined to
+   `shot_boundaries: list[float]`; a stage later converts with the
+   existing `_shot_boundaries_in_window`. `duration_s` is a REQUIRED
+   keyword (segments need the clip's tail).
+2. **Unset semantics (D-UR-5 pin):** `selection is None` OR
+   `track_ids == []` AND `prompt is None` ⇒ AUTO timeline
+   (`[(0, duration, (dominant,) | (), "auto")]`) — today's behaviour
+   byte-identical; auto-mode degradation is SILENT (faceless is
+   normal — zero-is-valid; the M6c/M6f precedent).
+3. **Queue-order presence (D-UR-6):** multi-id selection splits the
+   clip at the shot boundaries inside `(0, duration)`; each segment's
+   `target_track_ids` = the queue-order ids that have ≥1 box with
+   `seg.start <= t < seg.end` (the timeline is self-describing —
+   "why did it cut there" is answerable from it). A segment where NO
+   queue id is present keeps `[]` (the compiler degrades it, verdict 5).
+4. **Validation:** unknown track id / duplicate id / any non-None
+   `prompt` in this lane ⇒ `SubjectError(ValueError)` with a concrete
+   message (the UR-4a mirror coerces verbatim to 422 — manualcrop
+   precedent). A prompt is NEVER silently ignored (D-ST-4 honesty):
+   the message names UR-3 (propagation pass) as its producer; UR-3
+   replaces the raise with the real path.
+5. **Compile = reuse, never rewrite (D-UR-6):** each segment is built
+   through the EXISTING pan law — `build_tracks(Layout.face_track, …)`
+   on a synthetic single-target summary over the target's in-segment
+   boxes, keys shifted to clip time. Segment boundaries are HARD CUTS
+   (each build initializes fresh on its first detection = the
+   shot-boundary jump semantics — cut, never average). The followed
+   target per segment = the FIRST queue-order present id.
+6. **Degradation (D-ST-4, honest + named):** followed target with a
+   coverage gap longer than `LOSS_GAP_S` (= `tracking.BRIDGE_MAX_GAP_S`
+   1.0 s — M6g's FROZEN "dropout vs loss" bar, NOT a new constant)
+   emits `DegradedSpan(reason="drift_forward")` per uncovered run
+   (leading / interior / trailing); a segment with NO present target
+   emits `DegradedSpan(reason="no_detections")` and falls back to the
+   M6f-J1 static centered window (the existing faceless face_follow
+   fallback — reused, not reinvented; its aspect quirk is pre-existing
+   and untouched). Auto-mode segments never emit spans (verdict 2).
+7. **`decide_layout` is UNTOUCHED** (D-UR-6 frozen-core; the additive
+   wrapper ships with the wiring lane, not UR-1 — no abstraction for
+   a caller that does not exist yet).
+8. **Contract placement:** new `models/subject_models.py` (m9-module
+   precedent) re-exported from `clipper.models`; additive fields:
+   `ClipPlan.selection`, `ClipLayoutArtifact.subject`,
+   `ClipLayoutArtifact.candidates` (D-UR-7 field NOW, its writer is
+   UR-3). `schema_version` stays 1 everywhere; pre-UR artifacts
+   revalidate with the fields None (pinned).
+9. **`Detection` is contract-only in UR-1** (D-UR-1 shape exactly:
+   `box` normalized tuple + `conf` + `class_label` + `source`);
+   UR-2 produces it, no validators beyond pydantic types here
+   (validation lives with the producer, manualcrop discipline).
+
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
 - [ ] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
