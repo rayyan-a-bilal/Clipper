@@ -647,7 +647,47 @@ contracts stay stable):**
       rewritten on the SAME video pass that clears a selection (the
       stale-record honesty path), pinned by the clear-test's move-cut
       render. Both recorded before merge.
-- [ ] **UR-4b — studio subject-pick UI.** Frontend design verified against
+- [x] **UR-4b — studio subject-pick UI — SHIPPED 2026-12-15 (session 34,
+      branch `subject-track-ur4b-2026-12-15`).** Lane verdicts above are
+      the binding record; outcome summary:
+      * **Server**: ONE additive studio-region field `subject_segments`
+        (resolved `TargetSegment` dumps, effective time axis) via NEW
+        `rerender.resolve_subject_timeline` — extracted so the compile
+        path and the envelope share ONE timeline build; computed only
+        when the plan has a SET selection AND persisted candidates
+        exist; ANY failure → null (never fails the page).
+      * **UI**: ReframeStage mode toggle (MOUNT EXCLUSION —
+        `ManualCropPanel` vs `SubjectPickPanel`, exactly one mounted,
+        default adjust); NEW `SubjectPickPanel.tsx` — candidate strip
+        (thumbnails + class labels + queue-palette chips), drag-snap pick
+        over the native-aspect proxy (release snaps to the nearest
+        persisted box at the playhead, hold-step, honest miss note),
+        subject timeline strip (segment bands + amber degraded spans with
+        reasons, saved-state only), two-phase APPLY/RESET through the
+        UR-4a mirrors, orphan-saved-id BLOCK note; pick mode disabled
+        with the install pointer when the clip has no candidates (prod
+        today — inert by construction).
+      * **Overlay**: additive `TrackingHostState.subjects?` — queue-
+        colored labeled boxes on the workspace player, SAME hold-step +
+        downsampling discipline; unset/stale server → no boxes.
+      * **Pure**: `lib/subjectpick.ts` — ONE palette (`QUEUE_PALETTE`),
+        amber reserved for degraded (D-ST-4), `activeBoxes`/`nearestPick`/
+        `followedAt`/`togglePin`.
+      * Prompt channel: OUT of this lane (per verdict 3). Multi-subject
+        cut markers: delivered as the subject timeline strip's segment
+        boundaries (the resolved switch points), not separate timeline
+        furniture.
+      Evidence: 20 pins `tests/test_subjects_ur4b_2026_12_15.py`
+      (red-first `51adbc1`); suite **2278/1**; ruff + ban-guard + tsc +
+      build clean; **CDP 19/19** on a seeded throwaway server (m9g tree +
+      person/dog candidates + real proxy: defaults → toggle → strip →
+      pin → APPLY persisted `[0]` + segments computed → badge/strip →
+      RESET → 390px → console clean). Review 0 hard / 2 judgements
+      (double shot-bounds read in the compile path; envelope `subject`
+      null until a re-layout compiles it — honest). NEXT: UR-5/UR-6 are
+      user-gated SKIPs.
+      <details><summary>original lane spec (kept for the record)</summary>
+      Frontend design verified against
       `web/ui/src/` 2026-12-14 — the primitives exist:
       * **mode toggle on ReframeStage**: "adjust crop" (today's
         ManualCropPanel gesture) vs "pick subject" — the SAME pointer-
@@ -666,6 +706,7 @@ contracts stay stable):**
       * prompt-mode progress rides **ActivityDock** (exists).
       * "clear selection" restores automatic byte-identically.
       Web gates: ban-guard/tsc/build.
+      </details>
 - [ ] **UR-5 — active-speaker lane (GATED).** Verify torch sm_60 on GPU2
       (one command, record result); if verified → ASD model on GPU2 in a
       GPU-free window; else CPU ASD or the VAD×presence fallback (D-UR-4).

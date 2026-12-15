@@ -1149,3 +1149,59 @@ crop work:
   ban-guard clean; review 0 hard / 3 judgements. NO UI shipped in this
   lane — UR-4b owns ReframeStage mode toggle + candidate strip + pinned
   chips + overlay.
+
+## Subject-track UR-4b SHIPPED (2026-12-15, session 34 — studio subject-pick UI, loop lane UR-4b)
+- **What shipped (all on `main`):**
+  - **ReframeStage mode toggle** = MOUNT EXCLUSION (verdict 2): two glass
+    buttons `data-role="reframe-mode-adjust"` / `"reframe-mode-pick"`
+    (default adjust); `ManualCropPanel` vs `SubjectPickPanel` — exactly
+    ONE ever mounted. Pick is DISABLED with a concrete title when the
+    selected clip has no candidates (prod today — inert by construction).
+    Mode resets to adjust on clip change.
+  - **NEW `components/SubjectPickPanel.tsx`**: candidate strip
+    (`data-role="subject-candidate"` rows — thumbnail-if-exists + class
+    label + `#id`, aria-pressed pin state), queue chips
+    (`subject-chip`, pin order = priority), drag-pick over the
+    native-aspect proxy (`subject-drag`; release SNAPS to the nearest
+    persisted box at the playhead via pure `nearestPick`, honest miss
+    note), subject timeline strip (`subject-seg` bands + `subject-degraded`
+    amber spans, SAVED state only), two-phase APPLY (`subject-apply` →
+    `POST .../selection {track_ids}`) / RESET (`subject-reset` →
+    `{clear: true}`), orphan-saved-id BLOCK note, collapsed opener
+    (`subject-open`) until opened.
+  - **ONE additive studio-region field `subject_segments`** (resolved
+    `TargetSegment` dumps, effective axis 0 = `cut_start`) via NEW
+    `rerender.resolve_subject_timeline` — the compile path and the
+    envelope share ONE build; computed only when selection SET +
+    candidates exist; ANY failure → null (never fails the page). Region
+    `subject` stays null until a re-layout/rerender compiles it —
+    honest, don't "fix" it client-side.
+  - **Pure `lib/subjectpick.ts`**: `QUEUE_PALETTE` (ONE palette),
+    `DEGRADED_COLOR` amber (RESERVED for degraded spans, D-ST-4),
+    `queueColor`/`activeBoxes`/`nearestPick`/`followedAt`/`togglePin`.
+    JSX-free — pins run it through node.
+  - **`TrackingBoundary` additive `subjects?`** (`TrackingHostState`):
+    queue-colored labeled boxes (`data-role="tracking-subject"`), SAME
+    hold-step + `KEY_STEP_S` downsampling discipline; unset/stale
+    server → no boxes. StudioPage passes `subjects={tracking.subjects}`
+    (ReframeStage lifts them with the overlay).
+  - **Draft honesty (review fix `2bf460d`):** the panel's local queue
+    draft is reseeded keyed on the SAVED id list (`savedKey`) — a poll
+    refetch with unchanged selection must NOT wipe an unsaved draft.
+- Evidence: 8 spec-first verdicts `83a8de4` → pins `51adbc1` → feat
+  `8c19e59` + review fixes `2bf460d`; 20 pins
+  `tests/test_subjects_ur4b_2026_12_15.py`; suite **2278/1**, ruff +
+  ban-guard + tsc + build clean; review 0 hard / 2 judgements;
+  **CDP 19/19** on a seeded throwaway server.
+- **CDP harness lessons (binding for future web lanes):**
+  - An ORPHANED chrome from a crashed CDP run squatting a FIXED
+    `--remote-debugging-port` silently serves the NEXT run a STALE page
+    (symptom: server says X, page renders not-X). Randomize the port +
+    `pkill -f "chrome-headless-shel[l]"` (bracket so the pattern can't
+    match the invoking shell) between runs.
+  - Throwaway server: `CLIPPER_DATA_DIR=<tmp>` + a CWD `config.yaml`
+    with `web: auth: false` (repo-root config.yaml has `auth: true`;
+    the CWD file wins when present).
+  - The pick editor honestly requires a real `proxy.mp4` in the job dir
+    (seed one with ffmpeg lavfi testsrc2) — `has_proxy` false disables
+    the picker opener by design.
