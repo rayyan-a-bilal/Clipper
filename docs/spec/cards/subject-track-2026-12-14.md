@@ -267,6 +267,62 @@ contracts stay stable):**
    exists (UR-1); nothing persists in UR-2; `schema_version` stays
    1 everywhere. GPU bench/eval untouched (CPU proof only here).
 
+### UR-3 lane verdicts (recorded 2026-12-15, BEFORE code — spec-first)
+
+1. **Home + shape.** NEW pure `tracking.associate_subjects(
+   detections_by_frame, *, high_conf=0.5, iou_threshold=0.3,
+   max_gap_frames=5) -> list[CandidateTrack]` — the card names
+   `tracking.py` for the association upgrade. It consumes the UR-1
+   `Detection` rows (the UR-2 output vocabulary). The FACE path
+   `associate` stays BYTE-UNCHANGED (the G2 face-regression bar):
+   unified association is a NEW sibling, not a rewrite of the frozen
+   M6c function.
+2. **ByteTrack's IDEA in pure Python (D-UR-2).** Two-stage matching
+   per frame: stage A matches HIGH-conf detections (`conf >=
+   high_conf`) to active tracks; stage B uses LOW-conf detections ONLY
+   to recover tracks stage A left unmatched — a low-conf detection
+   NEVER creates a track (noise discipline). Greedy highest-IoU-first
+   with the existing `associate` tie-break idiom (-iou, tid asc, det
+   index asc); one detection matches at most one track and vice versa.
+3. **Constant-velocity prediction** (the pure-Python stand-in for
+   ByteTrack's Kalman): per track an EMA of centroid displacement
+   (`VEL_EMA_ALPHA = 0.5`); matching runs against the last box SHIFTED
+   by `vel * (gap + 1)`, shift capped at `PREDICT_MAX_SHIFT =
+   BRIDGE_MAX_CENTROID_DIST` (0.30 — the M6g bar, reused not
+   reinvented). This is what makes the fast-motion cases work: IoU-only
+   matching splits a subject whose per-frame motion exceeds its own box
+   width (the "running animal" case); last-box greedy also SWAPS ids on
+   crossing subjects (pinned as a synthetic trap in the tests).
+4. **Class coherence.** A match requires EQUAL `class_label` — a person
+   track never absorbs a dog that crosses it (card §0's core case).
+5. **Gap tolerance.** Default `max_gap_frames=5` vs the face path's 3
+   ("longer gap tolerance", D-UR-2); gap counting/finalization is the
+   same idiom as `associate` (gap > max ⇒ finalized; re-appearance
+   after finalization = a NEW track — honest). `bridge_tracks` remains
+   available downstream for >1.0 s rejoins (unchanged).
+6. **Return shape.** `CandidateTrack` rows: `track_id` in
+   first-appearance order, `class_label` from the track's first
+   detection, `boxes` as (t, x, y, w, h) normalized, `thumbnail=None`
+   (honest — thumbnail FILES are UR-4a's serving lane; the model is
+   FROZEN, no contract change in this lane).
+7. **Writer (D-UR-7).** NEW pure `subjects.attach_candidates(artifact,
+   candidates) -> ClipLayoutArtifact` — the D-UR-7 write path: a NEW
+   artifact with `candidates` attached (sorted by track_id); the input
+   artifact is NEVER mutated. **Producer wiring** (running the unified
+   detector over the clip's vision frames in the layout stage and
+   calling the writer) is **UR-4a** — this lane's own line says "no
+   model work", so the layout stage is NOT touched here and prod is
+   unaffected; UR-4a's card/queue entries carry that scope explicitly.
+8. **Tests (CPU-only, synthetic).** Fast-motion suite: crossing
+   subjects (ids preserved through the naive-last-box swap trap),
+   fast translation (one track where IoU-only association splits),
+   brief occlusion (same id), leave-and-return (short absence keeps the
+   id; absence beyond `max_gap_frames` = honest new id), class
+   coherence, two-stage recovery + never-new-track-from-low-conf, the
+   longer-gap-vs-face-path differential (a 4-frame gap keeps a subject
+   track but splits the face path), determinism, and writer
+   non-mutation + dump/validate round-trip.
+
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
 - [x] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
