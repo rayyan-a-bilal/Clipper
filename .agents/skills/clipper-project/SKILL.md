@@ -736,7 +736,31 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
 - **NEXT: loop relaunch from G1.** Prod still pre-restart (`clipwebrestart`
   user-owed).
 
-## Status addendum (2026-12-14 session 30 — subject-track UR-1 SHIPPED: contracts + pure core)
+## Status addendum (2026-12-15 session 31 — subject-track UR-2 SHIPPED: universal YOLO ONNX detector adapter)
+- **subject-track UR-2 SHIPPED + MERGED** (session 31, branch
+  `subject-track-ur2-2026-12-14`, loop lane UR-2, standing merge GO):
+  NEW pure `src/clipper/yolodetect.py` — official ultralytics
+  `yolo11n.onnx` (sha256-pinned per D-UR-1; 10,930,182 bytes, `634279b4…`),
+  numpy+only decode of the 1×84×8400 output, 640 centered letterbox +
+  unmap, per-frame zero-is-valid, `unify_detections` face-wins-ties at
+  IoU 0.3 (reuses `facedec.nms`). NEW `src/clipper/adapters/subjects.py`
+  — `SubjectDetector` protocol, `YoloOnnxDetector` CPU-first default /
+  `cuda:<i>` opt-in failing LOUD with the cuDNN/cuBLAS cause, lazy cached
+  ORT session, per-detection frames INHERITED (never sought),
+  `FixtureSubjectDetector` scripted per-frame for tests,
+  `get_subject_detector(cfg, device=None, frames=…)` factory. `SubjectsConfig`
+  (`subjects:` config block); `install_models.sh` YOLO section (checksum
+  verified fresh AND already-present; YuNet untouched; no new Python
+  packages). 27 red-first pins; real-model CPU smoke skipif-gated;
+  suite 2204/1, ruff+ban-guard clean; manual smoke: real adapter
+  `person` @ 0.891 on a TED frame. Verdicts `978eccb` → feat `14f468a`;
+  review 0 hard. NO consumer wiring (UR-4a owns it) — prod unaffected.
+- **NEXT: UR-3** (association upgrade: two-stage high/low-conf matching +
+  gap tolerance in `tracking.py`, pure Python; fast-motion synthetic
+  tests; persist-all-candidates writer per D-UR-7). UR-5 (ASD) stays
+  gated; prod still needs nothing restarted.
+
+## Prior addendum (2026-12-14 session 30 — subject-track UR-1 SHIPPED: contracts + pure core)
 - **subject-track UR-1 SHIPPED + MERGED** (session 30, branch
   `subject-track-ur1-2026-12-14`, loop lane UR-1, standing merge GO):
   contract + pure core for the universal subject-reframe card

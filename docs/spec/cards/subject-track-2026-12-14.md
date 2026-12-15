@@ -215,7 +215,7 @@ contracts stay stable):**
    ValueError; score-filtered raw (x1,y1,x2,y2,conf,label) in INPUT
    pixels, deterministic anchor order) + pure letterbox geometry
    (`letterbox_params` / `unletterbox_box` — the Ultralytics
-   fit-square + right/bottom-pad convention) + the full per-frame
+   fit-square + centered-pad convention, pad offsets left/top) + the full per-frame
    mapping `yolo_detections(output, frame_w, frame_h, ...)` =
    decode → unletterbox → NMS → normalize → `Detection` rows
    (source="yolo"). NMS REUSES `facedec.nms` (the existing
@@ -290,11 +290,33 @@ contracts stay stable):**
       fence re-aimed (G1 precedent); suite 2177/1, ruff + ban-guard
       clean. No consumer yet — unset selection is byte-identical by
       construction (wiring is UR-4a).
-- [ ] **UR-2 — universal detection adapter.** YOLO ONNX through ORT
+- [x] **UR-2 — universal detection adapter.** YOLO ONNX through ORT
       (model install script + checksum pin, D-UR-1); unified Detection
       mapping (YuNet ∪ YOLO, face class wins ties); CPU inference default
       (540p proxy, fps-capped); GPU0 path behind existing `cuda_env.py`
       discipline. Tests use Fixture detectors (no model, no GPU).
+      **SHIPPED 2026-12-15** (session 31, branch
+      `subject-track-ur2-2026-12-14`, verdicts `978eccb` spec-first →
+      feat `14f468a`): NEW pure `src/clipper/yolodetect.py` (official
+      ultralytics `yolo11n.onnx`, sha256-pinned; numpy+only decode of the
+      1×84×8400 output; 640 centered letterbox + unmap; per-frame
+      zero-is-valid with warning; `unify_detections` face-wins-ties at
+      IoU 0.3, deterministic, reuses `facedec.nms`) + NEW
+      `src/clipper/adapters/subjects.py` (`SubjectDetector` protocol;
+      `YoloOnnxDetector` CPU-first default, `cuda:<i>` opt-in failing
+      LOUD with the cuDNN/cuBLAS cause; lazy cached ORT session; frames
+      INHERITED per detection, never sought; `FixtureSubjectDetector`
+      scripted per-frame) + `SubjectsConfig` + `subjects:` config block +
+      install_models.sh YOLO section (checksum verified fresh AND
+      already-present; YuNet section untouched; no new Python packages).
+      Model verified pre-pin: 10,930,182 bytes, real ORT CPU inference on
+      a real TED frame → `person` @ 0.52. 27 red-first pins
+      (`tests/test_subjects_ur2_2026_12_15.py`; real-model smoke
+      skipif-gated on the installed onnx). Suite 2204/1, ruff + ban-guard
+      clean; manual smoke: real adapter `person` @ 0.891 + synthetic face
+      unified as SEPARATE candidates. Review 0 hard. NO consumer wiring
+      (UR-4a owns it) — prod unaffected. NEXT lane: UR-3 (association
+      upgrade; ASD is UR-5, gated).
 - [ ] **UR-3 — association upgrade.** Two-stage high/low-conf matching +
       gap tolerance in `tracking.py` (pure Python, D-UR-2); fast-motion
       synthetic tests (crossing subject, brief occlusion, leave-and-return);
