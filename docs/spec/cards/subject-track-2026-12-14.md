@@ -191,6 +191,82 @@ contracts stay stable):**
    UR-2 produces it, no validators beyond pydantic types here
    (validation lives with the producer, manualcrop discipline).
 
+### UR-2 lane verdicts (recorded 2026-12-15, BEFORE code — spec-first)
+
+1. **Model + source + checksum pin.** Official Ultralytics export
+   `yolo11n.onnx` from the `ultralytics/assets` GitHub release
+   **v8.4.0** — the ONLY first-party ONNX source (no `ultralytics`
+   package needed for export, honoring D-UR-1's no-new-packages
+   rule). 10,930,182 bytes; sha256
+   `634279b40c07c6391472c51ad45b81ebc48706a9a1fe72dd3396322acd0c053b`
+   — pinned in `scripts/install_models.sh`, which now VERIFIES the
+   checksum after download (the YuNet section stays byte-identical).
+   No auto-download anywhere in code; missing model ⇒
+   `SubjectDetectorError` naming the exact installer command (the
+   YuNet pattern). Contract verified against REAL ORT CPU inference
+   before pinning: input `images` (1,3,640,640) float32 0..1;
+   output `output0` (1,84,8400) — rows 0..3 = box cx,cy,w,h in INPUT
+   pixels; rows 4..83 = 80 sigmoid class scores; a real TED-stage
+   frame detects `person` @ 0.52/0.58 (>0.5).
+2. **Pure decode → NEW pure module `src/clipper/yolodetect.py`**
+   (the `facedec.py` pattern; the YuNet-specific module stays
+   untouched). Frozen `COCO_CLASS_NAMES` (80) + `decode_yolo`
+   (accepts (1,4+nc,N) and (N,4+nc); wrong channel count ⇒
+   ValueError; score-filtered raw (x1,y1,x2,y2,conf,label) in INPUT
+   pixels, deterministic anchor order) + pure letterbox geometry
+   (`letterbox_params` / `unletterbox_box` — the Ultralytics
+   fit-square + right/bottom-pad convention) + the full per-frame
+   mapping `yolo_detections(output, frame_w, frame_h, ...)` =
+   decode → unletterbox → NMS → normalize → `Detection` rows
+   (source="yolo"). NMS REUSES `facedec.nms` (the existing
+   deterministic greedy NMS — reuse-before-write, codegen rule 2).
+3. **Unified mapping (D-UR-1) lives in the same pure module:**
+   `unify_detections(faces, objects, *, duplicate_iou=0.3)` →
+   list[Detection]. A `FaceDetection` maps to
+   `Detection(source="yunet", class_label="face", conf=score)`;
+   a YOLO object whose box IoU vs ANY face box >= `duplicate_iou`
+   is DROPPED — "face class wins ties". The 0.3 duplicate bar is
+   deliberately LOWER than the 0.5 NMS bar: a YuNet face box vs a
+   full-body person box have low IoU (both may coexist as distinct
+   candidates), while near-duplicate boxes are picker noise.
+   Deterministic output order: faces (input order) then surviving
+   objects (input order). Zero-is-valid: empty inputs → `[]`.
+4. **Adapter → NEW `src/clipper/adapters/subjects.py`** (the
+   `adapters/faces.py` pattern: LAZY ort/cv2 imports so the package
+   import stays light, Protocol + Fixture + factory, not re-exported
+   from `adapters/__init__.py` — the faces precedent): 
+   `SubjectDetectorError(RuntimeError)`; `SubjectDetector`
+   protocol (`detect(frame_bgr, t) -> list[Detection]`, `close()`,
+   `name()`); `YoloOnnxDetector` — **CPU inference DEFAULT**
+   (`CPUExecutionProvider`); the GPU0 path ONLY when
+   `cfg.subjects.device == "cuda:<i>"`, behind
+   `cuda_env.apply_cuda_env()` (the M12 in-process pattern) and
+   FAILING LOUDLY if the CUDA EP is unavailable or not selected —
+   never silent downgrade, never silent upgrade (D-UR-1: P100s never
+   run ORT — the config default is cpu, so nothing changes for
+   production until the operator opts in); letterboxed preprocessing;
+   `name()` = `"yolo-onnx-cpu"` / `"yolo-onnx-cuda"`; 
+   `FixtureSubjectDetector` (canned `Detection` rows keyed by frame
+   index = round(t·fps) — the `FixtureFaceDetector` shape — records
+   calls, returns copies, no rows = `[]`); factory
+   `get_subject_detector(cfg)` (cpu default; fresh instance per call).
+5. **Frame supply: "540p proxy, fps-capped" is INHERITED, not new.**
+   The subject detector consumes the EXISTING M6a vision-segment
+   frames (960x540 fit, fps ≤ `faces.vision_fps_cap`). UR-2 adds NO
+   sampling knob and NO consumer wiring — UR-3/UR-4a own the wiring;
+   a `detection_fps`-style cap belongs to the lane that drives
+   detection over whole clips.
+6. **Config:** NEW `SubjectsConfig` section `subjects:` (the
+   `posting`/`sources` new-section pattern): `model_path: str =
+   "data/models/yolo11n.onnx"`, `device: str = "cpu"` (cpu default —
+   D-UR-1), `score_threshold: float = 0.3` (candidate-rich default
+   for D-UR-7 — the picker UI browses candidates; consumers may
+   re-filter), `iou_threshold: float = 0.5` (NMS), `det_size: int =
+   640`. A `config.yaml` entry mirrors the faces-block style.
+7. **No contract change, no artifact writes.** `Detection` already
+   exists (UR-1); nothing persists in UR-2; `schema_version` stays
+   1 everywhere. GPU bench/eval untouched (CPU proof only here).
+
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
 - [x] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
