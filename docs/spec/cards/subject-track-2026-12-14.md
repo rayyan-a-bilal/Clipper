@@ -609,7 +609,7 @@ command away once labels exist. Verdicts:
    disk artifacts, NO user labels. The report is stamped
    "DRY-RUN — plumbing proof, NOT a verdict".
 
-Mid-lane discovery (2026-12-15, session 38): **the YOLO model IS
+Mid-lane discovery (2026-12-15, session 37): **the YOLO model IS
 installed on this box** — `/mnt/rai-storage/clips/models/yolo11n.onnx`,
 sha256 `634279b4…053b` = EXACTLY the `install_models.sh` pinned hash,
 and `config.yaml` `subjects.model_path` already points at it. The
@@ -619,6 +619,30 @@ detector from model presence — UR-4a verdict 6); already-rendered clips
 are unaffected (their `layout.json` candidates stay null until a
 re-layout). The UR-6a real mode therefore exercises hierarchy branch
 (b) today and (a) after any re-layout.
+
+### UR-6a outcome (SHIPPED 2026-12-15, session 37)
+
+All 9 verdicts shipped as specced. Spec-first verdicts `1b7d870` → feat
+`1f52676` (branch `subject-track-ur6a-2026-12-15`). NEW
+`scripts/ur6_eval.py` (worksheet parse → derived pin → REAL
+`rerender._compile_subject_path`/`resolve_subject_timeline` → G1/G3/G4/G5
+metrics → §8-ready markdown; `--dry-run` synthetic plumbing proof through
+a THROWAWAY temp shots.json; `--pins` runs the UR test subset for the
+G2/G6 rows; `--clip`/`--stride` scoping knobs; read-only fence: no
+`write_text_file` anywhere, selection rides `ClipPlan.model_copy`). 20
+red-first pins `tests/test_ur6_eval_harness_2026_12_15.py`; suite
+**2361 passed / 1 skipped**, ruff clean. Review 0 hard / 3 judgements
+(`evaluate_label` length — single-reason orchestrator; `assert` fence in
+the dry-run path; one in-lane fix: the report G3 cell now counts silent
+garbage as FAIL, not only uncovered LOST). Mid-lane contract refinement
+(recorded): `loss_metrics.passed` = the LOST-coverage half ONLY —
+`garbage` is reported separately and every consumer (verdict math +
+report) counts it as a hard failure, per D-UR6A-6. Real-mode smoke over
+the REAL data root: worksheet parses 31 clips, verdict **PENDING** with
+the explicit "NOT a NO-GO" line, G6 model-hash row **MATCHES** the
+install_models.sh pin. UR-6 remains user-gated on the FILLED worksheet:
+`python scripts/ur6_eval.py --labels docs/spec/ur6-labels.md --out
+/tmp/ur6-eval.md` then paste into `studio-subject-track.md` §8.
 
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
@@ -790,13 +814,16 @@ re-layout). The UR-6a real mode therefore exercises hierarchy branch
       GPU-free window; else CPU ASD or the VAD×presence fallback (D-UR-4).
       Model downloads: separate explicit user approval. Until then F9-honest
       copy only.
-- [ ] **UR-6a — eval harness build (CPU).** `scripts/ur6_eval.py` consumes
+- [x] **UR-6a — eval harness build (CPU).** `scripts/ur6_eval.py` consumes
       the filled `docs/spec/ur6-labels.md` worksheet + the clip artifacts:
       derived pins (D-UR6A-4), the REAL production compile path
       (D-UR6A-2), G1/G3/G4/G5 computed, G2/G6 reported from existing
       pins, §8-ready report, NO-GO-safe on unfilled labels (D-UR6A-8),
       `--dry-run` plumbing proof (D-UR6A-9). Verdicts D-UR6A-1…9 above
       bind. The human G-criteria in §4 stay FROZEN/untouched.
+      **SHIPPED 2026-12-15** (branch `subject-track-ur6a-2026-12-15`,
+      verdicts `1b7d870` spec-first → feat `1f52676`): see the UR-6a
+      outcome block above. 20 pins; suite 2361/1, ruff clean.
 - [ ] **UR-6 — eval + verdict.** Run the FROZEN bar (§4) via the UR-6a
       harness (`python scripts/ur6_eval.py --labels docs/spec/ur6-labels.md
       --out /tmp/ur6-eval.md`, then paste into `studio-subject-track.md`

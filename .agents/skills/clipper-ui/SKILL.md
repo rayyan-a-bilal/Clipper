@@ -1205,3 +1205,18 @@ crop work:
   - The pick editor honestly requires a real `proxy.mp4` in the job dir
     (seed one with ffmpeg lavfi testsrc2) — `has_proxy` false disables
     the picker opener by design.
+
+## Subject-track UR-6a SHIPPED (2026-12-15, session 37 — eval harness, loop lane UR-6a)
+- **NO UI change this lane** — `scripts/ur6_eval.py` (CPU eval runner) +
+  20 pins; suite **2361/1**. Recorded here for one reason only: a
+  **CORRECTION to a stale fact above (UR-4b block)** — the line
+  "selected clip has no candidates (prod today — inert by construction)"
+  is NO LONGER true: **the YOLO model IS installed**
+  (`/mnt/rai-storage/clips/models/yolo11n.onnx`, sha256 exactly the
+  `install_models.sh` pin; `config.yaml` `subjects.model_path` already
+  points at it — verified by `scripts/ur6_eval.py` G6 hash check).
+  Consequences: new layout runs auto-construct the subject detector
+  (UR-4a producer, model-presence gated) ⇒ future clips CAN carry
+  candidates and the pick UI is LIVE in prod; already-rendered clips
+  keep `candidates: null` until a re-layout. Prod viewing still needs
+  `clipwebrestart` for everything since session 3r.
