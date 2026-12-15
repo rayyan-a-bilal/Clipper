@@ -542,6 +542,84 @@ contracts stay stable):**
    apply → persisted selection + reloaded badge; clear path; 390px;
    console clean).
 
+### UR-6a lane verdicts (recorded 2026-12-15, BEFORE code — spec-first)
+
+Lane: **UR-6a — eval harness build (CPU)** (queued in the loop plan 2026-12-15,
+session 37). The runner does NOT run the eval verdict — UR-6 stays
+user-gated on the FROZEN held-out labels (`docs/spec/ur6-labels.md` is
+generated, UNFILLED). UR-6a ships the harness so the verdict is ONE
+command away once labels exist. Verdicts:
+
+1. **D-UR6A-1 — read-only over prod artifacts.** The runner NEVER writes
+   into the data root: detections, candidate tracks, and the pinned
+   selection all live IN MEMORY (`ClipPlan.model_copy`); the only file it
+   writes is the `--out` report. No re-layout, no `clip_plans.json`
+   rewrite, no thumbnails on disk.
+2. **D-UR6A-2 — the path under test IS the production path.** Compile goes
+   through the REAL `rerender._compile_subject_path` (the UR-4a
+   artifacts-only path: persisted candidates → shifted boxes →
+   `resolve_subject_timeline` → `compile_crop_law`), never a reimplementation.
+   G5 measures wall time around exactly that call (pin → crop_path).
+3. **D-UR6A-3 — candidate sourcing hierarchy.** Per labeled clip: (a)
+   persisted `layout.json` candidates when present (prod truth, zero
+   inference); else (b) an in-process detection pass mirroring the
+   producer loop — YuNet face + YOLO object detections per vision.mp4
+   frame, `unify_detections` (face wins ties), `associate_subjects` with
+   the cfg thresholds — results held in memory only; else (c) honest
+   "cannot compute" for that clip (no model installed → the report says
+   so and names `scripts/install_models.sh`; it NEVER downloads).
+4. **D-UR6A-4 — the pin is DERIVED from the labels, honestly named.**
+   The runner pins the candidate track whose box-time coverage best
+   overlaps the user's PRESENT ranges (normalized overlap mass);
+   CATEGORY `two-person` pins the top TWO in coverage order (queue
+   order = priority, D-UR-6). The report shows the pin + its coverage
+   fraction — a pin that matches the labels poorly is VISIBLE, never
+   papered over (it drags G1, which is the honest signal).
+5. **D-UR6A-5 — G1 lock-on measurement.** Samples every 0.5 s inside the
+   labeled PRESENT ranges; per sample the pinned subject's box = its
+   nearest detection within 0.5 s (NONE = a MISS, counted against the
+   clip — detection failure is an eval failure, never an exemption);
+   locked = the box center falls inside the compiled crop window
+   (hold-step lookup of the compiled keys, px vs normalized conversion
+   through the layout's source dims). Bar: ≥ 90% (card §4 G1; fast-motion
+   clips reported separately per the bar's own honesty clause).
+6. **D-UR6A-6 — G3 honest loss.** Every labeled LOST range LONGER than
+   `subjects.LOSS_GAP_S` must overlap a compiled `DegradedSpan`
+   (`drift_forward`/`no_detections`); shorter gaps are association
+   jitter, exempt. "Zero silent garbage" = compiled keys finite and
+   in-bounds — any violation is reported as a hard G3 failure.
+7. **D-UR6A-7 — G4 switch alignment.** For two-pinned clips: the cut
+   timeline's interior switch points must land within 0.5 s of a shot
+   boundary OR inside a parseable labeled SPEAKER range. Free-form
+   SPEAKER text that does not parse to ranges → alignment measured
+   against shot boundaries ONLY, with an honest note (the bar's
+   ≥ 80% still applies). Single-pin clips: G4 = N/A per clip, listed.
+8. **D-UR6A-8 — NO-GO-safe + honest gates.** An UNFILLED worksheet
+   (all `____`) produces a report stating the verdict is **PENDING**
+   (labels owed by the user) — never a fabricated NO-GO, never a crash.
+   Every gate that cannot be computed says so concretely (missing
+   candidates / missing model / unparseable labels). G2 (face
+   regression) and G6 (cost/honesty) are reported from the EXISTING
+   suite pins (file references + facts); `--pins` upgrades those rows
+   by actually running the UR test subset and pasting the counts.
+9. **D-UR6A-9 — `--dry-run` = plumbing proof, never a verdict.** A
+   synthetic in-memory scenario (two moving subjects + a loss gap + a
+   shot boundary + filled synthetic labels) runs through the REAL
+   parse → pin → resolve → compile → gate machinery with NO model, NO
+   disk artifacts, NO user labels. The report is stamped
+   "DRY-RUN — plumbing proof, NOT a verdict".
+
+Mid-lane discovery (2026-12-15, session 38): **the YOLO model IS
+installed on this box** — `/mnt/rai-storage/clips/models/yolo11n.onnx`,
+sha256 `634279b4…053b` = EXACTLY the `install_models.sh` pinned hash,
+and `config.yaml` `subjects.model_path` already points at it. The
+"prod has no model / pick UI inert" fact in AGENTS.override.md + the
+skills is now STALE for any FUTURE layout run (those auto-construct the
+detector from model presence — UR-4a verdict 6); already-rendered clips
+are unaffected (their `layout.json` candidates stay null until a
+re-layout). The UR-6a real mode therefore exercises hierarchy branch
+(b) today and (a) after any re-layout.
+
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
 - [x] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
@@ -712,9 +790,19 @@ contracts stay stable):**
       GPU-free window; else CPU ASD or the VAD×presence fallback (D-UR-4).
       Model downloads: separate explicit user approval. Until then F9-honest
       copy only.
-- [ ] **UR-6 — eval + verdict.** Run the FROZEN bar (§4); paste results
-      into `studio-subject-track.md` §8; flip GO/PARTIAL/NO-GO honestly;
-      propose D-UR-3-SAM2 / D-UR-8-embeddings ONLY on evidence.
+- [ ] **UR-6a — eval harness build (CPU).** `scripts/ur6_eval.py` consumes
+      the filled `docs/spec/ur6-labels.md` worksheet + the clip artifacts:
+      derived pins (D-UR6A-4), the REAL production compile path
+      (D-UR6A-2), G1/G3/G4/G5 computed, G2/G6 reported from existing
+      pins, §8-ready report, NO-GO-safe on unfilled labels (D-UR6A-8),
+      `--dry-run` plumbing proof (D-UR6A-9). Verdicts D-UR6A-1…9 above
+      bind. The human G-criteria in §4 stay FROZEN/untouched.
+- [ ] **UR-6 — eval + verdict.** Run the FROZEN bar (§4) via the UR-6a
+      harness (`python scripts/ur6_eval.py --labels docs/spec/ur6-labels.md
+      --out /tmp/ur6-eval.md`, then paste into `studio-subject-track.md`
+      §8); flip GO/PARTIAL/NO-GO honestly; propose D-UR-3-SAM2 /
+      D-UR-8-embeddings ONLY on evidence. Hard-gated on the FILLED
+      worksheet (human labels) — not loop-workable until then.
 
 ## 4. Evaluation bar (FROZEN before any run — GO requires ALL)
 
