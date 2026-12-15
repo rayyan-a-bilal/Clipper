@@ -262,3 +262,72 @@ ended a run early (2026-12-12, after B4). Model pin:
 Pins for all of this: `tests/test_loop_tooling.py` (driver exists/executable,
 guards intact, loop-plan checkbox/ledger grammar parseable, README/runbook
 accurate).
+
+## 10. GPU-free window — manual checklist (added 2026-12-15, session 31)
+
+Everything in §1–§9 runs with strata UP. These four items are the ONLY
+work that needs the GPUs to themselves — and strata serves the coding
+agent, so stopping it kills the agent too. Do them in ONE manual window,
+top to bottom, ~30–45 min of commands. Restart strata at the end.
+
+**Prep (any time, no GPU needed):**
+```bash
+cd /home/rbilal/clipper && source .venv/bin/activate
+# pick a job WITH artifacts for the bench proofs (TED fixture job is gone):
+ls /mnt/rai-storage/clips/jobs | head
+```
+
+**0. Free the GPUs (user action — stops the coding agent with them):**
+stop the strata server (however you launch it), then verify:
+```bash
+nvidia-smi   # expect no strata processes; note free VRAM per GPU
+```
+
+**1. GPU bench proofs (BLOCKED.md item 1):**
+```bash
+source scripts/cuda_env.sh
+python scripts/bench_m6.py <job_id>   # paste output into AGENTS.md M6e entry
+python scripts/bench_m7.py <job_id>   # paste output into M7f entry
+```
+Expected in both: `peak_gpu0_util > 0`, `nvenc_session_seen: true`,
+`encoder=h264_nvenc`.
+
+**2. GPU NVENC proof of MANUAL crop (manual-crop card, session-28 handoff):**
+after setting a manual window on a clip in the studio ReframeStage
+(needs `clipwebrestart` first if not done):
+```bash
+clipper rerender <clip_id>
+grep manual_crop data/jobs/*/clips/<clip_id>/render.json   # expect "manual_crop": true
+```
+then eyeball the crop in the studio player.
+
+**3. S6a discovery eval (BLOCKED.md top entry; conditions: strata STOPPED
++ ≥12 GB free VRAM on one GPU — the runtime guard enforces it):**
+```bash
+python scripts/discovery_eval.py \
+  --job-id dc8a9a9884c04480b4ac07d572f621dd \
+  --out /tmp/discovery-eval.md --json-dir /tmp/discovery-json
+```
+Paste the report into `docs/spec/studio-discovery.md` §8 and flip the
+D-S6a-5 verdict (GO → S6a BUILD + un-skip S6b; NO-GO → S6b skipped
+permanently). `--dry-run` variant is CPU plumbing proof, NOT a verdict.
+
+**4. UR-5 active-speaker verification (subject-track card §UR-5):**
+torch is NOT installed in the venv — the sm_60 check itself needs your
+explicit OK for `pip install torch` (new dependency, standing rule).
+If approved:
+```bash
+pip install torch   # then:
+python -c "import torch; x=torch.randn(8,8,device='cuda:2'); print((x@x).sum().item()); print('sm_60 OK' if torch.cuda.is_available() else 'NO CUDA')"
+```
+Record the result in the card either way: verified → ASD model on GPU2
+(ASD model download = separate explicit approval); NOT verified → CPU ASD
+or the VAD×presence fallback (D-UR-4).
+
+**5. Finish:** restart strata; `clipstat` (dashboard should still answer —
+it's systemd, independent of strata); queue any new lanes into
+`docs/spec/loop-plan-2026-12-12.md` and run `cliploop`.
+
+UR-6 (eval + verdict for subject reframe) is NOT here — it needs your
+human labels on the held-out clip set first (card §4); it's a labeling
+session, not a GPU session.
