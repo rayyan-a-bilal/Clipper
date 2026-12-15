@@ -736,7 +736,36 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
 - **NEXT: loop relaunch from G1.** Prod still pre-restart (`clipwebrestart`
   user-owed).
 
-## Status addendum (2026-12-15 session 31 — subject-track UR-2 SHIPPED: universal YOLO ONNX detector adapter)
+## Status addendum (2026-12-15 session 32 — subject-track UR-3 SHIPPED: pure subject association + candidate writer)
+- **subject-track UR-3 SHIPPED + MERGED** (session 32, branch
+  `subject-track-ur3-2026-12-15`, loop lane UR-3, standing merge GO):
+  NEW pure `tracking.associate_subjects(detections_by_frame, *,
+  high_conf=0.5, iou_threshold=0.3, max_gap_frames=5) ->
+  list[CandidateTrack]` — ByteTrack's IDEA in pure Python (D-UR-2):
+  two-stage high/low-conf matching (low-conf NEVER creates a track),
+  EMA constant-velocity prediction (`VEL_EMA_ALPHA=0.5`, shift capped at
+  `PREDICT_MAX_SHIFT = BRIDGE_MAX_CENTROID_DIST`), class coherence
+  (equal `class_label` required), 5-frame gap vs the face path's 3.
+  The face `associate` stays BYTE-UNCHANGED (G2 regression bar).
+  **Mid-lane amendment (card verdict 3):** acceptance gate =
+  `IoU >= threshold` OR predicted-centroid distance `<= 0.30` — new
+  tracks start vel=0 so IoU-only can never link their first motion
+  frame; ranking `(-iou, dist, tid, det_idx)`. NEW
+  `subjects.attach_candidates(artifact, candidates)` — pure writer,
+  `model_copy`, input NEVER mutated, candidates sorted by track_id,
+  `thumbnail=None` (honest; files/serving are UR-4a). NO producer
+  wiring (UR-4a owns it) — prod unaffected. 17 red-first pins incl.
+  crossing-ids trap, fast-motion, occlusion, leave-return, face-path
+  differential (4-frame gap keeps subject track, splits face path),
+  determinism, writer non-mutation + dump/validate round-trip.
+  Suite **2221/1**, ruff+ban-guard clean; verdicts `a1cec40` → feat
+  `6ed22ad`; review 0 hard / 2 judgements.
+- **NEXT: UR-4a** (selection API `POST/DELETE /clips/{id}/selection`
+  + candidate persistence/thumbnails + pin→re-layout <2 s; the
+  producer wiring for UR-2/UR-3 lives here). UR-5 (ASD) stays gated;
+  prod still needs nothing restarted.
+
+## Prior addendum (2026-12-15 session 31 — subject-track UR-2 SHIPPED: universal YOLO ONNX detector adapter)
 - **subject-track UR-2 SHIPPED + MERGED** (session 31, branch
   `subject-track-ur2-2026-12-14`, loop lane UR-2, standing merge GO):
   NEW pure `src/clipper/yolodetect.py` — official ultralytics

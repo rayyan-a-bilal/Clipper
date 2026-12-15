@@ -381,10 +381,20 @@ contracts stay stable):**
       unified as SEPARATE candidates. Review 0 hard. NO consumer wiring
       (UR-4a owns it) — prod unaffected. NEXT lane: UR-3 (association
       upgrade; ASD is UR-5, gated).
-- [ ] **UR-3 — association upgrade.** Two-stage high/low-conf matching +
+- [x] **UR-3 — association upgrade.** Two-stage high/low-conf matching +
       gap tolerance in `tracking.py` (pure Python, D-UR-2); fast-motion
       synthetic tests (crossing subject, brief occlusion, leave-and-return);
       persist-all-candidates writer (D-UR-7).
+      **SHIPPED 2026-12-15 (session 32, branch `subject-track-ur3-2026-12-15`):**
+      NEW pure `tracking.associate_subjects` (two-stage high/low-conf
+      matching, EMA constant-velocity prediction capped at the M6g 0.30
+      bar, class coherence, 5-frame gap; face `associate` byte-unchanged)
+      + `subjects.attach_candidates` (pure writer, input never mutated).
+      Mid-lane amendment recorded in verdict 3: centroid-distance
+      acceptance gate bootstraps velocity (new tracks start vel=0).
+      17 red-first pins; suite 2221/1, ruff+ban-guard clean. Verdicts
+      `a1cec40` → feat `6ed22ad`. NO producer wiring (UR-4a) — prod
+      unaffected. NEXT lane: UR-4a.
 - [ ] **UR-4a — selection API + candidate persistence.** `POST/DELETE
       /clips/{id}/selection` (manualcrop mirror: typed 422, json fetch
       family); candidate tracks + peak-conf thumbnails served for the UI;
