@@ -1117,3 +1117,35 @@ crop work:
   0 hard / 3 judgements (card §G5 lane outcome). **PHASE G COMPLETE — the
   ordered loop queue is EMPTY (LOOP-DONE).** Viewing needs `clipwebrestart`
   (user-managed).
+
+## Subject-track UR-4a SHIPPED (2026-12-15, session 33 — selection API + candidate persistence, loop lane UR-4a)
+- **Facts UR-4b (studio subject-pick UI) builds on — all live on `main`:**
+  - **Mirrors:** `POST /api/ui/clips/{id}/selection` body
+    `{"track_ids": [<int>, ...], "prompt"?: null}` (set/replace;
+    `{"track_ids": []}` or `{"clear": true}` = CLEAR) and `DELETE
+    /api/ui/clips/{id}/selection` (≡ clear). JSON ints ONLY (bools/floats/
+    strings/unknown keys → concrete 422 `{"error": text}`); 404 before 422.
+    A saved write enqueues the Q6 rerender task (`relayout=false`) — a
+    pre-queued task reads as 200 "already queued", never 409.
+  - **Studio envelope (`GET /api/ui/jobs/{id}/studio`) region rows gained
+    3 ADDITIVE fields:** `selection` (`{track_ids, prompt}` or null),
+    `candidates` (`CandidateTrack` JSON rows or null — `thumbnail` is a
+    `/media/...` URL ONLY when the JPEG exists, else null), `subject`
+    (`{track_ids, degraded[]}` or null — `degraded[]` rows are UR-4b's
+    amber-span source; honest D-ST-4 names `drift_forward`/`no_detections`).
+    Optional in TS; stale server omits them → degrade honestly (the S3/F5
+    additive precedent).
+  - **The <2 s promise is structural:** selection writes change nothing
+    visual until the queued rerender runs; the compile reads persisted
+    artifacts only. No new endpoint, no polling contract.
+  - **Honesty bar for the UI:** candidates are null until a layout run
+    happened WITH the YOLO model present (`cfg.subjects.model_path` on
+    disk — prod has NO model today, so the strip must render an honest
+    "run layout with the subject detector installed" state, never an
+    empty fake). Thumbnails use the MIDDLE box of each track (persisted
+    rows carry no per-box confidences — card verdict-7 amendment).
+- Evidence: 10 spec-first verdicts `81d3c78` → feat `8f7b62a`; 37 pins
+  `tests/test_subjects_ur4a_2026_12_15.py`; suite **2258/1**, ruff +
+  ban-guard clean; review 0 hard / 3 judgements. NO UI shipped in this
+  lane — UR-4b owns ReframeStage mode toggle + candidate strip + pinned
+  chips + overlay.

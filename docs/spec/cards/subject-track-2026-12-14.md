@@ -414,6 +414,13 @@ contracts stay stable):**
    peak-confidence time, the peak box cropped (padded, clamped to the
    frame) → JPEG at `clips/<id>/candidates/<tid>.jpg`; the candidate's
    `thumbnail` field = the clip-relative ref (`candidates/<tid>.jpg`).
+   **AMENDED 2026-12-15 mid-lane (impl reality):** persisted
+   `CandidateTrack` rows carry no per-box confidences (only the optional
+   `peak_conf`), so there is no "peak time" to seek to — the shipped
+   writer seeks the MIDDLE box of each track (the representative frame)
+   and writes thumbnails for ALL candidates with one VideoCapture. The
+   honesty bar is unchanged: best-effort, warn-and-None on any failure,
+   never mutates the caller's candidates.
    ANY failure (undecodable segment, missing file) = warn + `thumbnail`
    stays `None` — thumbnails NEVER fail the stage (best-effort, the
    zero-is-valid rule).
@@ -510,10 +517,47 @@ contracts stay stable):**
       17 red-first pins; suite 2221/1, ruff+ban-guard clean. Verdicts
       `a1cec40` → feat `6ed22ad`. NO producer wiring (UR-4a) — prod
       unaffected. NEXT lane: UR-4a.
-- [ ] **UR-4a — selection API + candidate persistence.** `POST/DELETE
+- [x] **UR-4a — selection API + candidate persistence.** `POST/DELETE
       /clips/{id}/selection` (manualcrop mirror: typed 422, json fetch
       family); candidate tracks + peak-conf thumbnails served for the UI;
       pin → re-layout <2 s from artifacts (M6h cache, no re-decode).
+      **SHIPPED 2026-12-15** (branch `subject-track-ur4a-2026-12-15`,
+      verdicts `81d3c78` spec-first → feat `8f7b62a`): `qc_edits.
+      set_selection` (worker-lock + validate-before-write; every 422
+      verbatim; clear path), `mutations.apply_selection` (ONE body-parse
+      copy, model-derived `_SELECTION_FIELDS`, int-strict ids, 404
+      before 422), mirrors `POST`+`DELETE /api/ui/clips/{id}/selection`
+      (Q6 task `{"relayout": false, "cpu_render": false}`, dedupe →
+      "already queued" at 200), `"selection"` dirty token (own
+      invalidation + preview staleness + first-render clear), rerender
+      compile lane (candidates → `candidate_face_tracks` → `summarize`
+      → `resolve_targets` → `compile_crop_law`; TIME shift by
+      `cut_start − plan.start` on box `t` AND shot boundaries; manual
+      crop merges OVER the subject path; `SubjectFocus(track_ids,
+      degraded)` persisted into `layout.json` `subject` + warning
+      lines; unset byte-identical pinned; clear = auto), producer wiring
+      (`run_layout(subject_detector=None)` auto-constructs from
+      `cfg.subjects.model_path` presence, warn-and-skip otherwise —
+      model NEVER auto-downloaded; per-frame `unify_detections` +
+      `associate_subjects` + `attach_candidates`; face path untouched),
+      thumbnails (ONE cv2.VideoCapture for ALL candidates, best-effort,
+      AMENDMENT: representative MIDDLE box — persisted CandidateTrack
+      rows carry no per-box confidence, so the card's "peak-conf" wording
+      is amended here + in the loop plan), additive per-region studio
+      envelope fields (`selection`/`candidates`/`subject` +
+      existence-checked thumbnail URLs; zero new endpoints). 37
+      red-first pins (`tests/test_subjects_ur4a_2026_12_15.py`) incl.
+      the <2 s + zero-vision structural pins (0.41 s measured) and the
+      model-missing warn-and-skip path. Suite 2258/1, ruff + ban-guard
+      clean. NO UI in this lane (UR-4b); prod has no YOLO model so the
+      producer lane stays inert until the user installs it.
+      **AMENDMENT (2026-12-15, mid-lane):** verdict-7 thumbnails use the
+      MIDDLE box of each track as the representative frame, not
+      "peak-conf" (CandidateTrack persists no per-box scores); verdict-4
+      clear-semantics refined: the layout.json `subject` record is
+      rewritten on the SAME video pass that clears a selection (the
+      stale-record honesty path), pinned by the clear-test's move-cut
+      render. Both recorded before merge.
 - [ ] **UR-4b — studio subject-pick UI.** Frontend design verified against
       `web/ui/src/` 2026-12-14 — the primitives exist:
       * **mode toggle on ReframeStage**: "adjust crop" (today's

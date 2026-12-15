@@ -736,7 +736,45 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
 - **NEXT: loop relaunch from G1.** Prod still pre-restart (`clipwebrestart`
   user-owed).
 
-## Status addendum (2026-12-15 session 32 — subject-track UR-3 SHIPPED: pure subject association + candidate writer)
+## Status addendum (2026-12-15 session 33 — subject-track UR-4a SHIPPED: selection API + candidate persistence + producer wiring)
+- **subject-track UR-4a SHIPPED + MERGED** (session 33, branch
+  `subject-track-ur4a-2026-12-15`, loop lane UR-4a, standing merge GO):
+  NEW `qc_edits.set_selection` (worker-lock validate-before-write;
+  missing artifact / empty candidates / unknown id / prompt / bad cut =
+  concrete verbatim 422s, nothing written; `selection=None` = clear;
+  duration bound = effective-cut length) + `mutations.apply_selection`
+  (ONE body-parse copy, `_SELECTION_FIELDS` derived from the model,
+  int-strict `track_ids`, 404-before-422) + mirrors `POST`/`DELETE
+  /api/ui/clips/{id}/selection` (Q6 rerender task `{"relayout": false,
+  "cpu_render": false}`; `TaskAlreadyQueued` → 200 "already queued").
+  NEW `"selection"` own dirty token (overrides.py; first-render clear;
+  preview staleness). `rerender._compile_subject_path` compiles the crop
+  path from the clip's OWN artifacts ONLY (candidates →
+  `subjects.candidate_face_tracks` → `summarize` → `resolve_targets` →
+  `compile_crop_law`; TIME shift by `cut_start − plan.start`; manual
+  crop merges OVER; `SubjectFocus` persisted into layout.json `subject`
+  + degraded-span warnings; unset = byte-identical; `SubjectError` →
+  concrete `RerenderError`). Producer wiring: `run_layout(subject_detector=None)`
+  auto-constructs from `cfg.subjects.model_path` FILE PRESENCE (warn-and-skip,
+  model NEVER auto-downloaded — prod has no model ⇒ prod layout runs stay
+  byte-identical), per-frame `unify_detections` → `associate_subjects` →
+  `attach_candidates` + `write_candidate_thumbnails` (ONE cv2.VideoCapture
+  for all candidates, MIDDLE-box representative frame, best-effort).
+  Studio envelope: additive per-region `selection`/`candidates`/`subject`
+  + thumbnail URLs only when the JPEG exists (zero new endpoints). 10
+  spec-first verdicts `81d3c78` → feat `8f7b62a`; 37 red-first pins
+  `tests/test_subjects_ur4a_2026_12_15.py` incl. <2 s (0.41 s) +
+  zero-vision structural pins; suite **2258/1**, ruff+ban-guard clean;
+  review 0 hard / 3 judgements. **AMENDMENT (card verdict 7):**
+  "peak-conf" thumbnails → MIDDLE box (persisted CandidateTrack rows
+  carry no per-box confidences). NO UI (UR-4b); prod inert until the
+  user installs the YOLO model.
+- **NEXT: UR-4b** (studio subject-pick UI — ReframeStage mode toggle +
+  candidate strip + pinned chips + colored overlay + amber degraded
+  spans; Web gates ban-guard/tsc/build + CDP; load clipper-ui SKILL).
+  UR-5 (ASD) stays gated; prod still needs nothing restarted.
+
+## Prior addendum (2026-12-15 session 32 — subject-track UR-3 SHIPPED: pure subject association + candidate writer)
 - **subject-track UR-3 SHIPPED + MERGED** (session 32, branch
   `subject-track-ur3-2026-12-15`, loop lane UR-3, standing merge GO):
   NEW pure `tracking.associate_subjects(detections_by_frame, *,
@@ -760,10 +798,7 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
   determinism, writer non-mutation + dump/validate round-trip.
   Suite **2221/1**, ruff+ban-guard clean; verdicts `a1cec40` → feat
   `6ed22ad`; review 0 hard / 2 judgements.
-- **NEXT: UR-4a** (selection API `POST/DELETE /clips/{id}/selection`
-  + candidate persistence/thumbnails + pin→re-layout <2 s; the
-  producer wiring for UR-2/UR-3 lives here). UR-5 (ASD) stays gated;
-  prod still needs nothing restarted.
+- ~~NEXT: UR-4a~~ SHIPPED session 33 (see addendum above).
 
 ## Prior addendum (2026-12-15 session 31 — subject-track UR-2 SHIPPED: universal YOLO ONNX detector adapter)
 - **subject-track UR-2 SHIPPED + MERGED** (session 31, branch
