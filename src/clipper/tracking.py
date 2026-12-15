@@ -7,7 +7,13 @@ from __future__ import annotations
 
 import math
 
-from clipper.models import FaceDetection, FaceTrack, TrackSummary
+from clipper.models import (
+    CandidateTrack,
+    Detection,
+    FaceDetection,
+    FaceTrack,
+    TrackSummary,
+)
 
 # --- Module constants (M6c) ---
 CORNER_AFFINITY_MIN_FRACTION = 0.8  # >= 80% of frames in same quadrant
@@ -19,6 +25,11 @@ SIDE_BY_SIDE_MAX_RATIO = 2.0        # max/min area ratio for side_by_side pair
 # --- Module constants (M6g — track bridging) ---
 BRIDGE_MAX_GAP_S = 1.0              # > 1.0s gap = different person/shot, not a dropout
 BRIDGE_MAX_CENTROID_DIST = 0.30     # max normalized centroid drift between segments
+# --- Module constants (UR-3 — subject association, D-UR-2) ---
+SUBJECT_HIGH_CONF = 0.5             # two-stage split: >= this = "high conf" (stage A)
+SUBJECT_MAX_GAP_FRAMES = 5          # longer than the face path's 3 (D-UR-2)
+VEL_EMA_ALPHA = 0.5                 # EMA weight of the newest centroid displacement
+PREDICT_MAX_SHIFT = BRIDGE_MAX_CENTROID_DIST  # prediction shift cap (M6g bar, reused)
 
 
 def _box_iou(
@@ -147,6 +158,197 @@ def _centroid(box: tuple) -> tuple[float, float]:
     """(cx, cy) of a (t, x, y, w, h) box (normalized units, t ignored)."""
     _t, x, y, w, h = box
     return x + w / 2.0, y + h / 2.0
+
+
+def _predicted_box(
+    last: tuple[float, float, float, float],
+    vx: float,
+    vy: float,
+    idle_frames: int,
+) -> tuple[float, float, float, float]:
+    """Constant-velocity prediction (UR-3 verdict 3 — the pure-Python
+    stand-in for ByteTrack's Kalman): the last box shifted by
+    `vel * (idle_frames + 1)`, per-axis shift capped at
+    `PREDICT_MAX_SHIFT` (the M6g centroid-drift bar, reused)."""
+    x, y, w, h = last
+    shift = idle_frames + 1
+
+    def _cap(d: float) -> float:
+        return max(-PREDICT_MAX_SHIFT, min(PREDICT_MAX_SHIFT, d))
+
+    return x + _cap(vx * shift), y + _cap(vy * shift), w, h
+
+
+def associate_subjects(
+    detections_by_frame: list[list[Detection]],
+    *,
+    high_conf: float = SUBJECT_HIGH_CONF,
+    iou_threshold: float = 0.3,
+    max_gap_frames: int = SUBJECT_MAX_GAP_FRAMES,
+) -> list[CandidateTrack]:
+    """Group per-frame unified detections into subject tracks (UR-3,
+    card `docs/spec/cards/subject-track-2026-12-14.md` — D-UR-2: "ByteTrack's
+    IDEA in pure Python, not BoxMOT"). PURE: no I/O, no detector, no numpy.
+
+    Differences from the frozen face path `associate` (which stays
+    byte-unchanged — the G2 face-regression bar):
+
+    - TWO-STAGE MATCHING: high-conf detections (`conf >= high_conf`) match
+      first (stage A); LOW-conf detections only RECOVER tracks stage A left
+      unmatched (stage B). A low-conf detection NEVER creates a track —
+      noise discipline.
+    - CONSTANT-VELOCITY PREDICTION: matching runs against the track's last
+      box shifted by its EMA centroid velocity (`_predicted_box`) — so a
+      subject whose per-frame motion exceeds its own box width (fast
+      motion) still associates, and crossing subjects keep their ids
+      (last-box greedy swaps them).
+    - CLASS COHERENCE: a match requires EQUAL `class_label` — a person
+      track never absorbs a dog that crosses it.
+    - LONGER GAP TOLERANCE: default `max_gap_frames=5` vs the face path's
+      3. Gap counting/finalization is the same idiom as `associate`:
+      gap > max ⇒ finalized; a re-appearance after finalization is a NEW
+      track (honest — `bridge_tracks` can rejoin >1.0 s gaps downstream).
+
+    Track IDs are assigned 0, 1, 2, … in order of first appearance (same
+    convention as `associate`). Returns `CandidateTrack` rows with
+    `thumbnail=None` (honest — thumbnail files are UR-4a's serving lane;
+    the model is frozen, no contract change here).
+
+    Args:
+        detections_by_frame: per-frame lists of unified `Detection` rows
+            (the UR-2 detector vocabulary; normalized boxes).
+        high_conf: stage-A/stage-B confidence split.
+        iou_threshold: minimum IoU (predicted box vs detection) to link.
+        max_gap_frames: consecutive unmatched frames a track survives.
+    """
+    if not detections_by_frame:
+        return []
+
+    # Invariant: tracks_data[tid]["boxes"] is non-empty whenever tid is a key.
+    tracks_data: dict[int, dict] = {}
+    active: set[int] = set()
+    next_id = 0
+
+    for detections in detections_by_frame:
+        high = [(i, d) for i, d in enumerate(detections) if d.conf >= high_conf]
+        low = [(i, d) for i, d in enumerate(detections) if d.conf < high_conf]
+
+        def _stage(
+            pairs: list[tuple[int, Detection]],
+            tids: set[int],
+        ) -> dict[int, int]:
+            """Greedy matching (verdict 2 + amendment) of `pairs` against
+            the tracks in `tids`, against each track's PREDICTED box, same
+            class_label only. Acceptance: IoU >= threshold OR predicted-
+            centroid distance <= PREDICT_MAX_SHIFT (velocity bootstrap —
+            a brand-new track has vel=0, so its first motion frame has
+            zero IoU; the centroid bar is the M6g bridge idiom). Ranking:
+            (-iou, dist, tid, det index)."""
+            cands: list[tuple[float, float, int, int]] = []
+            for tid in sorted(tids):
+                st = tracks_data[tid]
+                last = st["boxes"][-1]
+                pred = _predicted_box(
+                    (last[1], last[2], last[3], last[4]),
+                    st["vx"],
+                    st["vy"],
+                    st["gap"],
+                )
+                pc = (pred[0] + pred[2] / 2.0, pred[1] + pred[3] / 2.0)
+                for d_idx, d in pairs:
+                    if d.class_label != st["label"]:
+                        continue
+                    iou = _box_iou(pred, d.box)
+                    dc = (d.box[0] + d.box[2] / 2.0, d.box[1] + d.box[3] / 2.0)
+                    dist = math.hypot(dc[0] - pc[0], dc[1] - pc[1])
+                    if iou >= iou_threshold or dist <= PREDICT_MAX_SHIFT:
+                        cands.append((iou, dist, tid, d_idx))
+            cands.sort(key=lambda c: (-c[0], c[1], c[2], c[3]))
+            matched_tids: set[int] = set()
+            matched_dets: set[int] = set()
+            matches: dict[int, int] = {}
+            for _, _dist, tid, d_idx in cands:
+                if tid in matched_tids or d_idx in matched_dets:
+                    continue
+                matched_tids.add(tid)
+                matched_dets.add(d_idx)
+                matches[d_idx] = tid
+            return matches
+
+        def _extend(tid: int, d: Detection) -> None:
+            st = tracks_data[tid]
+            last = st["boxes"][-1]
+            c_new = (d.box[0] + d.box[2] / 2.0, d.box[1] + d.box[3] / 2.0)
+            c_old = (last[1] + last[3] / 2.0, last[2] + last[4] / 2.0)
+            st["vx"] = (
+                1.0 - VEL_EMA_ALPHA
+            ) * st["vx"] + VEL_EMA_ALPHA * (c_new[0] - c_old[0])
+            st["vy"] = (
+                1.0 - VEL_EMA_ALPHA
+            ) * st["vy"] + VEL_EMA_ALPHA * (c_new[1] - c_old[1])
+            st["boxes"].append((d.t, d.box[0], d.box[1], d.box[2], d.box[3]))
+            st["gap"] = 0
+
+        if not detections:
+            for tid in list(active):
+                tracks_data[tid]["gap"] += 1
+                if tracks_data[tid]["gap"] > max_gap_frames:
+                    active.discard(tid)
+            continue
+
+        # Stage A: high-conf detections first.
+        used_dets: set[int] = set()
+        matches = _stage(high, active)
+        matched_tids: set[int] = set(matches.values())
+        for d_idx, tid in matches.items():
+            _extend(tid, detections[d_idx])
+            used_dets.add(d_idx)
+
+        # The tracks stage A left unmatched — computed BEFORE any new
+        # track creation, so fresh tracks never take part in stage B.
+        remaining = {tid for tid in active if tid not in matched_tids}
+
+        # Stage B: low-conf recovery for those tracks. Low-conf detections
+        # NEVER create a track (verdict 2) and unmatched ones are dropped.
+        if low and remaining:
+            for d_idx, tid in _stage(low, remaining).items():
+                _extend(tid, detections[d_idx])
+                matched_tids.add(tid)
+
+        # Unmatched high-conf detections create NEW tracks (class from the
+        # detection). New tids join `matched_tids` so the gap loop below
+        # does not count their creation frame.
+        for d_idx, d in high:
+            if d_idx in used_dets:
+                continue
+            new_tid = next_id
+            next_id += 1
+            tracks_data[new_tid] = {
+                "boxes": [(d.t, d.box[0], d.box[1], d.box[2], d.box[3])],
+                "gap": 0,
+                "vx": 0.0,
+                "vy": 0.0,
+                "label": d.class_label,
+            }
+            active.add(new_tid)
+            matched_tids.add(new_tid)
+
+        # Unmatched active tracks: count the gap, finalize if exceeded.
+        for tid in list(active):
+            if tid not in matched_tids:
+                tracks_data[tid]["gap"] += 1
+                if tracks_data[tid]["gap"] > max_gap_frames:
+                    active.discard(tid)
+
+    return [
+        CandidateTrack(
+            track_id=tid,
+            class_label=tracks_data[tid]["label"],
+            boxes=[tuple(b) for b in tracks_data[tid]["boxes"]],
+            thumbnail=None,
+        )
+        for tid in sorted(tracks_data)
+    ]
 
 
 def bridge_tracks(

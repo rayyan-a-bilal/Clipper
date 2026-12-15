@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from clipper.layouts import build_tracks
 from clipper.models import (
+    CandidateTrack,
+    ClipLayoutArtifact,
     CropKey,
     DegradedSpan,
     FaceTrack,
@@ -45,6 +47,26 @@ LOSS_GAP_S = BRIDGE_MAX_GAP_S
 class SubjectError(ValueError):
     """A subject-selection/timeline contract violation (the UR-4a mirror
     coerces it to a verbatim 422 — the `ManualCropError` precedent)."""
+
+
+def attach_candidates(
+    artifact: ClipLayoutArtifact,
+    candidates: list[CandidateTrack],
+) -> ClipLayoutArtifact:
+    """D-UR-7 write path (UR-3 verdict 7): attach the persisted candidate
+    tracks to a layout artifact.
+
+    PURE — returns a NEW artifact (`model_copy`); the input is NEVER
+    mutated. Candidates are stored sorted by `track_id` (deterministic
+    artifact bytes). `thumbnail` stays None here (honest — the thumbnail
+    FILES + serving are UR-4a's lane).
+
+    The PRODUCER wiring (running the unified detector over the clip's
+    vision frames in the layout stage and calling this) is UR-4a — this
+    lane ships the writer only ("no model work", card §UR-3).
+    """
+    ordered = sorted(candidates, key=lambda c: c.track_id)
+    return artifact.model_copy(update={"candidates": list(ordered)})
 
 
 def _selection_unset(selection: SubjectSelection | None) -> bool:

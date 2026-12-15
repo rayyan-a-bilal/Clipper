@@ -293,6 +293,14 @@ contracts stay stable):**
    matching splits a subject whose per-frame motion exceeds its own box
    width (the "running animal" case); last-box greedy also SWAPS ids on
    crossing subjects (pinned as a synthetic trap in the tests).
+   AMENDMENT (mid-lane, recorded before the fix): a brand-new track
+   starts at vel=0, so its FIRST motion frame has zero prediction and
+   IoU 0 — velocity can never bootstrap. Acceptance gate therefore =
+   `IoU(pred, det) >= iou_threshold` OR predicted-centroid distance
+   `<= PREDICT_MAX_SHIFT` (the M6g bridge bar, same idiom as
+   `bridge_tracks`); greedy ranking key gains distance as the secondary
+   `(-iou, dist, tid, det_idx)` so centroid-only links order by
+   proximity. Determinism + the crossing/id traps are re-pinned.
 4. **Class coherence.** A match requires EQUAL `class_label` — a person
    track never absorbs a dog that crosses it (card §0's core case).
 5. **Gap tolerance.** Default `max_gap_frames=5` vs the face path's 3
