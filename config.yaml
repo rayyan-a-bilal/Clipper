@@ -98,6 +98,18 @@ faces:
   face_follow_enabled: true
   follow_persistence_min: 0.3
 
+# UR-2 (subject-track card 2026-12-14): universal subject detection —
+# YOLO11n ONNX via the already-installed onnxruntime (D-UR-1: no new
+# Python packages). CPU is the DEFAULT; device "cuda:0" is the explicit
+# GPU0 opt-in (fails loudly if the CUDA EP is missing — never silent).
+# Model install (manual, checksum pinned): `bash scripts/install_models.sh`.
+subjects:
+  model_path: /mnt/rai-storage/clips/models/yolo11n.onnx
+  device: cpu
+  score_threshold: 0.3
+  iou_threshold: 0.5
+  det_size: 640
+
 captions:
   font: Montserrat ExtraBold
   font_size: 88

@@ -214,6 +214,23 @@ class FacesConfig(BaseSettings):
     # thread-safe; numpy/cv2 release the GIL). 1 = strictly serial.
     layout_workers: int = 2
 
+class SubjectsConfig(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="CLIPPER_")
+
+    # UR-2 (subject-track card 2026-12-14): universal subject detection
+    # — YOLO-class ONNX through the already-installed onnxruntime
+    # (D-UR-1: no new Python packages). CPU is the DEFAULT; `device`
+    # "cuda:<i>" is the explicit GPU0 opt-in behind the cuda_env
+    # discipline (fails loudly, never silently). Model install: `bash
+    # scripts/install_models.sh` (checksum pinned; never auto-downloaded).
+    model_path: str = "data/models/yolo11n.onnx"
+    device: str = "cpu"
+    # Candidate-rich default (D-UR-7 — the picker UI browses candidates;
+    # consumers may re-filter). iou_threshold = the NMS suppression bar.
+    score_threshold: float = 0.3
+    iou_threshold: float = 0.5
+    det_size: int = 640
+
 class CaptionsConfig(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CLIPPER_")
 
@@ -386,6 +403,7 @@ class Config(BaseSettings):
     sources: SourcesConfig = SourcesConfig()  # M11 (m11-9) — new section
     web: WebConfig = WebConfig()  # M13 (m13-3 amended) — new section
     worker: WorkerConfig = WorkerConfig()  # P5b (multigpu) — new section
+    subjects: SubjectsConfig = SubjectsConfig()  # UR-2 (subject-track) — new section
 
     @property
     def data_dir(self) -> Path:
