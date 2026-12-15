@@ -55,7 +55,9 @@ def test_loop_plan_grammar_stays_parseable() -> None:
     text = PLAN.read_text()
     lane_lines = re.findall(r"^- \[[ x]\] (.+)$", text, flags=re.MULTILINE)
     assert lane_lines, "loop plan must carry queue checkboxes"
-    lane_re = re.compile(r"^\*\*[A-Z]\d+ — ")
+    # lane ids: single letter+digit ("A1", "G5") or multi-letter+digit
+    # ("UR-1", Phase UR queued 2026-12-15)
+    lane_re = re.compile(r"^\*\*[A-Z]{1,2}-?\d+[a-z]? — ")
     for line in lane_lines:
         assert lane_re.match(line), f"unparseable queue lane: {line[:60]!r}"
     ledger = [
