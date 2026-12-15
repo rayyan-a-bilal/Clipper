@@ -110,7 +110,9 @@ def _enqueue_subject_rerender(app: FastAPI, clip_id: str) -> str:
     return "· re-render queued"
 
 
-def _subject_envelope_fields(job_dir: Path, job_id: str, plan) -> dict:
+def _subject_envelope_fields(
+    job_dir: Path, job_id: str, plan, effective_cut=None
+) -> dict:
     """UR-4a verdict 8: the additive per-region subject fields on the
     studio envelope — ZERO new endpoints, ZERO new queries beyond the
     clip's OWN ``layout.json`` (the same file the job-detail clip rows
@@ -122,7 +124,12 @@ def _subject_envelope_fields(job_dir: Path, job_id: str, plan) -> dict:
       exists on disk (null otherwise — honest, never a dead anchor);
       null list when the clip has no candidates;
     - ``subject``: the compiled ``SubjectFocus`` (or null) — UR-4b's
-      amber-span source."""
+      amber-span source;
+    - ``subject_segments`` (UR-4b verdict 1): the resolved
+      ``TargetSegment`` timeline on the EFFECTIVE axis — computed ONLY
+      when the plan carries a SET selection AND persisted candidates
+      exist; ANY failure degrades to null (the envelope NEVER fails on
+      a subject field)."""
     artifact = None
     path = job_dir / "clips" / plan.clip_id / "layout.json"
     if path.is_file():
@@ -148,6 +155,28 @@ def _subject_envelope_fields(job_dir: Path, job_id: str, plan) -> dict:
             row["thumbnail"] = url
             rows.append(row)
         candidates = rows
+    segments = None
+    if (
+        plan.selection is not None
+        and artifact is not None
+        and artifact.candidates
+        and effective_cut is not None
+    ):
+        # UR-4b verdict 1: ONE timeline build (the same helper the
+        # render compile uses) — selection set + candidates persisted.
+        # Any failure (stale ids, malformed artifacts) → null: the
+        # subject fields NEVER fail the studio page.
+        try:
+            timeline = rerender.resolve_subject_timeline(
+                plan,
+                artifact,
+                job_dir,
+                float(effective_cut[0]),
+                float(effective_cut[1]),
+            )
+            segments = [seg.model_dump(mode="json") for seg in timeline]
+        except Exception:  # noqa: BLE001 — honest null, never a 500
+            segments = None
     return {
         "selection": (
             plan.selection.model_dump(mode="json")
@@ -160,6 +189,7 @@ def _subject_envelope_fields(job_dir: Path, job_id: str, plan) -> dict:
             if artifact is not None and artifact.subject is not None
             else None
         ),
+        "subject_segments": segments,
     }
 
 
@@ -448,7 +478,9 @@ def register(app: FastAPI) -> None:
                 # clients never read them; zero-is-valid nulls). Read
                 # from the SAME rail plan + the clip's OWN layout.json
                 # (no new queries, no new endpoints).
-                **_subject_envelope_fields(job_dir, job_id, r["plan"]),
+                **_subject_envelope_fields(
+                    job_dir, job_id, r["plan"], r.get("effective_cut")
+                ),
             }
             for r in ro._clip_rail(app, job)
         ]

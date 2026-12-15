@@ -270,6 +270,66 @@ def _subject_shot_bounds(
     ]
 
 
+def _shifted_candidate_tracks(
+    layout_art: ClipLayoutArtifact, delta: float
+) -> list:
+    """UR-4b verdict 1 (extract): the clip's persisted candidates as
+    FaceTracks with box times shifted onto the EFFECTIVE axis
+    (`delta = cut_start − plan.start`). Pure; shared by the timeline
+    builder and the compile path."""
+    tracks = subject_core.candidate_face_tracks(layout_art.candidates)
+    if delta:
+        tracks = [
+            t.model_copy(
+                update={
+                    "boxes": [
+                        (b[0] - delta, b[1], b[2], b[3], b[4])
+                        for b in t.boxes
+                    ]
+                }
+            )
+            for t in tracks
+        ]
+    return tracks
+
+
+def resolve_subject_timeline(
+    plan: ClipPlan,
+    layout_art: ClipLayoutArtifact,
+    job_dir: Path,
+    cut_start: float,
+    cut_end: float,
+) -> list:
+    """UR-4b verdict 1: ONE subject-timeline build shared by the render
+    compile path and the studio envelope (`subject_segments`). Reads
+    the clip's OWN layout.json + shots.json and NOTHING else (the <2 s
+    bar is structural). Returns the ordered ``TargetSegment`` list on
+    the EFFECTIVE time axis (0 = `cut_start`).
+
+    Raises `subject_core.SubjectError` on no persisted candidates or an
+    invalid selection — the compile caller maps it to a `RerenderError`,
+    the envelope caller degrades to null (it never fails the page)."""
+    if not layout_art.candidates:
+        raise subject_core.SubjectError(
+            "no persisted candidate tracks — the subject detector has "
+            "not run for this clip (install the model at "
+            "`subjects.model_path`, then re-layout the job)"
+        )
+    delta = cut_start - plan.start
+    tracks = _shifted_candidate_tracks(layout_art, delta)
+    duration_s = cut_end - cut_start
+    bounds = _subject_shot_bounds(job_dir, plan, delta)
+    summary = summarize(
+        tracks,
+        max(1, int(round(duration_s * layout_art.native_fps))),
+        layout_art.source_width,
+        layout_art.source_height,
+    )
+    return subject_core.resolve_targets(
+        tracks, summary, plan.selection, bounds, duration_s=duration_s
+    )
+
+
 def _compile_subject_path(
     plan: ClipPlan,
     layout_art: ClipLayoutArtifact,
@@ -286,48 +346,24 @@ def _compile_subject_path(
     The TIME AXIS (verdict 4): candidate box `t` is window-relative
     (0 = `plan.start`); the compiled keys + shot boundaries live on the
     EFFECTIVE axis (0 = `cut_start`) — boxes shift by
-    `delta = cut_start − plan.start` before the compile.
+    `delta = cut_start − plan.start` before the compile. UR-4b verdict
+    1: the timeline half is `resolve_subject_timeline` (ONE build shared
+    with the studio envelope).
 
     Raises `subject_core.SubjectError` on an invalid selection (the
     caller maps it to a concrete `RerenderError`)."""
-    if not layout_art.candidates:
-        raise subject_core.SubjectError(
-            "no persisted candidate tracks — the subject detector has "
-            "not run for this clip (install the model at "
-            "`subjects.model_path`, then re-layout the job)"
-        )
-    tracks = subject_core.candidate_face_tracks(layout_art.candidates)
+    timeline = resolve_subject_timeline(
+        plan, layout_art, job_dir, cut_start, cut_end
+    )
     delta = cut_start - plan.start
-    if delta:
-        tracks = [
-            t.model_copy(
-                update={
-                    "boxes": [
-                        (b[0] - delta, b[1], b[2], b[3], b[4])
-                        for b in t.boxes
-                    ]
-                }
-            )
-            for t in tracks
-        ]
-    duration_s = cut_end - cut_start
-    bounds = _subject_shot_bounds(job_dir, plan, delta)
-    summary = summarize(
-        tracks,
-        max(1, int(round(duration_s * layout_art.native_fps))),
-        layout_art.source_width,
-        layout_art.source_height,
-    )
-    timeline = subject_core.resolve_targets(
-        tracks, summary, plan.selection, bounds, duration_s=duration_s
-    )
+    tracks = _shifted_candidate_tracks(layout_art, delta)
     region, spans = subject_core.compile_crop_law(
         timeline,
         tracks,
         source_w=layout_art.source_width,
         source_h=layout_art.source_height,
         native_fps=layout_art.native_fps,
-        shot_boundaries=bounds,
+        shot_boundaries=_subject_shot_bounds(job_dir, plan, delta),
         fmt=plan.format,
     )
     focus = SubjectFocus(track_ids=list(plan.selection.track_ids), degraded=spans)
