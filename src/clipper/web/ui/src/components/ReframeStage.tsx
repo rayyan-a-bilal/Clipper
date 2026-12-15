@@ -146,6 +146,9 @@ export function ReframeStage({
         ? { ...hostState, subjects: subjectTracks }
         : hostState,
     );
+    /* unmount/re-run parity with the S4b lift: the boundary rests the
+       moment this stage stops owning it (stage switch = unmount). */
+    return () => onTracking(null);
   }, [hostState, subjectTracks, onTracking]);
 
   const loadEnv = useCallback(async () => {

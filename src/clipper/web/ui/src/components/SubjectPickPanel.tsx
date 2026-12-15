@@ -90,12 +90,16 @@ export function SubjectPickPanel({
   const hasPreview = hasProxy && proxyUrl !== null;
 
   /* reseed the draft when the clip changes or the SAVED state reloads
-     (verdict 6: the RELOADED envelope is the truth). */
+     (verdict 6: the RELOADED envelope is the truth). Keyed on the id
+     LIST — a poll refetch with an unchanged selection must NOT wipe an
+     unsaved draft. */
+  const savedKey = saved.join(",");
   useEffect(() => {
     setQueue(saved);
+    setOpen(saved.length > 0);
     setMissNote(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clipId, region.selection]);
+  }, [clipId, savedKey]);
 
   const dirty =
     queue.length !== saved.length || queue.some((id, i) => saved[i] !== id);
