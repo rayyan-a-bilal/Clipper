@@ -1,7 +1,9 @@
 # Card — subject-track-2026-12-14: universal subject reframe ("track what I pick") + active-speaker awareness
 
-**Status: PLANNED — NOT STARTED.** User GO given for the DOCS only
-(2026-12-14); build lanes start on explicit confirm. Investigation:
+**Status: IN PROGRESS — UR-1 SHIPPED (2026-12-14, branch
+`subject-track-ur1-2026-12-14`).** User GO given for the DOCS only
+(2026-12-14); build lanes start on explicit confirm — the 2026-12-14
+/next-lane session launch IS that confirm for UR-1. Investigation:
 `docs/spec/studio-subject-track.md` (scope amended 2026-12-14 below).
 Supersedes the earlier ST-1…ST-4 lane list in this file (narrow
 "non-face box" framing — replaced after user correction the same day).
@@ -191,11 +193,27 @@ contracts stay stable):**
 
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
-- [ ] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
+- [x] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
       (+degraded spans)/`selection` fields on the layout & clip-plan
       artifacts; `resolve_targets` + `compile_crop_law` pure functions with
       shot-boundary-style target switching; old artifacts revalidate
       unchanged (pinned by tests). CPU-only.
+      **SHIPPED 2026-12-14** (branch `subject-track-ur1-2026-12-14`,
+      verdicts `d98b186` spec-first → feat `82c2741`): new
+      `models/subject_models.py` (Detection/DegradedSpan/SubjectFocus/
+      SubjectPrompt/SubjectSelection/CandidateTrack/TargetSegment,
+      all extra="forbid") re-exported from `clipper.models`; additive
+      `ClipPlan.selection` + `ClipLayoutArtifact.subject`/`.candidates`
+      (defaults None, schema_version stays 1, pre-UR payloads pinned
+      revalidating); NEW pure `clipper/subjects.py` (`LOSS_GAP_S =`
+      `tracking.BRIDGE_MAX_GAP_S`, `SubjectError(ValueError)`,
+      `resolve_targets`, `compile_crop_law`) — compile REUSES
+      `build_tracks(face_track)` (byte-identity to the existing
+      face_track build pinned key-for-key); 27 red-first pins
+      (`tests/test_subjects_ur1_2026_12_14.py`), m9 ClipPlan field-set
+      fence re-aimed (G1 precedent); suite 2177/1, ruff + ban-guard
+      clean. No consumer yet — unset selection is byte-identical by
+      construction (wiring is UR-4a).
 - [ ] **UR-2 — universal detection adapter.** YOLO ONNX through ORT
       (model install script + checksum pin, D-UR-1); unified Detection
       mapping (YuNet ∪ YOLO, face class wins ties); CPU inference default

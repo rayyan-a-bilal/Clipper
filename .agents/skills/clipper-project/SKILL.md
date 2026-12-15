@@ -735,3 +735,34 @@ merged under the STANDING MERGE GO; lane = loop-plan B3). Long-lived facts:
   drag UI (CSS geometry over the proxy, zero inference, keyboard-accessible).
 - **NEXT: loop relaunch from G1.** Prod still pre-restart (`clipwebrestart`
   user-owed).
+
+## Status addendum (2026-12-14 session 30 — subject-track UR-1 SHIPPED: contracts + pure core)
+- **subject-track UR-1 SHIPPED + MERGED** (session 30, branch
+  `subject-track-ur1-2026-12-14`, loop lane UR-1, standing merge GO):
+  contract + pure core for the universal subject-reframe card
+  (`docs/spec/cards/subject-track-2026-12-14.md`). NEW
+  `src/clipper/models/subject_models.py` (Detection, DegradedSpan,
+  SubjectFocus, SubjectPrompt, SubjectSelection, CandidateTrack,
+  TargetSegment — all `extra="forbid"`, schema_version stays 1),
+  re-exported from `clipper.models`; additive `ClipPlan.selection` +
+  `ClipLayoutArtifact.subject`/`.candidates` (defaults None; pre-UR
+  payloads pinned revalidating). NEW PURE `src/clipper/subjects.py`:
+  `resolve_targets` (unset → AUTO; 1 id → follow; N ids → cut at
+  clip-relative shot boundaries, queue-order present ids; unknown/
+  duplicate id or any prompt → `SubjectError(ValueError)` — prompt
+  message names UR-3, never silent) + `compile_crop_law` (REUSES
+  `build_tracks(Layout.face_track)` per segment — byte-identity to the
+  existing face_track build pinned key-for-key; hard-cut segment
+  semantics; `LOSS_GAP_S = tracking.BRIDGE_MAX_GAP_S` → `drift_forward`
+  spans; absent target → `no_detections` + M6f-J1 static centered
+  window; auto degradation silent). `decide_layout` untouched. NO
+  consumer yet — `ClipPlan.selection` is inert until UR-4a wiring, so
+  every shipped behaviour is byte-identical by construction. 27
+  red-first pins `tests/test_subjects_ur1_2026_12_14.py`; m9 ClipPlan
+  field-set fence re-aimed; suite 2177/1, ruff+ban-guard clean.
+- **NEXT: UR-2** (YOLO ONNX detector adapter — model install script +
+  checksum pin per D-UR-1; download APPROVED; CPU-first, Fixture
+  detectors in tests, GPU0 via `cuda_env.py` discipline; no new Python
+  packages — ORT/opencv already installed). Prod unaffected (nothing
+  to `clipwebrestart` for); S6a eval + GPU NVENC proof remain
+  user-supervised.
