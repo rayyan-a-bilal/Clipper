@@ -60,6 +60,63 @@
       out unbuildable within the frozen limits: flip "skipped: <reason>"
       honestly.
 
+## 1.1 MQ-2 lane verdicts (spec-first, 2026-12-15, session 36 — recorded
+BEFORE any code; the frozen bar in §2/§5/§6 is NOT renegotiated)
+
+- **D-MQ2-1 — signature frozen.** `fallback_metadata(cand_id, transcript,
+  niche)` keeps its exact signature; the upgrade is INTERNAL, so all four
+  production paths (selection degrade / quick mode / `force_select` /
+  m9-6 regen) consume it automatically and their NO-LLM contracts are
+  untouched (R1/R2 are contracts per §5 — not changed here).
+- **D-MQ2-2 — title START selection.** If the first word is lowercase or a
+  bare conjunction from the G1 list (`but/so/and/well/because/also`,
+  punctuation-stripped), skip to the FIRST sentence-or-clause boundary
+  whose next word is a good start, within a 12-word lookahead
+  (`FALLBACK_TITLE_LOOKAHEAD`); otherwise start at word 0. NO case
+  rewriting — the fallback stays honest transcript text (capitalization
+  was considered and REJECTED: it is not in the frozen bar and would
+  rewrite real transcript content).
+- **D-MQ2-3 — title BODY.** Up to `FALLBACK_TITLE_WORDS` (8) words from
+  the start, ending early at the first sentence/clause boundary that
+  falls at-or-after the 3rd word (a 1–2-word title from "Hello," is not
+  a title); trailing dangling `,;:—–-()"'` trimmed; char-clamped to
+  `TITLE_MAX` backing off to a word boundary; degenerate result →
+  deterministic default (D-MQ2-9).
+- **D-MQ2-4 — hook = first CLAUSE, not first 5 words** (frozen §5 wording):
+  from the same start, the text through the first sentence/clause
+  boundary within `FALLBACK_HOOK_WORDS` (5) words; no boundary → 5 words;
+  char-clamped to `HOOK_MAX_CHARS` (40) at a word boundary; same dangling
+  trim. This is what stops idiom cuts WHEN a clause boundary exists (G1).
+- **D-MQ2-5 — hashtags 3–6 deterministic** (closes D-4): niche tokens
+  first (alnum parts, ≥2 chars, stopword-filtered — `#ai` survives), then
+  transcript topic tags (alnum words ≥4 chars, stopword-filtered, ranked
+  by frequency then first appearance — deterministic), then a FIXED pad
+  pool `#clip`/`#viral`/`#video` up to `HASHTAG_MIN`, capped at
+  `HASHTAG_MAX`. Output ALWAYS satisfies `_check_hashtags`.
+- **D-MQ2-6 — description.** First `FALLBACK_DESCRIPTION_CHARS` (200)
+  chars as before, BUT when truncated, back off to a word boundary and
+  trim dangling tail (never mid-word); verbatim when it fits (existing
+  byte-exact pins keep passing).
+- **D-MQ2-7 — D-2 mitigation only.** One regex collapses ASR
+  digit-space-comma-space-digit ("1 ,500" → "1,500") before any field is
+  built. Mitigation, never upstream cleanup (that stays M2).
+- **D-MQ2-8 — `METADATA_SYSTEM` text UNCHANGED** (Tier B gate). The
+  existing drift pin (`test_prompt_limits_match_module_constants`) stays
+  the constants↔prompt fence; the new suite adds the fallback-side
+  hashtag-rule pin.
+- **D-MQ2-9 — degenerate transcripts produce deterministic NON-EMPTY
+  defaults** (title `"Clip"`/`"<niche> clip"`, hook `"Quick clip"`,
+  honest description) so G2 is 100% — this SUPERSEDES the old
+  empty-string-title behavior (pinned as a change in the re-aimed
+  M5C-3 tests).
+- **D-MQ2-10 — revalidation = additive-only proof + one-shot census.**
+  No model/schema change (`ClipPlansArtifact.schema_version` stays 1,
+  pinned); pre-MQ legacy rows (1-hashtag shape) still parse (pinned via
+  a shape replica of the census rows); a ONE-SHOT revalidation over all
+  7 real jobs' `clip_plans.json` runs at lane time and the G1/G2/G6
+  results are pasted into `docs/spec/metadata-quality.md` §6 (the
+  frozen paste format — an unpasted gate is UNEVALUATED).
+
 ## 2. Eval bar (FROZEN by MQ-1, 2026-12-15)
 
 Frozen in **`docs/spec/metadata-quality.md` §6** (the report is the single
