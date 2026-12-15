@@ -32,6 +32,7 @@ from clipper.models import (
     LayoutOverrides,
     ManualCrop,
     ManualCropWindow,
+    SubjectSelection,
 )
 
 from . import routes as ro
@@ -420,6 +421,65 @@ def _manual_crop_from_body(body: dict) -> ManualCrop | None:
     return ManualCrop(windows=parsed)
 
 
+# ---------------------------------------------------------------------------
+# UR-4a (subject-track card) — human SUBJECT selection mirror body
+# ---------------------------------------------------------------------------
+
+#: The fields of `SubjectSelection` (the body vocabulary — one copy,
+#: DERIVED FROM THE MODEL so a contract change surfaces here; UR-4a
+#: verdict 2).
+_SELECTION_FIELDS = tuple(f for f in SubjectSelection.model_fields)
+
+
+def _selection_from_body(body: dict) -> SubjectSelection | None:
+    """Structured JSON body → `SubjectSelection | None` (UR-4a verdict 2).
+
+    NOT the `_flat_form` scalar vocabulary — `track_ids` is a nested
+    list, so this lane parses its own body with CONCRETE errors: ids
+    must be JSON integers (bools/strings/floats refuse), unknown keys
+    hit the model's `extra="forbid"` discipline, `prompt` refuses
+    concretely (the UR-3 propagation pass owns it — same message
+    family as `resolve_targets`). `clear: true` OR an empty/absent
+    `track_ids` list BOTH mean clear → `None` (the D-MC-4 idiom; clear
+    wins if both are sent)."""
+    clear = (body.get("clear") or "")
+    if isinstance(clear, str):
+        clear = clear.strip().lower() in ("true", "on", "1", "yes")
+    else:
+        clear = bool(clear)
+    unknown = sorted(set(body) - set(_SELECTION_FIELDS) - {"clear"})
+    if unknown:
+        raise qc_edits.QCEditsError(
+            "selection rejected — unexpected field(s) "
+            f"{unknown} (allowed: {'/'.join(_SELECTION_FIELDS)}/clear)"
+        )
+    prompt = body.get("prompt")
+    if prompt is not None:
+        # Verdict 2: the honest refusal, same family as the resolver's
+        # message (UR-3 propagation owns the prompt mode).
+        raise qc_edits.QCEditsError(
+            "prompt mode is not implemented yet — the UR-3 propagation "
+            "pass produces it; pin track_ids or clear the selection"
+        )
+    track_ids = body.get("track_ids")
+    if track_ids is None:
+        track_ids = []
+    if not isinstance(track_ids, list):
+        raise qc_edits.QCEditsError(
+            "`track_ids` must be a list of integer track ids"
+        )
+    ids: list[int] = []
+    for i, value in enumerate(track_ids):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise qc_edits.QCEditsError(
+                f"track_ids[{i}]: must be an integer (got {value!r})"
+            )
+        ids.append(value)
+    if clear or not ids:
+        return None
+    return SubjectSelection(track_ids=ids)
+
+
 def apply_manual_crop(app: FastAPI, clip_id: str, body: dict) -> str:
     """G4 (manual-crop card, §G4 lane verdict 4): set/replace the clip's
     human crop windows, or clear them (back to the AI crop — the reset
@@ -436,6 +496,24 @@ def apply_manual_crop(app: FastAPI, clip_id: str, body: dict) -> str:
     if manual is None:
         return "manual crop cleared — back to the AI crop"
     return f"manual crop saved ({len(manual.windows)} window(s))"
+
+
+def apply_selection(app: FastAPI, clip_id: str, body: dict) -> str:
+    """UR-4a (subject-track card, §UR-4a lane verdicts 2–3): set/replace
+    the clip's SUBJECT selection, or clear it (back to the AI crop —
+    the reset path persists `selection=None`). ONE copy of the body
+    parsing + routing; the validation/write discipline lives in the
+    service core (`qc_edits.set_selection` — verbatim 422s, nothing
+    written on refusal). The task clause is appended by the MIRROR (it
+    owns the durable rerender enqueue)."""
+    _current_clip_layer(app, clip_id)  # 404 (unknown clip) before any 422
+    selection = _selection_from_body(body)
+    cfg = _picker_state(app)[0]
+    with ro._conn(app) as conn:
+        qc_edits.set_selection(clip_id, selection, cfg, conn)
+    if selection is None:
+        return "selection cleared — back to the automatic subject crop"
+    return f"selection saved ({len(selection.track_ids)} subject(s))"
 
 
 # T1b: the classic route lane (`register`) is DELETED — every route above

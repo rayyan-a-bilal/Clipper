@@ -69,6 +69,7 @@ from datetime import datetime
 from pathlib import Path
 
 import clipper.adapters.qc as qc
+from clipper import subjects as subject_core
 from clipper import worker
 from clipper.adapters import assets as m9_assets
 from clipper.adapters.faces import get_face_detector
@@ -97,6 +98,8 @@ from clipper.models import (
     RenderHistory,
     RenderVersion,
     ResolvedCaption,
+    ShotsArtifact,
+    SubjectFocus,
     WordsArtifact,
 )
 from clipper.overrides import (
@@ -106,7 +109,8 @@ from clipper.overrides import (
     resolve_layout,
     resolve_manual_crop,
 )
-from clipper.stages.layout import run_layout
+from clipper.stages.layout import _shot_boundaries_in_window, run_layout
+from clipper.tracking import summarize
 
 logger = logging.getLogger("clipper.rerender")
 
@@ -220,6 +224,116 @@ def _read_layout(clip_dir: Path, clip_id: str) -> ClipLayoutArtifact:
     return artifact
 
 
+def _write_layout_subject(
+    clip_dir: Path, artifact: ClipLayoutArtifact, focus: SubjectFocus | None
+) -> None:
+    """UR-4a verdict 4: persist the compiled `SubjectFocus` (or None on
+    the clear path) into the clip's OWN layout.json — the additive
+    `subject` field (schema_version stays 1). A rerender may rewrite the
+    clip's layout.json ONLY here (the honesty record rides the render);
+    every other artifact stays untouched."""
+    path = clip_dir / "layout.json"
+    try:
+        path.write_text(
+            artifact.model_copy(update={"subject": focus}).model_dump_json(
+                indent=2
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        raise RerenderError(f"failed to write {path}: {exc}") from exc
+
+
+def _subject_shot_bounds(
+    job_dir: Path, plan: ClipPlan, delta: float
+) -> list[float]:
+    """UR-4a verdict 4 (time axis): shot boundaries CLIP-RELATIVE to the
+    plan window, shifted onto the EFFECTIVE axis. Candidate box `t` is
+    window-relative (0 = `plan.start`); the compiled keys live on the
+    effective axis (0 = `cut_start`) — both axes shift by the same
+    `delta = cut_start − plan.start`, so boundaries shift with them.
+    Missing/malformed shots.json → no boundaries (the compile degrades
+    to shot-free, honest)."""
+    path = job_dir / "shots.json"
+    if not path.is_file():
+        return []
+    try:
+        shots = ShotsArtifact.model_validate_json(
+            path.read_text(encoding="utf-8")
+        )
+    except Exception:  # noqa: BLE001 — malformed → shot-free degrade
+        return []
+    return [
+        b - delta
+        for b in _shot_boundaries_in_window(shots.shots, plan.start, plan.end)
+    ]
+
+
+def _compile_subject_path(
+    plan: ClipPlan,
+    layout_art: ClipLayoutArtifact,
+    job_dir: Path,
+    cut_start: float,
+    cut_end: float,
+) -> tuple[list, list, SubjectFocus]:
+    """UR-4a verdicts 4–5: compile the subject crop path from the
+    PERSISTED artifacts only — candidates → FaceTrack → summarize (auto
+    fallback) → resolve_targets → compile_crop_law → the region keys.
+    ZERO decode, ZERO detector, ZERO vision calls: the <2 s bar is
+    structural (reads layout.json + shots.json and nothing else).
+
+    The TIME AXIS (verdict 4): candidate box `t` is window-relative
+    (0 = `plan.start`); the compiled keys + shot boundaries live on the
+    EFFECTIVE axis (0 = `cut_start`) — boxes shift by
+    `delta = cut_start − plan.start` before the compile.
+
+    Raises `subject_core.SubjectError` on an invalid selection (the
+    caller maps it to a concrete `RerenderError`)."""
+    if not layout_art.candidates:
+        raise subject_core.SubjectError(
+            "no persisted candidate tracks — the subject detector has "
+            "not run for this clip (install the model at "
+            "`subjects.model_path`, then re-layout the job)"
+        )
+    tracks = subject_core.candidate_face_tracks(layout_art.candidates)
+    delta = cut_start - plan.start
+    if delta:
+        tracks = [
+            t.model_copy(
+                update={
+                    "boxes": [
+                        (b[0] - delta, b[1], b[2], b[3], b[4])
+                        for b in t.boxes
+                    ]
+                }
+            )
+            for t in tracks
+        ]
+    duration_s = cut_end - cut_start
+    bounds = _subject_shot_bounds(job_dir, plan, delta)
+    summary = summarize(
+        tracks,
+        max(1, int(round(duration_s * layout_art.native_fps))),
+        layout_art.source_width,
+        layout_art.source_height,
+    )
+    timeline = subject_core.resolve_targets(
+        tracks, summary, plan.selection, bounds, duration_s=duration_s
+    )
+    region, spans = subject_core.compile_crop_law(
+        timeline,
+        tracks,
+        source_w=layout_art.source_width,
+        source_h=layout_art.source_height,
+        native_fps=layout_art.native_fps,
+        shot_boundaries=bounds,
+        fmt=plan.format,
+    )
+    focus = SubjectFocus(track_ids=list(plan.selection.track_ids), degraded=spans)
+    return list(region.keys), spans, focus
+
+
 def _read_history(clip_dir: Path, clip_id: str) -> RenderHistory | None:
     """`render_history.json` if present (missing = valid: never rerendered)."""
     path = clip_dir / RENDER_HISTORY_FILENAME
@@ -271,6 +385,11 @@ _FIRST_RENDER_CLEARED_FIELDS: dict[str, object] = {
     # G2 verdict 5: a pre-G2 clip's render ran WITHOUT manual geometry —
     # adding windows later must dirty the video pass.
     "manual_crop": None,
+    # UR-4a verdict 4: a pre-UR-4a clip's render ran WITHOUT a subject
+    # selection — setting one later must dirty the video pass (the
+    # subject compile replaces the crop path from the persisted
+    # artifacts; the layout stage does NOT re-run).
+    "selection": None,
 }
 
 
@@ -613,8 +732,14 @@ def rerender_clip(
             )
             layout_ran = True
 
-        # ---- video pass (trim | layout | manual_crop): mezzanine + audio --
-        if "trim" in dirty or "layout" in dirty or "manual_crop" in dirty:
+        # ---- video pass (trim | layout | manual_crop | selection):
+        # mezzanine + audio --
+        if (
+            "trim" in dirty
+            or "layout" in dirty
+            or "manual_crop" in dirty
+            or "selection" in dirty
+        ):
             source_path = job.get("source_path") or ""
             if not source_path or not Path(source_path).is_file():
                 raise RerenderError(
@@ -625,6 +750,40 @@ def rerender_clip(
             words = _read_words(job_dir)
             probe = _read_probe(job_dir)
             layout_art = _read_layout(clip_dir, clip_id)
+            # UR-4a (subject-track card §UR-4a verdict 4): a SET subject
+            # selection compiles the crop path FROM THE PERSISTED
+            # ARTIFACTS ONLY (layout.json + shots.json — zero decode, zero
+            # detector, the <2 s structural bar) and REPLACES the plan's
+            # crop_path on the render_plan copy (the input plan is NEVER
+            # mutated). The compiled SubjectFocus lands in layout.json's
+            # additive `subject` field (schema_version stays 1) as the
+            # honesty record; degraded spans are logged. UNSET → the AI
+            # path stands byte-identical; a CLEARED selection also clears
+            # the stale honesty record.
+            subject_keys: list | None = None
+            if plan.selection is not None and (
+                plan.selection.track_ids or plan.selection.prompt is not None
+            ):
+                try:
+                    subject_keys, spans, focus = _compile_subject_path(
+                        plan, layout_art, job_dir, cut_start, cut_end
+                    )
+                except subject_core.SubjectError as exc:
+                    raise RerenderError(
+                        f"invalid subject selection for {clip_id}: {exc} — "
+                        "fix the selection and rerender"
+                    ) from exc
+                for span in spans:
+                    logger.warning(
+                        "clip %s subject focus: degraded %s (%.2fs–%.2fs)",
+                        clip_id, span.reason, span.start_s, span.end_s,
+                    )
+                _write_layout_subject(clip_dir, layout_art, focus)
+            elif layout_art.subject is not None:
+                _write_layout_subject(clip_dir, layout_art, None)
+            crop_base: list = (
+                subject_keys if subject_keys is not None else plan.crop_path
+            )
             # G2 (manual-crop card §G2 verdict 4): the mezzanine consumes
             # the EFFECTIVE crop path — the AI path merged with the human
             # windows (D-MC-3) whenever the CLIP layer resolves manual;
@@ -633,6 +792,8 @@ def rerender_clip(
             # reads). Merging on every manual-resolving video pass is
             # idempotent on unchanged input; the stored plan is never
             # mutated — the merge lands on the render_plan copy only.
+            # UR-4a: manual rides OVER the subject-compiled path (manual
+            # wins where both are set — D-MC-1).
             if resolve_manual_crop(plan).manual:
                 try:
                     # D-MC-5 (G3): a window that no longer fits the cell
@@ -640,7 +801,7 @@ def rerender_clip(
                     # degradation is RECORDED: one warning per note.
                     for note in clamp_notes(
                         plan.manual_crop,
-                        plan.crop_path,
+                        crop_base,
                         source_w=layout_art.source_width,
                         source_h=layout_art.source_height,
                     ):
@@ -648,7 +809,7 @@ def rerender_clip(
                             "clip %s manual-crop: %s", clip_id, note
                         )
                     effective_path = merge_manual_path(
-                        plan.crop_path,
+                        crop_base,
                         plan.manual_crop,
                         source_w=layout_art.source_width,
                         source_h=layout_art.source_height,
@@ -660,6 +821,10 @@ def rerender_clip(
                     ) from exc
                 render_plan = render_plan.model_copy(
                     update={"crop_path": effective_path}
+                )
+            elif subject_keys is not None:
+                render_plan = render_plan.model_copy(
+                    update={"crop_path": subject_keys}
                 )
             adapter.render_mezzanine(
                 source_path,
@@ -801,16 +966,22 @@ def _stale_reason(
             "clips/"
             f"{clip_id}/captions.ass is missing — the clip was never rendered here"
         )
-    # Pending trim/layout/manual-crop change relative to the recorded
-    # before state (m9-12 snapshot) → the on-disk mezzanine does not
-    # reflect it anymore (G2 verdict 6: a pending manual-crop change is
-    # stale exactly like a pending trim/layout).
+    # Pending trim/layout/manual-crop/selection change relative to the
+    # recorded before state (m9-12 snapshot) → the on-disk mezzanine does
+    # not reflect it anymore (G2 verdict 6: a pending manual-crop change
+    # is stale exactly like a pending trim/layout; UR-4a verdict 4: the
+    # same for a pending subject-selection change).
     before = _before_plan(plan, history)
     try:
         pending = dirty_set(before, plan)
     except Exception:
         pending = set()
-    if "trim" in pending or "layout" in pending or "manual_crop" in pending:
+    if (
+        "trim" in pending
+        or "layout" in pending
+        or "manual_crop" in pending
+        or "selection" in pending
+    ):
         return (
             f"the mezzanine is stale relative to a pending change "
             f"(dirty={sorted(pending)})"

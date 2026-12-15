@@ -60,7 +60,9 @@ from ..models import (
     VisionSegmentInfo,
 )
 from ..overrides import resolve_manual_crop
-from ..tracking import associate, bridge_tracks, summarize
+from ..subjects import attach_candidates
+from ..tracking import associate, associate_subjects, bridge_tracks, summarize
+from ..yolodetect import unify_detections
 from . import StageError
 from .analyze import (
     _finish_stage,
@@ -341,6 +343,7 @@ def _process_clip(
     detector,
     forced_layout: Layout | None,
     frame_reader: FrameReader | None,
+    subject_detector=None,
 ) -> tuple[ClipPlan, dict]:
     """One clip: segment → detect every frame → tracks → layout → artifact."""
     started = time.monotonic()
@@ -370,10 +373,16 @@ def _process_clip(
         _write_manifest(clip_dir, segment, source_path)
 
     reader = frame_reader if frame_reader is not None else default_frame_reader
-    detections_by_frame: list[list[FaceDetection]] = [
-        list(detector.detect(frame, t))
-        for frame, t in reader(segment.path, segment.fps)
-    ]
+    detections_by_frame: list[list[FaceDetection]] = []
+    # UR-4a verdict 6: the SUBJECT detector is an ADDITIVE per-frame pass
+    # — the FACE path below stays byte-unchanged (the G2 regression bar).
+    unified_by_frame: list | None = [] if subject_detector is not None else None
+    for frame, t in reader(segment.path, segment.fps):
+        face_dets = list(detector.detect(frame, t))
+        detections_by_frame.append(face_dets)
+        if subject_detector is not None:
+            object_dets = list(subject_detector.detect(frame, t))
+            unified_by_frame.append(unify_detections(face_dets, object_dets))
 
     tracks = bridge_tracks(associate(detections_by_frame))  # M6g
     summary = summarize(
@@ -444,6 +453,33 @@ def _process_clip(
         # from a manual window downstream at render/rerender).
         manual_crop=resolve_manual_crop(plan).manual,
     )
+
+    # UR-4a verdict 6/7: the SUBJECT candidate pass (additive — a None
+    # detector leaves `candidates` None, the honest pre-UR-4a shape).
+    # Detections unify with the face path (face wins ties), associate via
+    # the UR-3 two-stage matcher, then a BOUNDED thumbnail pass writes
+    # one JPEG per candidate (any failure → warn, thumbnail stays None;
+    # thumbnails NEVER fail the stage).
+    candidates: list | None = None
+    if subject_detector is not None:
+        candidates = associate_subjects(
+            unified_by_frame,
+            iou_threshold=float(cfg.subjects.iou_threshold),
+        )
+        if candidates:
+            written = write_candidate_thumbnails(
+                str(segment.path), candidates, clip_dir / "candidates"
+            )
+            if any(path is not None for path in written.values()):
+                candidates = [
+                    c.model_copy(
+                        update={"thumbnail": f"candidates/{c.track_id}.jpg"}
+                    )
+                    if written.get(c.track_id) is not None
+                    else c
+                    for c in candidates
+                ]
+        artifact = attach_candidates(artifact, candidates)
     _write_artifact(clip_dir / _LAYOUT_FILE, artifact)
 
     record = {
@@ -454,6 +490,11 @@ def _process_clip(
         "keyframe_count": len(crop.keys),
         "layout_source": artifact.layout_source,
         "elapsed_seconds": round(time.monotonic() - started, 3),
+        # UR-4a verdict 6: the honest candidate count (None = the
+        # subject detector did not run for this clip).
+        "candidate_count": (
+            len(candidates) if candidates is not None else None
+        ),
     }
     return updated_plan, record
 
@@ -477,6 +518,124 @@ def _upsert_clips(conn, job_id: str, plans: list[ClipPlan]) -> None:
     conn.commit()
 
 
+def _resolve_subject_detector(cfg: Config, injected):
+    """UR-4a verdict 6: the subject-detector resolution rule —
+
+    - an INJECTED detector (tests, explicit callers) is used as-is;
+    - ``None`` + the model file EXISTS → the real ``YoloOnnxDetector``
+      (CPU default; ``cuda:<i>`` is the explicit opt-in);
+    - ``None`` + NO model → ONE warning, ``None`` (candidates stay
+      ``None`` — the D-ST-4 honest degrade; the model is NEVER
+      auto-downloaded, `scripts/install_models.sh` owns the install).
+
+    A construction failure (missing ORT etc.) degrades the same way —
+    the subject pass is additive; it never fails the layout stage."""
+    if injected is not None:
+        return injected
+    model_path = Path(cfg.subjects.model_path)
+    if not model_path.is_file():
+        logger.warning(
+            "layout: subject detection SKIPPED — no model at %r "
+            "(install it with `bash scripts/install_models.sh`); "
+            "candidate tracks stay absent", cfg.subjects.model_path,
+        )
+        return None
+    try:
+        from ..adapters.subjects import get_subject_detector
+
+        return get_subject_detector(cfg)
+    except Exception as exc:  # noqa: BLE001 — degrade, never fail
+        logger.warning(
+            "layout: subject detector construction failed (%s) — "
+            "candidate tracks stay absent", exc,
+        )
+        return None
+
+
+def write_candidate_thumbnails(
+    segment_path: str,
+    candidates: list,
+    out_dir: Path,
+) -> dict:
+    """UR-4a verdict 7: the BOUNDED thumbnail pass — ONE
+    ``cv2.VideoCapture`` for ALL candidates, ONE seek + crop + JPEG
+    write per track at a REPRESENTATIVE time of the track (the middle
+    box — the persisted rows carry no per-box confidence, so the
+    middle box is the honest representative; the card's "peak-conf"
+    wording is amended in the loop plan).
+
+    Returns ``{track_id: written_path_or_None}``. ANY failure (opening
+    the segment, a failed seek/read, an unwritable output) is a warn +
+    ``None`` for that track — thumbnails NEVER fail the stage, and the
+    input candidates are NEVER mutated (the caller re-labels its own
+    copy)."""
+    written: dict = {c.track_id: None for c in candidates}
+    if not candidates:
+        return written
+    cap = None
+    try:
+        import cv2
+
+        cap = cv2.VideoCapture(str(segment_path))
+        if not cap.isOpened():
+            logger.warning(
+                "candidate thumbnails skipped — cannot open %s", segment_path
+            )
+            return written
+        for cand in candidates:
+            try:
+                if not cand.boxes:
+                    continue
+                # Representative time: the MIDDLE box of the track.
+                box = cand.boxes[len(cand.boxes) // 2]
+                t = float(box[0])
+                if cap.get(cv2.CAP_PROP_FPS) or 0:
+                    cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
+                ok, frame = cap.read()
+                if not ok or frame is None:
+                    logger.warning(
+                        "candidate thumbnail %s: frame at t=%.2fs unreadable",
+                        cand.track_id, t,
+                    )
+                    continue
+                fh, fw = frame.shape[:2]
+                nx, ny, nw, nh = (float(v) for v in box[1:])
+                pad_x, pad_y = nw * fw * 0.15, nh * fh * 0.15
+                x0 = max(0, int(nx * fw - pad_x))
+                y0 = max(0, int(ny * fh - pad_y))
+                x1 = min(fw, int((nx + nw) * fw + pad_x))
+                y1 = min(fh, int((ny + nh) * fh + pad_y))
+                crop = frame[y0:y1, x0:x1]
+                if crop.size == 0:
+                    logger.warning(
+                        "candidate thumbnail %s: empty crop",
+                        cand.track_id,
+                    )
+                    continue
+                out_dir.mkdir(parents=True, exist_ok=True)
+                dst = out_dir / f"{cand.track_id}.jpg"
+                if cv2.imwrite(str(dst), crop):
+                    written[cand.track_id] = str(dst)
+                else:
+                    logger.warning(
+                        "candidate thumbnail %s: cv2.imwrite failed (%s)",
+                        cand.track_id, dst,
+                    )
+            except Exception as exc:  # noqa: BLE001 — never fails the stage
+                logger.warning(
+                    "candidate thumbnail %s failed: %s", cand.track_id, exc
+                )
+    except Exception as exc:  # noqa: BLE001 — cv2 missing etc.
+        logger.warning("candidate thumbnails skipped: %s", exc)
+    finally:
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:  # noqa: BLE001
+                pass
+    return written
+
+
 def run_layout(
     job_id: str,
     cfg: Config,
@@ -486,6 +645,7 @@ def run_layout(
     clip_id: str | None = None,
     forced_layout: Layout | None = None,
     frame_reader: FrameReader | None = None,
+    subject_detector=None,
 ) -> dict:
     """Run the ``layout`` stage for a job (M6e).
 
@@ -568,6 +728,10 @@ def run_layout(
 
         updates: dict[str, ClipPlan] = {}
         records: list[dict] = []
+        # UR-4a verdict 6: resolve the SUBJECT detector once for the run
+        # (injected / auto-from-cfg / honest-skip; see
+        # `_resolve_subject_detector`).
+        subject_detector = _resolve_subject_detector(cfg, subject_detector)
         # P2 (pipeline-speed-2026-12-10): clips are INDEPENDENT (each
         # writes its own clip dir), so run them concurrently when more
         # than one worker is configured. The detector (one ORT session)
@@ -581,6 +745,7 @@ def run_layout(
                 updated_plan, record = _process_clip(
                     plan, job_dir, cfg, probe, shots.shots,
                     source_path, vision, detector, forced_layout, frame_reader,
+                    subject_detector,
                 )
                 updates[plan.clip_id] = updated_plan
                 records.append(record)
@@ -593,7 +758,7 @@ def run_layout(
                         _process_clip,
                         plan, job_dir, cfg, probe, shots.shots,
                         source_path, vision, detector, forced_layout,
-                        frame_reader,
+                        frame_reader, subject_detector,
                     ))
                     for plan in scope
                 ]
@@ -659,10 +824,21 @@ def run_layout(
             logger.warning(
                 "layout: detector.close() raised (ignored): %s", close_error
             )
+        # UR-4a verdict 6: the same close discipline for the SUBJECT
+        # detector (fixture detectors' close() is a no-op).
+        if subject_detector is not None:
+            try:
+                subject_detector.close()
+            except Exception as close_error:
+                logger.warning(
+                    "layout: subject_detector.close() raised (ignored): %s",
+                    close_error,
+                )
 
 
 __all__ = [
     "FrameReader",
     "default_frame_reader",
     "run_layout",
+    "write_candidate_thumbnails",
 ]

@@ -81,6 +81,7 @@ from .models import (
     ResolvedLayout,
     ResolvedManualCrop,
     StylePreset,
+    SubjectSelection,
 )
 
 __all__ = [
@@ -351,7 +352,31 @@ def dirty_set(before: ClipPlan, after: ClipPlan) -> set[str]:
         != _normalized_manual_crop(after.manual_crop)
     ):
         dirty.add("manual_crop")
+    # UR-4a (subject-track card §UR-4a verdict 4): the "selection" token
+    # — its own invalidation for the video pass; the subject compile
+    # rides the persisted artifacts, so the layout stage does NOT re-run
+    # (NOT a "layout" alias). Zero-is-valid normalization: None and an
+    # empty track_ids selection with no prompt are the SAME "unset" state.
+    if (
+        _normalized_selection(before.selection)
+        != _normalized_selection(after.selection)
+    ):
+        dirty.add("selection")
     return dirty
+
+
+def _normalized_selection(
+    selection: SubjectSelection | None,
+) -> SubjectSelection | None:
+    """``None`` and ``SubjectSelection(track_ids=[], prompt=None)``
+    normalize to the SAME "unset" state (UR-4a verdict 4 — the
+    manual-crop verdict-3 idiom): moving between the two spellings of
+    "automatic" never fires a pointless rerender."""
+    if selection is None or (
+        not selection.track_ids and selection.prompt is None
+    ):
+        return None
+    return selection
 
 
 def _normalized_manual_crop(manual: ManualCrop | None) -> ManualCrop | None:

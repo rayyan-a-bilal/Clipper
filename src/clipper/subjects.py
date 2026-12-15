@@ -44,6 +44,25 @@ from clipper.tracking import BRIDGE_MAX_GAP_S
 LOSS_GAP_S = BRIDGE_MAX_GAP_S
 
 
+def candidate_face_tracks(candidates: list[CandidateTrack]) -> list[FaceTrack]:
+    """UR-4a: persisted `CandidateTrack` rows → the `FaceTrack` shape
+    `resolve_targets` / `compile_crop_law` consume.
+
+    PURE. `persistence=1.0` / `corner_affinity=None` — the UR-1 test
+    construction (the persisted rows carry no per-track confidence;
+    `summarize` recomputes persistence from the boxes + frame count).
+    """
+    return [
+        FaceTrack(
+            track_id=c.track_id,
+            boxes=[tuple(b) for b in c.boxes],  # type: ignore[misc]
+            persistence=1.0,
+            corner_affinity=None,
+        )
+        for c in candidates
+    ]
+
+
 class SubjectError(ValueError):
     """A subject-selection/timeline contract violation (the UR-4a mirror
     coerces it to a verbatim 422 — the `ManualCropError` precedent)."""

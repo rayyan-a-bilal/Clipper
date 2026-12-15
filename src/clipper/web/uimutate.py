@@ -34,6 +34,8 @@ deferrals: metadata regen, preview frame, batch apply + one-step undo.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
@@ -83,6 +85,82 @@ def _ok(message: str, redirect: str) -> JSONResponse:
     return JSONResponse(
         {"ok": True, "message": message, "redirect": redirect}
     )
+
+
+def _enqueue_subject_rerender(app: FastAPI, clip_id: str) -> str:
+    """UR-4a verdict 3: the saved-selection rerender clause. Payload is
+    the manual-crop one — ``relayout=false`` (the subject compile reads
+    the persisted artifacts; verdict 4) — and a pre-queued task degrades
+    to "already queued" at 200, never 409 after a saved write (G4
+    verdict 6 dedupe honesty)."""
+    with ro._conn(app) as conn:
+        row = conn.execute(
+            "SELECT job_id FROM clips WHERE clip_id = ?", (clip_id,)
+        ).fetchone()
+    try:
+        app.state.task_queue.submit(
+            "rerender",
+            {"relayout": False, "cpu_render": False},
+            label=f"re-render {clip_id.rsplit('-', 1)[-1]} · {clip_id[:8]}",
+            job_id=str(row[0]) if row is not None else None,
+            clip_id=clip_id,
+        )
+    except queue_lane.TaskAlreadyQueued:
+        return "· re-render already queued"
+    return "· re-render queued"
+
+
+def _subject_envelope_fields(job_dir: Path, job_id: str, plan) -> dict:
+    """UR-4a verdict 8: the additive per-region subject fields on the
+    studio envelope — ZERO new endpoints, ZERO new queries beyond the
+    clip's OWN ``layout.json`` (the same file the job-detail clip rows
+    read). Every field is zero-is-valid:
+
+    - ``selection``: the plan's dump (or null — unset);
+    - ``candidates``: the persisted ``CandidateTrack`` rows with
+      ``thumbnail`` REWRITTEN to a ``/media/...`` URL when the JPEG
+      exists on disk (null otherwise — honest, never a dead anchor);
+      null list when the clip has no candidates;
+    - ``subject``: the compiled ``SubjectFocus`` (or null) — UR-4b's
+      amber-span source."""
+    artifact = None
+    path = job_dir / "clips" / plan.clip_id / "layout.json"
+    if path.is_file():
+        try:
+            artifact = ClipLayoutArtifact.model_validate_json(
+                path.read_text(encoding="utf-8")
+            )
+        except Exception:  # noqa: BLE001 — malformed → honest nulls
+            artifact = None
+    candidates = None
+    if artifact is not None and artifact.candidates is not None:
+        rows = []
+        for cand in artifact.candidates:
+            row = cand.model_dump(mode="json")
+            # The thumbnail ref is DERIVED from the producer's naming
+            # convention (`candidates/<track_id>.jpg`) — the stored field
+            # stays honest-None in the artifact; the URL only appears
+            # when the JPEG actually exists on disk (never a dead link).
+            rel = cand.thumbnail or f"candidates/{cand.track_id}.jpg"
+            url = None
+            if (job_dir / "clips" / plan.clip_id / rel).is_file():
+                url = f"/media/jobs/{job_id}/clips/{plan.clip_id}/{rel}"
+            row["thumbnail"] = url
+            rows.append(row)
+        candidates = rows
+    return {
+        "selection": (
+            plan.selection.model_dump(mode="json")
+            if plan.selection is not None
+            else None
+        ),
+        "candidates": candidates,
+        "subject": (
+            artifact.subject.model_dump(mode="json")
+            if artifact is not None and artifact.subject is not None
+            else None
+        ),
+    }
 
 
 async def _json_body(request: Request) -> dict:
@@ -366,6 +444,11 @@ def register(app: FastAPI) -> None:
                     r["render"].duration_s if r["render"] else None
                 ),
                 "platforms": list(posts_lane.POST_PLATFORMS),
+                # UR-4a verdict 8: the SUBJECT fields (additive — stale
+                # clients never read them; zero-is-valid nulls). Read
+                # from the SAME rail plan + the clip's OWN layout.json
+                # (no new queries, no new endpoints).
+                **_subject_envelope_fields(job_dir, job_id, r["plan"]),
             }
             for r in ro._clip_rail(app, job)
         ]
@@ -649,6 +732,33 @@ def register(app: FastAPI) -> None:
         except queue_lane.TaskAlreadyQueued:
             task_clause = "· re-render already queued"
         return _ok(f"{message} {task_clause}", f"/clips/{clip_id}")
+
+    @app.post("/api/ui/clips/{clip_id}/selection", include_in_schema=False)
+    async def api_selection_set(request: Request, clip_id: str):
+        """UR-4a (subject-track card, §UR-4a lane verdict 3): set/replace
+        or clear the clip's SUBJECT selection, then ENQUEUE the durable
+        rerender task through the existing Q6 lane (never ffmpeg
+        in-request). A selection NEVER relayouts (verdict 4: the compile
+        reads the persisted artifacts), so the payload is
+        ``{"relayout": false, "cpu_render": false}``. Dedupe honesty
+        (G4 verdict 6): a pre-queued rerender turns the task clause into
+        "already queued" at 200 — a 409 would misreport a selection
+        that IS saved."""
+        body = await _json_body(request)
+        message = mut.apply_selection(app, clip_id, body)
+        return _ok(f"{message} {_enqueue_subject_rerender(app, clip_id)}",
+                   f"/clips/{clip_id}")
+
+    @app.delete("/api/ui/clips/{clip_id}/selection", include_in_schema=False)
+    async def api_selection_delete(request: Request, clip_id: str):
+        """UR-4a verdict 3: DELETE ≡ clear — an empty body, the SAME
+        service half (``apply_selection`` with ``{}`` → `None`), the
+        same rerender enqueue. The plan's `selection` returns to unset;
+        the next render is the AI path byte-identical."""
+        del request
+        message = mut.apply_selection(app, clip_id, {})
+        return _ok(f"{message} {_enqueue_subject_rerender(app, clip_id)}",
+                   f"/clips/{clip_id}")
 
     @app.post("/api/ui/clips/{clip_id}/delete", include_in_schema=False)
     def api_delete_clip(request: Request, clip_id: str):

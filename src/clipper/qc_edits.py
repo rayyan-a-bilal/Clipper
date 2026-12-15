@@ -56,6 +56,7 @@ from clipper.metadata import (
 )
 from clipper.models import (
     CaptionOverrides,
+    ClipLayoutArtifact,
     ClipMetadata,
     ClipPlan,
     FontInventory,
@@ -68,9 +69,16 @@ from clipper.models import (
     ResolvedCaption,
     ResolvedLayout,
     StylePreset,
+    SubjectSelection,
 )
 from clipper.overrides import effective_cut, resolve_caption, resolve_layout
 from clipper.stages.select import METADATA_NUM_PREDICT_CAP
+from clipper.subjects import (
+    SubjectError,
+    candidate_face_tracks,
+    resolve_targets,
+)
+from clipper.tracking import summarize
 
 logger = logging.getLogger("clipper.qc_edits")
 
@@ -485,6 +493,121 @@ def set_manual_crop(
         _replace_plan_in_artifact(_job_dir(cfg, job_id), updated)
         _upsert_clip_row(conn, job_id, updated)
     return updated
+
+
+# ---------------------------------------------------------------------------
+# UR-4a (subject-track card) — human SUBJECT selection setter
+# ---------------------------------------------------------------------------
+
+
+def set_selection(
+    clip_id: str,
+    selection: SubjectSelection | None,
+    cfg: Config,
+    conn,
+) -> ClipPlan:
+    """Persist the user's SUBJECT selection (UR-4a lane verdict 1 — the
+    `subject` setter beside the trim/manual-crop setters).
+
+    The trim-lane setter discipline: ``worker_lock``, validate BEFORE
+    any write (a rejected selection leaves `clip_plans.json` and the
+    `clips` row byte-identical), then artifact + DB row under the lock.
+    Validation reads the clip's OWN `layout.json`:
+
+    - missing artifact → a concrete `QCEditsError` ("run the layout
+      stage first") — never a silent "no tracks";
+    - candidates absent/empty → the honest D-ST-4 message naming the
+      subject detector + the model install;
+    - unknown / duplicate track id + the prompt refusal → the
+      `SubjectError` text VERBATIM via `QCEditsError` (the
+      ManualCropError precedent; no new exception type joins the 422
+      dispatcher);
+    - duration bound = the clip's EFFECTIVE-CUT length (G1 verdict 4).
+
+    `None` IS the clear path: the plan's `selection` goes back to unset
+    (an empty `SubjectSelection` normalizes to the same state), and the
+    rerender dirty token fires exactly like every other clear.
+    Re-render is a separate step — the mirror enqueues the existing
+    rerender task."""
+    with worker.worker_lock(cfg):
+        job_id, plan = _clip_from_conn(conn, clip_id)
+        if get_job(conn, job_id) is None:
+            raise QCEditsNotFound(f"unknown job {job_id!r} for clip {clip_id!r}")
+
+        # Unset spellings all mean "clear" (D-MC-4 idiom): persist None,
+        # so the artifact never carries two spellings of "automatic".
+        if selection is not None and (
+            not selection.track_ids and selection.prompt is None
+        ):
+            selection = None
+
+        updated = plan.model_copy(update={"selection": selection})
+        try:
+            _cut_start, cut_end = effective_cut(updated, legacy_ok=True)
+        except CutError as exc:
+            raise QCEditsError(str(exc)) from exc
+
+        if selection is not None:
+            artifact = _read_selection_artifact(cfg, job_id, clip_id)
+            _validate_selection(updated, selection, artifact, cut_end - _cut_start)
+
+        _replace_plan_in_artifact(_job_dir(cfg, job_id), updated)
+        _upsert_clip_row(conn, job_id, updated)
+    return updated
+
+
+def _read_selection_artifact(
+    cfg: Config, job_id: str, clip_id: str
+) -> ClipLayoutArtifact:
+    """UR-4a verdict 1: the clip's OWN layout artifact or a concrete,
+    honest failure — a missing stage and a missing model are DIFFERENT
+    sentences (D-ST-4 honesty)."""
+    path = _job_dir(cfg, job_id) / "clips" / clip_id / "layout.json"
+    if not path.is_file():
+        raise QCEditsError(
+            f"clip {clip_id!r} has no layout artifact — "
+            "run the layout stage first"
+        )
+    try:
+        return ClipLayoutArtifact.model_validate_json(
+            path.read_text(encoding="utf-8")
+        )
+    except Exception as exc:  # noqa: BLE001 — malformed → 422 verbatim
+        raise QCEditsError(
+            f"invalid layout artifact for clip {clip_id!r}: {exc}"
+        ) from exc
+
+
+def _validate_selection(
+    plan: ClipPlan,
+    selection: SubjectSelection,
+    artifact: ClipLayoutArtifact,
+    duration_s: float,
+) -> None:
+    """UR-4a verdict 1: the honest D-ST-4 gate + the SubjectError
+    surface, REUSED from the pure resolver (the ONE copy of the
+    vocabulary — unknown/duplicate ids + the prompt refusal carry the
+    EXACT core text, the ManualCropError-verbatim precedent)."""
+    if not artifact.candidates:
+        raise QCEditsError(
+            f"clip {plan.clip_id!r} has no persisted candidate tracks — "
+            "the subject detector has not run for this clip (the model "
+            "at `subjects.model_path` is not installed: run "
+            "`bash scripts/install_models.sh`, then re-layout the job)"
+        )
+    try:
+        tracks = candidate_face_tracks(artifact.candidates)
+        summary = summarize(
+            tracks,
+            max(1, int(round(duration_s * artifact.native_fps))),
+            artifact.source_width,
+            artifact.source_height,
+        )
+        resolve_targets(
+            tracks, summary, selection, [], duration_s=duration_s
+        )
+    except SubjectError as exc:
+        raise QCEditsError(str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
