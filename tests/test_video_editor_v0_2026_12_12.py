@@ -97,7 +97,10 @@ def test_window_clip_happy_path(env):  # noqa: ANN001
     assert plan.status == "pending_qc"
     # Deterministic fallback metadata over the WINDOW transcript only.
     assert plan.title.startswith("Here is the hook sentence.")
-    assert plan.hashtags == ["#science"]  # the seeded job's niche
+    # MQ-2 RE-AIM (metadata-quality card §1.1 D-MQ2-5): the fallback now
+    # always ships 3-6 deterministic hashtags, niche token first.
+    assert plan.hashtags[0] == "#science"  # the seeded job's niche
+    assert 3 <= len(plan.hashtags) <= 6
     # Q4 rule: the plan inherits the JOB's format preset.
     assert plan.format.value == "tiktok"
     # Lockstep persistence: artifact + clips row, other clips untouched.

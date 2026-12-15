@@ -32,10 +32,7 @@ import clipper.cli as cli
 from clipper import qc_actions
 from clipper.config import Config, PathsConfig
 from clipper.db import Database
-from clipper.metadata import (
-    FALLBACK_HOOK_WORDS,
-    FALLBACK_TITLE_WORDS,
-)
+from clipper.metadata import fallback_metadata
 from clipper.models import (
     Candidate,
     ClipPlan,
@@ -273,13 +270,20 @@ def test_force_select_happy_plan_fields(tmp_path):
     assert plan.layout is Layout.center_crop
     assert plan.crop_path == []
     assert plan.weighted_score == 5.5      # candidate.cheap_score
-    # m9-4 metadata = the deterministic fallback (clip-window transcript only)
+    # m9-4 metadata = the deterministic fallback (clip-window transcript only).
+    # MQ-2 RE-AIM: the fallback shape was upgraded in-lane (card
+    # metadata-quality-2026-12-15 §1.1) — the contract stays
+    # "metadata IS fallback_metadata(window transcript, job niche)", so the
+    # pin compares against the function itself (one copy of the shape).
     window = f"{_SENT_B.text} {_SENT_C.text}"
-    words = window.split()
-    assert plan.title == " ".join(words[:FALLBACK_TITLE_WORDS])
-    assert plan.hook_overlay == " ".join(words[:FALLBACK_HOOK_WORDS])
-    assert plan.description == window[:200]
-    assert plan.hashtags == ["#science"]  # job niche
+    expected = fallback_metadata(plan.clip_id, window, "science")
+    assert plan.title == expected.title
+    assert plan.hook_overlay == expected.hook_overlay
+    assert plan.description == expected.description
+    assert plan.hashtags == expected.hashtags
+    # and the MQ-2 hygiene facts that the old shape violated:
+    assert len(expected.hashtags) >= 3  # 3-6 hashtags (census D-4 closed)
+    assert expected.hashtags[0] == "#science"  # niche token first
     # identity + persistence
     assert plan.clip_id == CLIP01
     stored = qc.read_clip_plans(job_dir).plans

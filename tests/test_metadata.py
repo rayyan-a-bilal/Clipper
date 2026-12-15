@@ -216,19 +216,31 @@ TRANSCRIPT = (
 
 
 def test_fallback_values():
+    # MQ-2 RE-AIM (card metadata-quality-2026-12-15 §1.1): this clean
+    # transcript keeps the legacy title/hook/description shape EXACTLY
+    # (the upgrade must not touch the good path); only the hashtags gain
+    # the 3-6 deterministic rule (census discovery D-4 closed).
     item = fallback_metadata(CANDS[0], TRANSCRIPT, "fitness")
     assert item.cand_id == CANDS[0]
     words = TRANSCRIPT.split()
     assert item.title == " ".join(words[:FALLBACK_TITLE_WORDS])
     assert item.hook_overlay == " ".join(words[:FALLBACK_HOOK_WORDS])
     assert item.description == TRANSCRIPT[:FALLBACK_DESCRIPTION_CHARS]
-    assert item.hashtags == ["#fitness"]
+    assert item.hashtags[0] == "#fitness"  # niche token first
+    assert 3 <= len(item.hashtags) <= 6
 
 
 def test_fallback_niche_default():
-    assert fallback_metadata("c", "a b c", "").hashtags == ["#clip"]
-    assert fallback_metadata("c", "a b c", "   ").hashtags == ["#clip"]
-    assert fallback_metadata("c", "a b c", "ai").hashtags == ["#ai"]
+    # MQ-2 RE-AIM: the pad pool tops the list to HASHTAG_MIN deterministically.
+    assert fallback_metadata("c", "a b c", "").hashtags == [
+        "#clip", "#viral", "#video",
+    ]
+    assert fallback_metadata("c", "a b c", "   ").hashtags == [
+        "#clip", "#viral", "#video",
+    ]
+    assert fallback_metadata("c", "a b c", "ai").hashtags == [
+        "#ai", "#clip", "#viral",
+    ]
 
 
 def test_fallback_deterministic():
@@ -257,12 +269,17 @@ def test_fallback_within_limits_hostile_inputs():
     assert len(item.title) <= TITLE_MAX
     assert len(item.hook_overlay) <= HOOK_MAX_CHARS
     assert len(item.description) <= DESCRIPTION_MAX
-    assert item.description.startswith("word word wordX")
-    assert fallback_metadata(CANDS[0], "", "fitness").title == ""
-    # Empty transcript: title/hook/description degrade to empty strings
-    # (degenerate clip); the niche tag still survives.
+    # MQ-2 RE-AIM (D-MQ2-6): the truncated description backs off to a
+    # word boundary instead of cutting mid-"word".
+    assert item.description.startswith("word word")
+    # MQ-2 RE-AIM (D-MQ2-9, SUPERSEDES the old empty-string shape):
+    # degenerate transcripts yield deterministic NON-EMPTY defaults.
     empty = fallback_metadata(CANDS[0], "", "fitness")
-    assert empty.hashtags == ["#fitness"]
+    assert empty.title == "fitness clip"
+    assert empty.hook_overlay == "Quick clip"
+    assert empty.description.strip()
+    assert empty.hashtags[0] == "#fitness"  # the niche tag still survives
+    assert 3 <= len(empty.hashtags) <= 6
 
 
 # ---------------------------------------------------------------------------
