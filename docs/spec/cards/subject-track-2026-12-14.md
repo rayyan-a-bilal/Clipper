@@ -331,6 +331,121 @@ contracts stay stable):**
    track but splits the face path), determinism, and writer
    non-mutation + dump/validate round-trip.
 
+### UR-4a lane verdicts (recorded 2026-12-15, BEFORE code — spec-first)
+
+1. **Setter (`qc_edits.set_selection`)** — the trim/manual-crop setter
+   discipline: `worker_lock`, validate BEFORE any write (a rejected
+   selection leaves `clip_plans.json` AND the `clips` row byte-identical),
+   then artifact + DB row under the lock. Validation reads the clip's
+   OWN `layout.json`: missing artifact → a concrete `QCEditsError`
+   ("run the layout stage first"); candidates absent/empty → a concrete
+   error naming the subject detector + model install (honest, D-ST-4);
+   unknown or duplicate track id → the `SubjectError` text VERBATIM via
+   `QCEditsError` (the ManualCropError precedent — no new exception type
+   joins the 422 dispatcher); a `prompt` is refused concretely (same
+   verdict-4 message family as `resolve_targets` — never persisted, the
+   dishonest-UX class). Duration bound = the clip's EFFECTIVE-CUT length
+   (the `set_manual_crop` G1-verdict-4 rule); an invalid cut refuses
+   exactly like `set_manual_cut`. `selection=None` IS the clear path
+   (persists `selection=None` — back to automatic, byte-identical).
+2. **Body parse (`mutations.apply_selection` + `_selection_from_body`)**
+   — ONE copy; NOT the `_flat_form` scalar vocabulary (`track_ids` is a
+   list). Field vocabulary DERIVED from `SubjectSelection.model_fields`
+   (`_SELECTION_FIELDS` — a contract change surfaces here). Track ids
+   must be JSON integers (bools/strings/floats refuse concretely);
+   unknown keys refuse (extra="forbid" discipline — a typo'd field is
+   never a silently dropped instruction); `clear: true` ≡ empty
+   `track_ids` ≡ absent all mean CLEAR → `None` (one semantic state,
+   clear wins if both are sent — the G2-verdict-3 normalization).
+   404 (unknown clip) BEFORE any 422.
+3. **Mirrors** — `POST /api/ui/clips/{id}/selection` (set/replace or
+   clear) AND `DELETE /api/ui/clips/{id}/selection` (≡ clear — the
+   loop-plan's named surface). A SAVED write enqueues the EXISTING Q6
+   rerender task with `{"relayout": false, "cpu_render": false}` — the
+   subject compile rides the persisted artifacts (verdict 4), NEVER the
+   layout stage re-run. Dedupe honesty (the G4-verdict-6 precedent): a
+   pre-queued rerender turns the task clause into "already queued" at
+   200 — a 409 would misreport a selection that IS saved.
+4. **Rerender consumption — the "pin → re-layout <2 s" clause.** NEW
+   `"selection"` dirty token in `overrides.dirty_set` (its OWN
+   invalidation, NOT a `"layout"` alias; zero-is-valid normalization:
+   `None` ≡ `SubjectSelection(track_ids=[], prompt=None)`, so moving
+   between the two spellings of unset never dirties). The video-pass
+   condition gains `"selection"`. In the video pass, when the selection
+   is SET: compile FROM THE CLIP'S OWN ARTIFACTS — persisted candidates
+   → `FaceTrack` (`persistence=1.0`, `corner_affinity=None` — the UR-1
+   test construction) → `summarize` (auto fallback) → `resolve_targets`
+   → `compile_crop_law` (fmt = the plan's format) → `render_plan.crop_path`
+   REPLACED with the compiled keys (the input plan is NEVER mutated —
+   the manual-crop merge discipline; when BOTH selection and manual
+   windows are set, the manual merge rides OVER the subject-compiled
+   path — manual wins where set, the D-MC precedence). TIME AXIS:
+   candidate box `t` is window-relative (0 = `plan.start`, the vision
+   segment convention); the compiled keys live on the EFFECTIVE axis
+   (0 = `cut_start`, the output-file convention the manual windows and
+   `crop_cmd_from_path` already use) — boxes and shot boundaries shift
+   by `cut_start − plan.start`. The compiled `SubjectFocus(track_ids,
+   degraded)` is persisted into the clip's `layout.json` `subject` field
+   (the D-MC-5 honesty precedent — `layout.json` is the ONE stage
+   artifact a rerender may rewrite); degraded spans are ALSO logged as
+   warnings. Unset selection → the AI path stands BYTE-IDENTICAL
+   (pinned). `_FIRST_RENDER_CLEARED_FIELDS` gains `"selection": None`
+   and the preview-staleness check gains the token.
+5. **The <2 s bar is structural, not hopeful.** The compile reads ONLY
+   persisted artifacts (`layout.json` + `shots.json`): zero decode, zero
+   detector, zero vision-adapter calls. Pinned by (a) a <2 s wall-clock
+   assertion over a seeded multi-candidate artifact and (b) a
+   no-vision-call record in the fake-adapter harness.
+6. **Producer wiring (UR-2/UR-3 into the layout stage).** `run_layout`
+   gains an injected `subject_detector` parameter (the existing
+   `detector`/`frame_reader` injection discipline); `None` = auto: build
+   via `get_subject_detector(cfg)` IFF `cfg.subjects.model_path` exists
+   on disk, else log ONE warning and keep candidates `None` (honest
+   degradation — the model is NEVER auto-downloaded; prod has no model
+   today, so every existing layout run stays byte-identical). Per frame:
+   YOLO detections unify with the face detections (`unify_detections`,
+   face-wins-ties) → after the loop `associate_subjects(unified,
+   iou_threshold=cfg.subjects.iou_threshold)` → best-effort peak-conf
+   thumbnails → `attach_candidates` BEFORE the artifact write. NO new
+   config knobs (the gate is model-file presence). The face path
+   (`associate`) stays BYTE-UNCHANGED — the G2 bar.
+7. **Peak-conf thumbnails (serving lane, UR-3 verdict 6).** Bounded
+   second pass: ONE `cv2.VideoCapture` seek per candidate at its
+   peak-confidence time, the peak box cropped (padded, clamped to the
+   frame) → JPEG at `clips/<id>/candidates/<tid>.jpg`; the candidate's
+   `thumbnail` field = the clip-relative ref (`candidates/<tid>.jpg`).
+   ANY failure (undecodable segment, missing file) = warn + `thumbnail`
+   stays `None` — thumbnails NEVER fail the stage (best-effort, the
+   zero-is-valid rule).
+8. **Serving (studio envelope — zero new endpoints).** Additive
+   per-region fields on the EXISTING `GET /api/ui/jobs/{id}/studio`
+   envelope (the S3/F5/F8 additive precedent): `selection` (the plan's
+   dump or null), `candidates` (CandidateTrack JSON rows with
+   `thumbnail` rewritten to a `/media/...` URL when — and ONLY when —
+   the referenced file exists on disk; null list when the artifact or
+   candidates are absent — honest, never fabricated) and `subject` (the
+   persisted `SubjectFocus` dump or null — UR-4b's amber-span source).
+   A stale server omits the fields; UR-4b types them optional and
+   degrades honestly.
+9. **Deliberate non-addition (scope guard).** NO new `render.json`
+   flag this lane: the `layout.json` `subject` record IS the honesty
+   record for the subject pass (the D-MC-5 `manual_crop` bool is NOT
+   duplicated). Producer thumbnails for pre-existing artifacts are NOT
+   back-filled (they appear on the next layout run — honest gap, no
+   silent re-decode of old clips).
+10. **Tests (CPU-only, one file `tests/test_subjects_ur4a_2026_12_15.py`).**
+    Setter persistence + every verbatim 422 + nothing-written; dirty-token
+    normalization; rerender E2E through the G3 fake-adapter harness
+    (compiled crop path reaches the mezzanine plan; `subject` focus
+    persisted with honest span names; unset = byte-identical; clear =
+    back to auto; selection + manual-crop precedence); the <2 s +
+    zero-vision structural pins; producer wiring with the injected
+    FixtureSubjectDetector (candidates persisted, thumbnails written or
+    honestly None; face path untouched) + the model-missing warn-and-skip
+    path; mirror pins on the m9g seed harness (set/clear/DELETE/dedupe/
+    404-before-422/body-shape); studio-envelope additive fields +
+    thumbnail-URL honesty.
+
 ## 3. Lanes (order frozen; one lane per session per the session-loop rule)
 
 - [x] **UR-1 — contracts + pure core.** Additive `Detection`/`SubjectFocus`
