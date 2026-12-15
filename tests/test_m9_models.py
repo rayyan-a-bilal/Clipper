@@ -357,6 +357,7 @@ def test_clip_plan_new_fields_round_trip():
         format="tiktok",  # Q4 additive default; explicit to stay a
         # faithful round-trip of the base dict
         manual_crop=None,  # G1 (manual-crop-2026-12-13) additive default
+        selection=None,  # UR-1 (subject-track-2026-12-14) additive default
     )
     plan = ClipPlan.model_validate(base)
     assert plan.model_dump() == base
@@ -374,6 +375,7 @@ def test_clip_plan_field_set_preserved_and_schema_version_stays_1():
         "manual_end", "forced", "force_reason", "style_id",
         "format",  # Q4 (quickclip-2026-12-09): additive, defaults tiktok
         "manual_crop",  # G1 (manual-crop-2026-12-13): additive, defaults None
+        "selection",  # UR-1 (subject-track-2026-12-14): additive, defaults None
     }
     assert set(ClipPlan.model_fields) == pre_m9 | added_m9
     # existing field defaults unchanged

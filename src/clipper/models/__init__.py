@@ -25,6 +25,17 @@ from .m9_models import StylePreset as StylePreset  # noqa: F401
 # M11 — URL-source contract (docs/spec/m11.md m11-8).
 from .m11_models import DownloadedSource as DownloadedSource  # noqa: F401
 
+# UR-1 (subject-track card 2026-12-14) — subject-selection contracts
+# (docs/spec/cards/subject-track-2026-12-14.md, D-UR-1/5/6/7 + D-ST-4).
+# Own module (m9_models pattern): pure pydantic, no circular imports.
+from .subject_models import CandidateTrack as CandidateTrack  # noqa: F401
+from .subject_models import DegradedSpan as DegradedSpan  # noqa: F401
+from .subject_models import Detection as Detection  # noqa: F401
+from .subject_models import SubjectFocus as SubjectFocus  # noqa: F401
+from .subject_models import SubjectPrompt as SubjectPrompt  # noqa: F401
+from .subject_models import SubjectSelection as SubjectSelection  # noqa: F401
+from .subject_models import TargetSegment as TargetSegment  # noqa: F401
+
 
 # Basic data structures
 class Word(BaseModel):
@@ -264,6 +275,12 @@ class ClipPlan(BaseModel):
     # KEY by the pure `clipper.manualcrop.merge_manual_path`; the
     # CLIP-layer resolution + "manual_crop" dirty token are G2.
     manual_crop: ManualCrop | None = None
+    # UR-1 (subject-track card 2026-12-14, D-UR-5): the user's subject
+    # selection (track-id queue / prompt). Additive WITH DEFAULT — unset
+    # (None / empty track_ids and no prompt) = today's automatic
+    # behaviour byte-identical (pinned). Consumed by the pure
+    # `clipper.subjects.resolve_targets` (wiring lands in a later lane).
+    selection: SubjectSelection | None = None
 
 class Job(BaseModel):
     job_id: str

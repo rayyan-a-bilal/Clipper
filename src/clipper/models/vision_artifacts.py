@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import CropKey, Layout
+from .subject_models import CandidateTrack, SubjectFocus
 
 
 class VisionSegmentInfo(BaseModel):
@@ -91,3 +92,10 @@ class ClipLayoutArtifact(BaseModel):
     # come from a manual window downstream). Additive default: pre-G3
     # layout.json files validate unchanged, schema_version stays 1.
     manual_crop: bool = False
+    # UR-1 (subject-track card 2026-12-14): the subject-focus record
+    # (which tracks were followed + honest loss evidence, D-ST-4) and
+    # the persisted candidate tracks (D-UR-7 — the selection UI pins
+    # ids from this set; the writer ships in UR-3). Additive defaults:
+    # pre-UR layout.json files validate unchanged, schema_version 1.
+    subject: SubjectFocus | None = None
+    candidates: list[CandidateTrack] | None = None
