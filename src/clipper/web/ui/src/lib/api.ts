@@ -242,6 +242,23 @@ export interface UiStudioRegion {
   start: number;
   end: number;
   effective_cut: [number, number] | null;
+  /* -- UR-4a/UR-4b (subject-track card, additive): the SUBJECT fields.
+     Optional so a stale server degrades to "no subject UI" (and prod
+     today is inert by construction — no detector model installed).
+     Zero-is-valid nulls throughout. --------------------------------- */
+  /** The clip's saved subject selection (null/undefined = unset — the
+   * AUTO crop stands; the pick panel's empty-queue state). */
+  selection?: UiSubjectSelection | null;
+  /** The persisted candidate subject tracks (null = none — the subject
+   * detector has not run for this clip). */
+  candidates?: UiCandidateRow[] | null;
+  /** The compiled SubjectFocus — `degraded` is the amber-span source
+   * (D-ST-4: honest loss evidence, never hidden). */
+  subject?: UiSubjectFocus | null;
+  /** The resolved subject timeline (TargetSegment dumps) on the
+   * EFFECTIVE axis (0 = effective-cut start) — computed server-side
+   * only when a selection is SET and candidates exist. */
+  subject_segments?: UiSubjectSegment[] | null;
   /** The clip's CURRENT output-format preset (S4a D-V0-3 — additive;
    * optional so a stale server degrades to no chip, never a blank). */
   format?: string | null;
@@ -325,6 +342,50 @@ export interface UiTrackingOverlay {
   source_width: number;
   source_height: number;
   tracks: UiTrackingTrack[];
+}
+
+/* -- UR-4a/UR-4b: subject-track types (additive — all optional on the
+   studio region; a stale server simply omits them) ------------------- */
+
+/** One persisted candidate subject track (CandidateTrack dump). Box
+ * tuples are [t, x, y, w, h] — `t` window-relative (0 = plan start),
+ * the rest normalized 0..1 against the source dims. `thumbnail` is a
+ * /media URL the server rewrote ONLY when the JPEG exists on disk
+ * (null = honest absence, never a dead anchor). */
+export interface UiCandidateRow {
+  track_id: number;
+  class_label: string;
+  boxes: Array<[number, number, number, number, number]>;
+  thumbnail: string | null;
+}
+
+/** One resolved timeline segment (TargetSegment dump) — `mode`:
+ * "auto" | "follow" | "cut"; times on the EFFECTIVE axis. */
+export interface UiSubjectSegment {
+  start_s: number;
+  end_s: number;
+  target_track_ids: number[];
+  mode: string;
+}
+
+/** Honest loss evidence (DegradedSpan dump) — rendered AMBER only
+ * (verdict 4: amber is reserved for degradation, D-ST-4). */
+export interface UiSubjectDegraded {
+  start_s: number;
+  end_s: number;
+  reason: string;
+}
+
+/** The compiled SubjectFocus — the priority queue + degraded spans. */
+export interface UiSubjectFocus {
+  track_ids: number[];
+  degraded?: UiSubjectDegraded[];
+}
+
+/** The saved subject selection (SubjectSelection dump). */
+export interface UiSubjectSelection {
+  track_ids: number[];
+  prompt?: string | null;
 }
 
 /* -- R3: clip-editor envelope (GET /api/ui/clips/{id}/editor) ------- */

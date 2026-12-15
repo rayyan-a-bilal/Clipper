@@ -441,7 +441,7 @@ def test_active_boxes_hold_step_and_nearest_pick(node_helpers, tmp_path):
     )
     # hold-step: the LAST box with t <= query, per candidate; before a
     # candidate's first box it is honestly absent (null).
-    by_t = {row["track_id"]: {t: {x, y, w, h}
+    by_t = {row["track_id"]: {t: (x, y, w, h)
                               for (t, x, y, w, h) in row["boxes"]}
             for row in cand_rows}
     for t, actives in zip(times, out["active"], strict=True):

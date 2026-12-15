@@ -161,6 +161,7 @@ export function StudioPage({
                   overlay={tracking.overlay}
                   clipStart={tracking.clipStart}
                   clipEnd={tracking.clipEnd}
+                  subjects={tracking.subjects}
                 />
               )}
             </VideoPreview>

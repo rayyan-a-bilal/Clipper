@@ -30,6 +30,18 @@ import type { UiTrackingBox, UiTrackingOverlay } from "../lib/api";
  * discipline is the server's; display density is OURS). */
 const KEY_STEP_S = 0.05;
 
+/** One persisted subject track to overlay (UR-4b verdict 7 — additive
+ * on the host state): queue-painted boxes labeled `class · #id`,
+ * sampled with the SAME hold-step + window-clamp + downsampling
+ * discipline as the crop boundary. Unset/stale server → no boxes. */
+export interface SubjectOverlayTrack {
+  track_id: number;
+  class_label: string;
+  /** Queue palette color (lib/subjectpick.queueColor — ONE palette). */
+  color: string;
+  boxes: UiTrackingBox[];
+}
+
 /** What ReframeStage lifts to the studio shell so the boundary can
  * ride the workspace-level player (S2 invariant: stage switches never
  * remount the player). */
@@ -39,6 +51,9 @@ export interface TrackingHostState {
    * the full source; box `t` is clip-relative). */
   clipStart: number;
   clipEnd: number;
+  /** UR-4b (additive, optional): the persisted subject candidates to
+   * overlay — undefined on a stale server or a face-only clip. */
+  subjects?: SubjectOverlayTrack[];
 }
 
 interface ActiveBox {
@@ -89,10 +104,14 @@ export function TrackingBoundary({
   overlay,
   clipStart,
   clipEnd,
+  subjects,
 }: {
   overlay: UiTrackingOverlay;
   clipStart: number;
   clipEnd: number;
+  /** UR-4b verdict 7 (optional): subject candidate boxes — hold-step
+   * sampled exactly like the crop boundary, painted in queue colors. */
+  subjects?: SubjectOverlayTrack[];
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   /* clip-relative clock; null = outside the clip window (honest rest) */
@@ -102,6 +121,12 @@ export function TrackingBoundary({
     () =>
       overlay.tracks.map((tr) => ({ role: tr.role, boxes: thinBoxes(tr.boxes) })),
     [overlay],
+  );
+
+  /* UR-4b: the subject tracks thinned with the SAME display rule. */
+  const subjectTracks = useMemo(
+    () => (subjects ?? []).map((s) => ({ track: s, boxes: thinBoxes(s.boxes) })),
+    [subjects],
   );
 
   /* rAF sync while mounted — cheap: one state write per CHANGED clock
@@ -131,6 +156,20 @@ export function TrackingBoundary({
 
   const boxes = sampleBoxes(tracks, t);
 
+  /* UR-4b hold-step sampler for the subject boxes (same discipline:
+     latest key at or before the clock; outside the window → none). */
+  const subjectBoxes =
+    t === null
+      ? []
+      : subjectTracks.flatMap(({ track, boxes: bs }) => {
+          let hit: UiTrackingBox | null = null;
+          for (const b of bs) {
+            if (b.t > t) break;
+            hit = b;
+          }
+          return hit === null ? [] : [{ track, box: hit }];
+        });
+
   return (
     <div
       ref={boxRef}
@@ -158,6 +197,34 @@ export function TrackingBoundary({
               }`}
             >
               {b.role}
+            </span>
+          </div>
+        );
+      })}
+      {/* UR-4b verdict 7 — the candidate subject boxes, queue colors,
+          labeled `class · #id`; zero-is-valid (unset → nothing) */}
+      {subjectBoxes.map(({ track, box }) => {
+        const nearTop = box.y < 0.09;
+        return (
+          <div
+            key={`subject:${track.track_id}`}
+            data-role="tracking-subject"
+            className="absolute border"
+            style={{
+              left: `${box.x * 100}%`,
+              top: `${box.y * 100}%`,
+              width: `${box.w * 100}%`,
+              height: `${box.h * 100}%`,
+              borderColor: track.color,
+            }}
+          >
+            <span
+              className={`absolute left-0 rounded-sm px-1 font-mono text-[0.625rem] font-medium text-paper ${
+                nearTop ? "top-0" : "-top-4"
+              }`}
+              style={{ background: track.color }}
+            >
+              {track.class_label} · #{track.track_id}
             </span>
           </div>
         );

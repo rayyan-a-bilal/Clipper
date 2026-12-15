@@ -20,13 +20,17 @@
  *    through the G4 mirror (two-phase). The layout-override knobs stay
  *    as the coarse manual-framing path in the clip editor.
  */
-import { Camera, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Camera, RefreshCw, Crop, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { GlassPanel, QuietBadge } from "./bits";
 import { BatchReframeSection } from "./BatchReframeSection";
 import { ManualCropPanel } from "./ManualCropPanel";
-import type { TrackingHostState } from "./TrackingBoundary";
+import { SubjectPickPanel } from "./SubjectPickPanel";
+import type {
+  SubjectOverlayTrack,
+  TrackingHostState,
+} from "./TrackingBoundary";
 import { VideoPreview } from "./VideoPreview";
 import {
   ApiError,
@@ -37,6 +41,7 @@ import {
   type UiStudioRegion,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
+import { queueColor } from "../lib/subjectpick";
 import { fmtTime } from "../lib/util";
 
 /** The aspect selector — ids are EXACTLY the server's FormatPreset
@@ -80,8 +85,14 @@ export function ReframeStage({
   const [env, setEnv] = useState<UiEditorEnvelope | null>(null);
   const [envError, setEnvError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /* UR-4b verdict 2 — MOUNT EXCLUSION (not visibility): exactly ONE of
+     ManualCropPanel / SubjectPickPanel is mounted; the default is the
+     crop editor. */
+  const [mode, setMode] = useState<"adjust" | "pick">("adjust");
   /* R5 pattern: cache-buster for the burned tier-2 frame */
   const [previewAt, setPreviewAt] = useState<number | null>(null);
+  /* the lifted boundary host state (UR-4b: subject boxes ride along) */
+  const [hostState, setHostState] = useState<TrackingHostState | null>(null);
 
   /* keep a valid selection as regions change (zero-is-valid: none) */
   useEffect(() => {
@@ -98,6 +109,44 @@ export function ReframeStage({
 
   const base =
     clipId !== null ? `/api/ui/clips/${encodeURIComponent(clipId)}` : null;
+
+  /* the selected clip's studio region row (additive subject fields) */
+  const region = useMemo(
+    () => regions.find((r) => r.clip_id === clipId) ?? null,
+    [regions, clipId],
+  );
+  const hasCandidates = (region?.candidates?.length ?? 0) > 0;
+
+  /* UR-4b verdict 7 — the persisted candidates as overlay tracks: ONE
+     palette (queue index = saved-selection order, else candidate
+     order), boxes converted from the [t,x,y,w,h] tuples. */
+  const subjectTracks = useMemo<SubjectOverlayTrack[]>(() => {
+    if (region === null) return [];
+    const cands = region.candidates ?? [];
+    if (cands.length === 0) return [];
+    const order = region.selection?.track_ids ?? [];
+    return cands.map((c, i) => ({
+      track_id: c.track_id,
+      class_label: c.class_label,
+      color: queueColor(
+        order.includes(c.track_id) ? order.indexOf(c.track_id) : i,
+      ),
+      boxes: c.boxes.map(([t, x, y, w, h]) => ({ t, x, y, w, h })),
+    }));
+  }, [region]);
+
+  /* lift the merged host state (boundary + subject boxes) */
+  useEffect(() => {
+    if (hostState === null) {
+      onTracking(null);
+      return;
+    }
+    onTracking(
+      subjectTracks.length > 0
+        ? { ...hostState, subjects: subjectTracks }
+        : hostState,
+    );
+  }, [hostState, subjectTracks, onTracking]);
 
   const loadEnv = useCallback(async () => {
     if (base === null) return;
@@ -117,7 +166,7 @@ export function ReframeStage({
      cleanup clears the boundary on clip switch AND stage unmount. */
   useEffect(() => {
     if (base === null) {
-      onTracking(null);
+      setHostState(null);
       return;
     }
     let alive = true;
@@ -125,26 +174,26 @@ export function ReframeStage({
       const next = await loadEnv();
       if (!alive) return;
       if (next === null || next === undefined) {
-        onTracking(null);
+        setHostState(null);
         return;
       }
       const ov = next.tracking_overlay;
       if (ov !== null && ov !== undefined && ov.tracks.some((tr) => tr.boxes.length > 0)) {
-        onTracking({
+        setHostState({
           overlay: ov,
           clipStart: next.clip.start,
           clipEnd: next.clip.end,
         });
       } else {
         /* zero-is-valid: no layout yet → no boundary, honestly */
-        onTracking(null);
+        setHostState(null);
       }
     })();
     return () => {
       alive = false;
-      onTracking(null);
+      setHostState(null);
     };
-  }, [base, loadEnv, onTracking]);
+  }, [base, loadEnv]);
 
   async function commitFormat(id: string) {
     if (base === null || busy !== null) return;
@@ -237,6 +286,7 @@ export function ReframeStage({
                 onChange={(e) => {
                   setClipId(e.target.value);
                   setPreviewAt(null);
+                  setMode("adjust");
                 }}
                 aria-label="clip to reframe"
                 className="h-9 min-w-0 max-w-full rounded-r1 border border-line bg-card px-2 text-sm text-ink"
@@ -328,26 +378,86 @@ export function ReframeStage({
                 </div>
               </div>
 
-              {/* G5 — the manual crop editor (badge + on-demand drag
-                  window + time-extent strip + explicit APPLY/RESET).
-                  onCommitted re-reads THIS stage's envelope (the
-                  additive `manual_crop` field flips the badge from the
-                  reloaded state — D-G5-1/4) and clears the burned
-                  frame (a saved window makes the old proof stale). */}
-              {env !== null && (
-                <ManualCropPanel
-                  jobId={jobId}
-                  env={env}
-                  aspects={ASPECTS}
-                  hasProxy={hasProxy}
-                  proxyUrl={proxyUrl}
-                  vTime={vTime}
-                  stageBusy={busy !== null}
-                  onCommitted={() => {
-                    setPreviewAt(null);
-                    void loadEnv();
-                  }}
-                />
+              {/* UR-4b verdict 2 — the mode toggle: MOUNT EXCLUSION,
+                  exactly one editor mounted. The pick mode is disabled
+                  with a concrete reason when the clip has NO persisted
+                  candidates (prod today: no detector model ⇒ inert). */}
+              <div
+                role="group"
+                aria-label="reframe mode"
+                className="flex flex-wrap gap-1.5"
+              >
+                <button
+                  type="button"
+                  data-role="reframe-mode-adjust"
+                  disabled={busy !== null}
+                  aria-pressed={mode === "adjust"}
+                  title="drag/nudge the crop window over the proxy (G5)"
+                  onClick={() => setMode("adjust")}
+                  className={`glass-ctl inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-sm font-medium ${
+                    mode === "adjust"
+                      ? "border-accent bg-accent/15 text-ink"
+                      : "border-glass-edge bg-glass-2 text-ink-soft"
+                  }`}
+                >
+                  <Crop size={13} aria-hidden /> adjust crop
+                </button>
+                <button
+                  type="button"
+                  data-role="reframe-mode-pick"
+                  disabled={busy !== null || !hasCandidates}
+                  aria-pressed={mode === "pick"}
+                  title={
+                    hasCandidates
+                      ? "pick which persisted subjects the crop follows (UR-4b)"
+                      : "no candidate tracks persisted — the subject detector has not run for this clip"
+                  }
+                  onClick={() => setMode("pick")}
+                  className={`glass-ctl inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-sm font-medium ${
+                    mode === "pick"
+                      ? "border-accent bg-accent/15 text-ink"
+                      : "border-glass-edge bg-glass-2 text-ink-soft"
+                  }`}
+                >
+                  <Users size={13} aria-hidden /> pick subject
+                </button>
+              </div>
+
+              {/* MOUNT EXCLUSION (verdict 2): adjust → the G5 manual
+                  crop editor; pick → the UR-4b subject picker. Exactly
+                  one is ever mounted. */}
+              {mode === "adjust" ? (
+                env !== null && (
+                  <ManualCropPanel
+                    jobId={jobId}
+                    env={env}
+                    aspects={ASPECTS}
+                    hasProxy={hasProxy}
+                    proxyUrl={proxyUrl}
+                    vTime={vTime}
+                    stageBusy={busy !== null}
+                    onCommitted={() => {
+                      setPreviewAt(null);
+                      void loadEnv();
+                    }}
+                  />
+                )
+              ) : (
+                region !== null && (
+                  <SubjectPickPanel
+                    jobId={jobId}
+                    region={region}
+                    hasProxy={hasProxy}
+                    proxyUrl={proxyUrl}
+                    vTime={vTime}
+                    stageBusy={busy !== null}
+                    onCommitted={() => {
+                      setPreviewAt(null);
+                      void loadEnv();
+                      onMutated();
+                    }}
+                  />
+                )
               )}
 
               {/* the actions — both ride EXISTING mirrors */}
