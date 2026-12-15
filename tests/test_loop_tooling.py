@@ -49,6 +49,15 @@ def test_driver_keeps_its_safety_guards() -> None:
     # the loop never escalates: sudo never appears in command position
     # (prose like "never run sudo" in the prompt is fine)
     assert not re.search(r"(^|[;&|]\s*)sudo\b", src, flags=re.MULTILINE)
+    # the driver REFUSES to launch a session when the queue has no unchecked
+    # lanes (user expectation 2026-12-15: never invent work; new lanes go
+    # into THE queue) and re-checks every iteration so mid-run additions land
+    plan_line = [ln for ln in src.splitlines() if 'PLAN=' in ln and 'loop-plan' in ln]
+    assert plan_line, "driver must name THE queue file"
+    assert "grep -c '^- \\[ \\]'" in src, "driver must count unchecked lanes"
+    assert src.index("unchecked=") < src.index('log="$LOGS/session-$i.log"'), (
+        "the refusal check must run BEFORE a session launches"
+    )
 
 
 def test_loop_plan_grammar_stays_parseable() -> None:

@@ -14,6 +14,7 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PLAN="$REPO/docs/spec/loop-plan-2026-12-12.md"   # THE queue — the only authority
 MODEL="strata/qwen4-35b-a3b-ud-q4_k_xl:high"
 MAX_ITER=${MAX_ITER:-20}
 PER_SESSION_TIMEOUT=${PER_SESSION_TIMEOUT:-10800}   # 3h per session
@@ -57,8 +58,18 @@ for i in $(seq 1 "$MAX_ITER"); do
     break
   fi
 
+  # REFUSE to launch a session when the queue has no unchecked lanes — the
+  # driver never invents work; new lanes belong in THE queue (living-doc
+  # rule), checked before EVERY iteration so items queued mid-run are picked up.
+  unchecked=$(grep -c '^- \[ \]' "$PLAN")
+  if [[ "$unchecked" == "0" ]]; then
+    echo "- [$i] $(date -u +%H:%M) REFUSED: no unchecked lanes in the loop plan" >> "$STATUS"
+    echo "LOOP-DONE"
+    exit 0
+  fi
+
   log="$LOGS/session-$i.log"
-  echo "- [$i] $(date -u +%H:%M) starting… (log: logs/session-$i.log)" >> "$STATUS"
+  echo "- [$i] $(date -u +%H:%M) starting… ($unchecked unchecked lane(s); log: logs/session-$i.log)" >> "$STATUS"
 
   timeout --kill-after=60 "$PER_SESSION_TIMEOUT" pi -p --name "lane-loop-$i" --model "$MODEL" "
 You are ONE session of the ClipperQC lane loop, running unattended. Follow the

@@ -50,6 +50,10 @@ lane. Follow this ritual exactly; do not skip steps.
 - Update `AGENTS.override.md` §Current status (this is the next session's
   window onto the project).
 - Update the SKILL.md files if any fact they state changed.
+- **THE queue:** `docs/spec/loop-plan-2026-12-12.md` is the loop's only
+  authority. Any NEW work this lane discovers (including work for later
+  sessions) gets queued there as its own lane — never left in chat or only
+  in a card. Flip this lane's checkbox + append its ledger line there too.
 - Commit the docs.
 
 ## 6. Merge + hand off
