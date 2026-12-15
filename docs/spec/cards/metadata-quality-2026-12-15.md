@@ -1,7 +1,8 @@
 # Card: metadata quality (M4/M5c titles + hooks that don't trash the product)
 
-- **Status: PLANNED (session 31, docs-only; lanes MQ-1/MQ-2 queued into
-  `docs/spec/loop-plan-2026-12-12.md` Phase MQ).** No lane started.
+- **Status: MQ-1 COMPLETE (2026-12-15, session 35, branch
+  `metadata-quality-mq1-2026-12-15`, docs-only) — verdict GO (tiered).
+  MQ-2 (Tier A) is the next lane; Tier B prompt changes are evidence-gated.**
 - Origin: the known gap recorded in AGENTS.override.md ("M4 metadata
   quality") and the session-3g live-posting lesson: **"trash titles are
   real"** — fallback/candidate titles degrade to the transcript's first
@@ -28,26 +29,51 @@
 
 ## 1. Lanes (one per session; MQ-1 before MQ-2)
 
-- [ ] **MQ-1 — investigation + quality bar (frozen BEFORE any prompt
-      change).** Audit: METADATA_SYSTEM prompt text vs fallback shapes vs
-      what real jobs actually produced (read `clip_metadata.json`/plan
-      titles across existing jobs — CSV in the report). Sample the bads.
-      Define the FROZEN eval bar (same discipline as S6a/F9: named gates,
-      pass marks, where results get pasted) — candidate shape: title is
-      specific to THIS clip (no generic "Amazing Moment"), hook ≤6 words
-      reads as a hook not a fragment, hashtags match content, no
-      transcript-copy fallbacks in the top-N rendered clips. Deliverable =
-      this card §2 filled in + `docs/spec/` report; NO code.
-- [ ] **MQ-2 — build (gated on MQ-1 verdict).** Only on a GO: prompt
-      improvements and/or fallback upgrades within the FROZEN field
-      limits; CPU-only tests with MockLLM/fixtures (testing rules); the
-      m10-13 override channel untouched (it stays the manual escape
-      hatch); additive/behaviour pins so existing jobs revalidate.
-      If MQ-1 says NO-GO: flip this lane "skipped: <reason>" honestly.
+- [x] **MQ-1 — investigation + quality bar (frozen BEFORE any prompt
+      change).** — **SHIPPED 2026-12-15 (session 35, branch
+      `metadata-quality-mq1-2026-12-15`, docs-only).** Deliverable =
+      **`docs/spec/metadata-quality.md`**: full census of ALL 33 real plans
+      across 7 jobs (**30/33 = 91% carry fallback-shape transcript-fragment
+      metadata**; only 3 LLM-written, 2 of them non-forced selection output —
+      proof the prompt itself works), the FOUR metadata production paths
+      audited (selection all-or-nothing / quick-mode never-LLM by Q3
+      contract / `force_select` always-fallback / m9-6 manual regen),
+      sampled bads verbatim (incl. the two LIVE-posted Avengers fragment
+      titles), 4 discoveries recorded (duplicate forced window, ASR number
+      artifacts, fallback 1-hashtag contract violation, test float warning),
+      and the **FROZEN eval bar G1–G6 tiered** (Tier A deterministic
+      CPU-only = loop-workable; Tier B grounding/specificity/sensitivity =
+      needs a live gemma4:12b session, strata conditions as S6a). **Verdict:
+      GO, tiered — MQ-2 ships Tier A (fallback upgrade + drift/revalidation
+      pins); `METADATA_SYSTEM` text changes are blocked until G3–G5 results
+      are pasted into the report §6.** Card §2 filled.
+- [ ] **MQ-2 — build (gated on MQ-1 verdict — VERDICT: GO, tiered scope
+      FROZEN in `docs/spec/metadata-quality.md` §5).** **Tier A ONLY**:
+      fallback upgrade within the frozen field limits (sentence/clause-aware
+      title + hook cuts, 3–6 deterministic hashtags, output must pass
+      `validate_metadata` field rules) + drift pin + revalidation pins for
+      all 7 real jobs; quick-mode/force-select no-LLM CONTRACTS unchanged;
+      m10-13 override channel untouched. CPU-only tests with
+      MockLLM/fixtures; additive/behaviour pins. **`METADATA_SYSTEM` text
+      changes are OUT of MQ-2** — they need G3–G5 results pasted into the
+      report §6 first (user-supervised live-LLM session). If Tier A turns
+      out unbuildable within the frozen limits: flip "skipped: <reason>"
+      honestly.
 
-## 2. Eval bar (MQ-1 fills this in — placeholder, NOT frozen yet)
+## 2. Eval bar (FROZEN by MQ-1, 2026-12-15)
 
- TBD by MQ-1. Do not build against this placeholder.
+Frozen in **`docs/spec/metadata-quality.md` §6** (the report is the single
+source; summary here): **Tier A (deterministic, CPU-only, loop-runnable):**
+G1 fallback hygiene (0 mid-sentence/conjunction starts, 0 dangling
+punctuation, 0 idiom-cut hooks on the fixture suite — 100%), G2 fallback
+contract compliance (`fallback_metadata` output passes the field rules incl.
+3–6 hashtags — 100%), G6 no-regression/drift (suite green + constants↔prompt
+drift pin + all 7 real jobs' plans revalidate + quick/force contracts
+unchanged — binary). **Tier B (live LLM, user-supervised — strata conditions
+as S6a):** G3 grounding ≥90%, G4 specificity ≥90% + 0 generic templates,
+G5 prompt sensitivity across ≥2 variants. Results are pasted into the
+report §6 table; an unpasted gate is UNEVALUATED, never assumed-pass.
+**MQ-2 scope = Tier A only; any `METADATA_SYSTEM` text change waits for G3–G5.**
 
 ## 3. Hard rules
 
