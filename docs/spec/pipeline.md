@@ -65,8 +65,11 @@ This document outlines the complete video clipping pipeline for producing high-q
     - \kf karaoke highlight yellow -> white, Montserrat ExtraBold
     - Size ~88, MarginV 450, safe zones (right 150px / top 220px)
     - ~~Hook overlay top, first 2.5s only~~ — hook overlay RETIRED by
-      M7i-1 (2026-12-12, lane A3): not auto-burned anymore; `hook_overlay`
-      stays as metadata data for a future studio (S5) opt-in
+      M7i-1 (2026-12-12, lane A3): not auto-burned anymore; ~~`hook_overlay`
+      stays as metadata data for a future studio (S5) opt-in~~ SX-6
+      (2026-12-16, session 50): the hookline FEATURE is gone — the field is
+      optional/None on the models (legacy rows parse), never generated or
+      shipped; the invisible M5 hook SCORING axis stays (selection-only)
 
 11. **QC review**:
     - FastAPI + Jinja2 + HTMX

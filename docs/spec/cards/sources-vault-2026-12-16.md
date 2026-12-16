@@ -1,7 +1,8 @@
 # Card — sources vault + manual studio clipping (2026-12-16)
 
-Status: **IN FLIGHT** — SX-1 + SX-2 + SX-3 SHIPPED 2026-12-16 (sessions
-43–45); SX-4…SX-6 queued in `docs/spec/loop-plan-2026-12-12.md` Phase SX.
+Status: **COMPLETE** — SX-1…SX-6 ALL SHIPPED 2026-12-16 (sessions
+43–50). Ledger lines in `docs/spec/loop-plan-2026-12-12.md`; SX-6 lane
+verdicts D-SX6-1…7 in §0.6 below.
 Origin: user product review 2026-12-16 (post-UX-pass). User direction, verbatim
 gist: "I download a video and it lands in a place where we can see all the
 source clips … once we have our sources in one cohesive place, we can start
@@ -513,6 +514,23 @@ loop-plan ledger line. Highlights:
   pattern, schema_version rules per the M9/Q4 precedent.
 - UI envelope (`uimutate.py`): `hook_overlay` stops shipping. Captions
   legacy ASS reader stays tolerant (already is, M7i-1).
+
+**SX-6 STATUS: SHIPPED 2026-12-16 (session 50, branch
+`sources-vault-sx6-2026-12-16`, spec `12c304c` → pins `a8da726` → feat
+`d564966`).** Implemented exactly per §0.6 D-SX6-1…7: both models carry
+`hook_overlay: str | None = None` (additive-removal, `schema_version` 1);
+`METADATA_SYSTEM` is hook-free (zero "hook" occurrences); fallback never
+generates one (`_hook_body`/`FALLBACK_HOOK_WORDS` retired, `HOOK_MAX_*`
+survive as legacy enforcement in `validate_metadata`); editor envelope +
+`api.ts` drop the field; producers/m10 export/m9-6 regen copy through the
+None (zero-is-valid); the M5 hook SCORING axis is fence-pinned untouched
+(`W_HOOK`, gates, gate UI). 18 red-first pins
+(`tests/test_hookline_sx6_2026_12_16.py`) + 2 legacy files re-aimed;
+suite 2552/1, ruff + ban-guard + tsc + build clean (dist byte-identical —
+type-only TS removal). Review 0 hard / 0 spec-missing. The MQ freeze
+amendment is recorded in `docs/spec/metadata-quality.md` (field-scoped;
+D-MQ2-4's hook-cut machinery retired with the field). **PHASE SX COMPLETE —
+card DONE.**
 
 ## 2. NOT in this card
 - Discover/S6a (eval-gated, user-supervised), UR-5 (torch approval), MQ Tier

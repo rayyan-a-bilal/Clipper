@@ -562,6 +562,14 @@ Long-lived facts for every future web lane:
   CDP probe law (trap inverted): the source player is now the proxy-src
   video WITHOUT `controls` — discriminate it from the muted+looped T3
   ambient with `!muted`.
+- **Hookline removal (SX-6, 2026-12-16):** `hook_overlay` is GONE from the
+  UI channel — the editor envelope (`GET /api/ui/clips/{id}/editor`) no
+  longer ships it and the `api.ts` type field is removed (zero consumers;
+  type-only change, dist byte-identical). Backend models keep the field
+  OPTIONAL (`str | None = None`) so legacy `clip_plans.json` rows parse;
+  new metadata is always hookless. The hook GATE UI in `JobSettingsPanel`
+  (selection scoring) and the CaptionsStage `hook_enabled` burn knob are
+  DIFFERENT features — both fenced untouched.
 - **Recipes are client-side presets over the existing knob vocabulary —
   pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
   reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO

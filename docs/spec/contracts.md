@@ -140,7 +140,9 @@ facecam
     "crop_path": list[CropKey],
     "weighted_score": float,
     "title": str,
-    "hook_overlay": str,
+    # SX-6 (hookline removal, 2026-12-16): OPTIONAL — always None going
+    # forward; pre-SX-6 rows may carry a legacy string (additive-removal).
+    "hook_overlay": str | None = None,
     "description": str,
     "hashtags": list[str],
     "status": Literal["pending_qc", "approved", "rejected", "rendered", "exported"] = "pending_qc"
