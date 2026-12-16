@@ -1,0 +1,107 @@
+# Card — studio follow-ups from user review (2026-12-16)
+
+Status: **PLANNED** — lanes SU-1…SU-3 queued in `docs/spec/loop-plan-2026-12-12.md`
+Phase SU. Origin: the user's post-SX review (verbatim gist):
+
+1. "on a freshly downloaded source, it says I need to run transcript first —
+   we should be able to generate the transcript for a video from this"
+2. "auto-clip option here doesn't allow me to select different layouts we
+   had set up"
+3. "I want to be able to select multiple candidates manually — right now I
+   can only select one clip"
+4. "dragging on the timeline resets my previous selection"
+
+## 0. Ground truth (verified in code before planning)
+
+- The transcript gate is the SX-3 honest note in `StudioPage.tsx`
+  ("needs the transcript first — run Auto-clip (or RUN on the job page)")
+  with Create disabled until the `transcribe` stage is done (D-SX3-5:
+  V0 `clip-from-window` needs `sentences.json`).
+- Manual draft is ONE component-state range (D-SX3-2: "one drag = one
+  clip, a range queue is roadmap") — a new pointerdown replaces the draft,
+  which the user experienced as "resets my previous selection" (ask 4 =
+  the roadmap item, now user-demanded; ask 3 = the same lane).
+- Auto-clip launch surfaces carry NO layout picker:
+  `SourceProjectActions` (recipe-only knobs) and the studio auto-clip
+  (D-SX3-6, G3 mirrors, default knobs). The `format` KNOB already exists
+  end-to-end: `sources.parse_job_knobs` validates against the FormatPreset
+  vocabulary (ONE copy; `_FORMAT_VALUES`) and every intake mirror accepts
+  it. **DRIFT FOUND:** `NewJobForm`'s Format select lists only
+  tiktok/landscape/square — `portrait45` (S4a, 4:5) is missing from the
+  only layout picker that exists today.
+- The G3 run mirrors (`queued`→`/run`, `failed`→`/rerun`) + the O2/SX-3
+  2.5 s watcher already exist — transcript generation is a RUN, not new
+  backend. **Zero backend change is the target for all three lanes.**
+
+## 1. Lanes (dependency order; SU-2 before SU-1 is NOT required)
+
+### SU-1 — Generate transcript in place (ask 1)
+
+The manual-clip gate note becomes an ACTION: a **"Generate transcript"**
+button beside the honest note that fires the EXISTING run mirror for the
+job (`queued`→`POST /run`, `failed`→`/rerun`) and rides the studio's
+existing wake-on-visible poll / O2-style watch; the Create button stays
+gated until `transcribe` is done (honesty unchanged — the note now names
+the fix instead of sending the user elsewhere). If a run is already
+in flight, the button is disabled with the honest running state (the
+SX-3 `autoClipView` vocabulary is the ONE copy to reuse — extract, don't
+duplicate). Zero backend change. Red-first pins: note→button swap,
+disabled-while-running, reuse-fence for the auto-clip view copy.
+
+### SU-2 — Multi-range manual selection (asks 3 + 4; amends D-SX3-2)
+
+The drag APPENDS to a **range queue** instead of replacing a single
+draft:
+
+- pointer drag commits a range chip (`0:36 – 1:16 · 0:40`) to a queue
+  row; per-chip gate verdict reuses `lib/manualclip.ts` (ONE vocabulary);
+- overlapping/identical ranges are allowed (the server owns semantics) —
+  but a chip that fails the 30–180 s gate is marked and excluded from
+  Create, honestly named;
+- per-chip remove (×) + "clear all"; arrow-key edge nudge acts on the
+  SELECTED chip (the last-dragged one);
+- **"Create N clip(s)"** loops the EXISTING `clip-from-window` mirror
+  SEQUENTIALLY (one clip per window — same lockstep core, server gate
+  stays the sole authority): per-item verbatim results, partial failure
+  honest ("2 created · 1 failed" + the failed chip SURVIVES the queue,
+  the created chips leave it), zero per-chip fake undo;
+- a NEW drag no longer destroys prior selections (ask 4 is fixed by
+  construction — the draft is the pending chip, the queue persists);
+- pure queue arithmetic (append/dedupe-by-identity/remove/create-order/
+  verdict-exclusion) in `lib/manualclip.ts` (the ONE copy), node-pinned
+  over the REAL TS;
+- CDP: two drags → two chips → Create 2 → both clips land (DB truth),
+  remove/clear, a too-short chip blocks only itself, 390px.
+
+### SU-3 — Layout picker on every auto-clip start (ask 2)
+
+- ONE shared picker component (or a tiny shared options list — the lane's
+  spec-first call) over the **FormatPreset vocabulary**, drift-fenced
+  against `sources._FORMAT_VALUES` (the ONE validation copy):
+  tiktok 9:16 / portrait45 4:5 / landscape 16:9 / square 1:1 (+ any
+  future member automatically via the fence, not by hand);
+- mounted on BOTH auto-clip start surfaces: `SourceProjectActions`
+  (rides the `format` knob through the EXISTING `parse_job_knobs` mirror
+  body) and the studio auto-clip start (D-SX3-6 — the G3 mirrors don't
+  take knobs today; if the run mirrors have no format channel, the
+  picker sets the JOB's format through the existing format mirror
+  (`POST /api/ui/jobs/{id}/format`, Q4/V0) BEFORE the run — the lane's
+  spec-first verdict picks ONE and fences the other out);
+- **DRIFT FIX (in this lane):** `NewJobForm`'s Format select gains the
+  missing `portrait45` option (fence: select options ⊇
+  `_FORMAT_VALUES`);
+- default stays current behaviour (recipe/job default) — a user who never
+  touches the picker gets today's exact run (byte-identical zero-diff).
+
+## 2. NOT in this card
+
+- Style-preset picking at auto-clip time (aspect FORMAT is the ask; style
+  presets stay per-clip in the studio — revisit only if the user asks).
+- Backend changes of any kind (all three lanes are frontend + existing
+  mirrors; a lane that finds itself needing a backend change STOPs and
+  records the discovery instead).
+- Transcript-free manual clipping (the V0 mirror genuinely needs
+  `sentences.json`; SU-1 generates it in place, it does not remove the
+  dependency).
+
+## 3. Lane outcomes (appended by the session that ships each lane)
