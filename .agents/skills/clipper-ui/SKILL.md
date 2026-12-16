@@ -1299,3 +1299,47 @@ Card `docs/spec/cards/studio-ux-2026-12-16.md` §UX-2 + verdicts D-UX2-1…5
   of app code real. Also: a server pid file may record the wrapper
   shell's pid — kill the throwaway server by its OWN pid from
   `ss -ltnp`.
+
+## Studio-UX UX-3 SHIPPED (2026-12-16, session 41 — in-studio clip navigation, loop lane UX-3)
+
+Card `docs/spec/cards/studio-ux-2026-12-16.md` §UX-3 + verdicts D-UX3-1…8.
+Facts future sessions need:
+
+- **The URL is the ONE clip-selection channel** (D-UX3-1):
+  `#/job/<id>/studio[/<stage>][/clip/<clipId>]`. The grammar + builders
+  live in ONE pure module `src/clipper/web/ui/src/lib/studionav.ts`
+  (`parseStudioRoute` percent-DECODES; `studioClipHash` percent-ENCODES;
+  `clipDestination`). `clip/` in the STAGE slot is RESERVED (regex
+  lookahead) — `…/studio/clip/<id>` parses as default stage + clip.
+  Never hand-roll a second studio-route regex; App.tsx consumes the
+  grammar.
+- **Destination law** (D-UX3-2): rendered → `export` (review),
+  unrendered → `reframe` (shape) — `clipDestination(region)` is the ONE
+  copy; the flag is the studio envelope's own `rendered` verdict, never
+  re-derived client-side.
+- **CandidatesStage joined rows link IN-STUDIO** through the law
+  (D-UX3-3); the F5 `#/clip/<id>` deep-link is retired (its pin was
+  re-aimed, not deleted). Join-miss (trimmed plan / stale server) and
+  unselected rows keep the job-page "manage in QC" fallback.
+- **Workspace clip rail** (D-UX3-4): chip strip in the player's
+  GlassPanel, `data-role="clip-rail"`, visible from every stage, never
+  unmounts; chip click = select (URL tail) + seek playhead to the clip
+  start. Rendered dot = envelope verdict.
+- **The workspace player stays SOURCE-ONLY** (D-UX3-5): seeking rides an
+  additive optional `onMediaRef` element report on `VideoPreview`
+  (same additive pattern as `onAudioState`; consumers passing nothing =
+  zero change). D-T2A-1 sync law untouched.
+- **`#/clip/<id>` full editor is KEPT** as an explicit secondary link
+  from source region rows (D-UX3-6; retirement gate honoured).
+- **Stage seeding** (D-UX3-7): reframe/captions/export take optional
+  `selectedClipId`/`onSelectClip` — the URL clip seeds/adopts when it is
+  a valid region (invalid/null = quiet fallback to the previous pattern),
+  and picker changes ride UP so StudioPage writes the URL.
+- **Zero backend change** (D-UX3-8) — pinned; the studio envelope
+  already shipped the data (per-clip `rendered`, plan windows, registry).
+- CDP harness lesson (6th recurrence of the ambient-video trap):
+  `document.querySelector("video")` grabs the T3 StudioAmbient video —
+  always probe the workspace player as `video[controls]` (the ambient
+  has no controls). Also: a stale throwaway server from a PRIOR session
+  may squat a port — verify with `ss -ltnp` and take a fresh port rather
+  than killing a server you didn't start.
