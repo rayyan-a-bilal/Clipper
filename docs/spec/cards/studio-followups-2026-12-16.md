@@ -278,3 +278,54 @@ fix `10029d5` + review newline fix. What shipped:
   ruff + ban-guard + tsc + build clean; review 1 hard (trailing
   newline — fixed) / 0 spec-missing. NEXT: SU-3 — layout picker on
   auto-clip start (last Phase SU lane).
+
+### SU-3 — lane verdicts (spec-first, recorded BEFORE code — session 53)
+
+- **D-SU3-1 — ONE shared PURE options list, not a shared component.**
+  NEW `web/ui/src/lib/formats.ts`: `FORMAT_OPTIONS: {value,label}[]`
+  (the ONE picker vocabulary copy — card order tiktok 9:16 /
+  portrait45 4:5 / landscape 16:9 / square 1:1) + `formatLabel`
+  (unknown value → the value itself, honest). Each surface renders its
+  OWN local select (the sentinel semantics differ per surface) but ALL
+  options come from the ONE list. **Drift fence (Python test):**
+  `set(FORMAT_OPTIONS values) ⊇ sources._FORMAT_VALUES` (the enum-derived
+  validation copy) — a future `FormatPreset` member makes the fence RED
+  until the list grows; members are never added by hand per surface.
+- **D-SU3-2 — SourceProjectActions channel: the `format` knob through
+  the EXISTING mirror body.** The picker rides the SX-2 mirror's
+  `parse_job_knobs` body (the ONE server validation copy — no new
+  channel). Default = sentinel "Recipe default" (`""` → the body OMITS
+  `format` → today's byte-identical submit); an explicit pick OVERRIDES
+  a recipe's format knob (recipes stay presets; the picker is the
+  explicit per-start override). "Make clips by hand" stays
+  `{mode:"quick"}` verbatim — its format rides the job default (SX-3
+  owns in-stage controls; the card mounts the picker on AUTO-CLIP
+  surfaces only).
+- **D-SU3-3 — Studio channel: the Q4/V0 JOB-FORMAT mirror BEFORE the
+  run; the G3 mirrors get NO knobs.** The run mirrors take no body
+  today and the card forbids backend change (D-SU3-5), so the picker
+  sets the job's format through the EXISTING
+  `POST /api/ui/jobs/{id}/format` (form body via `postApi`, no restamp —
+  fresh plans inherit `jobs.format` at creation, the Q4 law) and THEN
+  fires the EXISTING `/run|/rerun` — ONE order, fenced by pins. The
+  picker's default = the job's CURRENT format from the envelope
+  (`job.format`; null → an honest "Job default" sentinel that never
+  posts). Pick === current → the mirror call is SKIPPED (zero-write
+  byte-identical run). Format-step failure → verbatim toast, the run
+  NEVER fires. Restamp is deliberately not offered (this is a start
+  surface; re-stamping existing clips is JobSettingsPanel's explicit
+  job). The SU-1 transcript button shares the autoClip flow — same
+  honest behavior.
+- **D-SU3-4 — DRIFT FIX: `NewJobForm`'s Format select renders from the
+  shared list** (the missing `portrait45` appears; the fence "select
+  options ⊇ `_FORMAT_VALUES`" passes by construction — one copy).
+  No surface hand-writes format option literals (source fence).
+- **D-SU3-5 — ZERO backend diff** (SU-1/SU-2 law): the lane diff
+  touches no `.py` under `src/clipper` except tests; every client call
+  literal stays in the known endpoint families (endpoint-family scan
+  pin).
+- **D-SU3-6 — picker placement honesty (studio):** the picker renders
+  beside the auto-clip button in the source-timeline head and ONLY
+  while the run affordance exists (`autoClipView.show`) — a format pick
+  with no run to start is JobSettingsPanel/ReframeStage territory, not
+  this surface.
