@@ -4,11 +4,14 @@
  *
  * NAVIGATION-ONLY (D-F5-2): the stage renders and links — it never
  * mutates. Selection and the QC action surface stay on the job page
- * until its retirement lane. Row deep-links: a SELECTED candidate whose
- * persisted refined cut matches a studio region window exactly joins to
- * the clip editor (the M5c stage carries the refined cut verbatim into
- * the plan window); a miss (trimmed plan, stale server) falls back to
- * the job page. Unselected rows link to the job page (the QC surface).
+ * until its retirement lane. Row deep-links — UX-3 (D-UX3-3.1) moved
+ * them IN-STUDIO: a SELECTED candidate whose persisted refined cut
+ * matches a studio region window exactly joins to that clip's studio
+ * destination via the frozen law (rendered -> export review,
+ * unrendered -> reframe; D-UX3-2) and NEVER leaves the studio; a miss
+ * (trimmed plan, stale server) or an unselected row falls back to the
+ * job page (the QC surface — rows without a clip have nothing to
+ * select).
  *
  * HONESTY (D-F5-3): the decision vocabulary is EXACTLY the job page's
  * (selected / suppressed by / gated out / cut rejected / not selected —
@@ -21,6 +24,7 @@
 import { ExternalLink, MonitorPlay } from "lucide-react";
 
 import type { UiRegistryRow, UiStudioRegion } from "../lib/api";
+import { clipDestination, studioClipHash } from "../lib/studionav";
 import { fmtTime } from "../lib/util";
 import { GlassCard, GlassPanel, QuietBadge, scoreTone } from "./bits";
 
@@ -74,9 +78,11 @@ export function CandidatesStage({
 }) {
   const jobHref = `#/job/${encodeURIComponent(jobId)}`;
 
-  /** Selected + exact refined-cut match → the clip editor; otherwise
-   * the job page (the QC surface). Links, never actions. */
-  const hrefFor = (row: UiRegistryRow): { href: string; label: string } => {
+  /** Selected + exact refined-cut match → the clip's IN-STUDIO
+   * destination (D-UX3-2 law — rendered reviews at export, unrendered
+   * shapes at reframe); otherwise the job page (the QC surface).
+   * Links, never actions. */
+  const hrefFor = (row: UiRegistryRow): { href: string; label: string; title: string } => {
     if (row.selected && row.refined) {
       const hit = regions.find(
         (r) =>
@@ -84,13 +90,22 @@ export function CandidatesStage({
           Math.abs(r.end - row.refined![1]) <= JOIN_EPS_S,
       );
       if (hit) {
+        const dest = clipDestination(hit);
         return {
-          href: `#/clip/${encodeURIComponent(hit.clip_id)}`,
-          label: "open clip",
+          href: studioClipHash(jobId, dest, hit.clip_id),
+          label: "open in studio",
+          title:
+            dest === "export"
+              ? "open in the studio — rendered review at export"
+              : "open in the studio — reframe this clip",
         };
       }
     }
-    return { href: jobHref, label: "manage in QC" };
+    return {
+      href: jobHref,
+      label: "manage in QC",
+      title: "open the job page — QC and selection actions live there",
+    };
   };
 
   const rows = registry?.available ? registry.rows : [];
@@ -169,14 +184,10 @@ export function CandidatesStage({
                       </span>
                       <a
                         href={link.href}
-                        title={
-                          link.label === "open clip"
-                            ? "open the clip editor"
-                            : "open the job page — QC and selection actions live there"
-                        }
+                        title={link.title}
                         className="ml-auto inline-flex min-w-0 shrink-0 items-center gap-1 text-xs font-medium text-ink hover:text-accent-deep"
                       >
-                        {link.label === "open clip" ? (
+                        {link.label === "open in studio" ? (
                           <MonitorPlay size={13} aria-hidden />
                         ) : (
                           <ExternalLink size={11} aria-hidden />

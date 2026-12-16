@@ -139,8 +139,11 @@ def test_candidates_stage_is_navigation_only():
     assert "postApi" not in src
     assert "force-select" not in src
     assert "mutate(" not in src
-    # deep-links only: clip editor + job page
-    assert "#/clip/" in src
+    # deep-links only — RE-AIMED by UX-3 (D-UX3-3.1): joined rows link
+    # IN-STUDIO via the destination law; the editor deep-link is gone
+    assert "#/clip/" not in src
+    assert "studioClipHash" in src
+    assert "clipDestination" in src
     assert "#/job/" in src
 
 

@@ -67,6 +67,8 @@ export function ReframeStage({
   vTime,
   onTracking,
   onMutated,
+  selectedClipId,
+  onSelectClip,
 }: {
   jobId: string;
   regions: UiStudioRegion[];
@@ -79,6 +81,12 @@ export function ReframeStage({
   onTracking: (state: TrackingHostState | null) => void;
   /** StudioPage's envelope refetch after a batch apply (F8). */
   onMutated: () => void;
+  /** UX-3 (D-UX3-7): the URL clip selection — seeds/adopts when it is
+   * a valid region (null/unknown = quiet fallback, zero-is-valid). */
+  selectedClipId?: string | null;
+  /** UX-3 (D-UX3-7): picker changes ride UP — StudioPage writes the
+   * URL (the ONE selection channel, D-UX3-1). */
+  onSelectClip?: (id: string) => void;
 }) {
   const { toast, note } = useNotify();
   const [clipId, setClipId] = useState<string | null>(null);
@@ -94,18 +102,25 @@ export function ReframeStage({
   /* the lifted boundary host state (UR-4b: subject boxes ride along) */
   const [hostState, setHostState] = useState<TrackingHostState | null>(null);
 
-  /* keep a valid selection as regions change (zero-is-valid: none) */
+  /* keep a valid selection as regions change; UX-3 (D-UX3-7): the URL
+     clip seeds/adopts first (invalid id falls through quietly). */
   useEffect(() => {
     if (regions.length === 0) {
       setClipId(null);
       return;
     }
-    setClipId((prev) =>
-      prev !== null && regions.some((r) => r.clip_id === prev)
+    setClipId((prev) => {
+      if (
+        selectedClipId != null &&
+        regions.some((r) => r.clip_id === selectedClipId)
+      ) {
+        return selectedClipId;
+      }
+      return prev !== null && regions.some((r) => r.clip_id === prev)
         ? prev
-        : regions[0].clip_id,
-    );
-  }, [regions]);
+        : regions[0].clip_id;
+    });
+  }, [regions, selectedClipId]);
 
   const base =
     clipId !== null ? `/api/ui/clips/${encodeURIComponent(clipId)}` : null;
@@ -288,6 +303,7 @@ export function ReframeStage({
                 value={clipId ?? ""}
                 onChange={(e) => {
                   setClipId(e.target.value);
+                  onSelectClip?.(e.target.value);
                   setPreviewAt(null);
                   setMode("adjust");
                 }}

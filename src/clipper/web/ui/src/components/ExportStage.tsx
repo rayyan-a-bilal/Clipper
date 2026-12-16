@@ -69,11 +69,19 @@ const PLATFORM_STATUS: Record<string, { label: string; note: string }> = {
 export function ExportStage({
   regions,
   onMutated,
+  selectedClipId,
+  onSelectClip,
 }: {
   regions: UiStudioRegion[];
   /** Re-fetch the studio envelope after a QC mutation (the region
    * badges are the server's truth — never a local fiction). */
   onMutated?: () => void;
+  /** UX-3 (D-UX3-7): the URL clip selection — seeds/adopts when it is
+   * a valid region (null/unknown = quiet fallback, zero-is-valid). */
+  selectedClipId?: string | null;
+  /** UX-3 (D-UX3-7): picker changes ride UP — StudioPage writes the
+   * URL (the ONE selection channel, D-UX3-1). */
+  onSelectClip?: (id: string) => void;
 }) {
   const { toast, note } = useNotify();
   const [clipId, setClipId] = useState<string | null>(null);
@@ -83,18 +91,25 @@ export function ExportStage({
      showing the old cut (the URL itself comes from the server). */
   const [nonce, setNonce] = useState(0);
 
-  /* keep a valid selection as regions change (zero-is-valid: none) */
+  /* keep a valid selection as regions change; UX-3 (D-UX3-7): the URL
+     clip seeds/adopts first (invalid id falls through quietly). */
   useEffect(() => {
     if (regions.length === 0) {
       setClipId(null);
       return;
     }
-    setClipId((prev) =>
-      prev !== null && regions.some((r) => r.clip_id === prev)
+    setClipId((prev) => {
+      if (
+        selectedClipId != null &&
+        regions.some((r) => r.clip_id === selectedClipId)
+      ) {
+        return selectedClipId;
+      }
+      return prev !== null && regions.some((r) => r.clip_id === prev)
         ? prev
-        : regions[0].clip_id,
-    );
-  }, [regions]);
+        : regions[0].clip_id;
+    });
+  }, [regions, selectedClipId]);
 
   const region =
     regions.find((r) => r.clip_id === clipId) ?? regions[0] ?? null;
@@ -151,7 +166,10 @@ export function ExportStage({
                 clip
                 <select
                   value={region.clip_id}
-                  onChange={(e) => setClipId(e.target.value)}
+                  onChange={(e) => {
+                    setClipId(e.target.value);
+                    onSelectClip?.(e.target.value);
+                  }}
                   aria-label="clip to export"
                   className="h-9 min-w-0 max-w-full rounded-r1 border border-line bg-card px-2 text-sm text-ink"
                 >

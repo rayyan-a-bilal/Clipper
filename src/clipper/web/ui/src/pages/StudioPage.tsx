@@ -12,9 +12,20 @@
  * switching stages never remounts it, so playback state survives
  * (the card's acceptance criterion). Stage state lives in the hash
  * (#/job/<id>/studio/<stage>) — back/forward and deep links work.
- */
-import { ArrowLeft, Download, Film, MonitorPlay, Video, Volume2, VolumeX } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+ *
+ * UX-3 (studio-ux, 2026-12-16, D-UX3-1…7): the CLIP SELECTION is the
+ * hash's optional /clip/<clipId> tail (parsed by lib/studionav.ts —
+ * the ONE grammar copy) and the workspace grew a compact CLIP RAIL
+ * (the user's sidebar suggestion, condensed — D-UX3-4): chip per clip,
+ * click = select + seek the source playhead to the clip's start. The
+ * workspace player stays SOURCE-ONLY (D-UX3-5 — element seek rides an
+ * additive onMediaRef report); the clip-bearing stages seed from the
+ * URL and report picker changes back up, so rail + pickers + URL can
+ * never disagree. The full editor page is KEPT as an explicit
+ * secondary destination (D-UX3-6) — in-studio clip clicks never
+ * navigate away. */
+import { ArrowLeft, Download, Film, MonitorPlay, SlidersHorizontal, Video, Volume2, VolumeX } from "lucide-react";
+import { useRef, useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
 import { CandidatesStage } from "../components/CandidatesStage";
@@ -35,6 +46,7 @@ import {
   AUDIO_STATE_VIEW,
   type AudioPlaybackState,
 } from "../lib/audiostate";
+import { studioClipHash } from "../lib/studionav";
 import { fmtTime } from "../lib/util";
 
 /** The six studio stages (audit §4 IA). Order = lifecycle order. */
@@ -50,9 +62,14 @@ const STAGES: { id: string; label: string }[] = [
 export function StudioPage({
   jobId,
   stage,
+  clipId,
 }: {
   jobId: string;
   stage: string;
+  /** UX-3 (D-UX3-1): the clip selection from the URL tail — the ONE
+   * channel; null/unknown id = no selection (quiet zero-is-valid
+   * fallback in the stages, D-UX3-7). */
+  clipId?: string | null;
 }) {
   const [data, setData] = useState<UiStudioEnvelope | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,8 +103,26 @@ export function StudioPage({
   }, [load]);
 
   const jobHref = `#/job/${encodeURIComponent(jobId)}`;
+  /* UX-3 (D-UX3-1): the hash is the ONE selection channel — stage
+     switches CARRY the clip tail, clip selections CARRY the stage. */
   const setStage = (id: string) => {
-    window.location.hash = `#/job/${encodeURIComponent(jobId)}/studio/${id}`;
+    window.location.hash = studioClipHash(jobId, id, clipId ?? null);
+  };
+  const selectClip = (id: string | null) => {
+    window.location.hash = studioClipHash(jobId, stage, id);
+  };
+  /* UX-3 (D-UX3-5): additive element seek — the workspace player
+     stays source-only; "navigate to that point" = playhead to the
+     clip's start (best effort before metadata loads; the browser
+     applies it on load). */
+  const playerRef = useRef<HTMLVideoElement | null>(null);
+  const seekTo = (sec: number) => {
+    const el = playerRef.current;
+    if (el) el.currentTime = sec;
+  };
+  const selectClipAndSeek = (c: UiStudioRegion) => {
+    selectClip(c.clip_id);
+    seekTo(c.start);
   };
 
   if (error) {
@@ -185,6 +220,9 @@ export function StudioPage({
               placeholderLabel=""
               onTimeUpdate={(el) => setVTime(el.currentTime)}
               onAudioState={setAudioState}
+              onMediaRef={(el) => {
+                playerRef.current = el;
+              }}
             >
               {tracking !== null && (
                 <TrackingBoundary
@@ -226,11 +264,63 @@ export function StudioPage({
             </span>
           </div>
         )}
+        {/* UX-3 (D-UX3-4): the CLIP RAIL — the user's sidebar suggestion,
+            condensed. Lives with the player (never unmounts), visible
+            from every stage; chip = select + seek the source playhead.
+            The rendered dot is the envelope's own verdict — zero-is-
+            valid, never re-derived. */}
+        {data.clips.length > 0 && (
+          <div data-role="clip-rail" className="mt-3 min-w-0">
+            <div className="mb-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
+              clips
+            </div>
+            <div
+              role="group"
+              aria-label="clip selection"
+              className="flex min-w-0 gap-1.5 overflow-x-auto pb-1"
+            >
+              {data.clips.map((c) => {
+                const selected = c.clip_id === clipId;
+                return (
+                  <button
+                    key={c.clip_id}
+                    type="button"
+                    aria-pressed={selected}
+                    title={`${c.title ?? c.clip_id} — ${fmtTime(c.start)}–${fmtTime(c.end)}${c.rendered ? " · rendered" : ""} (select — playhead to the clip start)`}
+                    onClick={() => selectClipAndSeek(c)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-r1 border px-2.5 py-1 text-xs font-medium ${
+                      selected
+                        ? "border-accent-deep bg-accent/15 text-ink"
+                        : "border-line bg-paper text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    <span className="max-w-44 truncate">
+                      {c.title ?? c.clip_id}
+                    </span>
+                    {c.rendered && (
+                      <span
+                        aria-hidden
+                        title="rendered"
+                        className="size-1.5 shrink-0 rounded-full bg-accent-deep"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </GlassPanel>
 
       {/* stage panel — the only part that swaps between stages */}
       {stage === "source" ? (
-        <SourceStage data={data} span={span} vTime={vTime} />
+        <SourceStage
+          data={data}
+          span={span}
+          vTime={vTime}
+          selectedClipId={clipId ?? null}
+          onSelectClip={selectClipAndSeek}
+        />
       ) : stage === "reframe" ? (
         <ReframeStage
           jobId={jobId}
@@ -240,11 +330,14 @@ export function StudioPage({
           vTime={vTime}
           onTracking={setTracking}
           onMutated={load}
+          selectedClipId={clipId ?? null}
+          onSelectClip={selectClip}
         />
       ) : stage === "candidates" ? (
         /* F5 (D-F5-1): the registry renders from the studio envelope the
            page ALREADY holds — zero new fetch families; navigation-only
-           (D-F5-2), the stage never mutates. */
+           (D-F5-2), the stage never mutates. UX-3 (D-UX3-3): joined
+           rows link IN-STUDIO via the destination law. */
         <CandidatesStage
           jobId={jobId}
           registry={data.registry}
@@ -258,9 +351,19 @@ export function StudioPage({
            discovery data. The built stage ships only on a GO verdict. */
         <DiscoverStage />
       ) : stage === "captions" ? (
-        <CaptionsStage jobId={jobId} regions={data.clips} />
+        <CaptionsStage
+          jobId={jobId}
+          regions={data.clips}
+          selectedClipId={clipId ?? null}
+          onSelectClip={selectClip}
+        />
       ) : stage === "export" ? (
-        <ExportStage regions={data.clips} onMutated={load} />
+        <ExportStage
+          regions={data.clips}
+          onMutated={load}
+          selectedClipId={clipId ?? null}
+          onSelectClip={selectClip}
+        />
       ) : (
         <StageStub stage={stage} />
       )}
@@ -274,10 +377,17 @@ function SourceStage({
   data,
   span,
   vTime,
+  selectedClipId,
+  onSelectClip,
 }: {
   data: UiStudioEnvelope;
   span: number;
   vTime: number;
+  /** UX-3 (D-UX3-1): the URL clip selection (null = none). */
+  selectedClipId: string | null;
+  /** UX-3 (D-UX3-3.2): select + seek — the region click STAYS on the
+   * source stage; that IS "that point within the studio" here. */
+  onSelectClip: (region: UiStudioRegion) => void;
 }) {
   const pct = (sec: number) => (span > 0 ? (sec / span) * 100 : 0);
   return (
@@ -307,20 +417,30 @@ function SourceStage({
               style={{ left: `${pct(m.start)}%` }}
             />
           ))}
-          {/* clip regions — plan windows; click opens the clip editor */}
-          {data.clips.map((c) => (
-            <a
-              key={c.clip_id}
-              href={`#/clip/${encodeURIComponent(c.clip_id)}`}
-              title={`${c.title ?? c.clip_id} — ${fmtTime(c.start)}–${fmtTime(c.end)} (open the clip editor)`}
-              aria-label={`${c.title ?? c.clip_id}: ${fmtTime(c.start)} to ${fmtTime(c.end)}`}
-              className="absolute inset-y-1 rounded-sm border border-accent-deep/60 bg-accent/15 hover:bg-accent/30"
-              style={{
-                left: `${pct(c.start)}%`,
-                width: `${Math.max(pct(c.end) - pct(c.start), 0.4)}%`,
-              }}
-            />
-          ))}
+          {/* clip regions — plan windows; UX-3 (D-UX3-3.2): click =
+              select + seek (no navigation away from the studio) */}
+          {data.clips.map((c) => {
+            const selected = c.clip_id === selectedClipId;
+            return (
+              <button
+                key={c.clip_id}
+                type="button"
+                aria-pressed={selected}
+                title={`${c.title ?? c.clip_id} — ${fmtTime(c.start)}–${fmtTime(c.end)} (select — playhead to the clip start)`}
+                aria-label={`${c.title ?? c.clip_id}: ${fmtTime(c.start)} to ${fmtTime(c.end)}`}
+                onClick={() => onSelectClip(c)}
+                className={`absolute inset-y-1 rounded-sm border ${
+                  selected
+                    ? "border-accent-deep bg-accent/40"
+                    : "border-accent-deep/60 bg-accent/15 hover:bg-accent/30"
+                }`}
+                style={{
+                  left: `${pct(c.start)}%`,
+                  width: `${Math.max(pct(c.end) - pct(c.start), 0.4)}%`,
+                }}
+              />
+            );
+          })}
           {/* playhead (source timeline — the proxy is 1:1) */}
           {vTime > 0 && span > 0 && vTime <= span && (
             <div
@@ -341,7 +461,12 @@ function SourceStage({
       {data.clips.length > 0 ? (
         <ul className="mt-3 flex min-w-0 flex-col gap-1.5">
           {data.clips.map((c) => (
-            <RegionRow key={c.clip_id} region={c} />
+            <RegionRow
+              key={c.clip_id}
+              region={c}
+              selected={c.clip_id === selectedClipId}
+              onSelect={() => onSelectClip(c)}
+            />
           ))}
         </ul>
       ) : (
@@ -358,22 +483,48 @@ function SourceStage({
   );
 }
 
-function RegionRow({ region }: { region: UiStudioRegion }) {
+function RegionRow({
+  region,
+  selected,
+  onSelect,
+}: {
+  region: UiStudioRegion;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   return (
     <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-r1 border border-line bg-paper px-3 py-2">
-      <a
-        href={`#/clip/${encodeURIComponent(region.clip_id)}`}
-        className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-ink hover:text-accent-deep"
-        title="open the clip editor"
+      {/* UX-3 (D-UX3-3.2): the row selects + seeks IN PLACE — the
+          full editor stays an explicit SECONDARY link (D-UX3-6). */}
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        title={
+          selected
+            ? "selected — playhead at the clip start"
+            : "select this clip — playhead to its start"
+        }
+        className={`inline-flex min-w-0 items-center gap-1.5 text-sm font-medium hover:text-accent-deep ${
+          selected ? "text-accent-deep" : "text-ink"
+        }`}
       >
         <MonitorPlay size={14} aria-hidden />
         <span className="truncate">{region.title ?? region.clip_id}</span>
-      </a>
+      </button>
       <StateBadge state={region.status} />
       {region.rendered && <QuietBadge text="rendered" />}
       <span className="ml-auto font-mono text-[0.6875rem] tabular-nums text-ink-soft">
         {fmtTime(region.start)} – {fmtTime(region.end)}
       </span>
+      <a
+        href={`#/clip/${encodeURIComponent(region.clip_id)}`}
+        title="open the full clip editor"
+        aria-label={`open the full clip editor for ${region.title ?? region.clip_id}`}
+        className="inline-flex shrink-0 items-center text-ink-soft hover:text-accent-deep"
+      >
+        <SlidersHorizontal size={13} aria-hidden />
+      </a>
     </li>
   );
 }

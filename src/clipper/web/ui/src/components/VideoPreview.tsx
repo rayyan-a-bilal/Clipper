@@ -15,7 +15,13 @@
  * `onAudioState` callback; a NotAllowedError refusal arms a retry on
  * the NEXT user gesture (the real-world silent case). The sync law
  * D-T2A-1 (docs/spec/pipeline.md) is untouched; consumers that pass
- * no callback (R3 editor, stage-local players) see zero change. */
+ * no callback (R3 editor, stage-local players) see zero change.
+ *
+ * UX-3 (studio-ux, 2026-12-16): ADDITIVE `onMediaRef` report
+ * (D-UX3-5) — the caller receives the <video> ELEMENT (and null on
+ * unmount/remount) and may seek it (the studio's clip rail / source
+ * regions navigate the playhead); the component owns no seek policy
+ * of its own, so consumers that pass nothing are untouched. */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PlaySquare } from "lucide-react";
 
@@ -51,6 +57,7 @@ export function VideoPreview({
   onTimeUpdate,
   onLoadedMetadata,
   onAudioState,
+  onMediaRef,
   children,
 }: {
   /** Re-mounts the <video> when the underlying media changes (R3 key). */
@@ -78,6 +85,11 @@ export function VideoPreview({
    * state on every change (and once on mount) — the caller renders the
    * honest indicator. Consumers that pass nothing are untouched. */
   onAudioState?: (state: AudioPlaybackState) => void;
+  /** Additive (UX-3, D-UX3-5): reports the <video> ELEMENT on mount and
+   * null on unmount/remount (never rendered -> null). The caller may
+   * SEEK (studio clip rail / source regions); this component owns no
+   * seek policy. Consumers that pass nothing are untouched. */
+  onMediaRef?: (el: HTMLVideoElement | null) => void;
   children?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -85,6 +97,16 @@ export function VideoPreview({
   const [truth, setTruth] = useState<AudioTruth>(FRESH_TRUTH);
   const onAudioStateRef = useRef(onAudioState);
   onAudioStateRef.current = onAudioState;
+  const onMediaRefRef = useRef(onMediaRef);
+  onMediaRefRef.current = onMediaRef;
+
+  /* UX-3 (D-UX3-5): element-identity report only — the effect runs
+     AFTER the DOM commit, so videoRef.current is the mounted element
+     (null when the honest placeholder stands in). */
+  useEffect(() => {
+    onMediaRefRef.current?.(videoRef.current);
+    return () => onMediaRefRef.current?.(null);
+  }, [videoKey, src, rendered]);
 
   /* UX-2 (D-UX2-2): report the derived state whenever the element
      truth changes (and once on mount). */

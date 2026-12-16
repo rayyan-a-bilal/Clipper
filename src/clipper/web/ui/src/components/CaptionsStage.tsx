@@ -166,9 +166,17 @@ export function assToHex(value: unknown): string {
 export function CaptionsStage({
   jobId,
   regions,
+  selectedClipId,
+  onSelectClip,
 }: {
   jobId: string;
   regions: UiStudioRegion[];
+  /** UX-3 (D-UX3-7): the URL clip selection — seeds/adopts when it is
+   * a valid region (null/unknown = quiet fallback, zero-is-valid). */
+  selectedClipId?: string | null;
+  /** UX-3 (D-UX3-7): picker changes ride UP — StudioPage writes the
+   * URL (the ONE selection channel, D-UX3-1). */
+  onSelectClip?: (id: string) => void;
 }) {
   const { toast, note } = useNotify();
   const [clipId, setClipId] = useState<string | null>(null);
@@ -184,18 +192,25 @@ export function CaptionsStage({
   /* R5 pattern: cache-buster for the burned tier-2 frame */
   const [previewAt, setPreviewAt] = useState<number | null>(null);
 
-  /* keep a valid selection as regions change (zero-is-valid: none) */
+  /* keep a valid selection as regions change; UX-3 (D-UX3-7): the URL
+     clip seeds/adopts first (invalid id falls through quietly). */
   useEffect(() => {
     if (regions.length === 0) {
       setClipId(null);
       return;
     }
-    setClipId((prev) =>
-      prev !== null && regions.some((r) => r.clip_id === prev)
+    setClipId((prev) => {
+      if (
+        selectedClipId != null &&
+        regions.some((r) => r.clip_id === selectedClipId)
+      ) {
+        return selectedClipId;
+      }
+      return prev !== null && regions.some((r) => r.clip_id === prev)
         ? prev
-        : regions[0].clip_id,
-    );
-  }, [regions]);
+        : regions[0].clip_id;
+    });
+  }, [regions, selectedClipId]);
 
   const base =
     clipId !== null ? `/api/ui/clips/${encodeURIComponent(clipId)}` : null;
@@ -357,7 +372,10 @@ export function CaptionsStage({
                 clip
                 <select
                   value={clipId ?? ""}
-                  onChange={(e) => setClipId(e.target.value)}
+                  onChange={(e) => {
+                    setClipId(e.target.value);
+                    onSelectClip?.(e.target.value);
+                  }}
                   aria-label="clip to caption"
                   className="h-9 min-w-0 max-w-full rounded-r1 border border-line bg-card px-2 text-sm text-ink"
                 >

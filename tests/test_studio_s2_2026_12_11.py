@@ -201,11 +201,15 @@ def test_app_wires_studio_route_and_stage_suffix():
     assert app.index("studioJobId ?") < app.index("jobId ?"), (
         "the studio route must be resolved before the bare job route"
     )
-    # stage-suffix regex present (studio/<stage>)
-    tail = app.split("studioMatch", 1)[1][:200]
-    assert "(?:" in tail, (
+    # stage-suffix + clip-tail grammar present — RE-AIMED by UX-3
+    # (D-UX3-1): the ONE copy of the route grammar lives in
+    # lib/studionav.ts (node-behaviour-tested there); App consumes it.
+    nav = (UI_SRC / "lib" / "studionav.ts").read_text(encoding="utf-8")
+    assert "\/studio" in nav and "([a-z]+)" in nav, (
         "studio route must accept the optional /<stage> suffix"
     )
+    assert "/clip/" in nav, "studio route must accept the UX-3 clip tail"
+    assert "parseStudioRoute" in app
 
 
 def test_video_preview_extracted_not_duplicated():

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityDock } from "./components/ActivityDock";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
+import { parseStudioRoute } from "./lib/studionav";
 import { NotifyProvider } from "./lib/notify";
 import { ThemeProvider } from "./lib/theme";
 import { AssetLibraryPage } from "./pages/AssetLibraryPage";
@@ -34,7 +35,9 @@ import { UsersPage } from "./pages/UsersPage";
  *                 read-only GET /api/ui/assets over sources/proxies/
  *                 rendered clips/thumbnails/captions)
  *   #/job/<id>    job detail (mutation parity, lane R2)
- *   #/job/<id>/studio[/<stage>]  studio workspace (studio-redesign S2)
+ *   #/job/<id>/studio[/<stage>][/clip/<clipId>]
+ *                 studio workspace (studio-redesign S2; the clip tail
+ *                 is the UX-3 selection channel — D-UX3-1)
  *   #/clip/<id>   player-first clip editor (lane R3)
  *   #/posts       posting outbox (lane R4)
  *   #/clip/<id>/posting  clip posting sheet (lane R4)
@@ -55,13 +58,16 @@ function useHashRoute(): string {
 
 function Shell() {
   const route = useHashRoute();
-  /* the studio family (job id + optional stage suffix) must be matched
-     BEFORE the bare job route consumes the path (R4 /posting lesson).
-     The bare-job regex is anchored `$`, so this is belt-and-braces —
-     the pin test makes the precedence explicit. */
-  const studioMatch = /^#\/job\/([^/]+)\/studio(?:\/([a-z]+))?$/.exec(route);
-  const studioJobId = studioMatch ? decodeURIComponent(studioMatch[1]) : null;
-  const studioStage = studioMatch && studioMatch[2] ? studioMatch[2] : "source";
+  /* the studio family (job id + optional stage + optional /clip/<id>
+     selection tail — UX-3 D-UX3-1) is parsed by the ONE grammar copy in
+     lib/studionav.ts and must be matched BEFORE the bare job route
+     consumes the path (R4 /posting lesson). The bare-job regex is
+     anchored `$`, so this is belt-and-braces — the pin tests make the
+     precedence explicit. */
+  const studio = parseStudioRoute(route);
+  const studioJobId = studio ? studio.jobId : null;
+  const studioStage = studio?.stage ?? "source";
+  const studioClipId = studio?.clipId ?? null;
   const jobMatch = /^#\/job\/([^/]+)$/.exec(route);
   const jobId = jobMatch ? decodeURIComponent(jobMatch[1]) : null;
   /* the /posting suffix must win over the bare clip-editor route. */
@@ -96,8 +102,15 @@ function Shell() {
         <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
           {studioJobId ? (
             /* key = JOB only: a stage switch must NOT remount the page —
-               the player lives here and playback has to survive tabs. */
-            <StudioPage key={studioJobId} jobId={studioJobId} stage={studioStage} />
+               the player lives here and playback has to survive tabs.
+               The clip selection rides as a prop (URL is the ONE channel,
+               UX-3 D-UX3-1) — it never remounts the page either. */
+            <StudioPage
+              key={studioJobId}
+              jobId={studioJobId}
+              stage={studioStage}
+              clipId={studioClipId}
+            />
           ) : jobId ? (
             <JobDetailPage key={jobId} jobId={jobId} />
           ) : postingClipId ? (
