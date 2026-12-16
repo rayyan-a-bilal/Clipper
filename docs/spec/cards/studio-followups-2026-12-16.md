@@ -84,6 +84,64 @@ disabled-while-running, reuse-fence for the auto-clip view copy.
 
 ### SU-2 — Multi-range manual selection (asks 3 + 4; amends D-SX3-2)
 
+**SU-2 lane verdicts (session 52, spec-first, recorded BEFORE code):**
+
+- **D-SU2-1 — the range queue lives in `lib/manualclip.ts` (ONE copy).**
+  SU-2 ADDS pure queue arithmetic to the EXISTING module: `RangeChip
+  {id, start, end}` + `appendChip(queue, win, id)` / `removeChip(queue,
+  id)` / `okChips(queue)` / `chipVerdict(chip)` / `nudgeChip(queue, id,
+  edge, delta, span)`. Queue order = creation order. **Dedupe is by
+  IDENTITY, not by range** — an id already in the queue makes the append
+  a no-op (the component owns unique ids); identical/OVERLAPPING ranges
+  are LEGAL queue members (the server owns window semantics; each chip
+  = one clip). `chipVerdict` reuses `windowVerdict`; `nudgeChip` reuses
+  `nudgeEdge` — the gate + nudge laws stay ONE vocabulary. Inputs are
+  never mutated. Node-pinned over the REAL TS.
+- **D-SU2-2 — the draft IS the pending chip; the queue persists
+  (amends D-SX3-2; fixes ask 4 by construction).** A pointer drag ≥
+  `MIN_DRAG_S` COMMITS a chip on pointerup (auto-selected) and clears
+  the draft; a short click clears the draft and NEVER touches the
+  queue. A new drag writes only to the draft — prior selections
+  survive by construction. Toggling manual mode OFF still discards
+  BOTH draft and queue (the SX-3 honest-zero law survives — ask 4 is
+  about DRAGS, not about leaving the mode).
+- **D-SU2-3 — selected chip; nudge + remove act on it.** The
+  last-committed chip is selected; clicking a chip band (timeline)
+  or its row selects it. The edge handles (`role="slider"`, Arrow ±1 s)
+  render for the SELECTED chip only and nudge via `nudgeChip` (the
+  partner-edge law is the same `nudgeEdge`). Per-chip remove
+  (`data-role="manual-chip-remove"` + `data-chip-id`) and "Clear all"
+  (`data-role="manual-clear-all"`); the pending draft keeps its own
+  readout (`data-role="manual-draft"` survives) and clear.
+- **D-SU2-4 — gate-failing chips are marked, excluded, honestly
+  named.** A chip outside 30–180 s renders warn-tinted with a concrete
+  reason ("too short/too long — excluded") and is EXCLUDED from the
+  Create set (`okChips`); the server gate stays the sole authority
+  (the pre-check is honest, never authoritative). Overlap/identical
+  ranges are allowed (D-SU2-1) — no client-side dedupe of ranges.
+- **D-SU2-5 — "Create N clip(s)" loops the EXISTING mirror
+  SEQUENTIALLY.** `data-role="manual-create"` survives; label counts
+  the ok set ("Create 2 clips"); disabled at zero ok chips, while
+  `!transcribeDone` (D-SX3-5 unchanged), or while creating. The loop
+  POSTs `{start, end}` to the EXISTING `/api/ui/jobs/{id}/
+  clip-from-window` per ok chip IN ORDER; per item: success → that
+  chip LEAVES the queue; failure → that chip SURVIVES with a verbatim
+  error toast. Summary: all-ok → one toast ("N clips created." for
+  N>1, the server message verbatim for N=1); mixed → one honest
+  "N created · M failed" summary + each failure verbatim. No fake
+  per-chip undo. `onMutated()` runs once after the loop (new clips
+  land in the timeline either way).
+- **D-SU2-6 — ZERO backend change (pinned).** Only the EXISTING
+  mirrors; every `postJson` literal stays inside the SX-3
+  endpoint-support law; no `.py` under `src/clipper` touched except
+  tests (source fences).
+- **D-SU2-7 — re-aim, don't delete.** SU-1's exact-string Create-gate
+  pin (`draft !== null && …`) is RE-AIMED at the new ok-set gate
+  (`okChips(chips).length > 0 && transcribeDone && !creating`) —
+  D-SX3-5's law (Create gated on transcribe done) is unchanged and
+  still pinned; the SX-3 `manual-draft`/`manual-track`/`manual-create`
+  roles survive.
+
 The drag APPENDS to a **range queue** instead of replacing a single
 draft:
 
