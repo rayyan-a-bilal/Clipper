@@ -205,7 +205,7 @@ def test_app_wires_studio_route_and_stage_suffix():
     # (D-UX3-1): the ONE copy of the route grammar lives in
     # lib/studionav.ts (node-behaviour-tested there); App consumes it.
     nav = (UI_SRC / "lib" / "studionav.ts").read_text(encoding="utf-8")
-    assert "\/studio" in nav and "([a-z]+)" in nav, (
+    assert "\\/studio" in nav and "([a-z]+)" in nav, (
         "studio route must accept the optional /<stage> suffix"
     )
     assert "/clip/" in nav, "studio route must accept the UX-3 clip tail"
