@@ -41,6 +41,7 @@ import {
   type UiRunQueue,
 } from "../lib/api";
 import { ClipThumbs, RunqSummary } from "../components/JobRow";
+import { SourceImportPanel } from "../components/SourceImportPanel";
 import { QuietBadge, StateBadge, scoreTone } from "../components/bits";
 import { RECIPES } from "../lib/recipes";
 import { ago, fmtTime, prettyTitle } from "../lib/util";
@@ -198,6 +199,13 @@ export function HomePage() {
           prominent
           recipeRequest={recipeRequest}
         />
+        {/* SX-1 (D-SX1-7): the vault import affordance — the SAME shared
+         * panel the Sources page mounts (one copy), additive beside the
+         * untouched NewJobForm. Home has no grid; the done-toast is the
+         * whole feedback (no onImported here). */}
+        <div className="mt-3">
+          <SourceImportPanel />
+        </div>
       </section>
 
       {/* §2 — quick-start recipes over the ONE recipe list. */}

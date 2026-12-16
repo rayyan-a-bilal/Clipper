@@ -17,6 +17,7 @@ import {
   Cpu,
   FolderKanban,
   Home,
+  Import,
   Library,
   type LucideIcon,
   Moon,
@@ -113,6 +114,7 @@ export function Sidebar({ route }: { route: string }) {
       <nav className="flex flex-col gap-1" aria-label="pages" data-role="sidebar-nav">
         {!collapsed && sectionLabel("Create")}
         {navItem("#/", route === "#/" || route === "" || route === "#", Home, "Home")}
+        {navItem("#/sources", route === "#/sources", Import, "Sources")}
         {navItem("#/projects", route === "#/projects" || route.startsWith("#/projects?"), FolderKanban, "My Projects")}
         {navItem("#/assets", route === "#/assets", Library, "Asset Library")}
         {!collapsed && sectionLabel("Post")}

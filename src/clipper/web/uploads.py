@@ -40,23 +40,22 @@ from fastapi import FastAPI
 
 from clipper import sources as source_svc
 
-__all__ = ["submit_upload"]
+__all__ = ["submit_upload", "spool_upload"]
 
 #: Spool copy chunk size (1 MiB — boring).
 _CHUNK = 1024 * 1024
 
 
-async def submit_upload(app: FastAPI, form) -> str:
-    """O0 shared half — validate + spool + enqueue; returns the task id.
+async def spool_upload(cfg, file, filename) -> Path:
+    """SX-1 shared half (D-SX1-8) — validate the name hint + spool the
+    body under the sources root with a SERVER-DERIVED name (D1
+    discipline). Returns the staged path.
 
-    ONE copy of the upload-intake rules; the JSON mirror `POST
-    /api/ui/jobs/upload` (web/uiintake.py) calls THIS function — T1b
-    deleted the classic `POST /jobs/upload` wrapper. `form` is the
-    parsed multipart form.
+    ONE copy of the upload rules; `submit_upload` (job intake) and the
+    sources-vault upload mirror both call THIS — the lanes cannot drift.
+    The client Content-Type is IGNORED (untrusted header); the
+    allowlist on the extension is the type gate.
     """
-    cfg = app.state.cfg
-    file = form.get("file")
-    filename = getattr(file, "filename", None)
     # Validate the HINT before touching disk — actionable 422 first.
     ext = source_svc.validate_upload_name(
         filename, allowed=cfg.sources.upload_extensions
@@ -90,6 +89,21 @@ async def submit_upload(app: FastAPI, form) -> str:
         raise source_svc.SourceValidationError(
             "uploaded file is empty — choose a real video file"
         )
+    return staged
+
+
+async def submit_upload(app: FastAPI, form) -> str:
+    """O0 shared half — validate + spool + enqueue; returns the task id.
+
+    ONE copy of the upload-intake rules; the JSON mirror `POST
+    /api/ui/jobs/upload` (web/uiintake.py) calls THIS function — T1b
+    deleted the classic `POST /jobs/upload` wrapper. `form` is the
+    parsed multipart form.
+    """
+    cfg = app.state.cfg
+    file = form.get("file")
+    filename = getattr(file, "filename", None)
+    staged = await spool_upload(cfg, file, filename)
 
     # Same knobs as POST /jobs/new — ONE shared parser
     # (sources.parse_job_knobs), the lanes cannot drift.

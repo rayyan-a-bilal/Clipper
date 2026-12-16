@@ -382,6 +382,46 @@ def register(app: FastAPI) -> None:
         assets = _sort_assets(assets, sort)
         return JSONResponse({"schema_version": 1, "assets": assets})
 
+    @app.get("/api/ui/sources", include_in_schema=False)
+    async def api_ui_sources(request: Request) -> JSONResponse:
+        """SX-1 (card sources-vault-2026-12-16) — the VAULT index: the
+        ONE new read endpoint of the lane (D-SX1-6). The `sources` rows
+        are the index; the FILE is the truth, so each row carries an
+        honest per-row `exists` stat (a vanished file reads exists:
+        false — never a fake row). Thumbnails relativise against the
+        data root for the EXISTING /media route (D-SX1-4); anything
+        outside — or absent — is an honest null. Search is client-side
+        (D-D3-3 precedent). Zero-is-valid: an empty vault reads []."""
+        from clipper import vault as vault_svc
+        from clipper.db import list_sources
+
+        cfg = request.app.state.cfg
+        db = request.app.state.db
+        conn = db.get_connection()
+        try:
+            rows = list_sources(conn)
+        finally:
+            conn.close()
+        out = []
+        for r in rows:
+            p = Path(r["path"])
+            out.append(
+                {
+                    "id": r["id"],
+                    "title": r["title"],
+                    "origin": r["origin"],
+                    "size_bytes": r["size_bytes"],
+                    "duration_s": r["duration_s"],
+                    "filename": p.name,
+                    "exists": p.is_file(),
+                    "thumbnail_url": vault_svc.thumbnail_rel_url(
+                        cfg, r["thumbnail"]
+                    ),
+                    "imported_at": r["imported_at"],
+                }
+            )
+        return JSONResponse({"schema_version": 1, "sources": out})
+
     # The tray renders exactly these fields (partials/tasktray.html); the
     # ordering matches web/queue.py (active first, recent history last).
     _TASK_FIELDS = (

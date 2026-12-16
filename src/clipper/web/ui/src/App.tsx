@@ -15,6 +15,7 @@ import { PostsPage } from "./pages/PostsPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { StudioPage } from "./pages/StudioPage";
 import { StudioPreviewPage } from "./pages/StudioPreviewPage";
+import { SourcesPage } from "./pages/SourcesPage";
 import { UsersPage } from "./pages/UsersPage";
 
 /** App shell (card R1 + R2): sidebar (R-c collapse) + content + Activity
@@ -124,6 +125,10 @@ function Shell() {
                Home attention chip's deep link — ProjectsPage seeds its
                filter from it (unknown keys → "all"). */
             <ProjectsPage />
+          ) : route === "#/sources" ? (
+            /* SX-1 (sources-vault-2026-12-16): the vault — imported
+               sources WITHOUT jobs (D-SX1-2). */
+            <SourcesPage />
           ) : route === "#/assets" ? (
             <AssetLibraryPage />
           ) : route === "#/posts" ? (

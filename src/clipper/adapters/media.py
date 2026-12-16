@@ -357,3 +357,33 @@ def get_adapter() -> MediaAdapter:
     if _adapter_instance is None:
         _adapter_instance = FFmpegMediaAdapter()
     return _adapter_instance
+
+
+THUMB_WIDTH = 480
+THUMB_SEEK_S = 1.0
+
+
+def grab_video_thumbnail(
+    src: str, dst: str, width: int = THUMB_WIDTH, seek_s: float = THUMB_SEEK_S
+) -> Path | None:
+    """Grab ONE still frame as a JPEG poster (card sources-vault §SX-1,
+    D-SX1-3: BEST-EFFORT — the caller treats None/any failure as an
+    honest null, never an import failure).
+
+    ``ffmpeg -ss <seek> -i <src> -vf scale=<w>:-2 -frames:v 1 -q:v 3``
+    — height ``-2`` keeps the aspect and forces an even number (h264-
+    safe in case of any re-encode path). Returns the Path on success,
+    None on ANY failure (missing binary, decode error, no frame).
+    """
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-ss", f"{seek_s}", "-i", src,
+        "-vf", f"scale={width}:-2", "-frames:v", "1", "-q:v", "3", dst,
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0 or not Path(dst).is_file():
+        return None
+    return Path(dst)

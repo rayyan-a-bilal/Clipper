@@ -27,6 +27,7 @@ from clipper.stages.ingest import run_ingest
 _FORMAT_VALUES = tuple(f.value for f in FormatPreset)
 
 __all__ = [
+    "SourceError",
     "SourceTargetError",
     "SourceValidationError",
     "assert_public_target",
@@ -46,6 +47,11 @@ DEFAULT_UPLOAD_EXTENSIONS = ("mp4", "mov", "mkv", "webm", "m4v", "avi")
 
 class SourceValidationError(download_adapters.SourceError):
     """The URL is not usable by the downloader (route answers 422)."""
+
+
+#: Re-exported so vault callers (and their tests) can reference the
+#: BASE typed error without reaching into the adapters package.
+SourceError = download_adapters.SourceError
 
 
 def validate_source_url(url: str | None) -> str:

@@ -249,6 +249,13 @@ def create_app(
     from . import uiintake
 
     uiintake.register(app)
+    # sources-vault SX-1 (2026-12-16): vault intake mirrors —
+    # /api/ui/sources/import + /api/ui/sources/upload put a file in the
+    # vault WITHOUT creating a job (D-SX1-2). Registered AFTER uiintake
+    # so the app-wide SourceError → 422 JSON dispatch is already in.
+    from . import vault as vault_lane
+
+    vault_lane.register(app)
     # M13 (DECIDED 2026-12-08, docs/spec/m13.md): accounts + CSRF + audit
     # log, installed ONLY when web.auth is true — with the knob false the
     # loopback/tunnel behaviour is byte-identical to the M12 surface.

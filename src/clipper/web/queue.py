@@ -186,6 +186,47 @@ def _run_rerender(task: dict[str, Any], cfg: Config, conn) -> dict:
     )
 
 
+def _run_source_import(task: dict[str, Any], cfg: Config, conn) -> dict:
+    """SX-1 — download a URL into the VAULT (no job; D-SX1-2). The vault
+    service takes worker.lock itself (D-SX1-8); we first WAIT for it
+    (the Q6 discipline). A file that fails the hard probe is removed by
+    the vault service itself (D-SX1-3)."""
+    from clipper import vault
+
+    payload = json.loads(task["payload"])
+    _wait_for_worker(_STOP_EVENT_FOR[task["id"]], cfg)
+    db = Database(cfg)
+
+    def _progress(pct: int) -> None:
+        try:
+            db.update_task_progress(task["id"], f"{pct}%")
+        except Exception:
+            pass
+
+    return vault.import_url_to_vault(
+        cfg, payload["url"], progress=_progress
+    )
+
+
+def _run_source_upload(task: dict[str, Any], cfg: Config, conn) -> dict:
+    """SX-1 — probe + index an already-spooled upload into the VAULT
+    (no job; no worker lock — D-SX1-8). On failure the staged file is
+    REMOVED (same anti-orphan discipline as `_run_upload`)."""
+    from clipper import vault
+
+    payload = json.loads(task["payload"])
+    try:
+        return vault.import_staged_to_vault(
+            cfg, payload["path"], title=payload.get("title", "")
+        )
+    except Exception:
+        try:
+            Path(payload["path"]).unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 #: The live supervisor's stop event, keyed by task id — the runners need
 #: it to abort lock-waits on shutdown without threading it through the
 #: registry (keeps `default_runners()` a plain dict for test injection).
@@ -197,6 +238,8 @@ def default_runners() -> dict[str, Callable]:
         "download": _run_download,
         "rerender": _run_rerender,
         "upload": _run_upload,
+        "source_import": _run_source_import,
+        "source_upload": _run_source_upload,
     }
 
 

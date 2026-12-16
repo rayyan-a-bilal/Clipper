@@ -15,7 +15,7 @@ from clipper.config import Config, PathsConfig
 from clipper.db import Database
 
 # Q3: v6 (quickclip card) added jobs.mode+captions; v5 = M13 sessions
-EXPECT_VERSION = 9  # roles (gpu-roles-2026-12-10 W1)
+EXPECT_VERSION = 10  # sources vault (sources-vault-2026-12-16 SX-1); was 9 (roles W1)
 FRESH_INIT_BUDGET_S = 5.0  # bug measured 10.0s before the fix
 
 
@@ -84,5 +84,15 @@ def test_legacy_pre_fix_db_converges_fast(env):
 def test_set_schema_version_public_api_still_works(env):
     db = Database(env)
     db.set_schema_version(9)
-    # The public API records a version row (MAX semantics, as before the fix)
-    assert db.get_schema_version() == 9
+    # RE-AIMED (SX-1): init_db now converges to v10 (additive sources
+    # vault), so MAX stays 10 — the public contract under test is that
+    # the setter RECORDS a version row (its stated purpose).
+    assert db.get_schema_version() == EXPECT_VERSION
+    conn = db.get_connection()
+    try:
+        recorded = conn.execute(
+            "SELECT COUNT(*) FROM schema_migrations WHERE version = 9"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert recorded == 1

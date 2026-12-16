@@ -854,6 +854,32 @@ export async function postMultipart(
   };
 }
 
+/* ------------------------------- SX-1: the sources vault ------------------------------- */
+
+/** SX-1 (card sources-vault-2026-12-16): one row of the VAULT index
+ * (`GET /api/ui/sources` — the ONE new read endpoint, D-SX1-6). Every
+ * field is OPTIONAL-tolerant by discipline: `duration_s` /
+ * `thumbnail_url` are honest nulls (zero-is-valid), and a stale server
+ * without the endpoint degrades the page (the fetch fails, the page
+ * says so — nothing is fabricated). `exists` is the per-row stat: the
+ * file vanished → amber, never a broken preview. */
+export interface UiSourceRow {
+  id: string;
+  title: string;
+  origin: string;
+  size_bytes: number;
+  duration_s: number | null;
+  filename: string;
+  exists: boolean;
+  thumbnail_url: string | null;
+  imported_at: string;
+}
+
+export interface SourcesEnvelope {
+  schema_version: number;
+  sources: UiSourceRow[];
+}
+
 /* ------------------------------- R5: JSON-body mirrors ------------------------------- */
 
 /** R5: the batch mirrors take a JSON body (nested knob groups) — the

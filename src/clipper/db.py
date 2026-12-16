@@ -3,7 +3,7 @@ SQLite database interface for clipper.
 """
 
 import sqlite3
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from .config import Config
@@ -295,6 +295,35 @@ class Database:
                 pass
             # Record on THIS connection (M0 db-init fix pattern).
             self._record_schema_version(cursor, 9)
+
+        # Migration v10: the sources vault (card sources-vault-
+        # 2026-12-16 §SX-1, D-SX1-5). Additive ONLY — v1..v9 untouched:
+        #   * `sources` table — the VAULT index (the file in
+        #     cfg.sources.dir is the truth; the row is the grid index).
+        #   * `jobs.source_id` — the provenance link SX-2 uses (the
+        #     card's ONE new column, additive nullable — SX-1 never
+        #     writes it).
+        if version < 10:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS sources (
+                    id          TEXT PRIMARY KEY,
+                    path        TEXT NOT NULL,
+                    title       TEXT NOT NULL,
+                    size_bytes  INTEGER NOT NULL,
+                    duration_s  REAL,
+                    thumbnail   TEXT,
+                    origin      TEXT NOT NULL,
+                    imported_at TEXT NOT NULL
+                )
+            """)
+            try:
+                cursor.execute(
+                    "ALTER TABLE jobs ADD COLUMN source_id TEXT"
+                )
+            except Exception:
+                # Column already present — same discipline as v2/v9.
+                pass
+            self._record_schema_version(cursor, 10)
 
     def _record_schema_version(self, cursor, version: int) -> None:
         """Record a migration on the caller's open cursor/connection.
@@ -1151,3 +1180,51 @@ def count_published_since(
     )
     row = cursor.fetchone()
     return int(row[0]) if row else 0
+
+
+# ------------------------------------------------------------ sources (SX-1)
+# The sources vault (card sources-vault-2026-12-16 §SX-1): the FILE in
+# cfg.sources.dir is the truth; these rows are the grid index over it.
+# Same conn-per-helper discipline as every other module-level helper.
+
+def create_source(
+    conn: sqlite3.Connection,
+    *,
+    id: str,
+    path: str,
+    title: str,
+    size_bytes: int,
+    duration_s: float | None,
+    thumbnail: str | None,
+    origin: str,
+) -> None:
+    """Insert one vault source row (imported_at = UTC now)."""
+    conn.execute(
+        "INSERT INTO sources (id, path, title, size_bytes, duration_s,"
+        " thumbnail, origin, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            id, path, title, size_bytes, duration_s, thumbnail, origin,
+            datetime.now(UTC).isoformat(),
+        ),
+    )
+    conn.commit()
+
+
+def get_source(
+    conn: sqlite3.Connection, source_id: str
+) -> dict[str, Any] | None:
+    """Return one source row, or None."""
+    row = conn.execute(
+        "SELECT * FROM sources WHERE id = ?", (source_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def list_sources(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """All source rows, newest import first (zero-is-valid: [])."""
+    return [
+        dict(row)
+        for row in conn.execute(
+            "SELECT * FROM sources ORDER BY imported_at DESC, id DESC"
+        ).fetchall()
+    ]

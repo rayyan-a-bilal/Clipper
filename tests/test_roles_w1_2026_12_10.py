@@ -36,10 +36,13 @@ def _mk(conn, name, role="user", pw="password123"):
 
 
 def test_schema_version_is_9(conn):
+    # RE-AIMED (SX-1, sources-vault-2026-12-16): v10 (additive sources
+    # vault) landed after this card — the W1 invariant is now "v9's role
+    # column exists" (pinned below), not "v9 is the newest".
     row = conn.execute(
         "SELECT MAX(version) FROM schema_migrations"
     ).fetchone()
-    assert row[0] == 9
+    assert row[0] >= 9
 
 
 def test_role_column_defaults_to_user(conn):
@@ -169,5 +172,7 @@ def test_migration_is_additive_on_old_db(tmp_path):
     ver = c.execute(
         "SELECT MAX(version) FROM schema_migrations"
     ).fetchone()[0]
-    assert ver == 9
+    # RE-AIMED (SX-1): additive migrations keep converging an old DB —
+    # v10 (sources vault) landed after W1.
+    assert ver >= 9
     c.close()
