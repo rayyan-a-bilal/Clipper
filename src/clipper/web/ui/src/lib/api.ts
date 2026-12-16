@@ -40,6 +40,10 @@ export interface UiJob {
    * blank page. */
   rendered_count?: number;
   thumbs?: UiThumb[];
+  /** SX-2 (D-SX2-5): the vault source this project was started from
+   * (migration v10 link) — null for every pre-SX-2 / direct-intake job.
+   * Optional so a stale server degrades to no link, never a blank page. */
+  source_id?: string | null;
 }
 
 /** C1/P5c (multigpu card D-C1-1, 2026-12-12): the run-queue state that

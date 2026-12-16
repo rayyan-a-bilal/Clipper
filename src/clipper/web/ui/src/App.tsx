@@ -125,9 +125,12 @@ function Shell() {
                Home attention chip's deep link — ProjectsPage seeds its
                filter from it (unknown keys → "all"). */
             <ProjectsPage />
-          ) : route === "#/sources" ? (
+          ) : route === "#/sources" || route.startsWith("#/sources?") ? (
             /* SX-1 (sources-vault-2026-12-16): the vault — imported
-               sources WITHOUT jobs (D-SX1-2). */
+               sources WITHOUT jobs (D-SX1-2). SX-2 (D-SX2-6): the
+               query form (`?source=<id>`, the studio head's deep link)
+               routes here too — SourcesPage seeds its focus filter
+               (unknown id → full grid, F1 precedent). */
             <SourcesPage />
           ) : route === "#/assets" ? (
             <AssetLibraryPage />

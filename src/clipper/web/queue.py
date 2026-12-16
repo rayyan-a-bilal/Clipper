@@ -227,6 +227,31 @@ def _run_source_upload(task: dict[str, Any], cfg: Config, conn) -> dict:
         raise
 
 
+def _run_source_job(task: dict[str, Any], cfg: Config, conn) -> str:
+    """SX-2 (D-SX2-2) — a vault source becomes a PROJECT. Waits for the
+    worker lock (Q6 discipline), then the ONE service half
+    (`vault.start_project_from_source` — validation early, the existing
+    `upload_and_ingest` lock/ingest copy inside). O2 handoff: the
+    created job id lands on the task row for the studio watcher.
+    The source file is NEVER touched on failure (it is a vault asset)."""
+    from clipper import vault
+
+    payload = json.loads(task["payload"])
+    _wait_for_worker(_STOP_EVENT_FOR[task["id"]], cfg)
+    db = Database(cfg)
+    job_id = vault.start_project_from_source(
+        cfg,
+        payload["source_id"],
+        client=payload.get("client", ""),
+        niche=payload.get("niche", ""),
+        mode=payload.get("mode", "smart"),
+        captions=bool(payload.get("captions", True)),
+        format=payload.get("format", "tiktok"),
+    )
+    db.set_task_job(task["id"], job_id)
+    return job_id
+
+
 #: The live supervisor's stop event, keyed by task id — the runners need
 #: it to abort lock-waits on shutdown without threading it through the
 #: registry (keeps `default_runners()` a plain dict for test injection).
@@ -240,6 +265,7 @@ def default_runners() -> dict[str, Callable]:
         "upload": _run_upload,
         "source_import": _run_source_import,
         "source_upload": _run_source_upload,
+        "source_job": _run_source_job,
     }
 
 

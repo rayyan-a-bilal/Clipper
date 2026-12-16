@@ -188,6 +188,21 @@ export function StudioPage({
           >
             {job.title}
           </h1>
+          {/* SX-2 (D-SX2-6): projects started from the vault link back to
+              the source in the grid — the sanctioned `#/sources?source=`
+              deep link (F1 `?filter=` precedent; unknown id → full
+              grid). Absent source_id (pre-SX-2 / direct intake) renders
+              nothing — zero-is-valid. */}
+          {job.source_id && (
+            <a
+              href={`#/sources?source=${job.source_id}`}
+              className="text-xs font-medium text-ink-soft hover:text-accent-deep"
+              title="this project was started from a vault source — open it in the sources grid"
+              data-role="source-link"
+            >
+              from source
+            </a>
+          )}
           <StateBadge state={job.state} />
           {data.duration_s !== null && (
             <QuietBadge

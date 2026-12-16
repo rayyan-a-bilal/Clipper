@@ -1,11 +1,12 @@
-"""SX-1 — the sources vault web lane (card sources-vault-2026-12-16).
+"""SX-1/SX-2 — the sources vault web lane (card sources-vault-2026-12-16).
 
-Two intake JSON mirrors that put a file in the VAULT without ever
-creating a job (D-SX1-2 — the download→auto-job coupling dies for this
-path; SX-2 wires `jobs.source_id` later):
+Intake JSON mirrors that put a file in the VAULT (SX-1: no job created,
+D-SX1-2) and the SX-2 project-start mirror that turns a vault source
+into a project through the EXISTING ingest copy:
 
-    POST /api/ui/sources/import   JSON {"url": ...}   → source_import task
-    POST /api/ui/sources/upload   multipart file      → source_upload task
+    POST /api/ui/sources/import          JSON {"url": ...}  → source_import task
+    POST /api/ui/sources/upload          multipart file     → source_upload task
+    POST /api/ui/sources/{id}/job        JSON knobs         → source_job task
 
 Contract discipline (D-SX1-8): the upload mirror reuses ONE spool half
 (`uploads.spool_upload` — allowlist, size cap, server-derived name) so
@@ -32,7 +33,12 @@ from clipper import sources as source_svc
 
 from . import uploads as uploads_lane
 
-__all__ = ["register", "submit_source_import", "submit_source_upload"]
+__all__ = [
+    "register",
+    "submit_source_import",
+    "submit_source_upload",
+    "start_source_project",
+]
 
 
 def submit_source_import(app: FastAPI, data: dict) -> str:
@@ -63,8 +69,55 @@ async def submit_source_upload(app: FastAPI, form) -> str:
     )
 
 
+def start_source_project(app: FastAPI, source_id: str, data: dict) -> dict:
+    """SX-2 (D-SX2-3) — the project-start mirror's service half.
+
+    Order of honesty: unknown source → 404 (JSONResponse); gone file →
+    typed `SourceValidationError` (the app-wide dispatch answers 422 —
+    the mirror never enqueues a doomed task); queued duplicate → 200
+    carrying the EXISTING task id (D-SX2-4: one submit = one task =
+    one `run_ingest`). Knobs come from the ONE `parse_job_knobs` copy.
+    """
+    from clipper.db import get_source
+
+    knobs = source_svc.parse_job_knobs(data)
+    db = app.state.db
+    conn = db.get_connection()
+    try:
+        row = get_source(conn, source_id)
+    finally:
+        conn.close()
+    if row is None:
+        return JSONResponse(
+            {"error": f"unknown source {source_id!r} — import it first"},
+            status_code=404,
+        )
+    if not Path(row["path"]).is_file():
+        raise source_svc.SourceValidationError(
+            f"source file is gone: {row['path']}"
+        )
+    existing = db.queued_task_by_payload("source_job", "source_id", source_id)
+    if existing is not None:
+        return JSONResponse(
+            {
+                "ok": True,
+                "task": existing["id"],
+                "message": "project start already queued for this source",
+            }
+        )
+    title = (row["title"] or "").strip()
+    task_id = app.state.task_queue.submit(
+        "source_job",
+        {"source_id": source_id, **knobs},
+        label=f"project from {title[:60]}" if title else "project from source",
+    )
+    return JSONResponse(
+        {"ok": True, "task": task_id, "message": "project start queued"}
+    )
+
+
 def register(app: FastAPI) -> None:
-    """Wire the two vault intake mirrors (register AFTER uiintake so the
+    """Wire the vault intake mirrors (register AFTER uiintake so the
     app-wide SourceError → 422 JSON dispatch is already installed)."""
 
     @app.post("/api/ui/sources/import", include_in_schema=False)
@@ -86,3 +139,12 @@ def register(app: FastAPI) -> None:
         return JSONResponse(
             {"ok": True, "task": task_id, "message": "import queued"}
         )
+
+    @app.post("/api/ui/sources/{source_id}/job", include_in_schema=False)
+    async def start_project_from_source(request: Request, source_id: str):
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 — empty body = honest defaults
+            body = None
+        data = body if isinstance(body, dict) else {}
+        return start_source_project(request.app, source_id, data)

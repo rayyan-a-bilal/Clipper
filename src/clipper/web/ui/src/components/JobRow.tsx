@@ -120,12 +120,17 @@ export function JobRow({
   leaving,
   busy,
   onAct,
+  onFromSource,
 }: {
   job: UiJob;
   runq: UiRunQueue | null;
   leaving: boolean;
   busy: boolean;
   onAct: (action: JobAction) => void;
+  /** SX-2 (D-SX2-8): the row stays dumb — the caller (ProjectsPage)
+   * owns the shared useSourceProject hook; the row only renders the
+   * trigger when the job actually carries a source link. */
+  onFromSource?: (sourceId: string) => void;
 }) {
   const title = prettyTitle(job.source_path) || job.job_id;
   // F2 (card §0.2): the row's primary target IS the studio — grid and
@@ -180,6 +185,17 @@ export function JobRow({
             </span>
           </span>
         </a>
+        {job.source_id && onFromSource && (
+          <button
+            type="button"
+            onClick={() => onFromSource(job.source_id as string)}
+            className="glass-ctl self-start rounded-pill border border-glass-edge px-2.5 py-1 text-xs font-medium text-ink"
+            title="start another project from the vault source this one came from"
+            data-role="new-project-from-source"
+          >
+            New project from source
+          </button>
+        )}
         <a
           href={qc}
           className="self-start text-xs font-medium text-ink-soft hover:text-accent-deep"

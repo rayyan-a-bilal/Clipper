@@ -271,8 +271,9 @@ def register(app: FastAPI) -> None:
             jobs = [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT job_id, source_path, client, niche, state, mode, format, "
-                    "created_at, updated_at FROM jobs ORDER BY created_at DESC"
+                    "SELECT job_id, source_path, client, niche, state, mode, "
+                    "format, source_id, created_at, updated_at "
+                    "FROM jobs ORDER BY created_at DESC"
                 )
             ]
             counts = {

@@ -9,10 +9,13 @@
  * vault shows the quiet "Import your first video" state; a failed fetch
  * says so — nothing is fabricated.
  *
- * No delete surface in v1 (D-SX1-9 — deletion belongs to SX-4); no
- * job creation from here (D-SX1-2 — SX-2 redefines projects from
- * sources). Grid discipline: explicit columns (S0 lesson — implicit
- * grids overflow on phones). */
+ * No delete surface in v1 (D-SX1-9 — deletion belongs to SX-4).
+ * SX-2 (D-SX2-6/7): each card carries the shared SourceProjectActions
+ * (Auto-clip / Make clips by hand over the ONE mirror), and the studio
+ * head's "start from source" deep link `#/sources?source=<id>` seeds a
+ * focus filter (F1 `?filter=` precedent — unknown id → full grid).
+ * Grid discipline: explicit columns (S0 lesson — implicit grids
+ * overflow on phones). */
 import { Film, FolderInput, Link2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -23,6 +26,7 @@ import {
 import { ago, fmtTime } from "../lib/util";
 import { GlassCard, PillInput, QuietBadge } from "../components/bits";
 import { SourceImportPanel } from "../components/SourceImportPanel";
+import { SourceProjectActions } from "../components/SourceProjectActions";
 
 function fmtBytes(n: number): string {
   if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
@@ -52,6 +56,7 @@ function SourceCard({ row }: { row: UiSourceRow }) {
   return (
     <GlassCard>
       <div className="min-w-0" data-role="source-card">
+
         {row.thumbnail_url && row.exists ? (
           <img
             src={row.thumbnail_url}
@@ -80,15 +85,25 @@ function SourceCard({ row }: { row: UiSourceRow }) {
           <span>{ago(row.imported_at)}</span>
           {!row.exists && <QuietBadge text="file missing" />}
         </div>
+        <SourceProjectActions sourceId={row.id} exists={row.exists} />
       </div>
     </GlassCard>
   );
+}
+
+/** D-SX2-6: seed a focus id from `#/sources?source=<id>` (the F1
+ * `?filter=` precedent — validate, unknown/bad param → full grid).
+ * Vault ids are 12 hex chars; anything else is ignored honestly. */
+function focusSourceFromHash(): string | null {
+  const m = /[?&]source=([a-z0-9]{1,32})/.exec(window.location.hash || "");
+  return m ? m[1] : null;
 }
 
 export function SourcesPage() {
   const [env, setEnv] = useState<SourcesEnvelope | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [focus] = useState(focusSourceFromHash);
 
   const refetch = useCallback(() => {
     getJson<SourcesEnvelope>("/api/ui/sources")
@@ -105,13 +120,18 @@ export function SourcesPage() {
   useEffect(refetch, [refetch]);
 
   const rows = env?.sources ?? [];
+  const focused = useMemo(() => {
+    if (!focus) return rows;
+    const hit = rows.filter((r) => r.id === focus);
+    return hit; // unknown id → the focus filter misses → honest miss state
+  }, [rows, focus]);
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter((r) =>
+    if (!needle) return focused;
+    return focused.filter((r) =>
       `${r.title} ${r.filename}`.toLowerCase().includes(needle),
     );
-  }, [rows, q]);
+  }, [focused, q]);
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-role="sources-page">
@@ -123,6 +143,15 @@ export function SourcesPage() {
           Import videos into the vault — no job is created until you make
           one from a source.
         </p>
+        {focus && (
+          <p className="text-xs text-ink-soft" data-role="sources-focus">
+            Focused on one source —{" "}
+            <a href="#/sources" className="text-accent-deep hover:underline">
+              show the whole vault
+            </a>
+            .
+          </p>
+        )}
       </div>
 
       <SourceImportPanel onImported={refetch} />
@@ -178,7 +207,9 @@ export function SourcesPage() {
       )}
 
       {rows.length > 0 && filtered.length === 0 && (
-        <p className="text-sm text-ink-soft">No sources match “{q}”.</p>
+        <p className="text-sm text-ink-soft">
+          No sources match {q ? `“${q}”` : "the focused source"}.
+        </p>
       )}
     </div>
   );

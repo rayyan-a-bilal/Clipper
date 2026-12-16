@@ -1,0 +1,188 @@
+/** SX-2 (card sources-vault-2026-12-16, D-SX2-7/8) — start a PROJECT
+ * from a vault source: the ONE shared component + ONE shared hook, so
+ * the Sources card and the Projects row cannot drift.
+ *
+ * Submit goes ONLY through the SX-2 mirror
+ * (`POST /api/ui/sources/{id}/job`, knobs via the server's ONE
+ * `parse_job_knobs` copy). The recipe select reads `lib/recipes.ts`
+ * (ONE list) and offers LIVE recipes only — a coming recipe with real
+ * knobs would be a lying control (O1 honesty law). "Make clips by hand"
+ * submits `mode=quick` (SX-3 owns the in-stage manual controls).
+ *
+ * After submit the hook watches `/api/ui/tasks` (O2 watcher discipline,
+ * 2.5 s) and navigates to the project's studio the moment `job_id`
+ * lands on the task row — failed/cancelled toasts honestly (the dock
+ * carries the error). `exists=false` disables everything: a vault row
+ * whose file is gone can never start a project. */
+import { Clapperboard, Scissors } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  getJson,
+  postJson,
+  type TasksEnvelope,
+  type UiIntakeResult,
+} from "../lib/api";
+import { useNotify } from "../lib/notify";
+import { RECIPES, recipeById } from "../lib/recipes";
+
+const WATCH_POLL_MS = 2500;
+
+/** Knobs body for the mirror — a recipe may only preset REAL knobs
+ * (recipes.ts RecipeKnobs is already that subset; the server validates). */
+function knobsFromRecipe(recipeId: string): Record<string, string> {
+  const body: Record<string, string> = {};
+  const k = recipeById(recipeId)?.knobs ?? {};
+  if (k.mode) body.mode = k.mode;
+  if (k.niche) body.niche = k.niche;
+  if (k.captions) body.captions = k.captions;
+  if (k.format) body.format = k.format;
+  return body;
+}
+
+/** The ONE submit + O2-watcher + navigate copy (D-SX2-8). JobRow and
+ * ProjectCard stay dumb — they receive a `start` callback, never a
+ * second endpoint copy. */
+export function useSourceProject() {
+  const { toast } = useNotify();
+  const [watch, setWatch] = useState<{ taskId: string; label: string } | null>(
+    null,
+  );
+
+  const start = useCallback(
+    async (
+      sourceId: string,
+      knobs: Record<string, string>,
+      label: string,
+    ): Promise<boolean> => {
+      try {
+        const res = await postJson<UiIntakeResult>(
+          `/api/ui/sources/${sourceId}/job`,
+          knobs,
+        );
+        toast(`Queued — ${label}.`, "ok");
+        if (res.task) setWatch({ taskId: res.task, label });
+        return true;
+      } catch (err) {
+        toast(
+          err instanceof Error
+            ? err.message
+            : "Could not queue the project start.",
+          "err",
+        );
+        return false;
+      }
+    },
+    [toast],
+  );
+
+  /* O2 watcher: navigate to the studio when the task surfaces job_id
+   * (set_task_job — same handoff the intake form uses). */
+  useEffect(() => {
+    if (!watch) return;
+    let alive = true;
+    const poll = async () => {
+      if (document.hidden) return; // wake-on-visible (dock discipline)
+      try {
+        const env = await getJson<TasksEnvelope>("/api/ui/tasks");
+        if (!alive) return;
+        const t = env.tasks.find((x) => x.id === watch.taskId);
+        if (!t) return;
+        if (t.job_id) {
+          setWatch(null);
+          window.location.hash = `#/job/${t.job_id}/studio`;
+          return;
+        }
+        if (t.status === "failed" || t.status === "cancelled") {
+          setWatch(null);
+          toast(
+            t.status === "cancelled"
+              ? "Project start cancelled — nothing was queued."
+              : `Project start failed — ${t.error ?? "see Activity for the reason"}.`,
+            "err",
+          );
+          return;
+        }
+      } catch {
+        /* silent degradation — dock parity */
+      }
+    };
+    void poll();
+    const h = setInterval(poll, WATCH_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(h);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch]);
+
+  return { start, watching: watch !== null };
+}
+
+const LIVE_RECIPES = RECIPES.filter((r) => r.status === "live");
+
+/** The source-card action row: recipe select + the two honest buttons.
+ * `exists=false` (file gone) disables both — the vault row is the
+ * index, the file is the truth. */
+export function SourceProjectActions({
+  sourceId,
+  exists,
+}: {
+  sourceId: string;
+  exists: boolean;
+}) {
+  const { start, watching } = useSourceProject();
+  const [recipeId, setRecipeId] = useState("custom");
+  const disabled = !exists || watching;
+  return (
+    <div
+      className="mt-3 flex flex-col gap-2 border-t border-line pt-2"
+      data-role="source-project-actions"
+    >
+      <select
+        value={recipeId}
+        onChange={(e) => setRecipeId(e.target.value)}
+        disabled={disabled}
+        aria-label="Recipe for the new project"
+        className="glass-ctl h-8 min-w-0 rounded-pill border border-glass-edge bg-transparent px-2 text-xs text-ink disabled:opacity-50"
+      >
+        {LIVE_RECIPES.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.label}
+          </option>
+        ))}
+      </select>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={disabled}
+          title="Auto-clip — start the project with the selected recipe"
+          onClick={() =>
+            void start(sourceId, knobsFromRecipe(recipeId), "Auto-clip")
+          }
+          className="glass-ctl inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-pill border border-glass-edge bg-accent/10 px-3 text-xs font-semibold text-accent-deep disabled:opacity-50"
+        >
+          <Clapperboard size={13} aria-hidden />
+          {watching ? "Starting…" : "Auto-clip"}
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          title="Make clips by hand — quick mode, manual clipping in the studio (SX-3)"
+          onClick={() =>
+            void start(sourceId, { mode: "quick" }, "Make clips by hand")
+          }
+          className="glass-ctl inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-pill border border-glass-edge px-3 text-xs font-medium text-ink disabled:opacity-50"
+        >
+          <Scissors size={13} aria-hidden />
+          Make clips by hand
+        </button>
+      </div>
+      {!exists && (
+        <p className="text-[0.6875rem] text-err">
+          The file for this source is missing — re-import to make a
+          project.
+        </p>
+      )}
+    </div>
+  );
+}

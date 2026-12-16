@@ -32,6 +32,7 @@ import {
   useJobActions,
 } from "../components/JobRow";
 import { GlassCard, QuietBadge, StateBadge } from "../components/bits";
+import { useSourceProject } from "../components/SourceProjectActions";
 
 const POLL_MS = 2500;
 const VIEW_KEY = "clipper.ui.projectsview";
@@ -75,6 +76,18 @@ export function ProjectsPage() {
   });
   const [sort, setSort] = useState<SortKey>("newest");
   const [q, setQ] = useState("");
+
+  /* SX-2 (D-SX2-8): "new project from this source" — the ONE shared
+   * hook (submit → O2 watcher → studio handoff). The row/card stay
+   * dumb; default knobs ({} = the server's honest parse_job_knobs
+   * defaults) — the recipe choice lives on the source card. */
+  const { start: startSourceProject } = useSourceProject();
+  const onFromSource = useCallback(
+    (sourceId: string) => {
+      void startSourceProject(sourceId, {}, "New project from source");
+    },
+    [startSourceProject],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -268,6 +281,7 @@ export function ProjectsPage() {
                   leaving={leaving.has(job.job_id)}
                   busy={busyId === job.job_id}
                   onAct={(a) => void act(job, a)}
+                  onFromSource={onFromSource}
                 />
               ))}
             </ul>
@@ -281,6 +295,7 @@ export function ProjectsPage() {
                   leaving={leaving.has(job.job_id)}
                   busy={busyId === job.job_id}
                   onAct={(a) => void act(job, a)}
+                  onFromSource={onFromSource}
                 />
               ))}
             </ul>
@@ -302,12 +317,16 @@ function ProjectCard({
   leaving,
   busy,
   onAct,
+  onFromSource,
 }: {
   job: UiJob;
   runq: UiRunQueue | null;
   leaving: boolean;
   busy: boolean;
   onAct: (action: "run" | "rerun" | "delete") => void;
+  /** SX-2 (D-SX2-8) — the card stays dumb; ProjectsPage owns the
+   * shared hook. Trigger renders only when the job has a source link. */
+  onFromSource?: (sourceId: string) => void;
 }) {
   const title = prettyTitle(job.source_path) || job.job_id;
   const primary = `#/job/${job.job_id}/studio`;
@@ -376,6 +395,17 @@ function ProjectCard({
           >
             QC / job detail →
           </a>
+          {job.source_id && onFromSource && (
+            <button
+              type="button"
+              onClick={() => onFromSource(job.source_id as string)}
+              className="glass-ctl rounded-pill border border-glass-edge px-2.5 py-1 text-xs font-medium text-ink"
+              title="new project from this source — start another project from the vault source this one came from"
+              data-role="new-project-from-source"
+            >
+              New project
+            </button>
+          )}
           <JobActions job={job} runq={runq} busy={busy} onAct={onAct} vertical={false} />
         </span>
       </GlassCard>

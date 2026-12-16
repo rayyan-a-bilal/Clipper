@@ -23,11 +23,12 @@ from clipper import worker
 from clipper.adapters import download as download_adapters
 from clipper.adapters import media as media_adapters
 from clipper.config import Config
-from clipper.db import Database, create_source, get_source
+from clipper.db import Database, create_source, get_source, set_job_source
 
 __all__ = [
     "import_url_to_vault",
     "import_staged_to_vault",
+    "start_project_from_source",
     "thumbs_dir",
     "thumbnail_rel_url",
 ]
@@ -173,3 +174,59 @@ def import_staged_to_vault(cfg: Config, path: str, *, title: str = "") -> dict:
     if not p.is_file():
         raise source_svc.SourceValidationError(f"source file is gone: {path}")
     return _finalize(cfg, path, title=title, origin="upload")
+
+
+def start_project_from_source(
+    cfg: Config,
+    source_id: str,
+    *,
+    client: str = "",
+    niche: str = "",
+    mode: str = "smart",
+    captions: bool = True,
+    format: str = "tiktok",
+    media=None,
+) -> str:
+    """SX-2 (D-SX2-1) — the ONE service half: a vault source becomes a
+    PROJECT (job) through the EXISTING ingest copy.
+
+    Validation is EARLY and typed (unknown row / gone file →
+    `SourceValidationError`, zero rows) so the mirror can answer 404/422
+    before enqueueing; the ingest itself reuses `sources.upload_and_ingest`
+    (ONE lock/ingest copy — worker.lock, M1 content-hash dedupe: the
+    same source twice reuses the ready job per the M1 contract). On
+    success the additive v10 link ``jobs.source_id`` is bound and the
+    job id returned.
+    """
+    db = Database(cfg)
+    conn = db.get_connection()
+    try:
+        row = get_source(conn, source_id)
+    finally:
+        conn.close()
+    if row is None:
+        raise source_svc.SourceValidationError(
+            f"unknown source {source_id!r} — import it first"
+        )
+    if not Path(row["path"]).is_file():
+        raise source_svc.SourceValidationError(
+            f"source file is gone: {row['path']}"
+        )
+    job_id = source_svc.upload_and_ingest(
+        cfg,
+        str(row["path"]),
+        client=client,
+        niche=niche,
+        mode=mode,
+        captions=captions,
+        format=format,
+        media=media,
+    )
+    conn = db.get_connection()
+    try:
+        # M1 dedupe: upload_and_ingest may have REUSED a ready job for
+        # identical content — bind the link either way (idempotent write).
+        set_job_source(conn, job_id, source_id)
+    finally:
+        conn.close()
+    return job_id

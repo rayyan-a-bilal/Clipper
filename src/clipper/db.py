@@ -2,6 +2,7 @@
 SQLite database interface for clipper.
 """
 
+import re
 import sqlite3
 from datetime import UTC, datetime
 from typing import Any
@@ -498,6 +499,32 @@ class Database:
             flipped = cur.rowcount == 1
             conn.commit()
             return flipped
+        finally:
+            conn.close()
+
+    def queued_task_by_payload(
+        self, kind: str, key: str, value: str
+    ) -> dict[str, Any] | None:
+        """SX-2 (D-SX2-4): the QUEUED task of ``kind`` whose payload JSON
+        field ``key`` equals ``value`` — or None.
+
+        The duplicate-submit channel for task kinds whose identity lives
+        INSIDE the payload (source-project starts: one source ⇒ one
+        queued ``source_job`` ⇒ one ``run_ingest``). ``key`` is matched
+        against an allowlist at the call site, never user input; the SQL
+        binds it via the json_extract path literal built from a validated
+        identifier. Cancelled/done rows never match (Q6 semantics).
+        """
+        if not _SAFE_PAYLOAD_KEY.match(key):
+            raise ValueError(f"unsafe payload key for task lookup: {key!r}")
+        conn = self.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT * FROM tasks WHERE status = 'queued' AND kind = ?"
+                f" AND json_extract(payload, '$.{key}') = ? LIMIT 1",
+                (kind, value),
+            ).fetchone()
+            return dict(row) if row else None
         finally:
             conn.close()
 
@@ -1186,6 +1213,27 @@ def count_published_since(
 # The sources vault (card sources-vault-2026-12-16 §SX-1): the FILE in
 # cfg.sources.dir is the truth; these rows are the grid index over it.
 # Same conn-per-helper discipline as every other module-level helper.
+
+# json_extract key allowlist for queued_task_by_payload (D-SX2-4) — the
+# key becomes part of the SQL path literal, so it is identifier-shaped
+# only (never user input).
+_SAFE_PAYLOAD_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+
+def set_job_source(
+    conn: sqlite3.Connection, job_id: str, source_id: str
+) -> bool:
+    """SX-2 (D-SX2-1): bind a job to the vault source it was started from
+    (migration v10's ``jobs.source_id``). Returns True when the row was
+    updated (never invents rows).
+    """
+    cur = conn.execute(
+        "UPDATE jobs SET source_id = ? WHERE job_id = ?",
+        (source_id, job_id),
+    )
+    flipped = cur.rowcount == 1
+    conn.commit()
+    return flipped
 
 def create_source(
     conn: sqlite3.Connection,
