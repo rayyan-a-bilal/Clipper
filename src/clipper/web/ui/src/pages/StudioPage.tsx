@@ -561,6 +561,14 @@ function SourceStage({
   const [creating, setCreating] = useState(false);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ anchor: number } | null>(null);
+  /* SU-2 (CDP-caught): the commit reads the draft at pointerup — a
+     ref mirror keeps the LATEST window even when events land between
+     renders (the state closure can be one frame stale). */
+  const draftRef = useRef<ClipWindow | null>(null);
+  const commitDraft = (win: ClipWindow | null) => {
+    draftRef.current = win;
+    setDraft(win);
+  };
 
   /* D-SX3-5 readiness: the V0 core needs sentences.json — the
      transcribe stage done IS the readiness law. Dragging still
@@ -591,12 +599,12 @@ function SourceStage({
     e.currentTarget.setPointerCapture(e.pointerId);
     const t = timeAt(e.clientX);
     dragRef.current = { anchor: t };
-    setDraft({ start: t, end: t });
+    commitDraft({ start: t, end: t });
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!dragRef.current) return;
     const t = timeAt(e.clientX);
-    setDraft(clampWindow(dragRef.current.anchor, t, span));
+    commitDraft(clampWindow(dragRef.current.anchor, t, span));
   };
   const onPointerUp = () => {
     dragRef.current = null;
@@ -604,15 +612,17 @@ function SourceStage({
        append + select + clear the draft; prior selections survive by
        construction. D-SX3-2 survives: a click / sub-MIN_DRAG_S drag is
        not a range — it only clears the draft (no stuck sliver). */
-    if (draft !== null && draft.end - draft.start >= MIN_DRAG_S) {
+    const d = draftRef.current;
+    if (d !== null && d.end - d.start >= MIN_DRAG_S) {
       const id = nextIdRef.current++;
-      setChips((q) => appendChip(q, draft, id));
+      setChips((q) => appendChip(q, d, id));
       setSelectedId(id);
     }
-    setDraft(null);
+    commitDraft(null);
   };
   const nudge = (edge: "start" | "end", delta: number) => {
-    setDraft((d) => (d !== null ? nudgeEdge(d, edge, delta, span) : d));
+    const d = draftRef.current;
+    if (d !== null) commitDraft(nudgeEdge(d, edge, delta, span));
   };
 
   /* D-SU2-5: Create loops the OK set through the EXISTING V0 mirror
@@ -683,7 +693,7 @@ function SourceStage({
             onClick={() => {
               setManual((m) => !m);
               /* honest zero (D-SU2-2): off discards draft AND queue. */
-              setDraft(null);
+              commitDraft(null);
               setChips([]);
               setSelectedId(null);
             }}
@@ -891,7 +901,7 @@ function SourceStage({
               <button
                 type="button"
                 data-role="manual-clear"
-                onClick={() => setDraft(null)}
+                onClick={() => commitDraft(null)}
                 className="glass-ctl inline-flex items-center rounded-pill border border-glass-edge bg-glass-2 px-3 py-1 text-xs font-medium text-ink-soft"
               >
                 clear
