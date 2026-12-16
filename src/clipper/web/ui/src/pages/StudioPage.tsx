@@ -531,7 +531,7 @@ function SourceStage({
   /** SX-3 (D-SX3-6): the auto-clip trigger (run/rerun, page-owned). */
   onAutoClip: () => void;
   /** SX-3 (D-SX3-6): the page-computed button view (state + busy). */
-  autoClip: { show: boolean; label: string; disabled: boolean; title: string };
+  autoClip: ActionButtonView;
   /** SU-1 (D-SU1-3): the page-computed Generate-transcript view (the
    * same run vocabulary); show=false renders the fallback copy only. */
   transcript: ActionButtonView;
