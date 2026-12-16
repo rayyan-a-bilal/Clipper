@@ -160,6 +160,70 @@ self-merge under the standing GO.
   path, not a second knob surface. JobRow/ProjectCard stay dumb: they
   receive an optional callback prop (no endpoint knowledge inside).
 
+## 0.3 SX-3 lane decisions (D-SX3-1…6, recorded 2026-12-16 BEFORE code)
+
+- **D-SX3-1 — Manual mode is a TOGGLE on the studio SOURCE stage**, off by
+  default; off = the timeline behaves EXACTLY as today (every existing
+  S2/UX-3 interaction and pin untouched — fenced). The toggle is a
+  glass-ctl button (`aria-pressed`, Scissors icon, "Manual clip") in the
+  source-stage header beside the Auto-clip action (D-SX3-6). It is
+  disabled with an honest title when the source duration is unknown
+  (nothing to drag against — zero-is-valid).
+- **D-SX3-2 — The draft range is a pointer drag on the EXISTING source
+  timeline track** (manual mode only). Pointer capture on the track;
+  pressing an existing clip-region control still selects/seeks (its own
+  click contract survives); a second drag REPLACES the draft (card v1:
+  each drag = one clip — a range queue is roadmap). A drag shorter than
+  `MIN_DRAG_S = 0.5` counts as a click and CLEARS the draft (no
+  accidental micro-clips). The draft renders as an accent rect with a
+  live readout `start – end (dur)`; both edges are `role="slider"`
+  handles (Arrow±/±1 s, clamp to `[0, span]`) so the control is
+  keyboard-operable (the ManualCropPanel slider precedent). All geometry
+  lives in NEW pure JSX-free `lib/manualclip.ts` (node-runnable, the
+  G5/UX-1 pattern): `clampWindow` / `pctToSec` / `secToPct` /
+  `nudgeEdge` / `windowVerdict` + the frozen gate constants — pins run
+  the REAL TS through node and compare the constants against
+  `cuts.MIN_CLIP_S`/`cuts.MAX_CLIP_S` (drift fails the suite).
+- **D-SX3-3 — Commit rides the EXISTING V0 mirror ONLY:**
+  `POST /api/ui/jobs/{id}/clip-from-window` with `{"start", "end"}`
+  (reason omitted → the server's own "manual window pick" default —
+  provenance vocabulary is not re-minted). ZERO backend change in this
+  lane (pinned by fence: the SPA adds no endpoint literal that does not
+  already exist server-side). Success → envelope reload (the new clip
+  appears in the rail/regions/list — the normal studio flow) + the
+  VERBATIM server message through the toast (UX-1 layer) + the draft
+  clears. Failure (422/409) → verbatim toast, the draft SURVIVES (the
+  user retries their pick, never re-draws).
+- **D-SX3-4 — The 30–180 s gate is surfaced honestly client-side; the
+  server stays the sole authority.** Create clip is DISABLED outside
+  `MIN_CLIP_S..MAX_CLIP_S` (inclusive) with a concrete note (the trim
+  precedent: mirror the floor client-side, never lie); the strict
+  D-V0-2 server gate is unchanged and remains the final word (its
+  verbatim errors ride the toast path — CDP-probed).
+- **D-SX3-5 — Readiness = the TRANSCRIBE stage, not a full run.** The
+  V0 core reads `sentences.json` (the window transcript feeds the
+  deterministic fallback metadata — MQ-2 shape), so manual mode gates
+  on the envelope's `stages` row `transcribe.done`: not done → an
+  honest note ("manual clipping needs the transcript — Auto-clip or
+  RUN runs the pipeline") + Create disabled; dragging still previews.
+  No scoring, no Discover, no LLM anywhere in the manual path (card
+  law — the V0 core already guarantees it; this lane adds zero backend
+  surface). After SX-6 the metadata channel is hookless automatically
+  (fallback is the ONE copy).
+- **D-SX3-6 — Auto-clip stays a FIRST-CLASS button in the same stage.**
+  The source-stage action row carries Auto-clip with the job-page's own
+  state semantics via the EXISTING G3 mirrors: `queued` →
+  `POST /api/ui/jobs/{id}/run`; `failed` → `/rerun` (retry semantics);
+  `running` → disabled "running…"; `awaiting_qc`/`done` → the button is
+  absent (the auto pass already produced clips — zero-is-valid, nothing
+  to re-litigate). Double-submit is safe by construction (RunQueue
+  raises `RunBusy` → 409 verbatim toast). PLUS: while the job is
+  `queued`/`running` the studio page QUIET-POLLS the studio envelope
+  (2.5 s, wake-on-visible — dock discipline) so stages/clips appear
+  without a manual reload; the poll stops at terminal states
+  (quiet-when-idle). This also fixes the SX-2 handoff dead-end
+  (a just-ingested QUEUED job now shows live state in the studio).
+
 ## 1. Lanes (order = dependency order)
 
 ### SX-1 — The sources vault (backend + Sources page)
