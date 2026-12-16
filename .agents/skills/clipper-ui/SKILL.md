@@ -570,6 +570,19 @@ Long-lived facts for every future web lane:
   new metadata is always hookless. The hook GATE UI in `JobSettingsPanel`
   (selection scoring) and the CaptionsStage `hook_enabled` burn knob are
   DIFFERENT features — both fenced untouched.
+- **Generate transcript in place (SU-1, 2026-12-16):** the studio
+  manual-clip gate note is now an ACTION. `lib/runview.ts` (JSX-free
+  pure) is the ONE job-state→run-view vocabulary (`runView(state) ->
+  {available, retry, running}`); `StudioPage` derives BOTH the SX-3
+  auto-clip button view and the `data-role="transcript-run"` "Generate
+  transcript" button from the ONE call — the button fires the page-owned
+  `onAutoClip` → the EXISTING G3 `/run|/rerun` mirrors (zero backend
+  change, pinned). Honesty law: the note text is kept; running →
+  disabled "Running…"; no run affordance → the button hides and the
+  fallback copy survives; Create stays gated on `transcribe` done
+  (D-SX3-5). SourceStage carries an additive `transcript` prop typed
+  `ActionButtonView` (exported from `runview.ts`, shared with the
+  autoClip prop).
 - **Recipes are client-side presets over the existing knob vocabulary —
   pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
   reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO

@@ -1,7 +1,8 @@
 # Card — studio follow-ups from user review (2026-12-16)
 
-Status: **PLANNED** — lanes SU-1…SU-3 queued in `docs/spec/loop-plan-2026-12-12.md`
-Phase SU. Origin: the user's post-SX review (verbatim gist):
+Status: **IN PROGRESS** — SU-1 SHIPPED 2026-12-16 (session 51); lanes SU-2…SU-3
+queued in `docs/spec/loop-plan-2026-12-12.md` Phase SU. Origin: the user's
+post-SX review (verbatim gist):
 
 1. "on a freshly downloaded source, it says I need to run transcript first —
    we should be able to generate the transcript for a video from this"
@@ -138,3 +139,50 @@ draft:
   dependency).
 
 ## 3. Lane outcomes (appended by the session that ships each lane)
+
+### SU-1 — SHIPPED 2026-12-16 (session 51, branch `studio-followups-su1-2026-12-16`)
+
+Frontend-only, ZERO backend change (the lane diff touches no `.py` under
+`src/clipper` except tests — pinned). Spec-first `b10491f` recorded the
+D-SU1-1…4 verdicts BEFORE code; feat `9200f8e` + type-consistency
+`3df8122` (autoClip prop adopts the shared `ActionButtonView` type —
+dist byte-identical). What shipped:
+
+- NEW pure `src/clipper/web/ui/src/lib/runview.ts` — `runView(state) ->
+  {available, retry, running}` is the ONE state→view vocabulary (D-SU1-1);
+  `StudioPage` derives BOTH the SX-3 auto-clip button view and the new
+  transcript button view from the ONE `runView(job.state)` call (the old
+  inline ternary is gone; the auto-clip behaviour is byte-identical — the
+  states are disjoint).
+- The manual-clip gate note KEEPS its honest text; beside it a
+  `data-role="transcript-run"` "Generate transcript" button (AudioLines
+  icon, glass-ctl) fires the page-owned `onAutoClip` → the EXISTING G3
+  mirrors (queued→`/run`, failed→`/rerun`) (D-SU1-2). Running → disabled
+  "Running…" (same honest label as auto-clip); no run affordance (the
+  edge states) → the button HIDES and the fallback copy survives verbatim
+  (D-SU1-3). Create stays gated on `transcribe` done (D-SX3-5 fenced).
+  Convergence rides the existing 2.5 s wake-on-visible poll (D-SU1-4 — no
+  new polling machinery).
+- 14 red-first pins `tests/test_studio_su1_2026_12_16.py` (node
+  `--experimental-strip-types` over the REAL TS × the whole state
+  vocabulary incl. zero-is-valid; source fences: ONE-derivation law,
+  `onClick={onAutoClip}`, fallback-copy survival, Create gate unchanged,
+  no-new-endpoint-family scan; dist freshness + real-dist ban-guard).
+- Suite **2566 passed / 1 skipped**, ruff + ban-guard + tsc + build clean.
+  Review 0 hard / 0 spec-missing.
+- **CDP 16/16** on a seeded throwaway server (:8831, fresh `/tmp/su1-cdp`,
+  CWD-local config.yaml per the session-43 law, auth off, real 60 s ffmpeg
+  proxies): auto-clip regression (enabled "Auto-clip" on queued) → manual
+  toggle → drag 10→50 s → note kept + button present/enabled + Create
+  disabled → click → **POST `/run` observed on the wire** (the ONLY stubbed
+  decision is the HTTP RESPONSE via Fetch.fulfill so the real pipeline
+  never runs on the seed — UX-2 precedent) → "run queued." toast → draft
+  survives → 390px zero overflow → second job forced `running` →
+  transcript + auto-clip BOTH disabled "Running…" → console clean.
+- **HARNESS LESSON (new face):** `runsvc.reconcile_orphaned_runs` at server
+  startup flips any `running` job whose PER-JOB flock is FREE to `failed`
+  (the P5b law) — a CDP seed wanting a `running` job MUST hold
+  `<data>/run/jobs/<id>.lock` (flock sidecar) BEFORE the server starts,
+  or the honest reconcile eats the seed. Also: the pid-file trap recurred
+  (wrapper shell pid) and `pkill -f <pattern>` self-matched the invoking
+  shell again (SIGTERM 143) — kill by the port's PID from `ss -ltnp`.
