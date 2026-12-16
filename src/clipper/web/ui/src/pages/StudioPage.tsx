@@ -24,7 +24,7 @@
  * never disagree. The full editor page is KEPT as an explicit
  * secondary destination (D-UX3-6) — in-studio clip clicks never
  * navigate away. */
-import { ArrowLeft, Clapperboard, Download, Film, MonitorPlay, Scissors, SlidersHorizontal, Video, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, AudioLines, Clapperboard, Download, Film, MonitorPlay, Scissors, SlidersHorizontal, Video, Volume2, VolumeX } from "lucide-react";
 import { useRef, useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
@@ -49,6 +49,7 @@ import {
   type AudioPlaybackState,
 } from "../lib/audiostate";
 import { useNotify } from "../lib/notify";
+import { runView, type ActionButtonView } from "../lib/runview";
 import {
   clampWindow,
   MIN_CLIP_S,
@@ -143,7 +144,7 @@ export function StudioPage({
   const { toast } = useNotify();
   const [starting, setStarting] = useState(false);
   const autoClip = async () => {
-    const retry = jobState === "failed";
+    const retry = runView(jobState ?? "").retry;
     setStarting(true);
     try {
       const res = await postJson<{ ok: boolean; message?: string }>(
@@ -203,29 +204,48 @@ export function StudioPage({
   const job = data.job;
   const span = data.duration_s ?? 0;
 
-  /* SX-3 (D-SX3-6): the auto-clip button view — queued -> run, failed
-     -> rerun (retry semantics), running -> a disabled honest label;
-     awaiting_qc/done have NO button (the pipeline already ran — re-
-     running is the job page's explicit choice). */
-  const autoClipView =
-    job.state === "queued" || job.state === "failed"
+  /* SX-3 (D-SX3-6) + SU-1 (D-SU1-1): ONE run view (lib/runview.ts)
+     feeds BOTH buttons. queued -> run, failed -> rerun (retry
+     semantics), running -> a disabled honest label; awaiting_qc/done
+     have NO button (the pipeline already ran — re-running is the job
+     page's explicit choice). */
+  const rv = runView(job.state);
+  const autoClipView: ActionButtonView =
+    rv.available || rv.running
       ? {
           show: true,
-          label: job.state === "failed" ? "Auto-clip — retry" : "Auto-clip",
-          disabled: starting,
-          title:
-            job.state === "failed"
-              ? "re-run the full pipeline (the EXISTING rerun semantics)"
+          label: rv.retry
+            ? "Auto-clip — retry"
+            : rv.running
+              ? "Running…"
+              : "Auto-clip",
+          disabled: starting || rv.running,
+          title: rv.retry
+            ? "re-run the full pipeline (the EXISTING rerun semantics)"
+            : rv.running
+              ? "the pipeline is running on this job"
               : "run the full pipeline — AI candidates land in the Clips stages",
         }
-      : job.state === "running"
-        ? {
-            show: true,
-            label: "Running…",
-            disabled: true,
-            title: "the pipeline is running on this job",
-          }
-        : { show: false, label: "", disabled: true, title: "" };
+      : { show: false, label: "", disabled: true, title: "" };
+
+  /* SU-1 (D-SU1-3, honesty law): the manual-clip gate note becomes an
+     ACTION — the SAME run view drives a "Generate transcript" button
+     (it fires the page-owned autoClip → the EXISTING G3 mirrors).
+     Running shows the same honest disabled label; when the job state
+     offers no run affordance the button HIDES — SourceStage's fallback
+     copy survives, so the note never lies about a fix that isn't
+     available. Create itself stays gated on transcribe done
+     (D-SX3-5); convergence rides the existing 2.5 s poll (D-SU1-4). */
+  const transcriptView: ActionButtonView = {
+    show: rv.available || rv.running,
+    label: rv.running ? "Running…" : "Generate transcript",
+    disabled: starting || rv.running,
+    title: rv.retry
+      ? "re-run the pipeline — the transcript stage runs first"
+      : rv.running
+        ? "the pipeline is running on this job — the note clears when the transcript lands"
+        : "run the pipeline — the transcript stage runs first; Create clip unlocks when it's done",
+  };
 
   /* UX-2 (D-UX2-3): the honest audio chip — quiet for the healthy
      states, tinted only when something is actually wrong (state =
@@ -434,6 +454,7 @@ export function StudioPage({
           onSelectClip={selectClipAndSeek}
           onAutoClip={() => void autoClip()}
           autoClip={autoClipView}
+          transcript={transcriptView}
           onMutated={load}
         />
       ) : stage === "reframe" ? (
@@ -496,6 +517,7 @@ function SourceStage({
   onSelectClip,
   onAutoClip,
   autoClip,
+  transcript,
   onMutated,
 }: {
   data: UiStudioEnvelope;
@@ -510,6 +532,9 @@ function SourceStage({
   onAutoClip: () => void;
   /** SX-3 (D-SX3-6): the page-computed button view (state + busy). */
   autoClip: { show: boolean; label: string; disabled: boolean; title: string };
+  /** SU-1 (D-SU1-3): the page-computed Generate-transcript view (the
+   * same run vocabulary); show=false renders the fallback copy only. */
+  transcript: ActionButtonView;
   /** SX-3 (D-SX3-3): envelope reload after a committed manual clip. */
   onMutated: () => void;
 }) {
@@ -764,9 +789,22 @@ function SourceStage({
                 </span>
               )}
               {!transcribeDone && (
-                <span className="text-warn">
-                  needs the transcript first — run Auto-clip (or RUN on the
-                  job page), then come back
+                <span className="text-warn inline-flex flex-wrap items-center gap-2">
+                  needs the transcript first
+                  {transcript.show ? (
+                    <button
+                      type="button"
+                      data-role="transcript-run"
+                      disabled={transcript.disabled}
+                      title={transcript.title}
+                      onClick={onAutoClip}
+                      className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-50"
+                    >
+                      <AudioLines size={12} aria-hidden /> {transcript.label}
+                    </button>
+                  ) : (
+                    "— run Auto-clip (or RUN on the job page), then come back"
+                  )}
                 </span>
               )}
               <button
