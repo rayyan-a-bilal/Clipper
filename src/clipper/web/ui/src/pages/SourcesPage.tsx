@@ -9,21 +9,26 @@
  * vault shows the quiet "Import your first video" state; a failed fetch
  * says so — nothing is fabricated.
  *
- * No delete surface in v1 (D-SX1-9 — deletion belongs to SX-4).
+ * SX-4 (D-SX4-4): each card now carries ONE explicit delete —
+ * `POST /api/ui/sources/{id}/delete` after a window.confirm; a source
+ * still referenced by a project is refused verbatim (409) and the
+ * refusal toast is the truth. Bulk asset grids NEVER select sources.
  * SX-2 (D-SX2-6/7): each card carries the shared SourceProjectActions
  * (Auto-clip / Make clips by hand over the ONE mirror), and the studio
  * head's "start from source" deep link `#/sources?source=<id>` seeds a
  * focus filter (F1 `?filter=` precedent — unknown id → full grid).
  * Grid discipline: explicit columns (S0 lesson — implicit grids
  * overflow on phones). */
-import { Film, FolderInput, Link2, Upload } from "lucide-react";
+import { Film, FolderInput, Link2, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   getJson,
+  postJson,
   type SourcesEnvelope,
   type UiSourceRow,
 } from "../lib/api";
 import { ago, fmtTime } from "../lib/util";
+import { useNotify } from "../lib/notify";
 import { GlassCard, PillInput, QuietBadge } from "../components/bits";
 import { SourceImportPanel } from "../components/SourceImportPanel";
 import { SourceProjectActions } from "../components/SourceProjectActions";
@@ -52,7 +57,17 @@ function OriginMark({ row }: { row: UiSourceRow }) {
   );
 }
 
-function SourceCard({ row }: { row: UiSourceRow }) {
+function SourceCard({
+  row,
+  onDelete,
+  busy,
+}: {
+  row: UiSourceRow;
+  /** SX-4 (D-SX4-4): explicit per-card delete; the page owns the
+   * confirm + the verbatim server refusal. */
+  onDelete: (row: UiSourceRow) => void;
+  busy: boolean;
+}) {
   return (
     <GlassCard>
       <div className="min-w-0" data-role="source-card">
@@ -85,6 +100,20 @@ function SourceCard({ row }: { row: UiSourceRow }) {
           {!row.exists && <QuietBadge text="file missing" />}
         </div>
         <SourceProjectActions sourceId={row.id} exists={row.exists} />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onDelete(row)}
+          title={
+            row.exists
+              ? "delete this source and its file for good"
+              : "remove this vault row (the file is already gone)"
+          }
+          data-role="source-delete"
+          className="mt-2 inline-flex items-center gap-1 rounded border border-transparent px-2 py-1 text-xs font-medium text-ink-soft transition-colors hover:border-err/40 hover:text-err disabled:opacity-40"
+        >
+          <Trash2 size={12} aria-hidden /> delete
+        </button>
       </div>
     </GlassCard>
   );
@@ -103,6 +132,8 @@ export function SourcesPage() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [focus] = useState(focusSourceFromHash);
+  const { toast } = useNotify();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refetch = useCallback(() => {
     getJson<SourcesEnvelope>("/api/ui/sources")
@@ -117,6 +148,34 @@ export function SourcesPage() {
       );
   }, []);
   useEffect(refetch, [refetch]);
+
+  /* SX-4 (D-SX4-4): ONE confirm → the EXPLICIT per-card mirror → the
+   * server verdict is the toast (409 refusal verbatim; success = one
+   * quiet sentence). No task, no dock — a vault row is small. */
+  async function deleteSource(row: UiSourceRow) {
+    const ok = window.confirm(
+      `Delete “${row.title}” for good? The source file and its vault row `
+        + "are removed; projects already made from this source keep their "
+        + "clips (but must be deleted first while they exist).",
+    );
+    if (!ok) return;
+    setDeletingId(row.id);
+    try {
+      const r = await postJson<{ ok: boolean; message?: string }>(
+        `/api/ui/sources/${encodeURIComponent(row.id)}/delete`,
+        {},
+      );
+      toast(r.message || "source deleted", "ok");
+      refetch();
+    } catch (e) {
+      toast(
+        e instanceof Error ? e.message : "could not delete the source",
+        "err",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   const rows = env?.sources ?? [];
   const focusHits = useMemo(
@@ -204,7 +263,12 @@ export function SourcesPage() {
             data-role="sources-grid"
           >
             {filtered.map((row) => (
-              <SourceCard key={row.id} row={row} />
+              <SourceCard
+                key={row.id}
+                row={row}
+                onDelete={(r) => void deleteSource(r)}
+                busy={deletingId === row.id}
+              />
             ))}
           </div>
         )

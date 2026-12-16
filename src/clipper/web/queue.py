@@ -252,6 +252,29 @@ def _run_source_job(task: dict[str, Any], cfg: Config, conn) -> str:
     return job_id
 
 
+def _run_bulk_delete(task: dict[str, Any], cfg: Config, conn) -> dict:
+    """SX-4 (D-SX4-1) — one bulk deletion selection. Waits for the
+    worker lock (Q6 discipline), then the ONE service half
+    (`bulkdelete.run_bulk_delete` — EXISTING deletion semantics reused
+    ONE-for-ONE). Per-item progress rides the task row; a failing
+    progress write never sinks the work."""
+    from clipper import bulkdelete
+
+    payload = json.loads(task["payload"])
+    _wait_for_worker(_STOP_EVENT_FOR[task["id"]], cfg)
+    db = Database(cfg)
+
+    def _progress(done: int, total: int) -> None:
+        try:
+            db.update_task_progress(task["id"], f"{done}/{total}")
+        except Exception:
+            pass
+
+    return bulkdelete.run_bulk_delete(
+        cfg, payload["target"], payload["ids"], progress=_progress
+    )
+
+
 #: The live supervisor's stop event, keyed by task id — the runners need
 #: it to abort lock-waits on shutdown without threading it through the
 #: registry (keeps `default_runners()` a plain dict for test injection).
@@ -266,6 +289,7 @@ def default_runners() -> dict[str, Callable]:
         "source_import": _run_source_import,
         "source_upload": _run_source_upload,
         "source_job": _run_source_job,
+        "bulk_delete": _run_bulk_delete,
     }
 
 
@@ -374,6 +398,21 @@ class TaskQueue:
                 # A no-op rerender is work-shaped silence — surface it in
                 # the tray instead of a bare "done" (2026-12-10 lane).
                 self.db.update_task_progress(task_id, NOOP_NOTE)
+            if isinstance(result, dict) and "summary" in result:
+                # SX-4 (D-SX4-1): the bulk-delete summary IS the task's
+                # human truth — progress carries the sentence the SPA
+                # toasts verbatim, error carries the joined per-item
+                # verbatims for the dock row. Partial success is `done`
+                # (the summary says "· M failed"); NOTHING deleted is
+                # `failed`.
+                self.db.update_task_progress(task_id, str(result["summary"]))
+                joined = "; ".join(str(e) for e in result.get("errors", []))
+                self.db.finish_task(
+                    task_id,
+                    "done" if result["deleted"] else "failed",
+                    error=joined or None,
+                )
+                return
             self.db.finish_task(task_id, "done")
         except Exception as exc:  # the task fails; the supervisor lives on
             self.db.finish_task(task_id, "failed", error=str(exc) or repr(exc))

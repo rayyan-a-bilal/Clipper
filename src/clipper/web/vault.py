@@ -30,6 +30,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from clipper import sources as source_svc
+from clipper import vault as vault_lane
 
 from . import uploads as uploads_lane
 
@@ -148,3 +149,21 @@ def register(app: FastAPI) -> None:
             body = None
         data = body if isinstance(body, dict) else {}
         return start_source_project(request.app, source_id, data)
+
+    @app.post("/api/ui/sources/{source_id}/delete", include_in_schema=False)
+    def delete_source_mirror(request: Request, source_id: str):
+        """SX-4 (D-SX4-4) — the explicit per-source delete: the ONE
+        guard copy answers 404 unknown / 409 referenced (verbatim);
+        otherwise the synchronous light service removes file +
+        thumbnail + row (no task — row and small-file ops, D-SX4-3).
+        """
+        cfg = request.app.state.cfg
+        refusal = vault_lane.source_delete_refusal(cfg, source_id)
+        if refusal is not None:
+            return JSONResponse(
+                {"error": refusal[1]}, status_code=refusal[0]
+            )
+        vault_lane.delete_source(cfg, source_id)
+        return JSONResponse(
+            {"ok": True, "message": "source deleted (file removed)"}
+        )

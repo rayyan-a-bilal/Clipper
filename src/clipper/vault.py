@@ -23,12 +23,23 @@ from clipper import worker
 from clipper.adapters import download as download_adapters
 from clipper.adapters import media as media_adapters
 from clipper.config import Config
-from clipper.db import Database, create_source, get_source, set_job_source
+from clipper.db import (
+    Database,
+    create_source,
+    get_source,
+    jobs_using_source,
+    set_job_source,
+)
+from clipper.db import (
+    delete_source as delete_source_row,
+)
 
 __all__ = [
     "import_url_to_vault",
     "import_staged_to_vault",
     "start_project_from_source",
+    "delete_source",
+    "source_delete_refusal",
     "thumbs_dir",
     "thumbnail_rel_url",
 ]
@@ -230,3 +241,50 @@ def start_project_from_source(
     finally:
         conn.close()
     return job_id
+
+
+def source_delete_refusal(cfg: Config, source_id: str) -> tuple[int, str] | None:
+    """SX-4 (D-SX4-4) — the ONE guard copy: ``(status, message)`` when
+    the source CANNOT be deleted (404 unknown row / 409 referenced by a
+    project), ``None`` when it can. The mirror maps the pair verbatim;
+    ``delete_source`` re-raises the same message standalone."""
+    db = Database(cfg)
+    conn = db.get_connection()
+    try:
+        row = get_source(conn, source_id)
+        if row is None:
+            return 404, f"unknown source {source_id!r} — import it first"
+        n = jobs_using_source(conn, source_id)
+    finally:
+        conn.close()
+    if n:
+        return (
+            409,
+            f"{n} project{'s' if n != 1 else ''} still use this source — "
+            "delete those project(s) first, or keep the source",
+        )
+    return None
+
+
+def delete_source(cfg: Config, source_id: str) -> dict:
+    """SX-4 (D-SX4-4) — the explicit source delete: file (missing_ok — a
+    project delete may have purged it already, D-SX4-7), thumbnail and
+    index row, ONE copy of the rules. No task, no worker lock (row +
+    small-file ops; the reference guard keeps it safe). Refusal →
+    typed ``SourceValidationError`` with the guard's verbatim message.
+    """
+    refusal = source_delete_refusal(cfg, source_id)
+    if refusal is not None:
+        raise source_svc.SourceValidationError(refusal[1])
+    db = Database(cfg)
+    conn = db.get_connection()
+    try:
+        row = get_source(conn, source_id)
+        assert row is not None  # guard just read it
+        Path(row["path"]).unlink(missing_ok=True)
+        if row["thumbnail"]:
+            Path(row["thumbnail"]).unlink(missing_ok=True)
+        delete_source_row(conn, source_id)
+    finally:
+        conn.close()
+    return row

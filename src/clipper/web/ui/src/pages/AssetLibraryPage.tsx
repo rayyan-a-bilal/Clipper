@@ -18,10 +18,20 @@
  * Video previews are lazy (`preload="none"`) — the grid never fetches
  * media until asked. */
 import { ArrowRight, Download, FileText, Film } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { getJson, type AssetsEnvelope, type UiAsset } from "../lib/api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  getJson,
+  postJson,
+  type AssetsEnvelope,
+  type UiAsset,
+  type UiTask,
+} from "../lib/api";
 import { ago } from "../lib/util";
+import { toggleSelect } from "../lib/bulk";
+import { useBulkDeleteWatch } from "../lib/bulkwatch";
+import { useNotify } from "../lib/notify";
 import { GlassCard, QuietBadge } from "../components/bits";
+import { BulkDeleteBar } from "../components/BulkDeleteBar";
 
 type TypeKey = "all" | UiAsset["type"];
 type SortKey = "recent" | "oldest" | "largest";
@@ -71,22 +81,26 @@ export function AssetLibraryPage() {
   const [type, setType] = useState<TypeKey>("all");
   const [sort, setSort] = useState<SortKey>("recent");
   const [q, setQ] = useState("");
+  /* SX-4 (D-SX4-5): same grammar as My Projects; source rows are
+   * visibly OUT of the selection (the Sources page owns deleting a
+   * source — per-card, with the projects guard). */
+  const { toast, note } = useNotify();
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkTask, setBulkTask] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const load = useCallback(() => {
+    getJson<AssetsEnvelope>("/api/ui/assets")
+      .then((env) => setAssets(env.assets))
+      .catch((e: unknown) => {
+        setError(e instanceof Error ? e.message : "could not load assets");
+      });
+  }, []);
 
   useEffect(() => {
-    let alive = true;
-    getJson<AssetsEnvelope>("/api/ui/assets")
-      .then((env) => {
-        if (alive) setAssets(env.assets);
-      })
-      .catch((e: unknown) => {
-        if (alive) {
-          setError(e instanceof Error ? e.message : "could not load assets");
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+    load();
+  }, [load]);
 
   /* clip_id -> thumbnail url, for clip-card posters + thumbnail cards
      that link into the editor. Real data only; absent = no poster. */
@@ -120,6 +134,58 @@ export function AssetLibraryPage() {
     }
     return sortAssets(list, sort);
   }, [assets, type, q, sort]);
+
+  /* sources are FENCED out of bulk selection (D-SX4-4): deleting a
+   * source is the Sources page's explicit per-card action. */
+  const selectable = visible.filter((a) => a.type !== "source");
+
+  const onBulkSettled = useCallback(
+    (t: UiTask) => {
+      const ok = t.status === "done";
+      const text = ok
+        ? t.progress || "deletion finished"
+        : `could not delete — ${t.error || "see the Activity dock"}`;
+      toast(text, ok && !t.error ? "ok" : "err");
+      note(text, ok && !t.error ? "ok" : "err");
+      setBulkTask(null);
+      setBulkBusy(false);
+      setSelectMode(false);
+      setSelected([]);
+      load();
+    },
+    [toast, note, load],
+  );
+  useBulkDeleteWatch(bulkTask, onBulkSettled);
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelected([]);
+  }
+
+  async function deleteSelected() {
+    const n = selected.length;
+    if (n === 0) return;
+    const ok = window.confirm(
+      `Delete ${n} selected item${n === 1 ? "" : "s"} for good? Deleting `
+        + "a whole clip removes its clips, captions and renders; removing "
+        + "a proxy leaves the project itself untouched.",
+    );
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      const r = await postJson<{ ok: boolean; task: string }>(
+        "/api/ui/assets/bulk-delete",
+        { ids: selected },
+      );
+      setBulkTask(r.task);
+    } catch (e) {
+      toast(
+        e instanceof Error ? e.message : "could not queue the deletion",
+        "err",
+      );
+      setBulkBusy(false);
+    }
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-role="assets-page">
@@ -188,8 +254,45 @@ export function AssetLibraryPage() {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                aria-pressed={selectMode}
+                title="select assets for bulk delete"
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+                className={`glass-ctl rounded-full border px-3 py-2 text-xs font-medium ${
+                  selectMode
+                    ? "border-accent/40 text-accent-deep"
+                    : "border-line text-ink-soft"
+                }`}
+                data-role="select-toggle"
+              >
+                {selectMode ? "selecting" : "Select"}
+              </button>
             </div>
           </div>
+
+          {selectMode && (
+            <BulkDeleteBar
+              count={selected.length}
+              total={selectable.length}
+              noun="asset"
+              busy={bulkBusy}
+              onDelete={() => void deleteSelected()}
+              onCancel={exitSelectMode}
+              onSelectAll={() =>
+                setSelected((s) =>
+                  selectable.every((a) => s.includes(a.id))
+                    ? s.filter((id) => !selectable.some((a) => a.id === id))
+                    : [
+                        ...new Set([
+                          ...s,
+                          ...selectable.map((a) => a.id),
+                        ]),
+                      ],
+                )
+              }
+            />
+          )}
 
           {visible.length === 0 ? (
             <div className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
@@ -207,6 +310,13 @@ export function AssetLibraryPage() {
                   key={a.id}
                   asset={a}
                   posterUrl={a.clip_id ? thumbByClip.get(a.clip_id) : undefined}
+                  selectMode={selectMode}
+                  selected={selected.includes(a.id)}
+                  onToggleSelect={
+                    selectMode
+                      ? (id) => setSelected((s) => toggleSelect(s, id))
+                      : undefined
+                  }
                 />
               ))}
             </div>
@@ -220,18 +330,51 @@ export function AssetLibraryPage() {
 function AssetCard({
   asset: a,
   posterUrl,
+  selectMode,
+  selected,
+  onToggleSelect,
 }: {
   asset: UiAsset;
   posterUrl?: string;
+  /** SX-4 (D-SX4-5): additive — absent select props = the identical
+   * card. Source rows show a DISABLED checkbox: deleting a source is
+   * the Sources page's per-card action (projects guard). */
+  selectMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
 }) {
   const mediaUrl = a.url ? encodeURI(a.url) : null;
   const isVideo =
     a.exists &&
     mediaUrl !== null &&
     (a.type === "source" || a.type === "proxy" || a.type === "clip");
+  const srcFence = a.type === "source";
   return (
     <div className="min-w-0" data-role="asset-card">
       <GlassCard className="flex h-full min-w-0 flex-col p-3">
+      {selectMode && (
+        <label
+          className={`mb-2 flex items-center gap-2 text-xs ${
+            srcFence ? "cursor-not-allowed text-ink-soft/60" : "text-ink-soft"
+          }`}
+          title={
+            srcFence
+              ? "sources are managed on the Sources page (per-card delete, projects guard)"
+              : undefined
+          }
+        >
+          <input
+            type="checkbox"
+            disabled={srcFence}
+            checked={!!selected}
+            onChange={() => onToggleSelect?.(a.id)}
+            aria-label={`select ${a.title}`}
+            data-role="asset-select"
+            className="h-4 w-4 accent-(--color-accent-deep)"
+          />
+          {srcFence ? "on the Sources page" : selected ? "selected" : "select"}
+        </label>
+      )}
       {isVideo && (
         <video
           src={mediaUrl as string}

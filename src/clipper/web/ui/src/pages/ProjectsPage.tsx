@@ -19,11 +19,16 @@ import { LayoutGrid, List } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   getJson,
+  postJson,
   type JobsEnvelope,
   type UiJob,
   type UiRunQueue,
+  type UiTask,
 } from "../lib/api";
 import { ago, prettyTitle } from "../lib/util";
+import { toggleSelect } from "../lib/bulk";
+import { useBulkDeleteWatch } from "../lib/bulkwatch";
+import { useNotify } from "../lib/notify";
 import {
   ClipThumbs,
   JobActions,
@@ -31,6 +36,7 @@ import {
   RunqSummary,
   useJobActions,
 } from "../components/JobRow";
+import { BulkDeleteBar } from "../components/BulkDeleteBar";
 import { GlassCard, QuietBadge, StateBadge } from "../components/bits";
 import { useSourceProject } from "../components/SourceProjectActions";
 
@@ -76,6 +82,15 @@ export function ProjectsPage() {
   });
   const [sort, setSort] = useState<SortKey>("newest");
   const [q, setQ] = useState("");
+
+  /* SX-4 (D-SX4-5) — bulk select + delete: ONE confirm → ONE task on
+   * the existing channel → the watcher fires ONE summary toast (zero
+   * per-item toasts; per-item verbatims ride the dock row). */
+  const { toast, note } = useNotify();
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkTask, setBulkTask] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   /* SX-2 (D-SX2-8): "new project from this source" — the ONE shared
    * hook (submit → O2 watcher → studio handoff). The row/card stay
@@ -156,6 +171,56 @@ export function ProjectsPage() {
   const total = (jobs ?? []).length;
   const awaiting = (jobs ?? []).filter((j) => j.state === "awaiting_qc").length;
 
+  /* SX-4: the settle handler — the task row IS the summary (progress =
+   * the human sentence, error = per-item verbatims the dock shows). */
+  const onBulkSettled = useCallback(
+    (t: UiTask) => {
+      const ok = t.status === "done";
+      const text = ok
+        ? t.progress || "deletion finished"
+        : `could not delete — ${t.error || "see the Activity dock"}`;
+      toast(text, ok && !t.error ? "ok" : "err");
+      note(text, ok && !t.error ? "ok" : "err");
+      setBulkTask(null);
+      setBulkBusy(false);
+      setSelectMode(false);
+      setSelected([]);
+      void load();
+    },
+    [toast, note, load],
+  );
+  useBulkDeleteWatch(bulkTask, onBulkSettled);
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelected([]);
+  }
+
+  async function deleteSelected() {
+    const n = selected.length;
+    if (n === 0) return;
+    const ok = window.confirm(
+      `Delete ${n} project${n === 1 ? "" : "s"} for good? Every clip, `
+        + "stage row, export set and downloaded source file for each is "
+        + "removed. Unfinished outbox posts must be cancelled first.",
+    );
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      const r = await postJson<{ ok: boolean; task: string }>(
+        "/api/ui/jobs/bulk-delete",
+        { ids: selected },
+      );
+      setBulkTask(r.task);
+    } catch (e) {
+      toast(
+        e instanceof Error ? e.message : "could not queue the deletion",
+        "err",
+      );
+      setBulkBusy(false);
+    }
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-4" data-role="projects-page">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
@@ -218,6 +283,20 @@ export function ProjectsPage() {
               >
                 <button
                   type="button"
+                  aria-pressed={selectMode}
+                  title="select projects for bulk delete"
+                  onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+                  className={`glass-ctl rounded-r1 border p-2 text-xs font-medium ${
+                    selectMode
+                      ? "border-accent/40 text-accent-deep"
+                      : "border-glass-edge text-ink-soft"
+                  }`}
+                  data-role="select-toggle"
+                >
+                  {selectMode ? "selecting" : "Select"}
+                </button>
+                <button
+                  type="button"
                   aria-pressed={view === "grid"}
                   title="Grid view"
                   onClick={() => toggleView("grid")}
@@ -255,6 +334,29 @@ export function ProjectsPage() {
             </div>
           </div>
 
+          {selectMode && visible.length > 0 && (
+            <BulkDeleteBar
+              count={selected.length}
+              total={visible.length}
+              noun="project"
+              busy={bulkBusy}
+              onDelete={() => void deleteSelected()}
+              onCancel={exitSelectMode}
+              onSelectAll={() =>
+                setSelected((s) =>
+                  visible.every((j) => s.includes(j.job_id))
+                    ? s.filter((id) => !visible.some((j) => j.job_id === id))
+                    : [
+                        ...new Set([
+                          ...s,
+                          ...visible.map((j) => j.job_id),
+                        ]),
+                      ],
+                )
+              }
+            />
+          )}
+
           {visible.length === 0 ? (
             /* honest filter-miss state — never a blank page */
             <div className="flex flex-col items-center gap-2 rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
@@ -282,6 +384,12 @@ export function ProjectsPage() {
                   busy={busyId === job.job_id}
                   onAct={(a) => void act(job, a)}
                   onFromSource={onFromSource}
+                  selected={selected.includes(job.job_id)}
+                  onToggleSelect={
+                    selectMode
+                      ? (id) => setSelected((s) => toggleSelect(s, id))
+                      : undefined
+                  }
                 />
               ))}
             </ul>
@@ -296,6 +404,12 @@ export function ProjectsPage() {
                   busy={busyId === job.job_id}
                   onAct={(a) => void act(job, a)}
                   onFromSource={onFromSource}
+                  selected={selected.includes(job.job_id)}
+                  onToggleSelect={
+                    selectMode
+                      ? (id) => setSelected((s) => toggleSelect(s, id))
+                      : undefined
+                  }
                 />
               ))}
             </ul>
@@ -318,6 +432,8 @@ function ProjectCard({
   busy,
   onAct,
   onFromSource,
+  selected,
+  onToggleSelect,
 }: {
   job: UiJob;
   runq: UiRunQueue | null;
@@ -327,6 +443,9 @@ function ProjectCard({
   /** SX-2 (D-SX2-8) — the card stays dumb; ProjectsPage owns the
    * shared hook. Trigger renders only when the job has a source link. */
   onFromSource?: (sourceId: string) => void;
+  /** SX-4 (D-SX4-5): additive — absent = the byte-identical card. */
+  selected?: boolean;
+  onToggleSelect?: (jobId: string) => void;
 }) {
   const title = prettyTitle(job.source_path) || job.job_id;
   const primary = `#/job/${job.job_id}/studio`;
@@ -335,11 +454,25 @@ function ProjectCard({
   return (
     <li
       data-role="project-card"
+      data-selected={onToggleSelect ? (selected ? "true" : "false") : undefined}
       className={`transform-gpu transition-all duration-150 ${
         leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
       }`}
     >
       <GlassCard className="flex h-full min-w-0 flex-col gap-2 p-4">
+        {onToggleSelect && (
+          <label className="flex items-center gap-2 text-xs text-ink-soft">
+            <input
+              type="checkbox"
+              checked={!!selected}
+              onChange={() => onToggleSelect(job.job_id)}
+              aria-label={`select project ${title}`}
+              data-role="job-select"
+              className="h-4 w-4 accent-(--color-accent-deep)"
+            />
+            {selected ? "selected" : "select"}
+          </label>
+        )}
         {job.thumbs && job.thumbs.length > 0 ? (
           <a href={primary} title={`open the studio — ${title}`} className="min-w-0">
             <ClipThumbs thumbs={job.thumbs} renderedCount={rendered} />

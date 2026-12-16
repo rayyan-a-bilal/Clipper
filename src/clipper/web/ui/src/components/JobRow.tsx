@@ -121,6 +121,8 @@ export function JobRow({
   busy,
   onAct,
   onFromSource,
+  selected,
+  onToggleSelect,
 }: {
   job: UiJob;
   runq: UiRunQueue | null;
@@ -131,6 +133,10 @@ export function JobRow({
    * owns the shared useSourceProject hook; the row only renders the
    * trigger when the job actually carries a source link. */
   onFromSource?: (sourceId: string) => void;
+  /** SX-4 (D-SX4-5): bulk-select is ADDITIVE — both props absent
+   * renders the byte-identical row (the jobs list never selects). */
+  selected?: boolean;
+  onToggleSelect?: (jobId: string) => void;
 }) {
   const title = prettyTitle(job.source_path) || job.job_id;
   // F2 (card §0.2): the row's primary target IS the studio — grid and
@@ -148,6 +154,18 @@ export function JobRow({
        * column used to eat ~112px beside the content anchor, crushing the
        * title/thumb column to ~59px. Desktop (sm+) keeps the one-line row. */}
       <div className="flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3">
+        {onToggleSelect && (
+          <label className="flex shrink-0 items-center self-start py-1.5">
+            <input
+              type="checkbox"
+              checked={!!selected}
+              onChange={() => onToggleSelect(job.job_id)}
+              aria-label={`select project ${title}`}
+              data-role="job-select"
+              className="h-4 w-4 accent-(--color-accent-deep)"
+            />
+          </label>
+        )}
         <a
           href={primary}
           title="open the studio for this project"

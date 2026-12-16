@@ -1277,3 +1277,21 @@ def list_sources(conn: sqlite3.Connection) -> list[dict[str, Any]]:
             "SELECT * FROM sources ORDER BY imported_at DESC, id DESC"
         ).fetchall()
     ]
+
+
+def jobs_using_source(conn: sqlite3.Connection, source_id: str) -> int:
+    """SX-4 (D-SX4-4): how many projects reference this vault source
+    (the additive v10 ``jobs.source_id`` link). The delete guard counts
+    through THIS column only — SX-2 binds the link on every start."""
+    row = conn.execute(
+        "SELECT COUNT(*) FROM jobs WHERE source_id = ?", (source_id,)
+    ).fetchone()
+    return int(row[0])
+
+
+def delete_source(conn: sqlite3.Connection, source_id: str) -> bool:
+    """SX-4: remove ONE vault row. Returns True when a row was deleted
+    (never invents rows)."""
+    cur = conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
+    conn.commit()
+    return cur.rowcount == 1

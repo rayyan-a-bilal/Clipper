@@ -256,6 +256,12 @@ def create_app(
     from . import vault as vault_lane
 
     vault_lane.register(app)
+    # sources-vault SX-4 (2026-12-16): premium bulk delete — the TWO
+    # bulk-delete mirrors (jobs/assets) enqueuing ONE `bulk_delete`
+    # task per selection (D-SX4-3). The source delete lives in vault.py.
+    from . import bulkdelete as bulkdelete_lane
+
+    bulkdelete_lane.register(app)
     # M13 (DECIDED 2026-12-08, docs/spec/m13.md): accounts + CSRF + audit
     # log, installed ONLY when web.auth is true — with the knob false the
     # loopback/tunnel behaviour is byte-identical to the M12 surface.
