@@ -31,7 +31,7 @@
  *
  * Polling discipline is the old page's: 2.5 s ONLY while a job is
  * queued/running or the run queue is busy (M12-5). */
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getJson,
@@ -106,6 +106,10 @@ export function HomePage() {
    * DB-state view, never breaks. */
   const [runq, setRunq] = useState<UiRunQueue | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /* Home "Download a video" button (user request 2026-12-16): reveals the
+   * shared vault panel in download mode; the counter focuses its URL pill. */
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [focusSignal, setFocusSignal] = useState(0);
   /* D-D2-3: recipe-card channel — one nonce per click so the SAME card
    * clicked twice still re-applies in the form. */
   const [recipeRequest, setRecipeRequest] = useState<{
@@ -199,13 +203,39 @@ export function HomePage() {
           prominent
           recipeRequest={recipeRequest}
         />
-        {/* SX-1 (D-SX1-7): the vault import affordance — the SAME shared
-         * panel the Sources page mounts (one copy), additive beside the
-         * untouched NewJobForm. Home has no grid; the done-toast is the
-         * whole feedback (no onImported here). */}
-        <div className="mt-3">
-          <SourceImportPanel />
+        {/* User request 2026-12-16: the DEDICATED "Download a video"
+         * button — the vault download flow (yt-dlp → vault, SX-1) as a
+         * first-class labelled affordance. It reveals the ONE shared
+         * SourceImportPanel in download mode and focuses the URL pill;
+         * the file-upload affordance stays inside the panel. */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-role="home-download-video"
+            onClick={() => {
+              setDownloadOpen((v) => !v);
+              setFocusSignal((n) => n + 1);
+            }}
+            aria-expanded={downloadOpen}
+            className={`glass-ctl inline-flex h-10 items-center gap-2 rounded-pill border px-4 text-sm font-semibold ${
+              downloadOpen
+                ? "border-accent/50 bg-accent/10 text-accent-deep"
+                : "border-glass-edge bg-accent/10 text-accent-deep"
+            }`}
+          >
+            <Download size={15} aria-hidden />
+            Download a video
+          </button>
+          <span className="text-xs text-ink-soft">
+            Paste a link or drop a file — it lands in your vault, ready to
+            clip.
+          </span>
         </div>
+        {downloadOpen && (
+          <div className="mt-3">
+            <SourceImportPanel primaryAction="download" focusSignal={focusSignal} />
+          </div>
+        )}
       </section>
 
       {/* §2 — quick-start recipes over the ONE recipe list. */}

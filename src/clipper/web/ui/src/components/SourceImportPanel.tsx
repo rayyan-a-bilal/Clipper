@@ -28,11 +28,19 @@ const WATCH_POLL_MS = 2500;
 
 export function SourceImportPanel({
   onImported,
+  primaryAction = "import",
+  focusSignal = 0,
 }: {
   /** Called when the watched task reaches `done` — the Sources page
    * refetches the grid. Optional (Home has no grid; the toast is the
    * whole feedback there). */
   onImported?: () => void;
+  /** "download" = the Home affordance (user request 2026-12-16): the
+   * submit reads "Download" and the toasts say "Downloaded". Default
+   * "import" keeps the Sources page copy untouched (one panel copy). */
+  primaryAction?: "import" | "download";
+  /** Increment to focus the URL pill (Home's button reveals + focuses). */
+  focusSignal?: number;
 }) {
   const { toast, note } = useNotify();
   const [busy, setBusy] = useState(false);
@@ -44,6 +52,16 @@ export function SourceImportPanel({
     null,
   );
   const disabled = busy || watch !== null;
+  const isDl = primaryAction === "download";
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  /* Home's "Download a video" button reveals this panel and focuses the
+   * URL pill (focusSignal is a counter — each increment focuses once). */
+  useEffect(() => {
+    if (focusSignal > 0) {
+      rowRef.current?.querySelector("input")?.focus();
+    }
+  }, [focusSignal]);
 
   function pickFile(f: File | null | undefined) {
     if (!f) return;
@@ -56,7 +74,8 @@ export function SourceImportPanel({
     if (disabled) return;
     if (!file && !url.trim()) return; // nothing to import — silent no-op
     setBusy(true);
-    const label = file ? `Import — ${file.name}` : "Import — link";
+    const verb = isDl ? "Download" : "Import";
+    const label = file ? `${verb} — ${file.name}` : `${verb} — link`;
     try {
       let res: UiIntakeResult;
       if (file) {
@@ -75,7 +94,9 @@ export function SourceImportPanel({
       if (res.task) setWatch({ taskId: res.task, label });
     } catch (err) {
       toast(
-        err instanceof Error ? err.message : "Could not queue the import.",
+        err instanceof Error
+          ? err.message
+          : `Could not queue the ${primaryAction}.`,
         "err",
       );
     } finally {
@@ -108,7 +129,12 @@ export function SourceImportPanel({
         }
         if (t.status === "done") {
           setWatch(null);
-          toast("Source imported into the vault.", "ok");
+          toast(
+            isDl
+              ? "Video downloaded into the vault."
+              : "Source imported into the vault.",
+            "ok",
+          );
           onImported?.();
           return;
         }
@@ -142,7 +168,7 @@ export function SourceImportPanel({
 
   return (
     <form onSubmit={submit} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} data-role="source-import-panel">
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2 sm:flex-row" ref={rowRef}>
         <div className="min-w-0 flex-1">
           <PillInput
             value={url}
@@ -173,7 +199,15 @@ export function SourceImportPanel({
           disabled={disabled || (!file && !url.trim())}
           className="glass-ctl inline-flex h-10 shrink-0 items-center rounded-pill border border-glass-edge bg-accent/10 px-4 text-sm font-semibold text-accent-deep disabled:opacity-50"
         >
-          {watch ? "Importing…" : busy ? "Queueing…" : "Import"}
+          {watch
+            ? isDl
+              ? "Downloading…"
+              : "Importing…"
+            : busy
+              ? "Queueing…"
+              : isDl
+                ? "Download"
+                : "Import"}
         </button>
       </div>
       <input
@@ -190,6 +224,12 @@ export function SourceImportPanel({
       />
       {dragOver && !file && (
         <p className="text-xs text-ink-soft">Drop a video file to import it.</p>
+      )}
+      {isDl && !file && !url.trim() && (
+        <p className="text-xs text-ink-soft">
+          Paste a link (YouTube, and other yt-dlp-supported sites) — the video
+          lands in your vault, ready to clip.
+        </p>
       )}
     </form>
   );
