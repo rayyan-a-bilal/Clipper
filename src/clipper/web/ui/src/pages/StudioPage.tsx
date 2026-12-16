@@ -33,6 +33,7 @@ import { CaptionsStage } from "../components/CaptionsStage";
 import { DiscoverStage } from "../components/DiscoverStage";
 import { ExportStage } from "../components/ExportStage";
 import { ReframeStage } from "../components/ReframeStage";
+import { SourceControls } from "../components/SourceControls";
 import { StudioAmbient } from "../components/StudioAmbient";
 import { TrackingBoundary, type TrackingHostState } from "../components/TrackingBoundary";
 import { VideoPreview } from "../components/VideoPreview";
@@ -97,6 +98,12 @@ export function StudioPage({
      player — null until the first report; the chip renders the honest
      fallback (track present = ready, absent = video only) meanwhile. */
   const [audioState, setAudioState] = useState<AudioPlaybackState | null>(null);
+  /* SX-5 (D-SX5-1/2): the mounted player ELEMENTS reported by
+     VideoPreview — the custom SourceControls bar drives playback on the
+     video element and volume on the companion audio element through
+     these references (never by DOM query). Null until mount. */
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -300,28 +307,44 @@ export function StudioPage({
             survives every stage switch (card acceptance) */}
         <div className="mt-4 min-w-0 rounded-r1 bg-panel p-2">
           {data.has_proxy && data.proxy_url ? (
-            <VideoPreview
-              videoKey={jobId}
-              src={data.proxy_url}
-              audioSrc={data.audio_url ?? undefined}
-              aspectRatio="16 / 9"
-              rendered
-              placeholderLabel=""
-              onTimeUpdate={(el) => setVTime(el.currentTime)}
-              onAudioState={setAudioState}
-              onMediaRef={(el) => {
-                playerRef.current = el;
-              }}
-            >
-              {tracking !== null && (
-                <TrackingBoundary
-                  overlay={tracking.overlay}
-                  clipStart={tracking.clipStart}
-                  clipEnd={tracking.clipEnd}
-                  subjects={tracking.subjects}
-                />
-              )}
-            </VideoPreview>
+            <>
+              <VideoPreview
+                videoKey={jobId}
+                src={data.proxy_url}
+                audioSrc={data.audio_url ?? undefined}
+                aspectRatio="16 / 9"
+                rendered
+                placeholderLabel=""
+                /* SX-5 (D-SX5-1): the source stage opts OUT of native
+                   controls — the custom glass bar below replaces them;
+                   every other VideoPreview consumer keeps the default. */
+                nativeControls={false}
+                onTimeUpdate={(el) => setVTime(el.currentTime)}
+                onAudioState={setAudioState}
+                onMediaRef={(el) => {
+                  playerRef.current = el;
+                  setVideoEl(el);
+                }}
+                onAudioRef={setAudioEl}
+              >
+                {tracking !== null && (
+                  <TrackingBoundary
+                    overlay={tracking.overlay}
+                    clipStart={tracking.clipStart}
+                    clipEnd={tracking.clipEnd}
+                    subjects={tracking.subjects}
+                  />
+                )}
+              </VideoPreview>
+              {/* SX-5 (D-SX5-5): pure UI over element truth — zero
+                  backend change; the UX-2 chip row below stays as-is. */}
+              <SourceControls
+                videoEl={videoEl}
+                audioEl={audioEl}
+                hasAudio={data.audio_url !== null}
+                duration={data.duration_s}
+              />
+            </>
           ) : (
             <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-r1 text-center text-sm text-ink-soft">
               <Film size={28} aria-hidden />

@@ -21,7 +21,15 @@
  * (D-UX3-5) — the caller receives the <video> ELEMENT (and null on
  * unmount/remount) and may seek it (the studio's clip rail / source
  * regions navigate the playhead); the component owns no seek policy
- * of its own, so consumers that pass nothing are untouched. */
+ * of its own, so consumers that pass nothing are untouched. *
+ *
+ * SX-5 (sources-vault, 2026-12-16): TWO more additive props
+ * (D-SX5-1) — `nativeControls` (default true: every existing render
+ * keeps the `controls` attribute byte-identically; ONLY the studio's
+ * source stage opts out and mounts SourceControls) and `onAudioRef`
+ * (the companion-audio ELEMENT report, the onMediaRef pattern — the
+ * custom bar drives volume through this reference, never by DOM
+ * query, D-SX5-2). Consumers that pass nothing are untouched. */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PlaySquare } from "lucide-react";
 
@@ -54,10 +62,12 @@ export function VideoPreview({
   placeholderLabel,
   audioSrc,
   objectFit,
+  nativeControls = true,
   onTimeUpdate,
   onLoadedMetadata,
   onAudioState,
   onMediaRef,
+  onAudioRef,
   children,
 }: {
   /** Re-mounts the <video> when the underlying media changes (R3 key). */
@@ -90,6 +100,17 @@ export function VideoPreview({
    * SEEK (studio clip rail / source regions); this component owns no
    * seek policy. Consumers that pass nothing are untouched. */
   onMediaRef?: (el: HTMLVideoElement | null) => void;
+  /** Additive (SX-5, D-SX5-1): whether the <video> keeps its NATIVE
+   * control bar. Default true — every existing consumer renders
+   * byte-identically; ONLY the studio source stage passes false and
+   * mounts components/SourceControls in its place. */
+  nativeControls?: boolean;
+  /** Additive (SX-5, D-SX5-2): reports the companion <audio> ELEMENT
+   * (and null on unmount) through the same pattern as onMediaRef —
+   * the custom control bar's volume reads/writes THIS element (the
+   * proxy has no audio track; the video stream's icon would be a lie).
+   * Consumers that pass nothing are untouched. */
+  onAudioRef?: (el: HTMLAudioElement | null) => void;
   children?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -99,6 +120,8 @@ export function VideoPreview({
   onAudioStateRef.current = onAudioState;
   const onMediaRefRef = useRef(onMediaRef);
   onMediaRefRef.current = onMediaRef;
+  const onAudioRefRef = useRef(onAudioRef);
+  onAudioRefRef.current = onAudioRef;
 
   /* UX-3 (D-UX3-5): element-identity report only — the effect runs
      AFTER the DOM commit, so videoRef.current is the mounted element
@@ -107,6 +130,15 @@ export function VideoPreview({
     onMediaRefRef.current?.(videoRef.current);
     return () => onMediaRefRef.current?.(null);
   }, [videoKey, src, rendered]);
+
+  /* SX-5 (D-SX5-2): the SAME element-report pattern for the companion
+     <audio> — effect-after-DOM-commit (audioRef.current is the mounted
+     element; null when there is no audioSrc or the placeholder stands
+     in). The custom bar owns volume policy; this reports identity. */
+  useEffect(() => {
+    onAudioRefRef.current?.(audioRef.current);
+    return () => onAudioRefRef.current?.(null);
+  }, [audioSrc, videoKey]);
 
   /* UX-2 (D-UX2-2): report the derived state whenever the element
      truth changes (and once on mount). */
@@ -216,7 +248,7 @@ export function VideoPreview({
             key={videoKey}
             src={src}
             poster={poster}
-            controls
+            controls={nativeControls}
             playsInline
             preload="metadata"
             onTimeUpdate={(e) => onTimeUpdate?.(e.target as HTMLVideoElement)}
