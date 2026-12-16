@@ -68,3 +68,7 @@ debug_gap.py
 manual_verify.py
 test_m2b.py
 verify_m2a.py
+
+# runtime pid files (clipper web daemons, throwaway harness servers)
+server.pid
+*.pid
