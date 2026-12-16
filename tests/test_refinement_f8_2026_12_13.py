@@ -291,7 +291,8 @@ def test_no_fake_undo_is_offered():
 def test_studio_page_wires_the_refetch():
     """After a batch apply the page refetches the studio envelope (the
     ExportStage onMutated precedent) — the region formats update."""
-    assert STUDIO_PAGE.count("onMutated={load}") == 2  # export + reframe
+    # export + reframe + source (SX-3 manual clip)
+    assert STUDIO_PAGE.count("onMutated={load}") == 3
     stage = REFRAME.read_text(encoding="utf-8")
     assert "onMutated" in stage
 

@@ -176,7 +176,9 @@ def test_spa_introduces_no_unbacked_endpoints():
         # then every remaining static path segment must exist server-side
         static = re.sub(r"\$\{[^{}]*\}", "", lit)
         for seg in [s for s in static.split("/") if s]:
-            assert seg in server, f"endpoint segment {seg!r} (from {lit!r}) is not backed server-side"
+            assert seg in server, (
+                f"endpoint segment {seg!r} (from {lit!r}) is not backed server-side"
+            )
 
 
 def test_auto_clip_affordance_and_quiet_poll():
