@@ -544,6 +544,21 @@ Long-lived facts for every future web lane:
   face): synthetic same-task pointer drags never re-render between
   events — commit logic must read a REF mirror (`draftRef`), never the
   state closure (CDP caught it, 8/20 → 20/20).
+- **Layout picker on auto-clip start (SU-3, 2026-12-16 — PHASE SU
+  COMPLETE):** the ONE format vocabulary is PURE `lib/formats.ts`
+  (`FORMAT_OPTIONS` over the `FormatPreset` enum + honest `formatLabel`;
+  Python fence pins set-equality with `sources._FORMAT_VALUES` BOTH
+  directions — never hand-write format `<option>` literals). BOTH
+  auto-clip surfaces carry a `data-role="format-pick"` select: Sources
+  (`SourceProjectActions`) rides the EXISTING SX-2 knobs body — sentinel
+  `""` = "Recipe default" OMITS the knob (byte-identical submit), an
+  explicit pick overrides a recipe's format knob; Studio rides the
+  EXISTING Q4/V0 `POST /api/ui/jobs/{id}/format` mirror (form body via
+  `postApi`, no restamp) BEFORE the G3 `/run|/rerun` — pick === current
+  skips the write, a failed format step never fires the run (one try);
+  the studio picker renders ONLY while `autoClip.show`. `NewJobForm`'s
+  Format select renders from the shared list (the `portrait45` drift is
+  fixed by construction).
 - **Bulk delete + select (SX-4, 2026-12-16):** Projects + Asset Library
   carry a Select mode (toggle → checkboxes; `data-role="select-toggle"`,
   `job-select`/`asset-select`) + the shared `components/BulkDeleteBar.tsx`

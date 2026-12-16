@@ -1,7 +1,8 @@
 # Card — studio follow-ups from user review (2026-12-16)
 
-Status: **IN PROGRESS** — SU-1 + SU-2 SHIPPED 2026-12-16 (sessions 51–52);
-lane SU-3 queued in `docs/spec/loop-plan-2026-12-12.md` Phase SU. Origin:
+Status: **COMPLETE** — SU-1 (session 51), SU-2 (session 52) + SU-3
+(session 53) all SHIPPED + merged 2026-12-16; lanes queued/recorded in
+`docs/spec/loop-plan-2026-12-12.md` Phase SU. Origin:
 the user's post-SX review (verbatim gist):
 
 1. "on a freshly downloaded source, it says I need to run transcript first —
