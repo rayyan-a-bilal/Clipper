@@ -360,16 +360,40 @@ self-merge under the standing GO.
   channel (post-SX-6, hookless).
 
 ### SX-4 — Premium delete + bulk select
-- **Asset Library**: row checkboxes + select-all + "Delete selected"
-  (removes the DERIVATIVE files — clip finals/thumbs/captions/proxies —
-  with a confirm dialog stating counts). Semantics: deleting an asset NEVER
-  deletes the source (that's a separate explicit action on the Sources page).
-- **My Projects**: multi-select + select-all + delete (existing delete-job
-  machinery, batched).
-- **Delete notifications (the user screenshot complaint)**: ONE confirm
-  dialog → progress in the Activity dock (existing task channel) → ONE
-  summary toast ("7 projects deleted" / "12 assets deleted"), zero per-item
-  toasts, zero raw strings (UX-1 human-copy layer applies).
+**SHIPPED 2026-12-16 (session 48, branch `sources-vault-sx4-2026-12-16`,
+commits `1d2cff4` verdicts → `5d4d524` feat → `7d7d025` review/CDP
+fixes).** Lane verdicts D-SX4-1…8 in §0.4 (spec-first). Suite **2519/1**,
+ruff + ban-guard + tsc + build clean; 32 red-first pins
+(`tests/test_bulk_delete_sx4_2026_12_16.py`, node over the REAL TS);
+review 0 hard / 1 spec-missing FIXED in-lane (the asset confirm now
+consumes `describeAssets` — dead-copy + D-SX4-5 miss); **CDP 26/26 +
+390px 3/3** on a seeded throwaway server (:8795) — full evidence in the
+loop-plan ledger line. Highlights:
+- NEW pure-ish `clipper/bulkdelete.py` (`resolve_asset_ids` PURE +
+  `run_bulk_delete`); ONE durable `bulk_delete` task per selection on the
+  EXISTING task channel; unlinks share ONE worker lock; `delete_clip`
+  self-locks per call (never nested); `source:*` refused per-item
+  verbatim; summary → `progress`, verbatims → `error`.
+- THREE mirrors, ONE parse copy, zero migrations: `/api/ui/jobs/bulk-delete`,
+  `/api/ui/assets/bulk-delete` (NEW `web/bulkdelete.py`) +
+  `/api/ui/sources/{id}/delete` (sync light service + 404/409 guard via
+  `db.jobs_using_source`).
+- SPA: Select mode + shared `BulkDeleteBar` on Projects + Assets
+  (additive JobRow props — default render byte-identical); source rows
+  fenced out with DISABLED checkboxes pointing at the Sources page;
+  explicit per-card `source-delete` on SourcesPage (the v1 "no delete
+  surface" note retired); ONE confirm (assets carry the
+  `describeAssets` composition breakdown) → 2.5 s watch → ONE summary
+  toast + ONE dock note, zero per-item toasts.
+- **CDP-caught fix (F4 precedent):** the project-card footer
+  (QC link + SX-2 "New project" + action cluster) overflowed 390px by
+  45px — PRE-EXISTING SX-2-era code, fixed in-lane with `flex-wrap` +
+  pin (S2d law; a lane's own acceptance probe owns what it finds).
+- Harness lesson (new face): summary-toast probes need a POSITIVE-count
+  regex and task-count assertions need DELTAS — the dock legitimately
+  keeps earlier task summaries ("0 assets deleted · 1 failed") on screen.
+- ~~Asset Library~~ **done**; ~~My Projects~~ **done**; ~~Delete
+  notifications~~ **done**.
 
 ### SX-5 — Source player: custom glass control bar (audio honesty)
 - Replace the SOURCE-stage player's NATIVE controls with a minimal custom

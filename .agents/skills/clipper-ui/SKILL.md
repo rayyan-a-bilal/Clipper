@@ -526,6 +526,26 @@ Long-lived facts for every future web lane:
   Client law: use `postJson` for JSON mirrors (CSRF header + `{ok,message}`
   envelope); pin conditional JSX attrs by their bare value string, not
   attribute-scoped regexes.
+- **Bulk delete + select (SX-4, 2026-12-16):** Projects + Asset Library
+  carry a Select mode (toggle → checkboxes; `data-role="select-toggle"`,
+  `job-select`/`asset-select`) + the shared `components/BulkDeleteBar.tsx`
+  (count · select-all-SHOWN · danger-ghost "Delete selected (N)" · cancel;
+  disabled at zero). ONE `window.confirm` — the ASSET confirm carries the
+  `lib/bulk.ts` `describeAssets` composition breakdown — then ONE durable
+  `bulk_delete` task via `POST /api/ui/jobs/bulk-delete` /
+  `/api/ui/assets/bulk-delete` (`{"ids": [...]}`, ≤500, O0 `{ok,task}`);
+  `lib/bulkwatch.ts` is the ONE watcher copy (2.5 s on `/api/ui/tasks`,
+  fires once, quiet on failure); the task row's `progress` IS the summary
+  toast text, `error` the per-item verbatims. Source rows are fenced out
+  (DISABLED checkbox → "Sources page" pointer); source deletion is the
+  Sources page's explicit per-card `data-role="source-delete"`
+  (`POST /api/ui/sources/{id}/delete`, sync — 404/409 verbatim; referenced
+  source → "delete those project(s) first"). JobRow selection props are
+  ADDITIVE (absent = byte-identical row). Semantics law: deleting an asset
+  NEVER deletes a source; proxy removal leaves the job row; whole-clip
+  deletes go through `qc_edits.delete_clip` (outbox guard included).
+  Harness law (new face): toast probes need a POSITIVE-count regex and
+  task-count assertions need DELTAS — the dock keeps earlier summaries.
 - **Recipes are client-side presets over the existing knob vocabulary —
   pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
   reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO
