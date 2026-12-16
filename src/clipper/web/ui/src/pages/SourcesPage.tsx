@@ -120,13 +120,14 @@ export function SourcesPage() {
   useEffect(refetch, [refetch]);
 
   const rows = env?.sources ?? [];
-  const focused = useMemo(() => {
-    if (!focus) return rows;
-    const hit = rows.filter((r) => r.id === focus);
-    // D-SX2-6 (F1 `?filter=` precedent): an unknown id never hides the
-    // vault — the focus degrades to the FULL grid.
-    return hit.length > 0 ? hit : rows;
-  }, [rows, focus]);
+  const focusHits = useMemo(
+    () => (focus ? rows.filter((r) => r.id === focus) : null),
+    [rows, focus],
+  );
+  // D-SX2-6 (F1 `?filter=` precedent): an unknown id never hides the
+  // vault — the focus degrades to the FULL grid.
+  const focused =
+    focusHits && focusHits.length > 0 ? focusHits : rows;
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return focused;
@@ -145,7 +146,7 @@ export function SourcesPage() {
           Import videos into the vault — no job is created until you make
           one from a source.
         </p>
-        {focus && focused.length === rows.length && rows.length > 0 && (
+        {focus && focusHits !== null && focusHits.length > 0 && (
           /* only a real hit narrows the grid — an unknown id already
              degraded to the full grid (no focus note to offer) */
           <p className="text-xs text-ink-soft" data-role="sources-focus">
