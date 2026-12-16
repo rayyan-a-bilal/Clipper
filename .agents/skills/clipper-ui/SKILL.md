@@ -1252,3 +1252,50 @@ Facts future sessions need:
   invoking wrapper shell's OWN command line → SIGTERM self-kill (exit
   143) mid-script. Kill by PID, or use a pattern that cannot match the
   wrapper (bracket trick).
+
+## Studio-UX UX-2 SHIPPED (2026-12-16, session 40 — source-stage audio visible state + gesture recovery, loop lane UX-2)
+
+Card `docs/spec/cards/studio-ux-2026-12-16.md` §UX-2 + verdicts D-UX2-1…5
+(+ the D-UX2-5 acceptance amendment). Facts future sessions need:
+
+- **`src/clipper/web/ui/src/lib/audiostate.ts` is the ONE audio-state
+  model** (pure, JSX-free, node-runnable): `deriveAudioState({hasTrack,
+  audioErrored, videoPlaying, audioBlocked}) -> "none"|"on"|"blocked"|
+  "error"` + the frozen honest-copy table `AUDIO_STATE_VIEW` (label +
+  tooltip per state). **Honesty law: "blocked" manifests ONLY while the
+  video is actually playing** — a paused blocked track is "on" (ready),
+  never a stuck scary badge. Derivation order: no-track dominates →
+  error → blocked-while-playing → on.
+- **`VideoPreview` owns the element truth** and reports the DERIVED state
+  through the ADDITIVE optional `onAudioState` callback (fires on every
+  change + once on mount). It classifies the companion `play()`
+  rejection: `NotAllowedError` → blocked (arms the gesture-recovery
+  effect: document-capture `pointerdown`/`keydown` re-snap + retry,
+  removed on success/unmount); any other rejection or the element
+  `error` → honest error. The D-T2A-1 sync law (snap on play/seeked,
+  `playbackRate` mirror, 0.25 s drift-resnap) is UNTOUCHED. Consumers
+  that pass no callback (R3 editor, stage-local players) see zero change.
+- **SERVER WIRE BYTE-IDENTICAL** — no backend change in this lane; the
+  studio envelope keeps the exact additive `audio_url` contract from
+  T2-audio (a pin fences `uimutate.py`'s `audio_url` count == 1). M1
+  stays frozen (proxy `make_proxy` keeps `-an`; pinned).
+- `StudioPage` renders the chip beside the "download source" anchor
+  (`data-role="audio-state"`): lucide-only icons (`Volume2` on /
+  `VolumeX` blocked+error / `Video` none), tone = TEXT COLOUR only
+  (`text-ink-soft` healthy / `text-warn` blocked / `text-err` error —
+  no fills). The R3 clip editor NEVER shows the chip (final.mp4 carries
+  burned-in audio natively).
+- Test pattern: `tests/test_studio_ux2_2026_12_16.py` runs the REAL TS
+  via `node --experimental-strip-types` over the frozen truth table
+  (incl. the blocked-while-paused law + a copy-jargon fence) — extend
+  the case list there when the model changes.
+- CDP harness lesson (new face): the NATURAL blocked path is
+  BROWSER-dependent. This host's headless Chrome refuses a DIRECT
+  no-gesture companion `play()` (deterministic `NotAllowedError`) but
+  PERMITS the gesture-CHAINED call the app makes (video play event →
+  `audio.play()`). To prove the recovery path, stub ONLY the browser
+  policy decision (first companion `play()` rejects with a real
+  `NotAllowedError` DOMException — Safari semantics) and keep every line
+  of app code real. Also: a server pid file may record the wrapper
+  shell's pid — kill the throwaway server by its OWN pid from
+  `ss -ltnp`.
