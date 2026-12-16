@@ -78,3 +78,72 @@ export function windowVerdict(start: number, end: number): WindowVerdict {
   if (dur > MAX_CLIP_S + EPS) return "too-long";
   return "ok";
 }
+
+/* SU-2 (studio-followups card §SU-2, D-SU2-1, 2026-12-16): the RANGE
+   QUEUE arithmetic — a committed drag becomes a chip; the queue is the
+   user's multi-range selection. PURE + immutable: every function takes
+   the input queue and returns a NEW array (or the SAME array for a
+   no-op). Queue order = creation order. Dedupe is by chip IDENTITY
+   (the component owns unique ids), never by range — identical or
+   overlapping ranges are legal queue members; the server owns window
+   semantics (each chip = one clip through the EXISTING mirror). */
+
+/** A committed manual range in the queue. `id` is the identity key
+ * (component-owned, unique per append) — NOT a range key. */
+export interface RangeChip {
+  id: number;
+  start: number;
+  end: number;
+}
+
+/** Append a window as a chip with the given unique id (creation order
+ * = queue order). An id already present makes this a NO-OP returning
+ * the SAME array (identity dedupe, D-SU2-1). The input is never
+ * mutated. */
+export function appendChip(
+  queue: RangeChip[],
+  win: ClipWindow,
+  id: number,
+): RangeChip[] {
+  if (queue.some((c) => c.id === id)) return queue;
+  return [...queue, { id, start: win.start, end: win.end }];
+}
+
+/** Remove the chip with the given id; an unknown id is a no-op
+ * returning the SAME array. The input is never mutated. */
+export function removeChip(queue: RangeChip[], id: number): RangeChip[] {
+  if (!queue.some((c) => c.id === id)) return queue;
+  return queue.filter((c) => c.id !== id);
+}
+
+/** The chip's OWN gate verdict — the ONE windowVerdict vocabulary
+ * (D-SU2-1/4: marked, excluded from Create, honestly named). */
+export function chipVerdict(chip: RangeChip): WindowVerdict {
+  return windowVerdict(chip.start, chip.end);
+}
+
+/** The Create set: chips passing the gate, in CREATION order
+ * (D-SU2-4/5 — gate-failing chips are excluded, never silently).
+ * Always a NEW array (the input is never mutated). */
+export function okChips(queue: RangeChip[]): RangeChip[] {
+  return queue.filter((c) => chipVerdict(c) === "ok");
+}
+
+/** Nudge one edge of the chip with the given id (D-SU2-3 — the arrow
+ * handles act on the SELECTED chip). Reuses the ONE nudgeEdge law
+ * (bounds clamp; an edge never passes its partner). An unknown id is
+ * a no-op returning the SAME array; the input is never mutated. */
+export function nudgeChip(
+  queue: RangeChip[],
+  id: number,
+  edge: "start" | "end",
+  delta: number,
+  span: number,
+): RangeChip[] {
+  if (!queue.some((c) => c.id === id)) return queue;
+  return queue.map((c) =>
+    c.id === id
+      ? { id: c.id, ...nudgeEdge({ start: c.start, end: c.end }, edge, delta, span) }
+      : c,
+  );
+}

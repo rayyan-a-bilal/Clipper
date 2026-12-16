@@ -134,9 +134,12 @@ def test_transcript_view_is_honest_while_running():
 
 
 def test_create_gate_unchanged_d_sx3_5():
-    """D-SX3-5 survives SU-1: Create is still gated on transcribe done."""
+    """D-SX3-5 survives SU-1 — RE-AIMED by SU-2 (D-SU2-7, 2026-12-16):
+    the gate expression moved from the single-draft form to the OK-SET
+    form (chips replaced the lone draft as the Create source); the LAW
+    is identical — Create stays gated on transcribe done."""
     src = _page()
-    assert "draft !== null && verdict === \"ok\" && transcribeDone && !creating" in src
+    assert "okChips(chips).length > 0 && transcribeDone && !creating" in src
     assert 'data-role="manual-create"' in src
 
 

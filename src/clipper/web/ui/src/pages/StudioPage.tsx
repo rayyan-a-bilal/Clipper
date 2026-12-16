@@ -56,9 +56,15 @@ import {
   MAX_CLIP_S,
   MIN_DRAG_S,
   nudgeEdge,
+  nudgeChip,
+  appendChip,
+  removeChip,
+  okChips,
+  chipVerdict,
   pctToSec,
   windowVerdict,
   type ClipWindow,
+  type RangeChip,
 } from "../lib/manualclip";
 import { studioClipHash } from "../lib/studionav";
 import { fmtTime } from "../lib/util";
@@ -546,6 +552,12 @@ function SourceStage({
      toggle is on; turning it off discards the draft (honest zero). */
   const [manual, setManual] = useState(false);
   const [draft, setDraft] = useState<ClipWindow | null>(null);
+  /* SU-2 (D-SU2-1/2): the RANGE QUEUE — every committed drag APPENDS a
+     chip (the user's ask 4: a new selection never destroys a prior
+     one). The queue is the multi-range selection; Create loops it. */
+  const [chips, setChips] = useState<RangeChip[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const nextIdRef = useRef(1);
   const [creating, setCreating] = useState(false);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ anchor: number } | null>(null);
@@ -556,8 +568,13 @@ function SourceStage({
   const transcribeDone =
     data.stages.find((s) => s.name === "transcribe")?.done ?? false;
   const verdict = draft ? windowVerdict(draft.start, draft.end) : null;
+  /* D-SU2-7 (re-aim of D-SX3-5): the Create gate is the OK-SET gate —
+     at least one queued chip passes the local verdict AND the
+     transcript is done. The server stays the sole authority. */
+  const ok = okChips(chips);
+  const selectedChip = chips.find((c) => c.id === selectedId) ?? null;
   const canCreate =
-    draft !== null && verdict === "ok" && transcribeDone && !creating;
+    okChips(chips).length > 0 && transcribeDone && !creating;
 
   const timeAt = (clientX: number) => {
     const el = trackRef.current;
@@ -583,33 +600,53 @@ function SourceStage({
   };
   const onPointerUp = () => {
     dragRef.current = null;
-    /* D-SX3-2: a click / sub-MIN_DRAG_S drag is not a range — the
-       draft clears (zero-is-valid, no stuck sliver). */
-    setDraft((d) => (d !== null && d.end - d.start >= MIN_DRAG_S ? d : null));
+    /* D-SU2-2 (ask 4): a real drag COMMITS the draft into the queue —
+       append + select + clear the draft; prior selections survive by
+       construction. D-SX3-2 survives: a click / sub-MIN_DRAG_S drag is
+       not a range — it only clears the draft (no stuck sliver). */
+    if (draft !== null && draft.end - draft.start >= MIN_DRAG_S) {
+      const id = nextIdRef.current++;
+      setChips((q) => appendChip(q, draft, id));
+      setSelectedId(id);
+    }
+    setDraft(null);
   };
   const nudge = (edge: "start" | "end", delta: number) => {
     setDraft((d) => (d !== null ? nudgeEdge(d, edge, delta, span) : d));
   };
 
-  /* D-SX3-3/4: commit rides the EXISTING V0 mirror; the server's
-     strict gate is the sole authority — this is the honest PRE-check.
-     Failure keeps the draft (the user's pick survives a refusal). */
-  const createClip = async () => {
-    if (draft === null) return;
+  /* D-SU2-5: Create loops the OK set through the EXISTING V0 mirror
+     SEQUENTIALLY — per-item success removes the chip, failure keeps it
+     with a verbatim error toast, then ONE honest summary. The server's
+     strict gate is the sole authority; there is no fake per-chip
+     rollback control. */
+  const createAll = async () => {
+    const targets = okChips(chips);
     setCreating(true);
-    try {
-      const res = await postJson<{ ok: boolean; message?: string }>(
-        `/api/ui/jobs/${encodeURIComponent(data.job.job_id)}/clip-from-window`,
-        { start: draft.start, end: draft.end },
-      );
-      toast(res.message ?? "Clip created.", "ok");
-      setDraft(null);
-      onMutated();
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : String(e), "err");
-    } finally {
-      setCreating(false);
+    let created = 0;
+    let failed = 0;
+    for (const chip of targets) {
+      try {
+        const res = await postJson<{ ok: boolean; message?: string }>(
+          `/api/ui/jobs/${encodeURIComponent(data.job.job_id)}/clip-from-window`,
+          { start: chip.start, end: chip.end },
+        );
+        created += 1;
+        toast(res.message ?? "Clip created.", "ok");
+        setChips((q) => removeChip(q, chip.id));
+        if (selectedId === chip.id) setSelectedId(null);
+      } catch (e) {
+        failed += 1;
+        toast(e instanceof ApiError ? e.message : String(e), "err");
+      }
     }
+    toast(`${created} created · ${failed} failed`, failed > 0 ? "err" : "ok");
+    onMutated();
+    setCreating(false);
+  };
+  const clearAll = () => {
+    setChips([]);
+    setSelectedId(null);
   };
 
   return (
@@ -645,7 +682,10 @@ function SourceStage({
             }
             onClick={() => {
               setManual((m) => !m);
+              /* honest zero (D-SU2-2): off discards draft AND queue. */
               setDraft(null);
+              setChips([]);
+              setSelectedId(null);
             }}
             className={`glass-ctl inline-flex items-center gap-1.5 rounded-pill border px-3 py-1 text-xs font-medium ${
               manual
@@ -713,6 +753,65 @@ function SourceStage({
               />
             );
           })}
+          {/* SU-2 (D-SU2-2/3): committed ranges — click selects; the
+              selected chip carries the nudge handles. Gate-failing
+              chips render warn-tinted (D-SU2-4). Buttons keep the
+              D-SX3-2 law: a drag starting ON a chip never drafts. */}
+          {manual && chips.map((c) => {
+            const sel = c.id === selectedId;
+            const chipOk = chipVerdict(c) === "ok";
+            return (
+              <button
+                key={c.id}
+                type="button"
+                data-role="manual-chip"
+                data-chip-id={c.id}
+                aria-pressed={sel}
+                title={`${fmtTime(c.start)}–${fmtTime(c.end)}${chipOk ? "" : " — excluded (outside the gate)"} (select)`}
+                onClick={() => setSelectedId(c.id)}
+                className={`absolute inset-y-1 rounded-sm border-2 ${
+                  chipOk
+                    ? sel
+                      ? "border-accent bg-accent/40"
+                      : "border-accent/60 bg-accent/15 hover:bg-accent/30"
+                    : "border-warn bg-warn/15"
+                }`}
+                style={{
+                  left: `${pct(c.start)}%`,
+                  width: `${Math.max(pct(c.end) - pct(c.start), 0.4)}%`,
+                }}
+              />
+            );
+          })}
+          {/* SU-2 (D-SU2-3): nudge handles render for the SELECTED chip
+              only — the pure nudgeChip law (ONE nudgeEdge copy). */}
+          {manual && selectedChip !== null && (
+            (["start", "end"] as const).map((edge) => (
+              <div
+                key={edge}
+                role="slider"
+                tabIndex={0}
+                aria-label={`selected range ${edge} — arrow keys nudge 1 s`}
+                aria-valuemin={0}
+                aria-valuemax={span}
+                aria-valuenow={selectedChip[edge]}
+                aria-valuetext={fmtTime(selectedChip[edge])}
+                onPointerDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                  e.preventDefault();
+                  const d = e.key === "ArrowLeft" ? -1 : 1;
+                  setChips((q) =>
+                    selectedId !== null
+                      ? nudgeChip(q, selectedId, edge, d, span)
+                      : q,
+                  );
+                }}
+                className="absolute inset-y-0 w-2 -translate-x-1/2 cursor-ew-resize rounded-sm border border-accent bg-accent-deep/70"
+                style={{ left: `${pct(selectedChip[edge])}%` }}
+              />
+            ))
+          )}
           {/* playhead (source timeline — the proxy is 1:1) */}
           {vTime > 0 && span > 0 && vTime <= span && (
             <div
@@ -767,16 +866,17 @@ function SourceStage({
         </p>
       )}
 
-      {/* SX-3 (D-SX3-2/4/5): the draft readout + the honest gate —
-          live "start – end (dur)", a concrete note outside 30–180 s,
-          and the Create button that rides the EXISTING clip-from-window
-          mirror (D-SX3-3: the server gate stays the sole authority). */}
+      {/* D-SU2-3/4/5: the draft readout SURVIVES (live "start – end
+          (dur)" + the concrete gate note) and beside it the RANGE QUEUE
+          row — chips with per-chip remove, an honest excluded note, and
+          "Create N clip(s)" for the OK set through the EXISTING mirror
+          (D-SU2-5: the server gate stays the sole authority). */}
       {manual && (
         <div
           data-role="manual-draft"
           className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-xs"
         >
-          {draft !== null ? (
+          {draft !== null && (
             <>
               <span className="font-mono tabular-nums text-ink">
                 {fmtTime(draft.start)} – {fmtTime(draft.end)} ({fmtTime(draft.end - draft.start)})
@@ -788,41 +888,6 @@ function SourceStage({
                     : `clips cap at ${MAX_CLIP_S} s — drag a tighter range`}
                 </span>
               )}
-              {!transcribeDone && (
-                <span className="text-warn inline-flex flex-wrap items-center gap-2">
-                  needs the transcript first
-                  {transcript.show ? (
-                    <button
-                      type="button"
-                      data-role="transcript-run"
-                      disabled={transcript.disabled}
-                      title={transcript.title}
-                      onClick={onAutoClip}
-                      className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-50"
-                    >
-                      <AudioLines size={12} aria-hidden /> {transcript.label}
-                    </button>
-                  ) : (
-                    "— run Auto-clip (or RUN on the job page), then come back"
-                  )}
-                </span>
-              )}
-              <button
-                type="button"
-                data-role="manual-create"
-                disabled={!canCreate}
-                title={
-                  !transcribeDone
-                    ? "the transcript is not ready yet"
-                    : verdict !== "ok"
-                      ? `the window must be ${MIN_CLIP_S}–${MAX_CLIP_S} s`
-                      : "create the clip from this window — the server re-checks the gate"
-                }
-                onClick={() => void createClip()}
-                className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-accent bg-accent/15 px-3 py-1 text-xs font-semibold text-ink disabled:opacity-50"
-              >
-                <Scissors size={12} aria-hidden /> {creating ? "Creating…" : "Create clip"}
-              </button>
               <button
                 type="button"
                 data-role="manual-clear"
@@ -832,12 +897,113 @@ function SourceStage({
                 clear
               </button>
             </>
-          ) : (
+          )}
+          {draft === null && chips.length === 0 && (
             <span className="text-ink-soft">
-              Drag on the timeline to pick a range ({MIN_CLIP_S}–{MAX_CLIP_S} s),
-              then Create clip. A click just clears — arrow keys on the edges
-              nudge 1 s.
+              Drag on the timeline to pick a range ({MIN_CLIP_S}–{MAX_CLIP_S} s)
+              — every committed drag joins the selection; Create loops the
+              whole set. A click just clears.
             </span>
+          )}
+          {chips.length > 0 && (
+            <span
+              data-role="manual-queue"
+              className="flex min-w-0 flex-wrap items-center gap-1.5"
+            >
+              <span className="text-ink-soft">Selected ranges:</span>
+              {chips.map((c) => (
+                <span
+                  key={c.id}
+                  className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 ${
+                    chipVerdict(c) === "ok"
+                      ? "border-accent/60 bg-accent/10 text-ink"
+                      : "border-warn bg-warn/10 text-warn"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    title="select this range (arrow handles nudge its edges 1 s)"
+                    onClick={() => setSelectedId(c.id)}
+                    className="font-mono tabular-nums"
+                  >
+                    {fmtTime(c.start)} – {fmtTime(c.end)}
+                  </button>
+                  {chipVerdict(c) !== "ok" && <span>· excluded</span>}
+                  <button
+                    type="button"
+                    data-role="manual-chip-remove"
+                    data-chip-id={c.id}
+                    aria-label={`remove range ${fmtTime(c.start)}–${fmtTime(c.end)}`}
+                    title="remove this range from the selection"
+                    onClick={() => {
+                      setChips((q) => removeChip(q, c.id));
+                      if (selectedId === c.id) setSelectedId(null);
+                    }}
+                    className="rounded-sm px-0.5 font-semibold hover:text-err"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </span>
+          )}
+          {chips.length > 0 && ok.length < chips.length && (
+            <span className="text-warn">
+              {chips.length - ok.length} range{chips.length - ok.length === 1 ? "" : "s"} excluded
+              — outside the {MIN_CLIP_S}–{MAX_CLIP_S} s gate
+            </span>
+          )}
+          {!transcribeDone && (draft !== null || chips.length > 0) && (
+            <span className="text-warn inline-flex flex-wrap items-center gap-2">
+              needs the transcript first
+              {transcript.show ? (
+                <button
+                  type="button"
+                  data-role="transcript-run"
+                  disabled={transcript.disabled}
+                  title={transcript.title}
+                  onClick={onAutoClip}
+                  className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-50"
+                >
+                  <AudioLines size={12} aria-hidden /> {transcript.label}
+                </button>
+              ) : (
+                "— run Auto-clip (or RUN on the job page), then come back"
+              )}
+            </span>
+          )}
+          {chips.length > 0 && (
+            <>
+              <button
+                type="button"
+                data-role="manual-create"
+                disabled={!canCreate}
+                title={
+                  !transcribeDone
+                    ? "the transcript is not ready yet"
+                    : ok.length === 0
+                      ? `every selected range is outside the ${MIN_CLIP_S}–${MAX_CLIP_S} s gate`
+                      : `create ${ok.length} clip${ok.length === 1 ? "" : "s"} from the selection — the server re-checks the gate`
+                }
+                onClick={() => void createAll()}
+                className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-accent bg-accent/15 px-3 py-1 text-xs font-semibold text-ink disabled:opacity-50"
+              >
+                <Scissors size={12} aria-hidden />{" "}
+                {creating
+                  ? "Creating…"
+                  : `Create ${ok.length} clip${ok.length === 1 ? "" : "s"}`}
+              </button>
+              {chips.length > 1 && (
+                <button
+                  type="button"
+                  data-role="manual-clear-all"
+                  onClick={clearAll}
+                  className="glass-ctl inline-flex items-center rounded-pill border border-glass-edge bg-glass-2 px-3 py-1 text-xs font-medium text-ink-soft"
+                >
+                  Clear all
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
