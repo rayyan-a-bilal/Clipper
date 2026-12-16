@@ -89,6 +89,77 @@ self-merge under the standing GO.
   DELETION belongs to SX-4's delete machinery — SX-1 ships no delete
   surface at all.
 
+## 0.2 SX-2 lane decisions (D-SX2-1…8, recorded 2026-12-16 BEFORE code)
+
+- **D-SX2-1 — ONE service half: `vault.start_project_from_source(cfg,
+  source_id, *, client, niche, mode, captions, format, media=None) ->
+  job_id`.** Validation order is honest-and-early: unknown source row →
+  typed `SourceValidationError`; row exists but the file is gone →
+  typed `SourceValidationError` (never a phantom job). The ingest itself
+  REUSES `sources.upload_and_ingest` — the ONE existing
+  "file already on disk → worker.lock → `_ingest_body`" half (the
+  vault-lane error texts are unreachable because existence is checked
+  first with source-specific messages; no second copy of the lock/
+  ingest discipline). After the job id lands, ONE new additive db
+  helper `set_job_source(job_id, source_id)` writes the v10 link. The
+  M1 content-hash dedupe is honoured as-is: starting a project from a
+  source whose footage already backs a ready project REUSES that job
+  (existing M1 semantics — recorded, not re-litigated) and still
+  (re)binds `source_id`.
+- **D-SX2-2 — New task kind `source_job`** (naming siblings:
+  `source_import`/`source_upload`). Runner `_run_source_job` waits for
+  `worker.lock` (Q6 discipline — the service acquires it inside), calls
+  the service, then `db.set_task_job(task_id, job_id)` — the O2 handoff
+  (the SPA watcher navigates to the studio the moment the job lands,
+  same as both intake kinds).
+- **D-SX2-3 — Mirror `POST /api/ui/sources/{source_id}/job`** (JSON,
+  in `web/vault.py`). Knobs parse through the ONE existing
+  `sources.parse_job_knobs` copy (no new knob vocabulary). Submit-time
+  honesty: unknown source id → 404 `{"error": …}`; file gone → 422
+  (typed `SourceValidationError`, app-wide JSON dispatch). Success =
+  `{"ok": true, "task": <id>, "message": …}` (O0 shape).
+- **D-SX2-4 — Duplicate-submit honesty via queue dedupe.** A queued
+  `source_job` task for the SAME source short-circuits the mirror to
+  200 with the EXISTING task id + an "already queued" message (the G4
+  pattern — the watcher keeps working on the original task). Implemented
+  as ONE new db helper `queued_task_by_payload(kind, key, value)` using
+  SQLite `json_extract` (verified available) — no payload LIKE hacks.
+  "One job per submit" holds by construction: one submit = one task =
+  one `run_ingest` call.
+- **D-SX2-5 — Envelope honesty is additive.** `GET /api/ui/jobs` rows
+  gain `source_id` (added to the EXISTING single-pass SELECT — zero new
+  queries); the studio envelope's `job` already carries `source_id`
+  (it is `SELECT *` via `_job_or_404` — pinned, no change). TS `UiJob`
+  gains `source_id?: string | null` (optional — stale server degrades
+  to no link, never a blank page).
+- **D-SX2-6 — Studio head links back to the source** via a sanctioned
+  `#/sources?source=<id>` deep link (the F1 `?filter=` precedent):
+  App routes the `#/sources?…` query form to SourcesPage; SourcesPage
+  seeds a single-source focus from `?source=` — unknown/missing param
+  → the full grid (a bad param never hides sources); a "show all"
+  control clears the focus.
+- **D-SX2-7 — Source-card actions live in ONE component**
+  (`SourceProjectActions`): a recipe select over the LIVE entries of
+  `lib/recipes.ts` (coming recipes never appear — they carry zero knobs;
+  O1 honesty rule) + **Auto-clip** (submits the selected recipe's knobs
+  merged over server defaults) + **Make clips by hand** (submits the
+  SAME endpoint with `mode=quick` — the manual path never needs the LLM,
+  the SX-3 law — and hands off identically). Both watch the task (O2
+  discipline, 2.5 s): `job_id` on the row → navigate to
+  `#/job/<id>/studio`; failed/cancelled → honest toast. `exists=false`
+  DISABLES both actions (the amber badge is already the truth; a submit
+  would only fail). The in-stage manual drag controls themselves are
+  SX-3 — this lane ships the ENTRY (job + studio handoff); the button
+  copy does not claim controls that do not exist yet.
+- **D-SX2-8 — Projects rows: "new project from this source" through
+  the SAME endpoint.** `UiJob.source_id` present → the list row AND the
+  grid card gain one compact trigger that calls the SAME shared hook
+  (`useSourceProject` — ONE copy of submit + watcher + navigate, exported
+  beside the component) with default knobs (smart/tiktok/captions). The
+  recipe choice stays on the source card — the row action is the fast
+  path, not a second knob surface. JobRow/ProjectCard stay dumb: they
+  receive an optional callback prop (no endpoint knowledge inside).
+
 ## 1. Lanes (order = dependency order)
 
 ### SX-1 — The sources vault (backend + Sources page)
