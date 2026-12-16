@@ -224,6 +224,90 @@ self-merge under the standing GO.
   (quiet-when-idle). This also fixes the SX-2 handoff dead-end
   (a just-ingested QUEUED job now shows live state in the studio).
 
+## 0.4 SX-4 lane decisions (D-SX4-1…8, recorded 2026-12-16 BEFORE code)
+
+- **D-SX4-1 — ONE durable task per bulk selection, on the EXISTING task
+  channel.** New task kind `bulk_delete` (runner `_run_bulk_delete` in
+  `web/queue.py`, service half in NEW pure-core module
+  `clipper/bulkdelete.py`); payload `{"target": "projects"|"assets",
+  "ids": [...]}`. The supervisor loops item-by-item reusing the EXISTING
+  deletion semantics ONE-for-ONE (projects → `qc_edits.delete_job`;
+  assets → `qc_edits.delete_clip` / proxy-file unlink / orphan
+  thumbnail-caption unlink — zero second copies). Per-item progress
+  `k/N` rides `update_task_progress` (a failing progress write never
+  sinks the work — the download-lane precedent); the runner returns
+  `{"deleted": n, "failed": m, "errors": [verbatim, …]}` and a SMALL
+  `_execute` extension writes the human summary ("7 projects deleted ·
+  2 failed") into the task's `progress` and joins per-item errors into
+  the task's `error` — the dock row then carries the verbatim detail.
+  Status: `done` when ≥1 item deleted (errors ride the `error` field),
+  `failed` when nothing could be deleted.
+- **D-SX4-2 — Asset-library resolution semantics (the card's fence kept).**
+  `clip:*` → the WHOLE clip via `qc_edits.delete_clip` (row + artifact
+  dir purge covers its final/thumbnail/captions — selecting a clip and
+  its thumbnail together deletes it ONCE, counted per selected asset);
+  `thumbnail:*`/`caption:*` of a clip that is NOT otherwise selected →
+  that ONE file unlinked (the rest of the clip survives);
+  `proxy:*` → `proxy.mp4` unlinked, the `jobs` row untouched (the proxy
+  is a derivative; re-run regenerates it); `source:*` → REFUSED
+  ("sources are deleted from the Sources page" — D-SX1-9's fence:
+  the card §SX-4 law "deleting an asset NEVER deletes the source";
+  client disables the checkbox, server refuses as a per-item error line).
+  Unknown/malformed ids → verbatim per-item error rows (bulk semantics:
+  a bad id never sinks the selection). Single-file unlinks run under
+  ONE `worker.lock` acquisition; `delete_clip` keeps self-locking per
+  call (flock is not re-entrant — no nesting).
+- **D-SX4-3 — THREE new mirrors, ONE parse copy, zero migrations.**
+  `POST /api/ui/jobs/bulk-delete` + `POST /api/ui/assets/bulk-delete`
+  (NEW lane file `web/bulkdelete.py` — the ONE `{"ids": […]}` body
+  parse: non-empty list of strings, dedupe-preserving-order, cap 500 →
+  422 zero-write) + `POST /api/ui/sources/{id}/delete` (in `vault.py` —
+  its lane). Bulk answers `{"ok": true, "task": <id>}` (O0 grammar);
+  the task watcher (existing `/api/ui/tasks`) is the ONLY progress
+  channel — no new poll endpoint. No new DB table/column (schema stays
+  v10).
+- **D-SX4-4 — Source deletion (Sources page) = explicit per-card action
+  with a reference guard.** `vault.delete_source(cfg, source_id)`: the
+  ONE service half — unknown row → typed not-found (404); ANY job with
+  `jobs.source_id = <id>` → typed refusal (409 verbatim: "N project(s)
+  still use this source — delete those project(s) first"); otherwise
+  unlink the file (missing_ok — a dangling row whose file a project
+  delete already purged deletes cleanly) + the thumbnail + the row.
+  No task, no worker lock (row + small-file ops; the guard makes it
+  safe against the M1 content-hash dedupe). The confirm text names the
+  truth: projects already started from the source KEEP their clips.
+- **D-SX4-5 — Bulk UX grammar: select mode + ONE confirm + dock + ONE
+  summary toast.** Both pages gain a "Select" toggle → checkboxes on
+  cards/rows (additive optional props on `JobRow`/`ProjectCard` —
+  absent = byte-identical, fence-pinned), a shared `BulkDeleteBar`
+  (count · select-all-shown · "Delete selected (N)" danger-ghost ·
+  cancel; disabled at zero). Select-all operates on the VISIBLE
+  (filtered) set only — honest label. ONE `window.confirm` stating the
+  count (+ asset composition breakdown via pure `lib/bulk.ts`);
+  submit → task → the page watches THAT task (2.5 s, O2 discipline,
+  only while queued/running) → on settle: ONE toast from the task's own
+  summary ("7 projects deleted" / "5 deleted · 2 failed"), ONE dock
+  inbox note, refetch, selection clears. ZERO per-item toasts (pinned);
+  per-item verbatim errors live in the dock row's error text (UX-1
+  human-copy discipline — the summaries are already human sentences).
+  The existing per-row single delete stays EXACTLY as-is.
+- **D-SX4-6 — Pure frontend half `lib/bulk.ts`.** Selection toggles +
+  select-all + `describeAssets(ids, byId)` composition breakdown for
+  the confirm — pinned over the REAL TS through node (the manualclip
+  precedent), not source-text regexes alone.
+- **D-SX4-7 — Discovered interaction, RECORDED not changed:**
+  `qc_edits.delete_job` purges a source file when `jobs.source_path`
+  points under the sources root (existing 2026-12-08 semantics — and a
+  vault-started project's `source_path` IS the vault file, M1 does not
+  copy). Bulk project delete therefore keeps the EXISTING semantics
+  ONE-for-ONE (D-SX4-1), and a vault row whose file a project delete
+  purged renders the honest "file missing" badge on the Sources page —
+  where D-SX4-4's explicit delete (missing_ok) cleans it up. Changing
+  delete_job's purge is out of scope (fenced behavior, its own card).
+- **D-SX4-8 — Nothing else moves.** No envelope changes (assets/sources/
+  jobs envelopes byte-identical — pinned), no new endpoint families
+  beyond the three mirrors, the studio/SX-2/SX-3 surfaces untouched.
+
 ## 1. Lanes (order = dependency order)
 
 ### SX-1 — The sources vault (backend + Sources page)
