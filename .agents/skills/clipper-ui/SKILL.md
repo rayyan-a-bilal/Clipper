@@ -1300,6 +1300,21 @@ Card `docs/spec/cards/studio-ux-2026-12-16.md` §UX-2 + verdicts D-UX2-1…5
   shell's pid — kill the throwaway server by its OWN pid from
   `ss -ltnp`.
 
+## Studio-UX UX-4 SHIPPED (2026-12-16, session 42 — clip editor glass restyle, loop lane UX-4 — LAST Phase UX lane)
+
+Card `docs/spec/cards/studio-ux-2026-12-16.md` §UX-4 + verdicts D-UX4-1…7. The KEPT `#/clip/<id>` page (`ClipEditorPage.tsx`) restyled on S0 primitives — a PAGE restyle, not a studio fold-in (UX-3 left it standing as the explicit secondary; fold-in = future roadmap decision). Facts a future session needs:
+- Surfaces = `GlassCard` (player, caption controls, trim). `GlassCard` in `bits.tsx` now takes an ADDITIVE optional `ariaLabel` (renders `aria-label` on its `<section>`) so glass sections that replaced labelled `<section>` landmarks keep their accessible names; consumers passing nothing render byte-identical.
+- `btnCls` in ClipEditorPage is the EXACT CaptionsStage glass-ctl string — parity is PINNED against `CaptionsStage.tsx` source; change one, the pin fails both (intended: ONE button material).
+- Approve = the ONE accent-filled button (`border-accent/60 bg-accent-deep … text-paper`), still gated on `clip.status === "pending_qc"`. Pin counts accent buttons per `<button` chunk (multi-line JSX — plain `<button[^>]*` regexes fail).
+- Delete stays ghost-until-hover (`border-transparent hover:border-err/40 hover:text-err`); error state keeps the bordered `border-err/40 bg-card` notice (D-F3-1 — error panels are NOT glass).
+- Form controls (font select + size/margin numbers) = glass at NATIVE density (D-F3-3 UsersPage pattern — no PillInput wrapper).
+- Conventions: page root `data-role="clip-editor-page"`, headline `text-2xl font-medium tracking-tight`, trim track `data-role="trim-track"`.
+- Behaviour fence (D-UX4-6, pinned): same mirrors/busy-gating/`window.confirm`/two-phase trim clamp/`captionBody(caps` carry/VideoPreview props (no `audioSrc`/`onAudioState`)/`?download=1` anchor/copy. CLASS-ONLY diff.
+- CDP probe note: trim handles carry their live value in `aria-label` (`trim start (0:04) — arrow keys nudge`) — no slider role; probe the label.
+- Suite 2419/1 at ship; pins `tests/test_studio_ux4_2026_12_16.py`.
+
+**PHASE UX COMPLETE — the ordered loop queue is EMPTY; next `/next-lane` prints LOOP-DONE.** Viewing UX-1…UX-4 in prod needs `clipwebrestart` (user-managed).
+
 ## Studio-UX UX-3 SHIPPED (2026-12-16, session 41 — in-studio clip navigation, loop lane UX-3)
 
 Card `docs/spec/cards/studio-ux-2026-12-16.md` §UX-3 + verdicts D-UX3-1…8.
