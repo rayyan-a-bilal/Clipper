@@ -129,14 +129,20 @@ export function GlassPanel({
 export function GlassCard({
   className = "",
   sheen = true,
+  ariaLabel,
   children,
 }: {
   className?: string;
   sheen?: boolean;
+  /** UX-4 (D-UX4-2): optional accessible name — glass sections that
+   * replace labelled <section> landmarks keep their name. Additive;
+   * consumers that pass nothing render byte-identical. */
+  ariaLabel?: string;
   children: ReactNode;
 }) {
   return (
     <section
+      aria-label={ariaLabel}
       className={`glass-nested glass-surface border border-glass-edge bg-glass-1 ${
         sheen ? "glass-sheen" : ""
       } ${className}`}

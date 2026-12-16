@@ -30,7 +30,7 @@ import {
 
 import { CaptionOverlay } from "../components/CaptionOverlay";
 import { VideoPreview } from "../components/VideoPreview";
-import { QuietBadge, StateBadge } from "../components/bits";
+import { GlassCard, QuietBadge, StateBadge } from "../components/bits";
 import {
   ApiError,
   getJson,
@@ -42,8 +42,11 @@ import { captionBody } from "../lib/captions";
 import { useNotify } from "../lib/notify";
 import { fmtTime } from "../lib/util";
 
+/* UX-4 (D-UX4-3): the ONE established glass-ctl button material
+   (CaptionsStage precedent — parity-pinned in
+   tests/test_studio_ux4_2026_12_16.py). */
 const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink hover:border-accent-deep/50 disabled:opacity-50";
+  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
 
 export function ClipEditorPage({ clipId }: { clipId: string }) {
   const { toast, note } = useNotify();
@@ -146,7 +149,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
   const timeOffset = cut[0] - data.window.start;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4" data-role="clip-editor-page">
       {/* head */}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <a
@@ -155,7 +158,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
         >
           <ArrowLeft size={13} aria-hidden /> job
         </a>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-medium tracking-tight">
           {clip.title ?? clip.clip_id}
         </h1>
         <StateBadge state={clip.status} />
@@ -180,8 +183,8 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
         )}
       </div>
 
-      {/* the player — dominant */}
-      <div className="rounded border border-line bg-panel p-3">
+      {/* the player — dominant (UX-4 D-UX4-2: GlassCard surface) */}
+      <GlassCard className="min-w-0 p-3">
         {/* S2: the player shell is the SHARED VideoPreview (one copy,
             studio + editor) — behaviour identical to the R3 block. */}
         <VideoPreview
@@ -221,7 +224,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             cut problem: {clip.effective_error}
           </p>
         )}
-      </div>
+      </GlassCard>
 
       {/* action bar */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -230,7 +233,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             type="button"
             disabled={busy !== null}
             onClick={() => void mutate(`${clipId}:approve`, `${base}/approve`)}
-            className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
+            className="glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-accent/60 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper disabled:opacity-50"
           >
             <Check size={13} aria-hidden /> approve
           </button>
@@ -297,7 +300,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
               return;
             void mutate(`${clipId}:delete`, `${base}/delete`);
           }}
-          className="ml-auto inline-flex items-center gap-1 rounded border border-transparent px-2 py-1.5 text-xs font-medium text-ink-soft hover:border-err/40 hover:text-err disabled:opacity-50"
+          className="glass-ctl ml-auto inline-flex items-center gap-1 rounded-r1 border border-transparent px-2 py-1.5 text-xs font-medium text-ink-soft hover:border-err/40 hover:text-err disabled:opacity-50"
         >
           <Trash2 size={13} aria-hidden /> delete
         </button>
@@ -310,7 +313,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
           <img
             src={`/media/jobs/${encodeURIComponent(clip.job_id)}/clips/${encodeURIComponent(clipId)}/preview.png?t=${previewAt}`}
             alt="burned preview frame (real ASS)"
-            className="w-full max-w-md rounded border border-line bg-panel"
+            className="w-full max-w-md rounded-r1 border border-glass-edge bg-glass-2"
           />
           <figcaption className="text-[0.6875rem] text-ink-soft">
             burned frame — real ASS, tier 2
@@ -334,11 +337,9 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
         }
       />
 
-      {/* caption preview controls */}
-      <section
-        aria-label="caption preview controls"
-        className="rounded border border-line bg-card p-3"
-      >
+      {/* caption preview controls (UX-4 D-UX4-2/5: glass surface +
+          glass controls at native density) */}
+      <GlassCard aria-label="caption preview controls" className="min-w-0 p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
             captions in player
@@ -352,7 +353,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
           <label className="col-span-2">
             <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">font</span>
             <select
-              className="w-full rounded border border-line bg-card px-2 py-1.5 text-xs"
+              className="glass-ctl w-full min-w-0 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-2 py-1.5 text-xs text-ink"
               value={pvFont ?? committedFont}
               onChange={(e) =>
                 setPvFont(e.target.value === "" ? null : e.target.value)
@@ -371,7 +372,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             <input
               type="number"
               min={1}
-              className="w-full rounded border border-line bg-card px-2 py-1.5 text-xs"
+              className="glass-ctl w-full min-w-0 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-2 py-1.5 text-xs text-ink"
               value={pvSize ?? committedSize ?? ""}
               placeholder={
                 data.captions?.styles?.Caption
@@ -390,7 +391,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             <input
               type="number"
               min={0}
-              className="w-full rounded border border-line bg-card px-2 py-1.5 text-xs"
+              className="glass-ctl w-full min-w-0 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-2 py-1.5 text-xs text-ink"
               value={pvMargin ?? committedMargin ?? ""}
               placeholder={
                 data.captions?.styles?.Caption
@@ -450,7 +451,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
             changes show in-player instantly; commit writes the clip layer
           </span>
         </div>
-      </section>
+      </GlassCard>
 
       {/* honest placement note (card R3: no invented transitions) */}
       <p className="text-[0.6875rem] text-ink-soft">
@@ -568,10 +569,7 @@ function TrimTrack({
   );
 
   return (
-    <section
-      aria-label="trim"
-      className="rounded border border-line bg-card p-3"
-    >
+    <GlassCard aria-label="trim" className="min-w-0 p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           trim
@@ -589,6 +587,7 @@ function TrimTrack({
 
       <div
         ref={trackRef}
+        data-role="trim-track"
         className="relative h-12 w-full touch-none select-none rounded border border-line bg-paper"
         role="group"
         aria-label="trim track — drag the handles"
@@ -688,6 +687,6 @@ function TrimTrack({
           saving queues nothing — re-render to bake the new cut
         </span>
       </div>
-    </section>
+    </GlassCard>
   );
 }
