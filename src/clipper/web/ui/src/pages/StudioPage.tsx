@@ -13,7 +13,7 @@
  * (the card's acceptance criterion). Stage state lives in the hash
  * (#/job/<id>/studio/<stage>) — back/forward and deep links work.
  */
-import { ArrowLeft, Download, Film, MonitorPlay } from "lucide-react";
+import { ArrowLeft, Download, Film, MonitorPlay, Video, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
@@ -31,6 +31,10 @@ import {
   type UiStudioEnvelope,
   type UiStudioRegion,
 } from "../lib/api";
+import {
+  AUDIO_STATE_VIEW,
+  type AudioPlaybackState,
+} from "../lib/audiostate";
 import { fmtTime } from "../lib/util";
 
 /** The six studio stages (audit §4 IA). Order = lifecycle order. */
@@ -60,6 +64,10 @@ export function StudioPage({
      never remount the player — the boundary is a child, not a second
      <video>). Null = no boundary (zero-is-valid). */
   const [tracking, setTracking] = useState<TrackingHostState | null>(null);
+  /* UX-2 (D-UX2-2/3): the companion-audio state reported by the shared
+     player — null until the first report; the chip renders the honest
+     fallback (track present = ready, absent = video only) meanwhile. */
+  const [audioState, setAudioState] = useState<AudioPlaybackState | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -102,6 +110,27 @@ export function StudioPage({
 
   const job = data.job;
   const span = data.duration_s ?? 0;
+
+  /* UX-2 (D-UX2-3): the honest audio chip — quiet for the healthy
+     states, tinted only when something is actually wrong (state =
+     text colour, no fills). The R3 editor never renders this. */
+  const aState: AudioPlaybackState =
+    audioState ?? (data.audio_url ? "on" : "none");
+  const aView = AUDIO_STATE_VIEW[aState];
+  const aTone =
+    aState === "blocked"
+      ? "text-warn"
+      : aState === "error"
+        ? "text-err"
+        : "text-ink-soft";
+  const aIcon =
+    aState === "on" ? (
+      <Volume2 size={12} aria-hidden />
+    ) : aState === "none" ? (
+      <Video size={12} aria-hidden />
+    ) : (
+      <VolumeX size={12} aria-hidden />
+    );
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -155,6 +184,7 @@ export function StudioPage({
               rendered
               placeholderLabel=""
               onTimeUpdate={(el) => setVTime(el.currentTime)}
+              onAudioState={setAudioState}
             >
               {tracking !== null && (
                 <TrackingBoundary
@@ -174,16 +204,27 @@ export function StudioPage({
         </div>
         {/* G7 (T1mirror): the D2 source download affordance, ported — the
             D1 ?download=1 route serves a server-derived "…-source" file
-            name; never a user-supplied one. */}
+            name; never a user-supplied one. UX-2 (D-UX2-3): the honest
+            audio-state chip rides this row — real element state only,
+            zero-is-valid (no audio.wav = quiet "video only"). */}
         {data.has_proxy && data.proxy_url && (
-          <a
-            href={`${data.proxy_url}?download=1`}
-            download
-            title="download the source file"
-            className="mt-2 inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink"
-          >
-            download source <Download size={11} aria-hidden />
-          </a>
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <a
+              href={`${data.proxy_url}?download=1`}
+              download
+              title="download the source file"
+              className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink"
+            >
+              download source <Download size={11} aria-hidden />
+            </a>
+            <span
+              data-role="audio-state"
+              title={aView.title}
+              className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${aTone}`}
+            >
+              {aIcon} {aView.label}
+            </span>
+          </div>
         )}
       </GlassPanel>
 

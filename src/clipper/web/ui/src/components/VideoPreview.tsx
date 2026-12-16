@@ -6,13 +6,37 @@
  * to the R3 player block: aspect-ratio container, a controlled-free
  * `<video>` (controls/playsInline/preload=metadata) when there is
  * media, an honest placeholder otherwise; overlay children (e.g.
- * CaptionOverlay) stack above via absolute positioning. */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+ * CaptionOverlay) stack above via absolute positioning.
+ *
+ * UX-2 (studio-ux, 2026-12-16): the companion-audio path grew an
+ * ADDITIVE honest-state report (D-UX2-2/4) — the element truth
+ * (playing / refused / failed) is derived through the pure
+ * `lib/audiostate.ts` model and surfaced via the optional
+ * `onAudioState` callback; a NotAllowedError refusal arms a retry on
+ * the NEXT user gesture (the real-world silent case). The sync law
+ * D-T2A-1 (docs/spec/pipeline.md) is untouched; consumers that pass
+ * no callback (R3 editor, stage-local players) see zero change. */
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PlaySquare } from "lucide-react";
+
+import { deriveAudioState, type AudioPlaybackState } from "../lib/audiostate";
 
 /** Companion-audio drift tolerance (s): below this the audio keeps its
  * own clock; above it we resnap (D-T2A-1, docs/spec/pipeline.md). */
 const AUDIO_DRIFT_SNAP_S = 0.25;
+
+/** The element truth behind the derived audio state (D-UX2-2). */
+interface AudioTruth {
+  videoPlaying: boolean;
+  audioBlocked: boolean;
+  audioErrored: boolean;
+}
+
+const FRESH_TRUTH: AudioTruth = {
+  videoPlaying: false,
+  audioBlocked: false,
+  audioErrored: false,
+};
 
 export function VideoPreview({
   videoKey,
@@ -26,6 +50,7 @@ export function VideoPreview({
   objectFit,
   onTimeUpdate,
   onLoadedMetadata,
+  onAudioState,
   children,
 }: {
   /** Re-mounts the <video> when the underlying media changes (R3 key). */
@@ -49,26 +74,66 @@ export function VideoPreview({
    * aspect-ratio box (the CSS crop approximation). Undefined keeps the
    * default for every existing consumer. */
   objectFit?: CSSProperties["objectFit"];
+  /** Additive (UX-2, D-UX2-2): reports the DERIVED companion-audio
+   * state on every change (and once on mount) — the caller renders the
+   * honest indicator. Consumers that pass nothing are untouched. */
+  onAudioState?: (state: AudioPlaybackState) => void;
   children?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [truth, setTruth] = useState<AudioTruth>(FRESH_TRUTH);
+  const onAudioStateRef = useRef(onAudioState);
+  onAudioStateRef.current = onAudioState;
+
+  /* UX-2 (D-UX2-2): report the derived state whenever the element
+     truth changes (and once on mount). */
+  const audioState = deriveAudioState({
+    hasTrack: !!audioSrc,
+    audioErrored: truth.audioErrored,
+    videoPlaying: truth.videoPlaying,
+    audioBlocked: truth.audioBlocked,
+  });
+  useEffect(() => {
+    onAudioStateRef.current?.(audioState);
+  }, [audioState]);
 
   /* D-T2A-1: keep the companion <audio> synced to the video clock —
      exact snap on play/seeked, playbackRate mirrored, drift-corrected
-     only past the threshold on timeupdate (event-driven, no rAF loop). */
+     only past the threshold on timeupdate (event-driven, no rAF loop).
+     UX-2 (D-UX2-4): a play() refusal is classified — NotAllowedError
+     arms the blocked state (the gesture-recovery effect below retries
+     on the next user gesture); anything else is an honest error. */
   useEffect(() => {
     const video = videoRef.current;
     const audio = audioRef.current;
+    setTruth(FRESH_TRUTH);
     if (!video || !audio || !audioSrc) return;
     const snap = () => {
       audio.currentTime = video.currentTime;
     };
     const onPlay = () => {
       snap();
-      void audio.play().catch(() => undefined);
+      setTruth((t) => ({ ...t, videoPlaying: true }));
+      void audio.play().catch((err: unknown) => {
+        const name = (err as DOMException | undefined)?.name;
+        if (name === "NotAllowedError") {
+          setTruth((t) => (t.audioBlocked ? t : { ...t, audioBlocked: true }));
+        } else {
+          setTruth((t) => (t.audioErrored ? t : { ...t, audioErrored: true }));
+        }
+      });
     };
-    const onPause = () => audio.pause();
+    const onPause = () => {
+      audio.pause();
+      setTruth((t) => ({ ...t, videoPlaying: false }));
+    };
+    const onEnded = () => {
+      setTruth((t) => ({ ...t, videoPlaying: false }));
+    };
+    const onAudioError = () => {
+      setTruth((t) => (t.audioErrored ? t : { ...t, audioErrored: true }));
+    };
     const onTimeUpdate = () => {
       audio.playbackRate = video.playbackRate;
       if (Math.abs(audio.currentTime - video.currentTime) > AUDIO_DRIFT_SNAP_S) {
@@ -77,16 +142,45 @@ export function VideoPreview({
     };
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
+    video.addEventListener("ended", onEnded);
     video.addEventListener("seeked", snap);
     video.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("error", onAudioError);
     return () => {
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
+      video.removeEventListener("ended", onEnded);
       video.removeEventListener("seeked", snap);
       video.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("error", onAudioError);
       audio.pause();
     };
   }, [audioSrc, videoKey]);
+
+  /* UX-2 (D-UX2-4) gesture recovery: while the browser is actively
+     refusing the audio (video playing + NotAllowedError), any user
+     gesture re-snaps and retries — success clears the blocked state
+     (and this effect's cleanup drops the listeners); a further
+     refusal keeps them armed for the next gesture. */
+  useEffect(() => {
+    if (!truth.audioBlocked || !truth.videoPlaying) return;
+    const retry = () => {
+      const video = videoRef.current;
+      const audio = audioRef.current;
+      if (!video || !audio) return;
+      audio.currentTime = video.currentTime;
+      void audio.play().then(
+        () => setTruth((t) => ({ ...t, audioBlocked: false })),
+        () => undefined,
+      );
+    };
+    document.addEventListener("pointerdown", retry, true);
+    document.addEventListener("keydown", retry, true);
+    return () => {
+      document.removeEventListener("pointerdown", retry, true);
+      document.removeEventListener("keydown", retry, true);
+    };
+  }, [truth.audioBlocked, truth.videoPlaying]);
 
   return (
     <div
