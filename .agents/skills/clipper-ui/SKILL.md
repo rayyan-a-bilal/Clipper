@@ -509,6 +509,23 @@ Long-lived facts for every future web lane:
   submit). Harness lessons: throwaway seed media needs an audio stream
   (real M1 refuses video-only) and hash-only SPA navigation does not remount
   the page (probe query-only changes with `page.reload()`).
+- **Studio manual clipping (SX-3, 2026-12-16):** the SOURCE stage's manual
+  mode is a TOGGLE (default OFF; `data-role="manual-clip-toggle"`,
+  `aria-pressed`) — OFF = today's behaviour exactly. Pointer-drag draft on
+  the existing source timeline (`data-role="manual-track"`); BOTH edges are
+  `role="slider"` with Arrow ±1 s; all geometry lives in pure
+  `lib/manualclip.ts` (node-runnable; `MIN_CLIP_S`/`MAX_CLIP_S` mirror
+  `clipper.cuts` — the gate-parity pin fails if the Python constants move).
+  ≥30 s is enforced BY CLAMPING (R3 trim precedent); the server D-V0-2 gate
+  stays the sole authority. Create rides the EXISTING V0 mirror
+  `POST /api/ui/jobs/{id}/clip-from-window` with `{start, end}` — ZERO
+  backend change (fenced). Create is gated on the `transcribe` stage done
+  (honest note; dragging still previews). Auto-clip stays first-class on the
+  G3 `/run|/rerun` mirrors + a quiet 2.5 s wake-on-visible studio poll
+  (poll while any stage is `queued`/`running` — also the SX-2 handoff path).
+  Client law: use `postJson` for JSON mirrors (CSRF header + `{ok,message}`
+  envelope); pin conditional JSX attrs by their bare value string, not
+  attribute-scoped regexes.
 - **Recipes are client-side presets over the existing knob vocabulary —
   pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
   reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO

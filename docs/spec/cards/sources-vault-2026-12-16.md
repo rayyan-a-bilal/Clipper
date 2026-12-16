@@ -1,7 +1,7 @@
 # Card — sources vault + manual studio clipping (2026-12-16)
 
-Status: **IN FLIGHT** — SX-1 + SX-2 SHIPPED 2026-12-16 (sessions 43–44);
-SX-3…SX-6 queued in `docs/spec/loop-plan-2026-12-12.md` Phase SX.
+Status: **IN FLIGHT** — SX-1 + SX-2 + SX-3 SHIPPED 2026-12-16 (sessions
+43–45); SX-4…SX-6 queued in `docs/spec/loop-plan-2026-12-12.md` Phase SX.
 Origin: user product review 2026-12-16 (post-UX-pass). User direction, verbatim
 gist: "I download a video and it lands in a place where we can see all the
 source clips … once we have our sources in one cohesive place, we can start
@@ -389,3 +389,39 @@ remount (probe with `page.reload()`).
 
 **Prod note:** the vault surface + this lane go live on the user's next
 `clipwebrestart` (same as SX-1).
+
+### SX-3 — SHIPPED 2026-12-16 (session 45, branch `sources-vault-sx3-2026-12-16`)
+
+Spec-first decisions **D-SX3-1…6** in §0.3 (commit `4058da4`),
+implementation `0f46294` + style `746ade3`. 14 red-first pins
+(`tests/test_sources_manual_clip_sx3_2026_12_16.py` — node harness over the
+REAL `lib/manualclip.ts` incl. the gate-parity pin against
+`clipper.cuts.MIN_CLIP_S`/`MAX_CLIP_S`); suite **2479/1**; ruff + ban-guard +
+tsc + build clean; **CDP 17/17** on a seeded throwaway server (:8793 —
+CWD-local config.yaml per the session-43 law; drag/commit/nudge through the
+REAL V0 mirror `clip-from-window`, clip row + `clip_plans.json` window
+36.0–76.0 verified on disk, honest gate refusal at 12 s, 390px clean).
+
+What shipped: pure `lib/manualclip.ts` (clampWindow/pctToSec/nudgeEdge/
+windowVerdict; every gate law mirrored by a pin) + StudioPage SOURCE stage:
+manual-mode toggle (`aria-pressed`, disabled honestly when the duration is
+unknown), pointer-drag draft band with two `role="slider"` arrow-nudge edges
+(±1 s, ≥30 s enforced BY CLAMPING per the R3 trim precedent + the server
+D-V0-2 gate stays the sole authority), honest live readout `start – end
+(dur)` + gate note + transcribe-readiness note (D-SX3-5 — dragging stays
+usable, create disabled with the reason), Create → the EXISTING
+`POST /api/ui/jobs/{id}/clip-from-window` `{start, end}` — **ZERO backend
+change** (fenced by pin); success → envelope reload + clip lands on the
+rail; failure → verbatim toast + draft survives. Auto-clip first-class
+button on the existing G3 mirrors (`queued`→`/run`, `failed`→`/rerun`,
+`running`→disabled) + the quiet 2.5 s wake-on-visible poll — also repairs
+the SX-2 handoff dead-end (D-SX3-6).
+
+Review 0 hard / 3 judgements (accepted: the gate-note copy has two shapes
+per verdict — deliberate for honesty; the drag draft is component state, one
+drag = one clip per D-SX3-2, a range queue is roadmap; the poll is
+envelope-wide because it is the established job-page pattern). SX-3 closes
+the card's loop lanes except SX-4 (premium delete/bulk), SX-5 (glass control
+bar), SX-6 (hookline metadata — still user-supervised at the prompt level).
+**Prod note:** manual clipping goes live on the user's next
+`clipwebrestart` (same restart as SX-1/SX-2).
