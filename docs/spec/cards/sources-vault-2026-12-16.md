@@ -425,3 +425,22 @@ the card's loop lanes except SX-4 (premium delete/bulk), SX-5 (glass control
 bar), SX-6 (hookline metadata — still user-supervised at the prompt level).
 **Prod note:** manual clipping goes live on the user's next
 `clipwebrestart` (same restart as SX-1/SX-2).
+
+### Home "Download a video" button — SHIPPED 2026-12-16 (direct session after SX-4, branch `sources-vault-home-download`, `ae18e31`)
+
+User request (verbatim gist): keep the upload-from-computer affordance, but
+add a specific dedicated button on the home page to just download a clip
+(yt-dlp). The yt-dlp backend already existed (SX-1 `import_url_to_vault` →
+`POST /api/ui/sources/import`); the shared `SourceImportPanel` was already
+mounted on Home (D-SX1-7) — what was missing was the LABELLED first-class
+affordance. Implementation: prominent `data-role="home-download-video"`
+button in Home §1 reveals the SAME one-copy panel in a new
+`primaryAction="download"` mode (submit reads "Download", done-toast
+"Video downloaded into the vault", URL pill auto-focused via a `focusSignal`
+counter); the Upload-file affordance stays inside the panel unchanged;
+SourcesPage keeps the default "Import" mode (fence-pinned). 7 red-first pins
+(`tests/test_sources_home_download_2026_12_16.py`); suite **2486/1**, ruff +
+ban-guard + tsc + build clean; **CDP 8/8** on a throwaway server (button →
+panel reveal → pill focused → submit fires `/api/ui/sources/import` → toast;
+Sources page label still "Import"). Merges under the standing GO; goes live
+on the next `clipwebrestart`.
