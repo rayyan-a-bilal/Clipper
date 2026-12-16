@@ -483,7 +483,8 @@ Long-lived facts for every future web lane:
   honest "file missing" badge from the per-row `exists` stat) fed by the ONE new
   read endpoint `GET /api/ui/sources`; imports submit through
   `POST /api/ui/sources/import|upload` (task kinds `source_import`/`source_upload`,
-  NO job is created until SX-2); the ONE shared `SourceImportPanel` (PillInput +
+  NO job is created until SX-2);
+  the ONE shared `SourceImportPanel` (PillInput +
   drag-drop + O2 task watcher ~2.5 s) is mounted on BOTH `#/sources` and Home
   (`HomePage.tsx`) — never fork it. Sidebar: Import item in the Create group
   between Home and My Projects. Thumbnails serve via the EXISTING `/media`
@@ -492,6 +493,22 @@ Long-lived facts for every future web lane:
   (yaml init-kwargs beat env vars — prod yaml leaked into two CDP runs in
   session 43); 390px overflow checks must wait for the ActivityDock drawer
   transform to settle.
+- **Start-projects-from-sources (SX-2, 2026-12-16):** source cards and
+  Projects rows/cards start jobs through ONE endpoint
+  `POST /api/ui/sources/{id}/job` (404 unknown / 422 gone file; knobs via
+  the ONE `parse_job_knobs`) and ONE SPA hook
+  `useSourceProject` (`components/SourceProjectActions.tsx` — the ONLY copy
+  of submit + O2 2.5 s task watcher + studio navigation; JobRow/ProjectCard
+  receive only a dumb `onFromSource` callback). Actions: recipe select over
+  LIVE recipes only + **Auto-clip** + **Make clips by hand** (submits
+  `mode=quick`; SX-3 owns in-stage manual controls); `exists=false` disables
+  both with an honest note. Deep link `#/sources?source=<id>` focuses one
+  card (unknown id → FULL grid — F1/F5 precedent); App + Sidebar route the
+  query form; studio head links back via `data-role="source-link"`.
+  Duplicate submits return 200 with the EXISTING task id (one task per
+  submit). Harness lessons: throwaway seed media needs an audio stream
+  (real M1 refuses video-only) and hash-only SPA navigation does not remount
+  the page (probe query-only changes with `page.reload()`).
 - **Recipes are client-side presets over the existing knob vocabulary —
   pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
   reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO

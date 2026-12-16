@@ -1,7 +1,7 @@
 # Card — sources vault + manual studio clipping (2026-12-16)
 
-Status: **IN FLIGHT** — SX-1 SHIPPED 2026-12-16 (session 43); SX-2…SX-6
-queued in `docs/spec/loop-plan-2026-12-12.md` Phase SX.
+Status: **IN FLIGHT** — SX-1 + SX-2 SHIPPED 2026-12-16 (sessions 43–44);
+SX-3…SX-6 queued in `docs/spec/loop-plan-2026-12-12.md` Phase SX.
 Origin: user product review 2026-12-16 (post-UX-pass). User direction, verbatim
 gist: "I download a video and it lands in a place where we can see all the
 source clips … once we have our sources in one cohesive place, we can start
@@ -287,3 +287,41 @@ requirement shipped; the two deviations (spool extracted as ONE
 `uploads.spool_upload` copy; probe-fail cleanup inside `vault._finalize`)
 were recorded as D-SX1-8 verdicts BEFORE code; no dedupe/delete shipped
 (D-SX1-9 fence pinned).
+
+### SX-2 — SHIPPED 2026-12-16 (session 44, branch `sources-vault-sx2-2026-12-16`)
+
+Spec-first decisions **D-SX2-1…8** in §0.2 (commit `81f8a1b`), implementation
+`b625711` + nit fixes. 23 red-first pins
+(`tests/test_sources_project_sx2_2026_12_16.py`); suite **2465/1**; ruff +
+ban-guard + tsc + build clean; **CDP 16/16** on a seeded throwaway server
+(:8762 — CWD-local config.yaml per the session-43 harness law; real mirror,
+real task runner, real M1 ffmpeg ingest, real O2 watcher navigation).
+
+What shipped: `vault.start_project_from_source` (ONE service half — typed
+early validation, the existing `upload_and_ingest` lock/ingest copy, M1
+dedupe honoured, additive `db.set_job_source` bind) + task kind
+`source_job` (runner: worker-lock wait → service → `set_task_job`) + mirror
+`POST /api/ui/sources/{id}/job` (ONE `parse_job_knobs` copy; 404 unknown /
+422 gone file; duplicate-submit → 200 with the EXISTING queued task via
+`db.queued_task_by_payload` — `json_extract` with an identifier allowlist) +
+additive `source_id` on `GET /api/ui/jobs` (same SELECT) and the studio head
+(`SELECT *` already carried it) + SPA: `SourceProjectActions` (recipe select
+over LIVE recipes + **Auto-clip** + **Make clips by hand** = `mode=quick`,
+O2 2.5 s watcher → studio, `exists=false` disables), `#/sources?source=<id>`
+focus deep link (App/Sidebar route the query form; unknown id → full grid —
+F1 precedent), studio head "from source" link, Projects rows/cards
+"new project from this source" via the shared `useSourceProject` hook (ONE
+copy; JobRow/ProjectCard stay dumb).
+
+**Recorded refinement (D-SX2-7):** §SX-2's "Make clips by hand → opens the
+studio in manual mode (SX-3 surface)" shipped as **a quick-mode project
+whose studio opens** — the honest v1 (mode=quick IS the existing no-scoring
+lane); the drag-range manual clipping mode itself is SX-3's surface and
+rides the same quick projects. Review 0 hard / 3 judgements (2 cosmetic
+fixed in-lane; accepted: the two trigger buttons repeat per-layout — the
+hook is the ONE copy). Harness lessons: seed media NEEDS an audio stream
+(real M1 refuses video-only honestly) and hash-only SPA navigation does not
+remount (probe with `page.reload()`).
+
+**Prod note:** the vault surface + this lane go live on the user's next
+`clipwebrestart` (same as SX-1).
