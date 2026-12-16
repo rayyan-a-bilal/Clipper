@@ -1,8 +1,8 @@
 # Card — studio follow-ups from user review (2026-12-16)
 
-Status: **IN PROGRESS** — SU-1 SHIPPED 2026-12-16 (session 51); lanes SU-2…SU-3
-queued in `docs/spec/loop-plan-2026-12-12.md` Phase SU. Origin: the user's
-post-SX review (verbatim gist):
+Status: **IN PROGRESS** — SU-1 + SU-2 SHIPPED 2026-12-16 (sessions 51–52);
+lane SU-3 queued in `docs/spec/loop-plan-2026-12-12.md` Phase SU. Origin:
+the user's post-SX review (verbatim gist):
 
 1. "on a freshly downloaded source, it says I need to run transcript first —
    we should be able to generate the transcript for a video from this"
@@ -244,3 +244,37 @@ dist byte-identical). What shipped:
   or the honest reconcile eats the seed. Also: the pid-file trap recurred
   (wrapper shell pid) and `pkill -f <pattern>` self-matched the invoking
   shell again (SIGTERM 143) — kill by the port's PID from `ss -ltnp`.
+
+### SU-2 — SHIPPED 2026-12-16 (session 52, branch `studio-followups-su2-2026-12-16`)
+
+Frontend-only, ZERO backend change (D-SU2-6 — the lane diff touches no
+`.py` under `src/clipper` except tests; pinned). Spec-first `d33535e`
+recorded the D-SU2-1…7 verdicts BEFORE code; feat `6053974` + CDP-caught
+fix `10029d5` + review newline fix. What shipped:
+
+- `lib/manualclip.ts` gains the PURE queue surface (D-SU2-1, ONE copy):
+  `RangeChip{id, start, end}`, `appendChip` (identity dedupe — identical
+  and overlapping ranges are legal; input never mutated), `removeChip`,
+  `okChips` (creation order), `chipVerdict` (reuses `windowVerdict`),
+  `nudgeChip` (reuses `nudgeEdge`). Node-pinned over the REAL TS
+  (18 red-first pins, `tests/test_studio_su2_2026_12_16.py`).
+- `SourceStage`: every committed drag APPENDS a chip (D-SU2-2 — ask 4
+  fixed by construction); the draft is the pending chip (pointerup past
+  `MIN_DRAG_S` commits + auto-selects; short click clears the draft
+  only; toggle-off discards draft AND queue). Selected chip carries the
+  `role="slider"` ±1 s handles (D-SU2-3); `manual-queue` row with
+  per-chip remove (`manual-chip-remove` + `data-chip-id`) + Clear all;
+  gate-failing chips are warn-tinted, marked "excluded", counted out of
+  the Create set (D-SU2-4); "Create N clip(s)" loops the EXISTING
+  `clip-from-window` mirror SEQUENTIALLY with per-item verbatims + ONE
+  "N created · M failed" summary (D-SU2-5); the `manual-draft` readout
+  + SU-1's transcript-gate note survive (the note now fires for chips
+  too — D-SU2-7 re-aim of the SU-1 Create-gate pin; D-SX3-5 law held).
+- CDP lesson (new face): synthetic same-task pointer drags never
+  re-render between events — the commit MUST read a ref mirror
+  (`draftRef`/`commitDraft`), never the state closure (first run 8/20;
+  re-run 20/20 with real disk proof: nudged window 5.0–46.0 + 10.0–50.0
+  landed in `clip_plans.json` + 2 `clips` rows). Suite **2584/1**;
+  ruff + ban-guard + tsc + build clean; review 1 hard (trailing
+  newline — fixed) / 0 spec-missing. NEXT: SU-3 — layout picker on
+  auto-clip start (last Phase SU lane).

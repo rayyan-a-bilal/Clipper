@@ -526,6 +526,24 @@ Long-lived facts for every future web lane:
   Client law: use `postJson` for JSON mirrors (CSRF header + `{ok,message}`
   envelope); pin conditional JSX attrs by their bare value string, not
   attribute-scoped regexes.
+- **Studio multi-range manual selection (SU-2, 2026-12-16):** the manual
+  drag APPENDS to a range queue — every committed drag becomes a chip
+  (`data-role="manual-chip"` + `data-chip-id`; the draft IS the pending
+  chip: pointerup past `MIN_DRAG_S` commits + auto-selects + clears,
+  ask 4 fixed by construction; toggle-off discards draft AND queue).
+  Queue surface is PURE in `lib/manualclip.ts` (`appendChip` identity
+  dedupe — identical/overlapping ranges LEGAL; `removeChip` / `okChips`
+  / `chipVerdict` / `nudgeChip`); selected chip carries the role=slider
+  nudge handles; `data-role="manual-queue"` row = pills + per-chip
+  remove (`manual-chip-remove`) + Clear all (`manual-clear-all`);
+  gate-failing chips are warn-tinted + "excluded" + out of the Create
+  set; **"Create N clip(s)" loops the EXISTING clip-from-window mirror
+  SEQUENTIALLY** (per-item verbatims; success removes the chip, failure
+  KEEPS it; ONE "N created · M failed" summary; no fake per-chip
+  rollback UI — the server is the sole authority). Harness lesson (new
+  face): synthetic same-task pointer drags never re-render between
+  events — commit logic must read a REF mirror (`draftRef`), never the
+  state closure (CDP caught it, 8/20 → 20/20).
 - **Bulk delete + select (SX-4, 2026-12-16):** Projects + Asset Library
   carry a Select mode (toggle → checkboxes; `data-role="select-toggle"`,
   `job-select`/`asset-select`) + the shared `components/BulkDeleteBar.tsx`
