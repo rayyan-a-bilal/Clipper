@@ -23,19 +23,28 @@ import {
   type UiIntakeResult,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
+import { FORMAT_OPTIONS } from "../lib/formats";
 import { RECIPES, recipeById } from "../lib/recipes";
 
 const WATCH_POLL_MS = 2500;
 
 /** Knobs body for the mirror — a recipe may only preset REAL knobs
- * (recipes.ts RecipeKnobs is already that subset; the server validates). */
-function knobsFromRecipe(recipeId: string): Record<string, string> {
+ * (recipes.ts RecipeKnobs is already that subset; the server validates).
+ * SU-3 (D-SU3-2): an explicit format pick OVERRIDES the recipe's format
+ * knob (recipes stay presets; the picker is the per-start override);
+ * the sentinel "" = "recipe default" → the body OMITS format and the
+ * submit is today's byte-identical behaviour. */
+function knobsFromRecipe(
+  recipeId: string,
+  formatPick: string,
+): Record<string, string> {
   const body: Record<string, string> = {};
   const k = recipeById(recipeId)?.knobs ?? {};
   if (k.mode) body.mode = k.mode;
   if (k.niche) body.niche = k.niche;
   if (k.captions) body.captions = k.captions;
   if (k.format) body.format = k.format;
+  if (formatPick) body.format = formatPick;
   return body;
 }
 
@@ -132,6 +141,9 @@ export function SourceProjectActions({
 }) {
   const { start, watching } = useSourceProject();
   const [recipeId, setRecipeId] = useState("custom");
+  /* SU-3 (D-SU3-2): "" = recipe default — the submit omits `format`
+   * exactly like today; an explicit pick rides the SAME knobs body. */
+  const [formatPick, setFormatPick] = useState("");
   const disabled = !exists || watching;
   return (
     <div
@@ -151,13 +163,32 @@ export function SourceProjectActions({
           </option>
         ))}
       </select>
+      <select
+        value={formatPick}
+        onChange={(e) => setFormatPick(e.target.value)}
+        disabled={disabled}
+        aria-label="Output format for the new project"
+        data-role="format-pick"
+        className="glass-ctl h-8 min-w-0 rounded-pill border border-glass-edge bg-transparent px-2 text-xs text-ink disabled:opacity-50"
+      >
+        <option value="">Recipe default format</option>
+        {FORMAT_OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
       <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={disabled}
           title="Auto-clip — start the project with the selected recipe"
           onClick={() =>
-            void start(sourceId, knobsFromRecipe(recipeId), "Auto-clip")
+            void start(
+              sourceId,
+              knobsFromRecipe(recipeId, formatPick),
+              "Auto-clip",
+            )
           }
           className="glass-ctl inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-pill border border-glass-edge bg-accent/10 px-3 text-xs font-semibold text-accent-deep disabled:opacity-50"
         >

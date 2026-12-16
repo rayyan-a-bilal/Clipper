@@ -40,6 +40,7 @@ import { VideoPreview } from "../components/VideoPreview";
 import {
   ApiError,
   getJson,
+  postApi,
   postJson,
   type UiStudioEnvelope,
   type UiStudioRegion,
@@ -48,6 +49,7 @@ import {
   AUDIO_STATE_VIEW,
   type AudioPlaybackState,
 } from "../lib/audiostate";
+import { FORMAT_OPTIONS, formatLabel } from "../lib/formats";
 import { useNotify } from "../lib/notify";
 import { runView, type ActionButtonView } from "../lib/runview";
 import {
@@ -146,13 +148,29 @@ export function StudioPage({
 
   /* SX-3 (D-SX3-6): auto-clip = the EXISTING G3 mirrors (queued ->
      /run, failed -> /rerun). Busy 409s surface verbatim (double-submit
-     safety is the server's RunBusy check, not this button). */
+     safety is the server's RunBusy check, not this button).
+     SU-3 (D-SU3-3): when the picker holds a format DIFFERENT from the
+     job's current one, the EXISTING Q4/V0 job-format mirror runs FIRST
+     (fresh plans inherit jobs.format — the Q4 law; the G3 mirrors stay
+     knob-free). Pick === current (or the sentinel) SKIPS the write —
+     the run is today's byte-identical behaviour. A failed format step
+     surfaces verbatim and the run NEVER fires (one try wraps both). */
   const { toast } = useNotify();
   const [starting, setStarting] = useState(false);
+  const [formatPick, setFormatPick] = useState("");
   const autoClip = async () => {
     const retry = runView(jobState ?? "").retry;
     setStarting(true);
     try {
+      const target =
+        formatPick && formatPick !== (data?.job.format ?? "")
+          ? formatPick
+          : "";
+      if (target) {
+        await postApi(`/api/ui/jobs/${encodeURIComponent(jobId)}/format`, {
+          format: target,
+        });
+      }
       const res = await postJson<{ ok: boolean; message?: string }>(
         `/api/ui/jobs/${encodeURIComponent(jobId)}/${retry ? "rerun" : "run"}`,
         {},
@@ -461,6 +479,9 @@ export function StudioPage({
           onAutoClip={() => void autoClip()}
           autoClip={autoClipView}
           transcript={transcriptView}
+          formatPick={formatPick}
+          onFormatPick={setFormatPick}
+          jobFormat={data.job.format ?? null}
           onMutated={load}
         />
       ) : stage === "reframe" ? (
@@ -524,6 +545,9 @@ function SourceStage({
   onAutoClip,
   autoClip,
   transcript,
+  formatPick,
+  onFormatPick,
+  jobFormat,
   onMutated,
 }: {
   data: UiStudioEnvelope;
@@ -541,6 +565,12 @@ function SourceStage({
   /** SU-1 (D-SU1-3): the page-computed Generate-transcript view (the
    * same run vocabulary); show=false renders the fallback copy only. */
   transcript: ActionButtonView;
+  /** SU-3 (D-SU3-3): the output-format pick for the auto-clip start
+   * ("" = leave the job's format alone) + the job's CURRENT format
+   * (null = unknown → the honest sentinel copy). */
+  formatPick: string;
+  onFormatPick: (v: string) => void;
+  jobFormat: string | null;
   /** SX-3 (D-SX3-3): envelope reload after a committed manual clip. */
   onMutated: () => void;
 }) {
@@ -677,6 +707,35 @@ function SourceStage({
             >
               <Clapperboard size={13} aria-hidden /> {autoClip.label}
             </button>
+          )}
+          {autoClip.show && (
+            /* SU-3 (D-SU3-6): the picker renders ONLY while the run
+               affordance exists — a format pick with no run to start
+               belongs to the job settings / reframe surfaces. */
+            <select
+              value={formatPick}
+              onChange={(e) => onFormatPick(e.target.value)}
+              disabled={autoClip.disabled}
+              aria-label="Output format for the auto-clip start"
+              data-role="format-pick"
+              title={
+                jobFormat
+                  ? "output format for the clips this run creates — the job's format updates when you start"
+                  : "output format for the clips this run creates"
+              }
+              className="glass-ctl inline-flex items-center rounded-pill border border-glass-edge bg-glass-2 px-2 py-1 text-xs font-medium text-ink disabled:opacity-50"
+            >
+              <option value="">
+                {jobFormat
+                  ? `Job format — ${formatLabel(jobFormat)} (current)`
+                  : "Job default format"}
+              </option>
+              {FORMAT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           )}
           <button
             type="button"

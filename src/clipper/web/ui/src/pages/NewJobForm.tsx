@@ -37,6 +37,7 @@ import {
   type UiIntakeResult,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
+import { FORMAT_OPTIONS } from "../lib/formats";
 import { RECIPES, recipeById } from "../lib/recipes";
 import { GlassPanel, PillInput } from "../components/bits";
 
@@ -450,9 +451,14 @@ export function NewJobForm({
                   value={format}
                   onChange={(e) => setFormat(e.target.value)}
                 >
-                  <option value="tiktok">vertical 9:16</option>
-                  <option value="landscape">landscape</option>
-                  <option value="square">square</option>
+                  {/* SU-3 (D-SU3-4, drift fix): rendered from the ONE
+                   * shared list — the missing portrait45 appears and a
+                   * future FormatPreset member can never drift here. */}
+                  {FORMAT_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
