@@ -354,6 +354,57 @@ self-merge under the standing GO.
   every control); 390px: the bar wraps (scrub takes its own row below
   `sm`), no horizontal overflow (S2d law).
 
+## 0.6 SX-6 lane decisions (D-SX6-1…7, recorded 2026-12-16 BEFORE code)
+
+The §SX-6 sketch is the scope; these verdicts freeze the HOW. The MQ
+freeze amendment authority = card §0 (user-directed 2026-12-16, recorded
+there) — it supersedes the MQ Tier-A freeze for the `hook_overlay` FIELD
+only; every other METADATA_SYSTEM field and the whole Tier B G3–G5
+discipline stay frozen.
+
+- **D-SX6-1 — additive-removal pattern on BOTH models.** `ClipMetadata.
+  hook_overlay` and `ClipPlan.hook_overlay` become OPTIONAL
+  (`str | None = None`) — the field STAYS on the models (legacy rows and
+  legacy LLM responses keep parsing byte-identically; readers never
+  break; `ClipPlansArtifact.schema_version` stays 1, m9/Q4 precedent).
+  New metadata (LLM or fallback) simply never populates it → `None`
+  (zero-is-valid). No field is renamed or removed; no migration.
+- **D-SX6-2 — `prompts.METADATA_SYSTEM`: the field is GONE from the
+  prompt.** The `hook_overlay` field bullet, its mention in the output
+  schema example, and the "title or hook" hard-rule wording are removed
+  (title/description/hashtags wording byte-unchanged). `SCORING_SYSTEM`
+  is BYTE-UNTOUCHED (pinned) — the M5 hook SCORING axis stays (card §0:
+  it steers selection, never renders).
+- **D-SX6-3 — `metadata.py`: generation stops, legacy validation stays
+  tolerant.** `_hook_body` + `FALLBACK_HOOK_WORDS` RETIRE; the fallback
+  returns metadata with `hook_overlay=None` on every path (normal,
+  degenerate, hostile). `validate_metadata` keeps the hook limit checks
+  but ONLY for responses that still CARRY a hook (`_check_hook` runs
+  when `hook_overlay is not None`) — a legacy/hallucinated hook is still
+  held to the 6-word/40-char contract; an absent one is fine.
+  `HOOK_MAX_WORDS`/`HOOK_MAX_CHARS` stay as the legacy-enforcement
+  constants.
+- **D-SX6-4 — the editor envelope STOPS shipping it.** `uimutate.py`
+  drops `"hook_overlay"` from the `GET /api/ui/clips/{id}/editor` clip
+  payload; the `api.ts` type field is removed (zero frontend consumers —
+  source-pinned). No other envelope changes; the studio/jobs wire stays
+  byte-identical elsewhere.
+- **D-SX6-5 — data channels stay legacy-tolerant (zero-is-valid).** The
+  producers (`stages/select.py`, `qc_actions` force/window paths) keep
+  copying `meta.hook_overlay` through to the plan (None for new metadata,
+  the string for legacy); the m10 export `metadata.json` and the m9-6
+  regen keep the key — `null` on hookless plans is honest data, never a
+  broken reader. NO writer changes beyond what the model default does.
+- **D-SX6-6 — the scoring/selection hook axis is FENCED, not touched.**
+  `scoring.py` (`W_HOOK`, `weighted_score`), `selection.py` gates,
+  `ScoredClip.hook`, `candidates.hook_score`, the JobSettingsPanel gate
+  UI: byte-unchanged, pinned. "Hookline removal" = the METADATA field
+  only.
+- **D-SX6-7 — out of scope, untouched:** the CaptionsStage `hook_enabled`
+  knob + `cfg.clips.hook_overlay_duration` (M7i-1 already retired their
+  consumption — this card is the METADATA hookline only); the legacy ASS
+  reader stays tolerant (already is); `prompts.SCORING_SYSTEM` (D-SX6-2).
+
 ## 1. Lanes (order = dependency order)
 
 ### SX-1 — The sources vault (backend + Sources page)

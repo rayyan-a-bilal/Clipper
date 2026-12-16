@@ -209,3 +209,13 @@ G1-real 0 dangling endings. Tier B (G3–G5) remains user-supervised per §5.
 
 **MQ-1 verdict: GO (tiered scope as frozen in §5).** MQ-2 may start on
 Tier A immediately; Tier B prompt changes require pasted G3–G5 results.
+
+**AMENDMENT (2026-12-16, USER-DIRECTED, sources-vault card SX-6 / §0.6
+D-SX6-1…7):** the `hook_overlay` FIELD is removed from `METADATA_SYSTEM`
+(field bullet, output-schema example, hard-rule wording) and from
+metadata GENERATION (fallback stops populating it; both models keep the
+field optional/legacy-tolerant; the editor envelope stops shipping it).
+This is a user-directed amendment superseding the freeze FOR THIS FIELD
+ONLY — every other METADATA_SYSTEM field, the M5 hook SCORING axis (all
+byte-unchanged), and the Tier B G3–G5 eval discipline stay frozen.
+D-MQ2-4 (first-clause hook) is retired WITH the field.
