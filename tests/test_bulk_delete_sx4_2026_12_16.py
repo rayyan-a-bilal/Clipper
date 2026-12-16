@@ -511,6 +511,11 @@ def test_projects_page_wires_bulk_delete():
     assert "BulkDeleteBar" in t
     # ONE confirm stating the count (D-SX4-5)
     assert re.search(r"window\.confirm", t)
+    # D-SX4-5: the asset confirm carries the composition breakdown —
+    # the PURE describeAssets copy must actually be consumed (not dead)
+    a = _text(ASSETS_PAGE)
+    assert "describeAssets(selected)" in a
+    assert "window.confirm" in a
     # zero per-item toasts on the bulk path: exactly ONE toast call site
     # in the bulk handler block
     assert t.count("toast(") <= 2
@@ -524,6 +529,14 @@ def test_assets_page_wires_bulk_delete_with_source_fence():
     # honest title pointing at the Sources page
     assert "Sources page" in t
     assert re.search(r"disabled", t)
+
+
+def test_projects_footer_wraps_at_390():
+    """SX-4 CDP phone probe (S2d law): the project-card footer (QC link
+    + optional “New project” + the action cluster) must WRAP — the
+    un-wrapped row overflowed a 390px viewport by 45px."""
+    t = _text(PROJECTS_PAGE)
+    assert 'flex flex-wrap items-center justify-between gap-2 border-t' in t
 
 
 def test_jobrow_selection_props_are_additive():

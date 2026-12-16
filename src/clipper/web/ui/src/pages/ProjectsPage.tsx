@@ -520,7 +520,10 @@ function ProjectCard({
           {job.clip_count} clip{job.clip_count === 1 ? "" : "s"}
           {rendered > 0 && <> · {rendered} rendered</>}
         </span>
-        <span className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2">
+        {/* SX-4 CDP phone probe: flex-wrap is load-bearing — the QC
+            link + optional “New project” (SX-2) + the action cluster
+            overflowed 390px together (S2d law). */}
+        <span className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
           <a
             href={qc}
             className="text-xs font-medium text-ink-soft hover:text-accent-deep"

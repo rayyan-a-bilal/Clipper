@@ -27,7 +27,7 @@ import {
   type UiTask,
 } from "../lib/api";
 import { ago } from "../lib/util";
-import { toggleSelect } from "../lib/bulk";
+import { describeAssets, toggleSelect } from "../lib/bulk";
 import { useBulkDeleteWatch } from "../lib/bulkwatch";
 import { useNotify } from "../lib/notify";
 import { GlassCard, QuietBadge } from "../components/bits";
@@ -165,8 +165,10 @@ export function AssetLibraryPage() {
   async function deleteSelected() {
     const n = selected.length;
     if (n === 0) return;
+    // D-SX4-5: the confirm states the count AND the composition
+    // breakdown ("7 items: 4 clips, 2 proxies, 1 caption").
     const ok = window.confirm(
-      `Delete ${n} selected item${n === 1 ? "" : "s"} for good? Deleting `
+      `Delete ${describeAssets(selected)} for good? Deleting `
         + "a whole clip removes its clips, captions and renders; removing "
         + "a proxy leaves the project itself untouched.",
     );
