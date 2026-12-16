@@ -4,16 +4,19 @@ M5C-3 scope (PURE — no I/O, no LLM, no stage/script wiring):
 
 - `validate_metadata(response, selected_cand_ids)` — enforce the metadata
   contract exactly: one `ClipMetadata` per selected `cand_id`, no extras or
-  duplicates, all field limits (title / hook_overlay / description /
-  hashtags) bounded. Structural violations raise `ValueError` (the future
-  `clip_plans` stage uses this to trigger LLM retry).
+  duplicates, all field limits (title / description / hashtags) bounded;
+  a PRESENT legacy `hook_overlay` (SX-6 kept it optional on the model)
+  stays policed by the MQ word/char rules. Structural violations raise
+  `ValueError` (the future `clip_plans` stage uses this to trigger LLM retry).
 - `fallback_metadata(cand_id, transcript, niche)` — deterministic, within-limits
   fallback used after retries are exhausted. Metadata failure must NEVER
   fail the job (docs/spec/m5.md, M5 rules). MQ-2 Tier A (card
   `docs/spec/cards/metadata-quality-2026-12-15.md` §1.1, decisions
-  D-MQ2-1…10): sentence/clause-aware title + hook cuts, 3–6 deterministic
+  D-MQ2-1…10): sentence/clause-aware title cuts, 3–6 deterministic
   hashtags — the output ALWAYS passes `validate_metadata`'s field rules
-  (closes census discovery D-4).
+  (closes census discovery D-4). SX-6 (hookline removal, 2026-12-16,
+  D-SX6-3): the fallback no longer GENERATES a hook — `hook_overlay` is
+  always None (the D-MQ2-4 hook-cut machinery is retired).
 - `build_metadata_request(selected)` — compact JSON request payload
   containing ONLY `cand_id`, `transcript`, `niche`, `duration_s` per clip.
   The full-video transcript must never appear here: the metadata call sees
@@ -33,6 +36,8 @@ from .models import ClipMetadata, MetadataResponse
 
 # --- Field limits (must match prompts.METADATA_SYSTEM) ---------------------
 TITLE_MAX = 80
+# SX-6: HOOK_MAX_* stay as LEGACY enforcement — rows that still carry a
+# hook_overlay are held to the old MQ limits; new rows never do.
 HOOK_MAX_WORDS = 6
 HOOK_MAX_CHARS = 40
 DESCRIPTION_MAX = 300
@@ -41,7 +46,8 @@ HASHTAG_MAX = 6
 
 # --- Fallback shapes (deterministic, within limits) ------------------------
 FALLBACK_TITLE_WORDS = 8
-FALLBACK_HOOK_WORDS = 5
+# SX-6 (D-SX6-3): FALLBACK_HOOK_WORDS retired with _hook_body — the
+# fallback no longer generates a hookline.
 FALLBACK_DESCRIPTION_CHARS = 200
 # MQ-2 (D-MQ2-2): how far to scan for a better title-start boundary when
 # the window opens mid-sentence (lowercase / bare-conjunction first word).
@@ -157,7 +163,11 @@ def validate_metadata(
 
     for item in items:
         _check_text(item.cand_id, "title", item.title, TITLE_MAX)
-        _check_hook(item.cand_id, item.hook_overlay)
+        # SX-6 (D-SX6-3): legacy tolerance — hook_overlay is optional now;
+        # when a row DOES carry one (pre-SX-6 artifacts), the MQ rules
+        # still police it instead of silently accepting garbage.
+        if item.hook_overlay is not None:
+            _check_hook(item.cand_id, item.hook_overlay)
         _check_text(item.cand_id, "description", item.description, DESCRIPTION_MAX)
         _check_hashtags(item.cand_id, item.hashtags)
     return items
@@ -232,17 +242,6 @@ def _title_body(words: list[str], start: int) -> str:
     return " ".join(words[start:end])
 
 
-def _hook_body(words: list[str], start: int) -> str:
-    """D-MQ2-4: the FIRST CLAUSE from the title start, else the first
-    FALLBACK_HOOK_WORDS words (never a mid-idiom cut when a clause
-    boundary exists inside the hook budget)."""
-    end = min(len(words), start + FALLBACK_HOOK_WORDS)
-    for j in range(start, end):
-        if words[j].endswith(_BOUNDARY_END):
-            return " ".join(words[start:j + 1])
-    return " ".join(words[start:end])
-
-
 def _description_body(transcript: str) -> str:
     """D-MQ2-6: first FALLBACK_DESCRIPTION_CHARS chars — verbatim when it
     fits; when truncated, back off to a word boundary + trim the tail."""
@@ -297,7 +296,8 @@ def fallback_metadata(cand_id: str, transcript: str, niche: str) -> ClipMetadata
       mid-sentence / bare-conjunction opens when a better boundary
       exists), up to FALLBACK_TITLE_WORDS words, early boundary end,
       dangling tail trimmed, word-boundary char clamp (D-MQ2-2/3)
-    - hook_overlay: the first CLAUSE from the same start (D-MQ2-4)
+    - hook_overlay: ALWAYS None (SX-6, D-SX6-3 — the hookline feature is
+      gone; D-MQ2-4's hook-cut machinery is retired with it)
     - description: first FALLBACK_DESCRIPTION_CHARS chars, word-boundary
       backed-off when truncated (D-MQ2-6)
     - hashtags: 3-6 deterministic niche/topic/pad tags (D-MQ2-5)
@@ -313,29 +313,24 @@ def fallback_metadata(cand_id: str, transcript: str, niche: str) -> ClipMetadata
         return ClipMetadata(
             cand_id=cand_id,
             title=f"{niche} clip" if niche else "Clip",
-            hook_overlay="Quick clip",
             description="Auto-generated clip metadata — no transcript text.",
             hashtags=hashtags,
         )
 
     start = _title_start(words)
     title = _char_clamp(_trim_dangling(_title_body(words, start)), TITLE_MAX)
-    hook = _char_clamp(_trim_dangling(_hook_body(words, start)), HOOK_MAX_CHARS)
     description = _description_body(transcript)
 
     # D-MQ2-9 degenerate guards: extraction can only come back empty on
     # punctuation-only text — fall to the honest deterministic defaults.
     if not title.strip():
         title = f"{niche} clip" if niche else "Clip"
-    if not hook.strip():
-        hook = "Quick clip"
     if not description.strip():
         description = "Auto-generated clip metadata — no transcript text."
 
     return ClipMetadata(
         cand_id=cand_id,
         title=title,
-        hook_overlay=hook,
         description=description,
         hashtags=hashtags,
     )

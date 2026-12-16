@@ -249,7 +249,11 @@ class ClipPlan(BaseModel):
     crop_path: list[CropKey]
     weighted_score: float
     title: str
-    hook_overlay: str
+    # SX-6 (hookline removal, 2026-12-16, D-SX6-1): the hookline feature is
+    # GONE. Additive-removal — the field STAYS optional (None default) so
+    # every pre-SX-6 clip_plans.json row still parses; new plans always
+    # carry None. ClipPlansArtifact.schema_version stays 1.
+    hook_overlay: str | None = None
     description: str
     hashtags: list[str]
     status: Literal[

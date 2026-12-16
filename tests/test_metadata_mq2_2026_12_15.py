@@ -5,7 +5,9 @@ Acceptance per `docs/spec/metadata-quality.md` §6 (FROZEN by MQ-1):
 - G1 fallback hygiene: 0 lowercase/conjunction title starts when the
   transcript offers an earlier sentence/clause boundary; 0 dangling
   `,`/`-`/`(` endings; 0 hooks cutting a multiword idiom when a clause
-  boundary exists. Fixture corpus = the census's sampled bad patterns.
+  boundary exists (SX-6 RE-AIM: the hook-generation machinery is RETIRED —
+  the idiom pin became "the fallback never produces a hook"). Fixture
+  corpus = the census's sampled bad patterns.
 - G2 contract compliance: `fallback_metadata(...)` output passes
   `validate_metadata` field rules for EVERY fixture transcript (incl.
   3-6 hashtags — closes census discovery D-4).
@@ -23,8 +25,6 @@ from clipper.metadata import (
     DESCRIPTION_MAX,
     HASHTAG_MAX,
     HASHTAG_MIN,
-    HOOK_MAX_CHARS,
-    HOOK_MAX_WORDS,
     TITLE_MAX,
     fallback_metadata,
     validate_metadata,
@@ -110,7 +110,7 @@ def test_g1_no_dangling_punctuation_endings():
     for transcript in FIXTURES:
         for niche in NICHES:
             item = _meta(transcript, niche)
-            for field in (item.title, item.hook_overlay):
+            for field in (item.title,):
                 assert field.strip(), f"empty field for {transcript!r}/{niche!r}"
                 assert not field.rstrip().endswith(
                     dangling
@@ -123,12 +123,11 @@ def test_g1_no_dangling_comma_title():
     assert title == "Before we see the Avengers"
 
 
-def test_g1_hook_does_not_cut_idiom_when_clause_boundary_exists():
-    hook = _meta(F_IDIOM, "science").hook_overlay
-    # D-MQ2-4: the clause boundary after "team," stops the hook BEFORE the
-    # idiom — the old first-5-words shape cut "what the hell" in half.
-    assert hook == "hello team"
-    assert "what" not in hook.split()
+def test_g1_hook_machinery_retired_sx6():
+    # SX-6 RE-AIM (D-SX6-3, supersedes D-MQ2-4): the hookline feature is
+    # gone — the fallback no longer generates ANY hook, so the old
+    # idiom-cut hazard ("hello team the hell are") cannot recur.
+    assert _meta(F_IDIOM, "science").hook_overlay is None
 
 
 def test_g1_asr_artifact_mitigated_not_amplified():
@@ -157,8 +156,7 @@ def test_g2_fallback_output_validates(transcript, niche):
     # The REAL enforcement path — not a restatement of the rules.
     assert validate_metadata(MetadataResponse(items=[item]), [CAND]) == [item]
     assert len(item.title) <= TITLE_MAX
-    assert 1 <= len(item.hook_overlay.split()) <= HOOK_MAX_WORDS
-    assert len(item.hook_overlay) <= HOOK_MAX_CHARS
+    assert item.hook_overlay is None  # SX-6: zero-is-valid, never generated
     assert len(item.description) <= DESCRIPTION_MAX
     assert HASHTAG_MIN <= len(item.hashtags) <= HASHTAG_MAX
 
@@ -247,7 +245,7 @@ def test_degenerate_transcript_defaults_are_honest_and_valid():
     # (the old empty-title shape failed the field rules — G2 is 100%).
     item = _meta(F_EMPTY, "science")
     assert item.title == "science clip"
-    assert item.hook_overlay == "Quick clip"
+    assert item.hook_overlay is None  # SX-6: the "Quick clip" hook is gone
     assert item.description.strip()
     assert _meta(F_EMPTY, "").title == "Clip"
 
@@ -255,6 +253,6 @@ def test_degenerate_transcript_defaults_are_honest_and_valid():
 def test_hostile_input_stays_within_limits():
     item = _meta(F_HOSTILE, "niche")
     assert len(item.title) <= TITLE_MAX
-    assert len(item.hook_overlay) <= HOOK_MAX_CHARS
+    assert item.hook_overlay is None  # SX-6: no hook, ever
     assert len(item.description) <= DESCRIPTION_MAX
     assert item.description.startswith("word word word")

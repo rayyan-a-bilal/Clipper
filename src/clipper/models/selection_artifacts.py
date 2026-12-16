@@ -25,7 +25,12 @@ class ClipMetadata(BaseModel):
 
     cand_id: str
     title: str
-    hook_overlay: str
+    # SX-6 (hookline removal, 2026-12-16): the hookline feature is GONE —
+    # additive-removal, NOT a field deletion (D-SX6-1): optional with a
+    # None default so legacy rows/responses still parse; new metadata is
+    # always hookless. Legacy hooks that ARE present stay validated by
+    # metadata.validate_metadata.
+    hook_overlay: str | None = None
     description: str
     hashtags: list[str]
 

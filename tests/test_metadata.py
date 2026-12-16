@@ -14,12 +14,10 @@ from pydantic import ValidationError
 from clipper.metadata import (
     DESCRIPTION_MAX,
     FALLBACK_DESCRIPTION_CHARS,
-    FALLBACK_HOOK_WORDS,
     FALLBACK_TITLE_WORDS,
     HASHTAG_MAX,
     HASHTAG_MIN,
     HOOK_MAX_CHARS,
-    HOOK_MAX_WORDS,
     TITLE_MAX,
     build_metadata_request,
     fallback_metadata,
@@ -216,15 +214,14 @@ TRANSCRIPT = (
 
 
 def test_fallback_values():
-    # MQ-2 RE-AIM (card metadata-quality-2026-12-15 §1.1): this clean
-    # transcript keeps the legacy title/hook/description shape EXACTLY
-    # (the upgrade must not touch the good path); only the hashtags gain
-    # the 3-6 deterministic rule (census discovery D-4 closed).
+    # SX-6 RE-AIM (hookline removal, D-SX6-3): the fallback no longer
+    # GENERATES a hook — hook_overlay is always None; the MQ-2
+    # title/description/hashtag shapes are untouched.
     item = fallback_metadata(CANDS[0], TRANSCRIPT, "fitness")
     assert item.cand_id == CANDS[0]
     words = TRANSCRIPT.split()
     assert item.title == " ".join(words[:FALLBACK_TITLE_WORDS])
-    assert item.hook_overlay == " ".join(words[:FALLBACK_HOOK_WORDS])
+    assert item.hook_overlay is None
     assert item.description == TRANSCRIPT[:FALLBACK_DESCRIPTION_CHARS]
     assert item.hashtags[0] == "#fitness"  # niche token first
     assert 3 <= len(item.hashtags) <= 6
@@ -253,8 +250,8 @@ def test_fallback_deterministic():
 def test_fallback_within_limits_normal():
     item = fallback_metadata(CANDS[0], TRANSCRIPT, "fitness")
     assert len(item.title) <= TITLE_MAX
-    assert 1 <= len(item.hook_overlay.split()) <= HOOK_MAX_WORDS
-    assert len(item.hook_overlay) <= HOOK_MAX_CHARS
+    # SX-6: zero-is-valid — the fallback never produces a hook.
+    assert item.hook_overlay is None
     assert len(item.description) <= DESCRIPTION_MAX
     assert len(item.hashtags) >= 1
     assert all(t.startswith("#") and not any(c.isspace() for c in t)
@@ -267,7 +264,7 @@ def test_fallback_within_limits_hostile_inputs():
     hostile = " ".join(["word"] * 3) + "X" * 500
     item = fallback_metadata(CANDS[0], hostile, "niche")
     assert len(item.title) <= TITLE_MAX
-    assert len(item.hook_overlay) <= HOOK_MAX_CHARS
+    assert item.hook_overlay is None  # SX-6: no hook, ever
     assert len(item.description) <= DESCRIPTION_MAX
     # MQ-2 RE-AIM (D-MQ2-6): the truncated description backs off to a
     # word boundary instead of cutting mid-"word".
@@ -276,7 +273,7 @@ def test_fallback_within_limits_hostile_inputs():
     # degenerate transcripts yield deterministic NON-EMPTY defaults.
     empty = fallback_metadata(CANDS[0], "", "fitness")
     assert empty.title == "fitness clip"
-    assert empty.hook_overlay == "Quick clip"
+    assert empty.hook_overlay is None  # SX-6: the "Quick clip" hook is gone
     assert empty.description.strip()
     assert empty.hashtags[0] == "#fitness"  # the niche tag still survives
     assert 3 <= len(empty.hashtags) <= 6
@@ -355,10 +352,9 @@ def test_request_ignores_unknown_keys():
 def test_prompt_limits_match_module_constants():
     p = METADATA_SYSTEM
     assert f"title: at most {TITLE_MAX} characters" in p  # 80
-    assert (
-        f"hook_overlay: at most {HOOK_MAX_WORDS} words and at most "
-        f"{HOOK_MAX_CHARS} characters" in p
-    )  # 6 words / 40 chars
+    # SX-6 (D-SX6-2): the hook_overlay bullet is GONE from the prompt —
+    # HOOK_MAX_* survive only as legacy enforcement constants.
+    assert "hook" not in p.lower()
     assert f"description: at most {DESCRIPTION_MAX} characters" in p  # 300
     assert f"exactly {HASHTAG_MIN} to {HASHTAG_MAX} hashtags" in p  # 3-6
     assert "MUST start with '#'" in p

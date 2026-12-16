@@ -591,7 +591,8 @@ def register(app: FastAPI) -> None:
                     "effective_error": cut_error,
                     "style_id": plan.style_id,
                     "title": plan.title,
-                    "hook_overlay": plan.hook_overlay,
+                    # SX-6 (D-SX6-4): hook_overlay is GONE from the editor
+                    # payload — no SPA consumer, and the field is retired.
                     # S4a (D-S4a-1): the clip's CURRENT output-format
                     # preset — the reframe stage (S4b) shows + commits
                     # it via the V0 format mirror. Additive.

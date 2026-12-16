@@ -457,7 +457,6 @@ export interface UiEditorEnvelope {
     effective_error: string | null;
     style_id: string | null;
     title: string | null;
-    hook_overlay: string | null;
     caption_overrides: Record<string, unknown> | null;
     layout_overrides: Record<string, unknown> | null;
     /** The clip's CURRENT output-format preset (S4a — additive;

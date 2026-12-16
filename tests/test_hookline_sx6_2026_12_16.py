@@ -29,7 +29,6 @@ from clipper.models import (
 )
 from clipper.prompts import METADATA_SYSTEM, SCORING_SYSTEM
 
-
 # ---------------------------------------------------------------------------
 # D-SX6-2 — the metadata prompt is hook-free; the scoring prompt is FENCED
 # ---------------------------------------------------------------------------
@@ -40,10 +39,11 @@ def test_metadata_prompt_has_no_hook_surface():
 
 def test_metadata_prompt_schema_lists_only_the_four_fields():
     schema_line = next(
-        ln for ln in METADATA_SYSTEM.splitlines() if "cand_id" in ln
+        ln
+        for ln in METADATA_SYSTEM.splitlines()
+        if "cand_id" in ln and "items" in ln
     )
-    parsed = json.loads(schema_line[schema_line.index("{") :])
-    assert set(parsed) == {"cand_id", "title", "description", "hashtags"}
+    assert '{ "cand_id", "title", "description", "hashtags" }' in schema_line
 
 
 def test_scoring_prompt_hook_axis_is_fenced_untouched():
@@ -107,19 +107,24 @@ def test_validate_accepts_hookless_metadata():
 def test_validate_still_enforces_legacy_hooks():
     # Legacy rows CAN carry a hook (D-SX6-1) — the MQ rules keep policing
     # them instead of silently accepting garbage.
-    base = dict(
-        cand_id="job1-c1",
-        title="An honest 60-second lesson",
-        description="The coach explains the first three weeks.",
-        hashtags=["#fitness", "#nutrition", "#coach"],
-    )
+    base = {
+        "cand_id": "job1-c1",
+        "title": "An honest 60-second lesson",
+        "description": "The coach explains the first three weeks.",
+        "hashtags": ["#fitness", "#nutrition", "#coach"],
+    }
     ok = ClipMetadata(**base, hook_overlay="The part nobody tells you")
     assert validate_metadata(MetadataResponse(items=[ok]), ["job1-c1"])
 
     with pytest.raises(ValueError, match="hook"):
         validate_metadata(
             MetadataResponse(
-                items=[ClipMetadata(**base, hook_overlay="word " * (HOOK_MAX_WORDS + 1))]
+                items=[
+                    ClipMetadata(
+                        **base,
+                        hook_overlay="word " * (HOOK_MAX_WORDS + 1),
+                    )
+                ]
             ),
             ["job1-c1"],
         )
@@ -231,7 +236,7 @@ def test_editor_envelope_has_no_hook_overlay(tmp_path, monkeypatch):
     from tests import test_m9g_mutations as m9g
 
     env = m9g.env.__wrapped__(tmp_path, monkeypatch)
-    client = TestClient(env.app)
+    client = TestClient(env["app"])
     clip = client.get(f"/api/ui/clips/{m9g.C1}/editor").json()["clip"]
     assert "hook_overlay" not in clip
 
