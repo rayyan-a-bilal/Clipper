@@ -1,6 +1,7 @@
 # Card — sources vault + manual studio clipping (2026-12-16)
 
-Status: **PLANNED → QUEUED** — Phase SX in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **IN FLIGHT** — SX-1 SHIPPED 2026-12-16 (session 43); SX-2…SX-6
+queued in `docs/spec/loop-plan-2026-12-12.md` Phase SX.
 Origin: user product review 2026-12-16 (post-UX-pass). User direction, verbatim
 gist: "I download a video and it lands in a place where we can see all the
 source clips … once we have our sources in one cohesive place, we can start
@@ -180,4 +181,38 @@ self-merge under the standing GO.
   fresh worksheet — separate session, not loop work.
 
 ## 3. Lane outcomes (the loop appends)
-_(pending)_
+
+### SX-1 — SHIPPED 2026-12-16 (session 43, branch `sources-vault-sx1-2026-12-16`)
+
+Spec-first verdicts **D-SX1-1…9** in §0.1 (commit `e9ddff5`), implementation
+`bd4f2e6`. 23 red-first pins (`tests/test_sources_vault_sx1_2026_12_16.py`);
+suite **2442/1**; ruff + ban-guard + tsc + build clean; **CDP 15/15** (real
+ffmpeg media, real thumbnail, vanished-file honesty row, upload end-to-end
+through the task watcher, refused extension refused, Home shares the panel,
+390px clean, console clean). Deviations from the §SX-1 sketch, all recorded
+as §0.1 verdicts: spool extracted as `uploads.spool_upload` (ONE copy,
+D-SX1-8); probe-fail file cleanup lives in `vault._finalize` (the runner
+doesn't know the landed path on failure); the Sources grid lives at
+`#/sources` with the sidebar item in the Create group between Home and My
+Projects. Prod note: migration v10 + the vault surface go live on the
+user's next `clipwebrestart`.
+
+**HARNESS LESSON (binding for future sources/paths lanes):** `Config.load_config()`
+reads `config.yaml` as INIT KWARGS which override env vars — a throwaway
+server started without a CWD-local `config.yaml` inherits the repo's PROD
+yaml, and the first two CDP runs landed test files in
+`/mnt/rai-storage/clips/sources` (cleaned up + verified the directory is
+empty again; the throwaway harness at `/tmp/sx1-cdp/` now ships its own
+`config.yaml` pinning `sources.dir`). Any harness that touches sources,
+uploads, or storage paths MUST run from a CWD carrying a local `config.yaml`.
+
+Pre-landing review (session 43, fixed point `839215a`): **Standards 0 hard /
+2 judgements** (accepted: `import_staged_to_vault` initializes `Database(cfg)`
+and `_finalize` initializes it again — a harmless duplicated init side effect
+kept so `_finalize` stays independently safe for the URL lane; `assert row is
+not None` in `_finalize` follows the established repo precedent in
+`post_worker.py`/`layouts.py`). **Spec 0 missing / 0 creep** — every §SX-1
+requirement shipped; the two deviations (spool extracted as ONE
+`uploads.spool_upload` copy; probe-fail cleanup inside `vault._finalize`)
+were recorded as D-SX1-8 verdicts BEFORE code; no dedupe/delete shipped
+(D-SX1-9 fence pinned).

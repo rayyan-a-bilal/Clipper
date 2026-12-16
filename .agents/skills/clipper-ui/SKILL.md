@@ -475,7 +475,23 @@ Long-lived facts for every future web lane:
   `upload_max_mb` are the single authority; the SPA must NEVER grow a client-side
   `accept` filter or extension list (drift fence pinned in
   `tests/test_opus_intake_o1_2026_12_12.py` — it scans every SPA source). Server
-  422 text is the user feedback.
+  422 text is the user feedback. The same law binds the vault panel
+  (`components/SourceImportPanel.tsx`, SX-1 2026-12-16 — no `accept`, no
+  extension literals).
+- **Sources vault surface (SX-1, 2026-12-16):** `#/sources` (`pages/SourcesPage.tsx`,
+  `data-role="sources-page"`, explicit-column grid per S0, client-side search,
+  honest "file missing" badge from the per-row `exists` stat) fed by the ONE new
+  read endpoint `GET /api/ui/sources`; imports submit through
+  `POST /api/ui/sources/import|upload` (task kinds `source_import`/`source_upload`,
+  NO job is created until SX-2); the ONE shared `SourceImportPanel` (PillInput +
+  drag-drop + O2 task watcher ~2.5 s) is mounted on BOTH `#/sources` and Home
+  (`HomePage.tsx`) — never fork it. Sidebar: Import item in the Create group
+  between Home and My Projects. Thumbnails serve via the EXISTING `/media`
+  (`thumbnail_url` null = no thumb, render the quiet fallback). Harness law:
+  throwaway servers touching storage paths need a CWD-local `config.yaml`
+  (yaml init-kwargs beat env vars — prod yaml leaked into two CDP runs in
+  session 43); 390px overflow checks must wait for the ActivityDock drawer
+  transform to settle.
 - **Recipes are client-side presets over the existing knob vocabulary —
   pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
   reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO
