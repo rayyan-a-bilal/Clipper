@@ -1235,6 +1235,7 @@ def set_job_source(
     conn.commit()
     return flipped
 
+
 def create_source(
     conn: sqlite3.Connection,
     *,

@@ -56,7 +56,6 @@ function SourceCard({ row }: { row: UiSourceRow }) {
   return (
     <GlassCard>
       <div className="min-w-0" data-role="source-card">
-
         {row.thumbnail_url && row.exists ? (
           <img
             src={row.thumbnail_url}
@@ -93,7 +92,7 @@ function SourceCard({ row }: { row: UiSourceRow }) {
 
 /** D-SX2-6: seed a focus id from `#/sources?source=<id>` (the F1
  * `?filter=` precedent — validate, unknown/bad param → full grid).
- * Vault ids are 12 hex chars; anything else is ignored honestly. */
+ * Identifier-shaped tokens only; anything else reads as "no focus". */
 function focusSourceFromHash(): string | null {
   const m = /[?&]source=([a-z0-9]{1,32})/.exec(window.location.hash || "");
   return m ? m[1] : null;
