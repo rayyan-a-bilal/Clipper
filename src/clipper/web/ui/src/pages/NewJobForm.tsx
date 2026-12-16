@@ -126,6 +126,30 @@ export function NewJobForm({
     setUrl(""); // one source at a time — the chip shows what will submit
   }
 
+  /** User request 2026-12-16: the DOWNLOAD button beside "Get clips" —
+   * yt-dlp the pill's URL into the vault and NOTHING else (no job, no
+   * ingest). Same URL state, the SX-1 vault mirror, honest fire-and-
+   * watch toast (the Activity dock tracks the task). */
+  const [downloading, setDownloading] = useState(false);
+  async function downloadOnly() {
+    const link = url.trim();
+    if (!link || disabled || downloading) return;
+    setDownloading(true);
+    try {
+      await postJson<UiIntakeResult>("/api/ui/sources/import", { url: link });
+      toast("Downloading to your vault — watch the Activity tray.", "ok");
+      note(`Download queued: ${link}`, "ok");
+      setUrl("");
+    } catch (err) {
+      toast(
+        err instanceof Error ? err.message : "Could not start the download.",
+        "err",
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (disabled) return;
@@ -337,6 +361,24 @@ export function NewJobForm({
                   : mode === "quick"
                     ? "Auto-edit"
                     : "Get clips"}
+            </button>
+            {/* User request 2026-12-16: JUST download the video — the
+             * pill's URL goes straight to the vault (yt-dlp, SX-1
+             * mirror); no job is created. Disabled without a URL. */}
+            <button
+              type="button"
+              data-role="new-job-download"
+              disabled={disabled || downloading || file !== null || !url.trim()}
+              title={
+                file !== null
+                  ? "Remove the file to download a link instead"
+                  : "Download — save this video to your vault (no clips, no job)"
+              }
+              aria-label="Download the video to the vault"
+              onClick={() => void downloadOnly()}
+              className="glass-ctl shrink-0 rounded-pill border border-glass-edge bg-glass-2 px-4 py-2 text-sm font-semibold text-accent-deep disabled:opacity-50"
+            >
+              {downloading ? "Starting…" : "Download"}
             </button>
           </div>
 
