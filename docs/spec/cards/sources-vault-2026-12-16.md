@@ -601,3 +601,31 @@ clean; **CDP**: beside-Get-clips DOM proof, disabled-when-empty,
 endpoint fires, real end-to-end leaves a live `source_import` task on
 the server, exactly 2 toasts, no errors. Goes live on the next
 `clipwebrestart`.
+
+### SX-5 — SHIPPED 2026-12-16 (session 49, branch `sources-vault-sx5-2026-12-16`)
+
+Spec-first verdicts **D-SX5-1…6** in §0.5 (commit `f278a17`), implementation
+`0625209`. The SOURCE-stage player's native controls are REPLACED by
+`components/SourceControls.tsx` (play/pause · `m:ss / m:ss` readout · seek
+range · mute toggle + volume range; `data-role` hooked, glass-ctl vocab,
+keyboard-accessible native controls, 390px wrap) mounted by StudioPage
+ONLY. The audio-honesty law the card demanded: playback acts on the VIDEO
+element (the untouched D-T2A-1 glue drags the companion `<audio>` —
+CDP-proven live), while the VOLUME control reads/writes the companion
+AUDIO element exclusively (the proxy has no audio track — the greyed
+native-stream icon Chrome shows is never rendered or touched).
+`VideoPreview` grew exactly TWO additive props — `nativeControls`
+(default true = byte-identical for the R3 editor and every stage player,
+pinned ×6 consumers) and `onAudioRef` (element report, the onMediaRef
+pattern). Pure arithmetic in `lib/playerctl.ts` (ONE copy, node-pinned);
+duration truth zero-is-valid (unknown → disabled scrub, honest title);
+ZERO backend change (the bar fetches nothing; UX-2 chip stays). 15
+red-first pins (`tests/test_sources_controls_sx5_2026_12_16.py`); suite
+**2534/1**; ruff + ban-guard + tsc + build clean; review 0 hard / 0
+spec-missing; **CDP 21/21** (:8813, real video-only proxy + sine audio +
+probe.json — play → audio follows, scrub 5 s → both elements snapped,
+volume 0.3/0 → audio element only + muted vocabulary, 390px clean,
+console clean). Harness note: the ambient-video trap INVERTED — the
+source player is now the video WITHOUT controls; the probe discriminates
+by `!muted` on the proxy src. Prod: goes live on the user's next
+`clipwebrestart` (same restart as SX-1/2/3/4).

@@ -546,6 +546,22 @@ Long-lived facts for every future web lane:
   deletes go through `qc_edits.delete_clip` (outbox guard included).
   Harness law (new face): toast probes need a POSITIVE-count regex and
   task-count assertions need DELTAS — the dock keeps earlier summaries.
+- **Source player custom control bar (SX-5, 2026-12-16):** the SOURCE-stage
+  player has NO native controls — `components/SourceControls.tsx` mounted
+  by StudioPage ONLY (`data-role="source-controls"`: play/pause · time ·
+  `source-scrub` · mute + `source-volume`; glass-ctl vocab; labelled native
+  range inputs = the a11y story). `VideoPreview` law: `nativeControls`
+  defaults TRUE — only the source stage opts out (`nativeControls={false}`);
+  every other player (R3 editor, stage players) keeps native controls.
+  TRUTH-CHANNEL law: playback acts on the VIDEO element (D-T2A-1 glue owns
+  the audio follow-through — never add new audio-glue code); the VOLUME
+  control reads/writes the companion `<audio>` element ONLY (reached via
+  the additive `onAudioRef` element report — never DOM query, never
+  `videoEl.volume/muted`: the proxy has no audio track). Pure arithmetic
+  lives in `lib/playerctl.ts` (clampSeek + volume vocabulary — node-pinned).
+  CDP probe law (trap inverted): the source player is now the proxy-src
+  video WITHOUT `controls` — discriminate it from the muted+looped T3
+  ambient with `!muted`.
 - **Recipes are client-side presets over the existing knob vocabulary —
   pure `web/ui/src/lib/recipes.ts`.** 5 LIVE (gaming/longvideo/autoedit/captions/
   reframe), 2 COMING (broll/cleanup) rendered disabled with "— soon" and ZERO
