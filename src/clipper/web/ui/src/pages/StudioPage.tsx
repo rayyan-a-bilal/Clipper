@@ -24,7 +24,7 @@
  * never disagree. The full editor page is KEPT as an explicit
  * secondary destination (D-UX3-6) — in-studio clip clicks never
  * navigate away. */
-import { ArrowLeft, Download, Film, MonitorPlay, SlidersHorizontal, Video, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Clapperboard, Download, Film, MonitorPlay, Scissors, SlidersHorizontal, Video, Volume2, VolumeX } from "lucide-react";
 import { useRef, useCallback, useEffect, useState } from "react";
 
 import { GlassCard, GlassPanel, GlassTabs, QuietBadge, StateBadge } from "../components/bits";
@@ -39,6 +39,7 @@ import { VideoPreview } from "../components/VideoPreview";
 import {
   ApiError,
   getJson,
+  postJson,
   type UiStudioEnvelope,
   type UiStudioRegion,
 } from "../lib/api";
@@ -46,6 +47,17 @@ import {
   AUDIO_STATE_VIEW,
   type AudioPlaybackState,
 } from "../lib/audiostate";
+import { useNotify } from "../lib/notify";
+import {
+  clampWindow,
+  MIN_CLIP_S,
+  MAX_CLIP_S,
+  MIN_DRAG_S,
+  nudgeEdge,
+  pctToSec,
+  windowVerdict,
+  type ClipWindow,
+} from "../lib/manualclip";
 import { studioClipHash } from "../lib/studionav";
 import { fmtTime } from "../lib/util";
 
@@ -102,6 +114,44 @@ export function StudioPage({
     void load();
   }, [load]);
 
+  /* SX-3 (D-SX3-6): while the job is queued/running the studio QUIET-
+     POLLS the envelope (2.5 s, wake-on-visible) so a run started from
+     anywhere (job page, auto-clip button) converges HERE — this is also
+     the SX-2 "Make clips by hand" handoff landing (the watcher used to
+     need a navigation; now the state simply updates). Terminal states
+     stop the poll — zero-is-valid, never a forever-timer. */
+  const jobState = data?.job.state ?? null;
+  useEffect(() => {
+    if (jobState !== "queued" && jobState !== "running") return;
+    const h = setInterval(() => {
+      if (document.hidden) return;
+      void load();
+    }, 2500);
+    return () => clearInterval(h);
+  }, [jobState, load]);
+
+  /* SX-3 (D-SX3-6): auto-clip = the EXISTING G3 mirrors (queued ->
+     /run, failed -> /rerun). Busy 409s surface verbatim (double-submit
+     safety is the server's RunBusy check, not this button). */
+  const { toast } = useNotify();
+  const [starting, setStarting] = useState(false);
+  const autoClip = async () => {
+    const retry = jobState === "failed";
+    setStarting(true);
+    try {
+      const res = await postJson<{ ok: boolean; message?: string }>(
+        `/api/ui/jobs/${encodeURIComponent(jobId)}/${retry ? "rerun" : "run"}`,
+        {},
+      );
+      toast(res.message ?? (retry ? "re-run queued." : "run queued."), "ok");
+      void load();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), "err");
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const jobHref = `#/job/${encodeURIComponent(jobId)}`;
   /* UX-3 (D-UX3-1): the hash is the ONE selection channel — stage
      switches CARRY the clip tail, clip selections CARRY the stage. */
@@ -145,6 +195,30 @@ export function StudioPage({
 
   const job = data.job;
   const span = data.duration_s ?? 0;
+
+  /* SX-3 (D-SX3-6): the auto-clip button view — queued -> run, failed
+     -> rerun (retry semantics), running -> a disabled honest label;
+     awaiting_qc/done have NO button (the pipeline already ran — re-
+     running is the job page's explicit choice). */
+  const autoClipView =
+    job.state === "queued" || job.state === "failed"
+      ? {
+          show: true,
+          label: job.state === "failed" ? "Auto-clip — retry" : "Auto-clip",
+          disabled: starting,
+          title:
+            job.state === "failed"
+              ? "re-run the full pipeline (the EXISTING rerun semantics)"
+              : "run the full pipeline — AI candidates land in the Clips stages",
+        }
+      : job.state === "running"
+        ? {
+            show: true,
+            label: "Running…",
+            disabled: true,
+            title: "the pipeline is running on this job",
+          }
+        : { show: false, label: "", disabled: true, title: "" };
 
   /* UX-2 (D-UX2-3): the honest audio chip — quiet for the healthy
      states, tinted only when something is actually wrong (state =
@@ -335,6 +409,9 @@ export function StudioPage({
           vTime={vTime}
           selectedClipId={clipId ?? null}
           onSelectClip={selectClipAndSeek}
+          onAutoClip={() => void autoClip()}
+          autoClip={autoClipView}
+          onMutated={load}
         />
       ) : stage === "reframe" ? (
         <ReframeStage
@@ -394,6 +471,9 @@ function SourceStage({
   vTime,
   selectedClipId,
   onSelectClip,
+  onAutoClip,
+  autoClip,
+  onMutated,
 }: {
   data: UiStudioEnvelope;
   span: number;
@@ -403,25 +483,154 @@ function SourceStage({
   /** UX-3 (D-UX3-3.2): select + seek — the region click STAYS on the
    * source stage; that IS "that point within the studio" here. */
   onSelectClip: (region: UiStudioRegion) => void;
+  /** SX-3 (D-SX3-6): the auto-clip trigger (run/rerun, page-owned). */
+  onAutoClip: () => void;
+  /** SX-3 (D-SX3-6): the page-computed button view (state + busy). */
+  autoClip: { show: boolean; label: string; disabled: boolean; title: string };
+  /** SX-3 (D-SX3-3): envelope reload after a committed manual clip. */
+  onMutated: () => void;
 }) {
   const pct = (sec: number) => (span > 0 ? (sec / span) * 100 : 0);
+  const { toast } = useNotify();
+
+  /* SX-3 (D-SX3-1): manual mode is a TOGGLE, off by default — off =
+     today's behaviour exactly. The draft window lives only while the
+     toggle is on; turning it off discards the draft (honest zero). */
+  const [manual, setManual] = useState(false);
+  const [draft, setDraft] = useState<ClipWindow | null>(null);
+  const [creating, setCreating] = useState(false);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ anchor: number } | null>(null);
+
+  /* D-SX3-5 readiness: the V0 core needs sentences.json — the
+     transcribe stage done IS the readiness law. Dragging still
+     previews without it; only Create gates. */
+  const transcribeDone =
+    data.stages.find((s) => s.name === "transcribe")?.done ?? false;
+  const verdict = draft ? windowVerdict(draft.start, draft.end) : null;
+  const canCreate =
+    draft !== null && verdict === "ok" && transcribeDone && !creating;
+
+  const timeAt = (clientX: number) => {
+    const el = trackRef.current;
+    if (!el || span <= 0) return 0;
+    const r = el.getBoundingClientRect();
+    return pctToSec(((clientX - r.left) / r.width) * 100, span);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!manual || span <= 0 || e.button !== 0) return;
+    /* clip-region chips keep their own click contract (D-SX3-2) —
+       a drag that starts ON a chip selects, never drafts. */
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const t = timeAt(e.clientX);
+    dragRef.current = { anchor: t };
+    setDraft({ start: t, end: t });
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragRef.current) return;
+    const t = timeAt(e.clientX);
+    setDraft(clampWindow(dragRef.current.anchor, t, span));
+  };
+  const onPointerUp = () => {
+    dragRef.current = null;
+    /* D-SX3-2: a click / sub-MIN_DRAG_S drag is not a range — the
+       draft clears (zero-is-valid, no stuck sliver). */
+    setDraft((d) => (d !== null && d.end - d.start >= MIN_DRAG_S ? d : null));
+  };
+  const nudge = (edge: "start" | "end", delta: number) => {
+    setDraft((d) => (d !== null ? nudgeEdge(d, edge, delta, span) : d));
+  };
+
+  /* D-SX3-3/4: commit rides the EXISTING V0 mirror; the server's
+     strict gate is the sole authority — this is the honest PRE-check.
+     Failure keeps the draft (the user's pick survives a refusal). */
+  const createClip = async () => {
+    if (draft === null) return;
+    setCreating(true);
+    try {
+      const res = await postJson<{ ok: boolean; message?: string }>(
+        `/api/ui/jobs/${encodeURIComponent(data.job.job_id)}/clip-from-window`,
+        { start: draft.start, end: draft.end },
+      );
+      toast(res.message ?? "Clip created.", "ok");
+      setDraft(null);
+      onMutated();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), "err");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <GlassPanel className="min-w-0 p-4 sm:p-6">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           source timeline
         </h2>
-        <span className="font-mono text-[0.6875rem] tabular-nums text-ink-soft">
-          {fmtTime(vTime)}
-          {span > 0 && ` / ${fmtTime(span)}`}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {autoClip.show && (
+            <button
+              type="button"
+              data-role="auto-clip"
+              disabled={autoClip.disabled}
+              title={autoClip.title}
+              onClick={onAutoClip}
+              className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1 text-xs font-medium text-ink disabled:opacity-50"
+            >
+              <Clapperboard size={13} aria-hidden /> {autoClip.label}
+            </button>
+          )}
+          <button
+            type="button"
+            data-role="manual-clip-toggle"
+            aria-pressed={manual}
+            disabled={span <= 0}
+            title={
+              span <= 0
+                ? "unknown source duration — the timeline needs the probe first"
+                : manual
+                  ? "turn manual mode off — the draft is discarded"
+                  : "manual mode — drag a range on the timeline to make a clip by hand (30–180 s)"
+            }
+            onClick={() => {
+              setManual((m) => !m);
+              setDraft(null);
+            }}
+            className={`glass-ctl inline-flex items-center gap-1.5 rounded-pill border px-3 py-1 text-xs font-medium ${
+              manual
+                ? "border-accent bg-accent/15 text-ink"
+                : "border-glass-edge bg-glass-2 text-ink-soft"
+            } disabled:opacity-50`}
+          >
+            <Scissors size={13} aria-hidden /> {manual ? "Manual mode on" : "Manual clip"}
+          </button>
+          <span className="font-mono text-[0.6875rem] tabular-nums text-ink-soft">
+            {fmtTime(vTime)}
+            {span > 0 && ` / ${fmtTime(span)}`}
+          </span>
+        </div>
       </div>
 
       {span > 0 ? (
         <div
-          className="relative h-12 w-full select-none overflow-hidden rounded-r1 border border-line bg-paper"
+          ref={trackRef}
+          data-role={manual ? "manual-track" : undefined}
+          className={`relative h-12 w-full select-none overflow-hidden rounded-r1 border border-line bg-paper ${
+            manual ? "cursor-crosshair touch-none" : ""
+          }`}
           role="img"
-          aria-label="source timeline — shot boundaries and clip regions"
+          aria-label={
+            manual
+              ? "source timeline — drag to pick a manual clip range"
+              : "source timeline — shot boundaries and clip regions"
+          }
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
         >
           {/* shot boundaries (orientation only) */}
           {data.markers.map((m, i) => (
@@ -464,12 +673,112 @@ function SourceStage({
               style={{ left: `${pct(vTime)}%` }}
             />
           )}
+          {/* SX-3 (D-SX3-2): the manual draft — accent band + two
+              keyboard-nudgeable edge handles (role=slider, Arrow ±1 s;
+              an edge never passes its partner — pure nudgeEdge law). */}
+          {manual && draft !== null && (
+            <>
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0.5 rounded-sm border-2 border-accent bg-accent/30"
+                style={{
+                  left: `${pct(draft.start)}%`,
+                  width: `${Math.max(pct(draft.end) - pct(draft.start), 0.3)}%`,
+                }}
+              />
+              {(["start", "end"] as const).map((edge) => (
+                <div
+                  key={edge}
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={`manual clip ${edge} — arrow keys nudge 1 s`}
+                  aria-valuemin={0}
+                  aria-valuemax={span}
+                  aria-valuenow={draft[edge]}
+                  aria-valuetext={fmtTime(draft[edge])}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      nudge(edge, -1);
+                    } else if (e.key === "ArrowRight") {
+                      e.preventDefault();
+                      nudge(edge, 1);
+                    }
+                  }}
+                  className="absolute inset-y-0 w-2 -translate-x-1/2 cursor-ew-resize rounded-sm border border-accent bg-accent-deep/70"
+                  style={{ left: `${pct(draft[edge])}%` }}
+                />
+              ))}
+            </>
+          )}
         </div>
       ) : (
         <p className="rounded-r1 border border-line bg-paper p-3 text-xs text-ink-soft">
           No duration known yet — the job has not been probed. The timeline
           appears once the pipeline has measured the source.
         </p>
+      )}
+
+      {/* SX-3 (D-SX3-2/4/5): the draft readout + the honest gate —
+          live "start – end (dur)", a concrete note outside 30–180 s,
+          and the Create button that rides the EXISTING clip-from-window
+          mirror (D-SX3-3: the server gate stays the sole authority). */}
+      {manual && (
+        <div
+          data-role="manual-draft"
+          className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-xs"
+        >
+          {draft !== null ? (
+            <>
+              <span className="font-mono tabular-nums text-ink">
+                {fmtTime(draft.start)} – {fmtTime(draft.end)} ({fmtTime(draft.end - draft.start)})
+              </span>
+              {verdict !== "ok" && (
+                <span className="text-warn">
+                  {verdict === "too-short"
+                    ? `clips must be at least ${MIN_CLIP_S} s — drag a wider range`
+                    : `clips cap at ${MAX_CLIP_S} s — drag a tighter range`}
+                </span>
+              )}
+              {!transcribeDone && (
+                <span className="text-warn">
+                  needs the transcript first — run Auto-clip (or RUN on the
+                  job page), then come back
+                </span>
+              )}
+              <button
+                type="button"
+                data-role="manual-create"
+                disabled={!canCreate}
+                title={
+                  !transcribeDone
+                    ? "the transcript is not ready yet"
+                    : verdict !== "ok"
+                      ? `the window must be ${MIN_CLIP_S}–${MAX_CLIP_S} s`
+                      : "create the clip from this window — the server re-checks the gate"
+                }
+                onClick={() => void createClip()}
+                className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-accent bg-accent/15 px-3 py-1 text-xs font-semibold text-ink disabled:opacity-50"
+              >
+                <Scissors size={12} aria-hidden /> {creating ? "Creating…" : "Create clip"}
+              </button>
+              <button
+                type="button"
+                data-role="manual-clear"
+                onClick={() => setDraft(null)}
+                className="glass-ctl inline-flex items-center rounded-pill border border-glass-edge bg-glass-2 px-3 py-1 text-xs font-medium text-ink-soft"
+              >
+                clear
+              </button>
+            </>
+          ) : (
+            <span className="text-ink-soft">
+              Drag on the timeline to pick a range ({MIN_CLIP_S}–{MAX_CLIP_S} s),
+              then Create clip. A click just clears — arrow keys on the edges
+              nudge 1 s.
+            </span>
+          )}
+        </div>
       )}
 
       {/* clip regions list */}
@@ -491,8 +800,9 @@ function SourceStage({
         </p>
       )}
       <p className="mt-3 text-[0.6875rem] text-ink-soft">
-        Shot boundaries are detected cuts, shown for orientation. Dragging
-        clip windows on the full source arrives with the reframe stage.
+        Shot boundaries are detected cuts, shown for orientation. Manual
+        clipping (SX-3) makes one clip straight from a dragged range —
+        the automatic pipeline stays one click away with Auto-clip.
       </p>
     </GlassPanel>
   );
