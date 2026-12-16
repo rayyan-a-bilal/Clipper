@@ -10,7 +10,8 @@
  *   3. TaskAlreadyQueued -> verbatim (already honest copy)
  *   4. network failure   -> "Can't reach the server …"
  *   5. unknown ENGINEER string (paths / errno / traceback / long hex)
- *      -> truncated title + raw kept in `detail` (never in the title)
+ *      -> FIXED human title (mid-lane amendment, card §UX-1) + raw kept
+ *      in `detail` (never in the title)
  *   6. everything else -> verbatim title (422/404 copy is human)
  *
  * `detail` is non-null only when the visible title differs from the raw

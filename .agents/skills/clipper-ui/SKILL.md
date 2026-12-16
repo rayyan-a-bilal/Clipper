@@ -1220,3 +1220,35 @@ crop work:
   candidates and the pick UI is LIVE in prod; already-rendered clips
   keep `candidates: null` until a re-layout. Prod viewing still needs
   `clipwebrestart` for everything since session 3r.
+
+## Studio-UX UX-1 SHIPPED (2026-12-16, session 39 — toast human-copy layer, loop lane UX-1)
+
+Card `docs/spec/cards/studio-ux-2026-12-16.md` §UX-1 + verdicts D-UX1-1…4.
+Facts future sessions need:
+
+- **`src/clipper/web/ui/src/lib/humancopy.ts` is the ONE toast human-copy
+  mapping** (pure, JSX-free, node-runnable). Every toast in the app renders
+  through it INSIDE `Toaster.tsx` — the display chokepoint. ZERO call sites
+  pass through it explicitly; NEVER map/copy toast text at a call site.
+- Frozen ordered rules: worker-lock → "Another render or job step is running
+  — try again in a moment."; post-lock → "A post is being processed right
+  now…"; TaskAlreadyQueued verbatim; network (`Failed to fetch`/`Load
+  failed`/`NetworkError…`) → connection copy; unknown ENGINEER strings (≥3
+  path segments / `[Errno N]` / traceback / long hex) → FIXED human title +
+  raw in `detail`; everything else verbatim (long → truncate + detail).
+  `detail !== null` ⟺ the "details" disclosure shows (title≠raw).
+- **SERVER WIRE STAYS ENGINEERING-STRINGS** (no backend change in this
+  lane; a pin fences `worker.py`'s wire text). The ActivityDock inbox keeps
+  the raw string — it is the durable detail surface.
+- Toaster contract: icon per kind (`TriangleAlert` err / `Check` ok),
+  `line-clamp-2` title, `data-role="toaster"` on the stack,
+  `data-role="toast-detail"` on the disclosure; shell/dismiss/10 s
+  auto-clear/`role="status"` unchanged (R1 hxflash-parity law intact).
+- Test pattern: `tests/test_studio_ux1_2026_12_16.py` runs the REAL TS via
+  `node --experimental-strip-types` over FROZEN PRODUCTION strings
+  (pinned from `worker.py`/`post_worker.py`/`queue.py`) — extend the case
+  list there when the mapping table changes, not just the TS.
+- CDP harness lesson (new face): `pkill -f <pattern>` can match the
+  invoking wrapper shell's OWN command line → SIGTERM self-kill (exit
+  143) mid-script. Kill by PID, or use a pattern that cannot match the
+  wrapper (bracket trick).
