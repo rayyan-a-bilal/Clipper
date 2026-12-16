@@ -308,6 +308,52 @@ self-merge under the standing GO.
   jobs envelopes byte-identical — pinned), no new endpoint families
   beyond the three mirrors, the studio/SX-2/SX-3 surfaces untouched.
 
+## 0.5 SX-5 lane decisions (D-SX5-1…6, recorded 2026-12-16 BEFORE code)
+
+- **D-SX5-1 — ONE component, ONE consumer.** The bar is
+  `components/SourceControls.tsx`, mounted by `StudioPage` ONLY (the source
+  stage's player). `VideoPreview` gains TWO additive props —
+  `nativeControls?: boolean` (default `true` → the `controls` attribute
+  stays byte-identical) and `onAudioRef` (companion-audio element report,
+  the `onMediaRef`/D-UX3-5 pattern: effect-after-DOM, null on unmount).
+  Every other consumer (R3 editor, CaptionsStage, ManualCropPanel,
+  SubjectPickPanel, ExportStage, TrackingBoundary, StudioAmbient) passes
+  NEITHER → native controls + behaviour byte-identical, fenced by pins.
+  The card's "clip/stage players KEEP native controls" clause = D-SX5-1
+  by construction (only the source stage opts out).
+- **D-SX5-2 — truth-channel law (the card's core clause).** Playback
+  (play/pause/scrub) acts on the VIDEO element ONLY; the companion
+  `<audio>` follows via the UNTOUCHED D-T2A-1 sync glue (snap on
+  play/seeked — the sync law owns the rest, zero new audio-glue code).
+  The VOLUME control reads and writes the companion AUDIO element ONLY —
+  the proxy carries NO audio track (M1 `-an`), so the video element's
+  volume/muted are the greyed-out native-stream icon the card forbids.
+  The audio element is reached through the additive `onAudioRef` report,
+  never by DOM query.
+- **D-SX5-3 — duration truth + zero-is-valid.** The scrub's bound is the
+  envelope `duration_s` (probe.json truth) with an element-`durationchange`
+  fallback when the envelope is null. Unknown duration → the scrub is
+  DISABLED with an honest title (the S2 "unknown length" vocabulary), the
+  time readout keeps its placeholder. No fabricated duration, ever.
+- **D-SX5-4 — pure arithmetic in `lib/playerctl.ts` (ONE copy).** Seek
+  clamp (`clampSeek`: finite, `[0, duration]`; null duration or NaN →
+  null = never seek) and the volume vocabulary (`volumeFromEl`: muted≡0
+  read; `volumeToEl`: slider-to-0 mutes, dragging back up unmutes) are
+  pure, JSX-free, pinned over the REAL TS through node (the manualclip/
+  bulk.ts precedent). The component owns DOM listeners/state only.
+- **D-SX5-5 — additive UI, ZERO backend change.** The server wire is
+  byte-identical (the studio envelope already ships `audio_url`,
+  `duration_s`, `has_proxy`); the bar fetches NOTHING (no new fetch
+  family). The UX-2 audio-state chip and its `AUDIO_STATE_VIEW` copy stay
+  as-is — the bar consumes the same element truths, it does NOT replace
+  the chip's honesty layer.
+- **D-SX5-6 — glass vocabulary + a11y.** Buttons/ranges use the existing
+  `.glass-ctl` state classes + token text colors (no new CSS primitives —
+  ban-guard safe); keyboard accessible by construction (native `button` +
+  `input[type=range]`; arrow keys scrub/volume natively; `aria-label` on
+  every control); 390px: the bar wraps (scrub takes its own row below
+  `sm`), no horizontal overflow (S2d law).
+
 ## 1. Lanes (order = dependency order)
 
 ### SX-1 — The sources vault (backend + Sources page)
