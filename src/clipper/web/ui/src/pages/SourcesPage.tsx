@@ -123,7 +123,9 @@ export function SourcesPage() {
   const focused = useMemo(() => {
     if (!focus) return rows;
     const hit = rows.filter((r) => r.id === focus);
-    return hit; // unknown id → the focus filter misses → honest miss state
+    // D-SX2-6 (F1 `?filter=` precedent): an unknown id never hides the
+    // vault — the focus degrades to the FULL grid.
+    return hit.length > 0 ? hit : rows;
   }, [rows, focus]);
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -143,7 +145,9 @@ export function SourcesPage() {
           Import videos into the vault — no job is created until you make
           one from a source.
         </p>
-        {focus && (
+        {focus && focused.length === rows.length && rows.length > 0 && (
+          /* only a real hit narrows the grid — an unknown id already
+             degraded to the full grid (no focus note to offer) */
           <p className="text-xs text-ink-soft" data-role="sources-focus">
             Focused on one source —{" "}
             <a href="#/sources" className="text-accent-deep hover:underline">
@@ -207,9 +211,7 @@ export function SourcesPage() {
       )}
 
       {rows.length > 0 && filtered.length === 0 && (
-        <p className="text-sm text-ink-soft">
-          No sources match {q ? `“${q}”` : "the focused source"}.
-        </p>
+        <p className="text-sm text-ink-soft">No sources match “{q}”.</p>
       )}
     </div>
   );
