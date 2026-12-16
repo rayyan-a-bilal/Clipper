@@ -33,6 +33,61 @@ self-merge under the standing GO.
 - **Discover stage is NOT in scope and NOT a dependency**: manual clipping
   bypasses it entirely; S6a stays eval-gated as-is.
 
+## 0.1 SX-1 lane decisions (D-SX1-1…9, recorded 2026-12-16 BEFORE code)
+
+- **D-SX1-1 — The vault IS `cfg.sources.dir`** (the sources root; the card's
+  own words). No new storage root, no new config knob. Files keep
+  server-derived names (`upload_<uuid>.<ext>` / yt-dlp's own template) —
+  the D1 name discipline; the `sources.path` column holds the absolute
+  path. The `/media` route already serves anything under the data root,
+  so vault files + thumbnails need NO new media surface.
+- **D-SX1-2 — New task kinds `source_import` / `source_upload`; the JOB
+  intake stays EXACTLY as-is in this lane.** The "download auto-queues a
+  job" coupling dies for the VAULT path only (a vault import never
+  creates a job/run). `/api/ui/jobs/new` + `/api/ui/jobs/upload`
+  (NewJobForm) keep behaving identically until SX-2 redefines project
+  creation from sources — no silent contract flip.
+- **D-SX1-3 — Probe is HARD, thumbnail is BEST-EFFORT.** A file that
+  cannot be probed is not a usable source: the import task FAILS with a
+  concrete message (upload: the staged file is removed — never a phantom
+  vault row). `duration_s` comes from the media adapter probe. The
+  thumbnail is one cheap ffmpeg frame (`grab_video_thumbnail`, 480px
+  wide, ~1 s in); ANY failure warns and the row ships
+  `thumbnail: null` (grid shows a placeholder — zero-is-valid).
+  Titles: url origin = downloader's `DownloadedSource.title` (yt-dlp
+  metadata) with a URL fallback; upload origin = the user's filename
+  HINT as display data only (it never touches the filesystem).
+- **D-SX1-4 — Thumbnails live at `<sources_dir>/thumbs/<source_id>.jpg`,**
+  served through the EXISTING `/media` route (`/media/sources/thumbs/…`
+  in prod). The API derives `thumbnail_url` by relativising against the
+  data root; a thumbnail outside the root (exotic config) ships null.
+- **D-SX1-5 — Migration v10, additive only:** `sources` table (id, path,
+  title, size_bytes, duration_s, thumbnail, origin, imported_at — the
+  card's exact column list; no `url` column in v1) + nullable
+  `jobs.source_id` (SX-2 consumes it). Migrations v1–v9 never edited.
+- **D-SX1-6 — `GET /api/ui/sources` is the ONE new read endpoint** (in
+  uispa.py, siblings with assets/tasks): rows carry `exists` (per-row
+  stat — the honest missing-file signal the grid shows in amber and
+  SX-2's guardrails will enforce) + `thumbnail_url` (nullable) +
+  `filename`. Search is CLIENT-side (D-D3-3 precedent). No new params.
+- **D-SX1-7 — ONE shared `SourceImportPanel` component** (URL pill +
+  file picker + drag-drop, O1 primitives: PillInput / glass-ctl /
+  GlassPanel) mounted on BOTH the Sources page and Home. After submit
+  it watches its task (O2 watcher discipline, 2.5 s) and refetches the
+  grid on `done`; failed/cancelled toasts honestly. Home keeps the
+  NewJobForm untouched — the vault panel is additive beside it.
+- **D-SX1-8 — Lock discipline:** URL downloads run on the supervisor
+  thread under the EXISTING `worker.lock` (queue runner waits, service
+  acquires — the M11 lane's own pattern). Upload finalize (probe +
+  thumbnail + DB insert) is light: NO worker lock (ingest does not run;
+  nothing GPU/footage-heavy). The spool copy code is extracted from
+  `uploads.submit_upload` into ONE reusable half — the lanes cannot
+  drift (allowlist + size cap + server-derived name + cleanup-on-fail).
+- **D-SX1-9 — No dedupe and no delete in v1.** A repeated import
+  creates a second vault row (honest; dedupe is roadmap). Source
+  DELETION belongs to SX-4's delete machinery — SX-1 ships no delete
+  surface at all.
+
 ## 1. Lanes (order = dependency order)
 
 ### SX-1 — The sources vault (backend + Sources page)
