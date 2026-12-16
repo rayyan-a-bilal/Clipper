@@ -37,6 +37,39 @@ Phase SU. Origin: the user's post-SX review (verbatim gist):
 
 ### SU-1 — Generate transcript in place (ask 1)
 
+**SU-1 lane verdicts (session 51, spec-first, recorded BEFORE code):**
+
+- **D-SU1-1 — ONE vocabulary copy, extracted.** SX-3's inline `autoClipView`
+  state→view ternary in `StudioPage.tsx` becomes a pure function
+  `runView(state) -> {available, retry, running}` in NEW
+  `src/clipper/web/ui/src/lib/runview.ts` (pure, node-runnable — the
+  G5/UX discipline). `available` = queued|failed (a run POST is offered),
+  `retry` = failed (rerun semantics), `running` = the pipeline is up.
+  The auto-clip button AND the new Generate-transcript button BOTH derive
+  from this ONE call; unknown/terminal states → all-false (zero-is-valid,
+  no affordance). Behaviour is byte-identical for the auto-clip button
+  (the states are disjoint, so `disabled: starting || rv.running` ≡
+  today's `starting` / hard-true).
+- **D-SU1-2 — the button fires the EXISTING run mirror via the EXISTING
+  handler.** The transcript button calls the page-owned `autoClip`
+  (already threaded to `SourceStage` as `onAutoClip`) — queued →
+  `POST /run`, failed → `/rerun`. ZERO new endpoints, ZERO backend change
+  (the SX-3 endpoint-support pin re-validates after the rebuild).
+- **D-SU1-3 — honesty law.** The note text ("needs the transcript first")
+  is KEPT; beside it the button renders ONLY when the run view offers an
+  affordance (available) or a run is in flight (running → disabled, label
+  "Running…" — the same honest label the auto-clip button uses). When the
+  job state offers no run (awaiting_qc/done/unknown with `!transcribeDone`
+  — an edge state), the button hides and today's fallback copy
+  ("run Auto-clip (or RUN on the job page), then come back") survives —
+  the note never lies about a fix that isn't available. Create stays
+  gated on `transcribe` done (D-SX3-5 unchanged); in-flight submit
+  disables the button (the server's RunBusy check stays the real gate).
+- **D-SU1-4 — convergence rides the EXISTING SX-3 2.5 s wake-on-visible
+  poll.** After the run fires, queued → running keeps the poll alive; when
+  `transcribe` lands, the envelope reload clears the note with no new
+  polling machinery.
+
 The manual-clip gate note becomes an ACTION: a **"Generate transcript"**
 button beside the honest note that fires the EXISTING run mirror for the
 job (`queued`→`POST /run`, `failed`→`/rerun`) and rides the studio's
