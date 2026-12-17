@@ -307,7 +307,41 @@ migrated family (fence pins where existing btnCls-parity pins exist);
 CDP — hover nudge visible, click contracts unchanged (Auto-clip submit
 byte-identical), 390 px clean, console clean. Docs sync + self-merge.
 
-### SP-8 — Motion foundation (framer-motion install + tokens)
+### SP-8 — Motion foundation (framer-motion install + tokens) — **DONE 2026-12-16**
+
+**SHIPPED** (session 57, branch `sources-polish-sp8-2026-12-16`, commit
+`633774e`, merged under the standing GO — see the loop-plan ledger line).
+`framer-motion ^15.0.3` installed (D-SP5-1 GO on record) + NEW pure
+`src/lib/motion.ts` — ZERO imports/JSX (node `--experimental-strip-types`
+runnable): `DUR_SLIDE = 0.25` / `DUR_MICRO = 0.15` / `STAGGER = 0.03`,
+one easing vocabulary (`EASE_OUT` bezier), `slideTransition` /
+`microTransition` / `staggerDelay`, and the shared compositor-only
+variants mapped to the audit §6 consumers — `drawerVariants` (SP-5
+right-edge drawer), `slideUpVariants` (SP-9 M12 bar), `fadeIn`/`fadeOut`
+(toasts/scrims), `listVariants`/`listItemVariants` (SP-9/SP-10 staggers),
+`tabPillTransition` (SP-9 M10 indicator). `MotionConfig
+reducedMotion="user"` wraps `<Shell />` at the App root (M16 extension).
+NO component consumes framer — enforced by an import-inventory fence pin
+(allowlist = `App.tsx`; SP-5/SP-9/SP-10 extend it IN-LANE). 10 pins
+`tests/test_sp8_motion_foundation_2026_12_16.py` (red-first verified:
+3 failed + 4 errors pre-implementation — dependency/token/App-root/dist
+pins); suite 2608/1, ruff + ban-guard + tsc + build clean; CDP SMOKE
+10/10 (app boots under the provider, all routes render, 390px clean,
+console clean — no visual acceptance required: zero visual change by
+design). Review 0 hard / 0 spec-missing.
+
+**Living-doc amendments recorded in-lane:**
+1. **Bundle-cost correction (audit §3 note):** framer-motion v15's
+   `MotionConfig` measured **+625 B raw** in the built bundle — far under
+   the audit's ~50 kB gz estimate (v15 tree-shakes aggressively; the cost
+   scales with actual CONSUMERS, which land in SP-5/9/10). The audit's
+   "weigh per-use value" math improves, not worsens.
+2. **Type-compatibility verified:** every exported variant/transition is
+   assignable to framer's `Variants` type (tsc scratch check, exit 0) —
+   SP-9/SP-10 hit ZERO type friction consuming these tokens.
+3. `lib/motion.ts` is TREE-SHAKEN out of the current dist BY DESIGN
+   (zero consumers) — the dist-freshness pin keys on the `reducedMotion`
+   marker only; token literals enter the bundle with SP-5.
 
 Audit §6. `npm i framer-motion` (explicit GO D-SP5-1 — the dependency
 law is satisfied on record) + NEW `lib/motion.ts` (pure tokens:

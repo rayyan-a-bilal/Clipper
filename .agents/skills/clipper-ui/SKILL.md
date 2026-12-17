@@ -86,7 +86,7 @@ servers (zero new endpoints as the default move).
 GlassPanel/GlassCard/GlassTabs/PillInput + `.glass-ctl`; concentric radius law; dark default;
 `scripts/check_ui_bans.py` is the mechanical fence). Pure JSX-free `lib/*.ts` vocabulary modules
 (formats, manualclip, runview, humancopy, audiostate, playerctl, studionav, subjectpick,
-manualcrop, captions, recipes) — where one encodes a gate, pytest runs the REAL TS through node.
+manualcrop, captions, recipes, motion) — where one encodes a gate, pytest runs the REAL TS through node.
 
 Per-lane history + verdicts: `docs/spec/cards/*.md`; session log: `AGENTS.md`.
 
@@ -296,8 +296,11 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
 
 ## Durable lane facts (compact map — the cards carry the full stories)
 - **Phase SP design overhaul (card `docs/spec/cards/sources-polish-2026-12-16.md`, audit
-  `docs/spec/design-audit-2026-12-16.md`):** framer-motion GO (D-SP5-1, install lands in
-  SP-8 with `lib/motion.ts` tokens + MotionConfig reducedMotion="user"); the shell verdict
+  `docs/spec/design-audit-2026-12-16.md`):** framer-motion ^15 INSTALLED (SP-8) — motion tokens
+  live in pure `lib/motion.ts` (DUR_SLIDE 0.25 / DUR_MICRO 0.15 / STAGGER 0.03 + shared
+  compositor-only variants, zero imports) and `MotionConfig reducedMotion="user"` wraps the App
+  root; the ONLY framer import site is `App.tsx` (fence-pinned — consumers extend the allowlist
+  in-lane); the shell verdict
   D-SHAFT-1 retires the left rail → top-right trigger + w-72 right nav drawer (both
   breakpoints, click-only, mutual exclusion with ActivityDock); 120fps law = compositor-only
   props app-wide (sidebar `width` transition retired); button work converges on ONE shared

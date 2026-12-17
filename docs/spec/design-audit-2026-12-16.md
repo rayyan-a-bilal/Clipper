@@ -69,10 +69,10 @@ kill-switch in `index.css` L126-132 stays the floor.
 | M13 | ambient washes (App.tsx) | static, blurred solids | **KEEP** — GPU discipline (no animated backgrounds), pinned by S1 |
 | M14 | `StudioAmbient.tsx` scale-[1.03] | static | **KEEP** |
 | M15 | drag handles (StudioPage L879/924, ManualCropPanel, ClipEditorPage L648) | static translate placement | **KEEP** — pointer-event gestures stay (SX-3/SU-2 laws); framer does NOT touch these |
-| M16 | `index.css` reduced-motion kill-switch | global 0.01ms collapse | **KEEP + EXTEND** — SP-8 adds `MotionConfig reducedMotion="user"` at the app root so framer respects the same law |
+| M16 | `index.css` reduced-motion kill-switch | global 0.01ms collapse | **KEEP + EXTEND — EXTENDED (SP-8, 2026-12-16):** `MotionConfig reducedMotion="user"` now wraps the App root so framer respects the same law |
 | M17 | focus-visible accent outline (index.css) | global | **KEEP** — untouched by all lanes |
 
-## 3. Framer-motion opportunity map (GO: D-SP5-1; ~50 kB gz, one-time)
+## 3. Framer-motion opportunity map (GO: D-SP5-1; ~~50 kB gz~~ MEASURED +625 B raw for the SP-8 MotionConfig-only foundation — v15 tree-shakes aggressively; cost scales with consumers, SP-8 amendment 2026-12-16)
 
 Ranked by value; CSS stays the tool where framer adds nothing:
 
