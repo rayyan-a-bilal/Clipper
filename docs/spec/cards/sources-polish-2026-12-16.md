@@ -689,6 +689,66 @@ minimal-markup diff only; every submit/click contract pinned-untouched.
 Acceptance: gates + census-complete fence; CDP sweep of 3 surfaces;
 390 px clean. Docs sync + self-merge.
 
+**LANE VERDICTS (session 62, spec-first, BEFORE code):**
+
+- **D-SP11-1 — migrate set (pill-action families F1/F2/F4/F5 → the
+  primitive).** Every raw `<button>` pill action in the remaining
+  census files migrates: JobDetailPage (RUN/RE-RUN/STOP/make clip/
+  approve/reject/re-render/re-layout/Regen metadata/delete ×2/form
+  saves), ClipEditorPage (approve/reject/re-render/re-layout/preview
+  frame/delete/apply & commit/reset preview/save trim/reset),
+  StudioPreviewPage (all 5 demo buttons — the showcase page demos the
+  PRIMITIVE now), NewJobForm (upload +/submit/Download/mode pills),
+  SubjectPickPanel (open/apply/reset/close), ReframeStage (format
+  pills + mode toggles → `chip` + `active`, the SP-6 Manual-toggle
+  precedent; re-layout/burn), JobSettingsPanel (save gate/re-select &
+  run/asr save/format save), CaptionsStage (apply/reset/re-render/
+  burn), ClipPostingPage (4 enqueue buttons), ManualCropPanel (4),
+  JobRow (from-source/RUN/RE-RUN/delete), BatchReframeSection
+  (select all/none/Preview changes), UsersPage (remove/create/save),
+  ExportStage (re-render/approve/reject), BulkDeleteBar (select all →
+  `chip` — F8 names it; Delete selected → `danger`; cancel → `ghost`),
+  BatchApplyPanel (Preview diff/Undo), PostsPage (retry/cancel),
+  AssetLibraryPage (type chips + select-mode → `chip` + `active`),
+  Toaster (dismiss × → the ActivityDock close-× precedent: `ghost`
+  + `size-7`), GpuPage (apply).
+- **D-SP11-2 — documented keeps (domain grammar, stay raw).** The
+  census-complete fence allow-lists exactly: StudioPage 6 sites +
+  ProjectsPage toolbar pair (D-SP6-4), ActivityDock edge tab +
+  task-cancel (D-SP6-8/D-SP6-4), SourceControls transport pair
+  (SX-5 player grammar), bits GlassTabs (F6), NavDrawer theme toggle
+  (F7 nav-row grammar), HomePage recipe CARDS (card grammar, not
+  pills), JobDetail chevron + JobSettings disclosure header (quiet
+  disclosure grammar), CaptionsStage preset ROWS (list-selection
+  grammar), SubjectPickPanel candidate chips (palette-coloured
+  selection grammar), ClipEditor trim handles (M15 gesture law),
+  Toaster details link (ghost-LINK grammar), NewJobForm file-remove
+  micro × (chip-strip micro), and the TWO warn-bordered write buttons
+  (BatchReframeSection apply + BatchApplyPanel apply) — the warn tint
+  is deliberate "this WRITES" semantics and the six-variant taxonomy
+  is frozen (D-SP6-1); adding a warn variant is a future decision, not
+  a silent class merge.
+- **D-SP11-3 — accent-FILL retires into `primary`.** The surviving
+  accent-filled buttons (JobDetail/ClipEditor approve, CaptionsStage
+  apply, JobSettings re-select & run, ClipPosting Post dry-run,
+  BatchReframe/BatchApply previews, NewJobForm submit, StudioPreview
+  "Get clips") become `variant="primary"` — D-SP6-7 ("no accent-filled
+  button is introduced") applied as REMOVAL: after the sweep the only
+  primary language in the app is the accent/10 tint.
+- **D-SP11-4 — primitive icon-size repair.** The primitive documented
+  `icon` variant = size-10 glass pill but its size branch skipped
+  `SIZE_BASE` for icon variants (the NavDrawer trigger has been
+  rendering at ~icon width since SP-6). Fixed in-lane
+  (`isIcon ? SIZE_BASE.icon : …`) + source pin — the sweep reuses the
+  icon variant (NewJobForm upload +) so the contract must hold.
+- **D-SP11-5 — census fence + retired-constant sweep.** New pin file
+  fences the per-file raw-`<button>` counts against the keep table,
+  the primitive import in every migrated file, retirement of the
+  per-file `btnCls`/`btnPrimary` constants whose last raw site is
+  gone, survival of every `data-role`/endpoint/click contract
+  (spot pins), and dist freshness. Zero backend diff (D-SP6-6 law
+  carries).
+
 ### SP-4 — Test-suite triage + strict-redundancy deletion (AUTONOMOUS)
 
 Amended 2026-12-16 (user: "I don't want to guide anything") — the
