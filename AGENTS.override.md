@@ -86,23 +86,25 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-16, Phase SP queued)
-- **Loop: Phase SP QUEUED** (card `docs/spec/cards/sources-polish-2026-12-16.md`, ROLLING
-  design card). **SP-7 audit SHIPPED** → `docs/spec/design-audit-2026-12-16.md` (button
-  taxonomy + 30-file census, 17-row motion census, framer map, shell verdict D-SHAFT-1: left
-  rail retired → top-right trigger + w-72 right nav drawer, dock mutual exclusion). RUN ORDER:
-  SP-1 card parity + "Manual" (seed p-3 fix UNCOMMITTED on main — SP-1 branches carrying it)
-  → SP-8 framer-motion + tokens → SP-5 shell drawer → SP-6 GlassButton → SP-9 motion
-  showcase → SP-10 grid reflow → SP-11 button sweep → SP-4 test triage. framer-motion GO
-  (D-SP5-1), compositor-only 120fps, slides ≤250 ms (D-SP5-3), backend unfrozen (D-SP5-4).
-  SP-2/3 SCRAPPED. Verdicts: card §0.5; audit = binding discovery.
-- **Repo:** `main` == `origin/main` + DIRTY tree (SP-1 seed: SourcesPage p-3 +
-  rebuilt dist); suite **2598/1**, ruff+ban-guard+tsc+build clean.
-- **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt — all old job IDs in
-  docs are dead. Live: 1 queued job `172fc2dea407422698cbb27174dbe97a`, 1 vault source.
-- **Prod:** systemd `clipper-web.service`, auth ON; everything since ~session 3u needs the user's
-  next `clipwebrestart` to go live.
-- **User-supervised pending:** `clipwebrestart` · fresh dashboard job → M6/M7 bench proofs +
-  manual-crop NVENC proof + S6a eval (GPU-free window, strata stopped; S6a needs ≥12 GB free
-  VRAM) · UR-6 worksheet · MQ Tier B · TikTok/IG credentials · UR-5 (needs torch-install OK).
-  Full list: `BLOCKED.md` + `docs/OPS-RUNBOOK.md` §10.
+## Current status (EDIT IN PLACE — last updated 2026-12-16, session 56)
+- **Loop: SP-1 SHIPPED** (source-card ProjectCard parity + "Manual" rename,
+  `a763723`, CDP 15/15). **NEXT = SP-8** (framer-motion install +
+  `lib/motion.ts` tokens + MotionConfig). RUN ORDER: SP-8 → SP-5 shell
+  drawer → SP-6 GlassButton → SP-9 motion showcase → SP-10 grid reflow →
+  SP-11 button sweep → SP-4 test triage. SP-2/3 SCRAPPED. Card:
+  `docs/spec/cards/sources-polish-2026-12-16.md`; audit = binding discovery
+  (`docs/spec/design-audit-2026-12-16.md`); framer GO (D-SP5-1),
+  compositor-only 120fps, slides ≤250 ms (D-SP5-3), backend unfrozen
+  (D-SP5-4).
+- **Repo:** `main` == `origin/main` (SP-1 merged under the standing GO);
+  suite **2598/1**, ruff+ban-guard+tsc+build clean.
+- **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt —
+  all old job IDs in docs are dead. Live: 1 queued job
+  `172fc2dea407422698cbb27174dbe97a`, 1 vault source.
+- **Prod:** systemd `clipper-web.service`, auth ON; everything since ~session
+  3u needs the user's next `clipwebrestart` to go live.
+- **User-supervised pending:** `clipwebrestart` · fresh dashboard job → M6/M7
+  bench proofs + manual-crop NVENC proof + S6a eval (GPU-free window, strata
+  stopped; S6a needs ≥12 GB free VRAM) · UR-6 worksheet · MQ Tier B ·
+  TikTok/IG credentials · UR-5 (needs torch-install OK). Full list:
+  `BLOCKED.md` + `docs/OPS-RUNBOOK.md` §10.

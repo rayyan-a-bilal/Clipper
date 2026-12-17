@@ -318,7 +318,8 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   vs `sources._FORMAT_VALUES` BOTH directions).
 - **Sources vault (SX-1…4 + session-47):** `sources` table (migration v10) + `jobs.source_id`;
   URL import/upload → durable tasks → M1 ingest (content-hash dedupe); source cards start jobs
-  (Auto-clip / Make-by-hand); premium bulk delete w/ reference guards; Home Download button
+  (Auto-clip / Manual — SP-1 renamed the hand button from "Make clips
+  by hand"; `mode:quick` payload unchanged); premium bulk delete w/ reference guards; Home Download button
   posts to the import mirror (no job).
 - **Copy/toasts:** `lib/humancopy.ts` at the Toaster chokepoint (human sentences; raw engine
   strings in a details disclosure); ActivityDock keeps raw. Server wire stays byte-identical.

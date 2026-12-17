@@ -176,7 +176,7 @@ VERDICTS (user answers 2026-12-16 — binding):
   throughout"), inventoried by the SP-7 audit, implemented in
   audit-derived lanes — SP-6 is no longer scoped to three surfaces.
 
-## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 → SP-8 →
+## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 ✅ → SP-8 →
 SP-5 → SP-6 → SP-9 → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
 
 ### SP-7 — Design & animation audit (docs-only) — **DONE 2026-12-16**
@@ -223,7 +223,22 @@ Acceptance: report committed; every existing animation classified; the
 button + drawer censuses complete enough that SP-5/SP-6 and successors
 need ZERO new discovery; loop-tooling pins green with the appended lanes.
 
-### SP-1 — Source-card parity with ProjectCard + "Manual" rename
+### SP-1 — Source-card parity with ProjectCard + "Manual" rename — **DONE 2026-12-16**
+
+**SHIPPED** (session 56, branch `sources-polish-sp1-2026-12-16`, commit
+`a763723`, merged under the standing GO — see the loop-plan ledger line for
+the full record). Seed `p-3` finished into FULL parity: `p-4` surface +
+`gap-2` column rhythm (parity string split GlassCard/inner-div so
+`data-role="source-card"` survives — GlassCard takes no arbitrary props),
+badge row `gap-1.5`, delete folded INTO the actions' border-t footer row
+via a new additive `footerExtra?: ReactNode` prop (absent = byte-identical
+render; ariaLabel precedent), `h-full` equal-height cards (CDP
+572/572/572). "Make clips by hand" → "Manual" (label + tooltip + toast;
+the SX-3 spec code left the tooltip per the no-spec-codes law); sx2 pins +
+su3 comment re-aimed; `mode:"quick"` byte-frozen (CDP-recorded
+`{"mode":"quick"}`); Auto-clip submit unchanged (CDP-recorded `{}`).
+Zero backend diff. Suite 2598/1 + ruff + ban-guard + tsc + build green;
+dist fresh + committed; **CDP 15/15** (incl. 390px ×2 + console clean).
 
 Port the ProjectCard layout discipline onto `SourceCard` (padding seed
 fix already in tree — finish it): `p-4` surface (upgrade the `p-3` seed),

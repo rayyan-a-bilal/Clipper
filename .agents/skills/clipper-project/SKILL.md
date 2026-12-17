@@ -217,10 +217,12 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - Per-session detail goes in EXACTLY one place: the AGENTS.md dated entry. The override carries
   ≤15 lines of current state; a skill line changes when a durable fact changes.
 
-## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-16, session 53)
-- **Loop state:** Phase SU COMPLETE (SU-1 transcript-in-place, SU-2 multi-range manual clipping,
-  SU-3 layout picker) — the ordered loop queue is EMPTY; `/next-lane` prints LOOP-DONE. New work
-  needs a new card + loop-plan entries (user direction).
+## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-16, session 56)
+- **Loop state:** Phase SP in flight — SP-7 (audit) + SP-1 (source-card parity +
+  "Manual" rename) SHIPPED; NEXT = SP-8 (framer-motion install + `lib/motion.ts`
+  tokens). Run order: SP-8 → SP-5 → SP-6 → SP-9 → SP-10 → SP-11 → SP-4 (card
+  `docs/spec/cards/sources-polish-2026-12-16.md`; autonomous queue, no per-lane
+  sign-off).
 - **Suite baseline:** 2598 passed / 1 skipped; ruff + ban-guard + tsc + build clean. `main` ==
   `origin/main`.
 - **Prod:** systemd `clipper-web.service` on 127.0.0.1:8000, auth ON (loopback curl → 303 is
