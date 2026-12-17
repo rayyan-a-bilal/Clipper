@@ -176,9 +176,19 @@ VERDICTS (user answers 2026-12-16 — binding):
   throughout"), inventoried by the SP-7 audit, implemented in
   audit-derived lanes — SP-6 is no longer scoped to three surfaces.
 
-## 1. Lanes (RUN ORDER: SP-7 → SP-1 → SP-5 → SP-6 → SP-4; SP-2/SP-3 scrapped)
+## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 → SP-8 →
+SP-5 → SP-6 → SP-9 → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
 
-### SP-7 — Design & animation audit (RUNS FIRST; docs-only deliverable)
+### SP-7 — Design & animation audit (docs-only) — **DONE 2026-12-16**
+
+Deliverable `docs/spec/design-audit-2026-12-16.md` SHIPPED: the 8-family
+button taxonomy + per-file census (30 files), the 17-row motion census
+(keep/amend/retire — M2 sidebar `width` thrash RETIRED), the ranked
+framer opportunity map, the binding shell verdict **D-SHAFT-1** (left
+rail retired; top-right trigger cluster; nav drawer w-72 right-edge,
+mutual exclusion with ActivityDock; both breakpoints), and the button
+style-system spec. Implementation lanes SP-8/9/10/11 appended below
+from its findings.
 
 The user-directed foundation lane ("redo the docs with audit first").
 Deliverable `docs/spec/design-audit-2026-12-16.md` + new implementation
@@ -281,6 +291,46 @@ Acceptance: gates green; the audit's census checklist ticks every
 migrated family (fence pins where existing btnCls-parity pins exist);
 CDP — hover nudge visible, click contracts unchanged (Auto-clip submit
 byte-identical), 390 px clean, console clean. Docs sync + self-merge.
+
+### SP-8 — Motion foundation (framer-motion install + tokens)
+
+Audit §6. `npm i framer-motion` (explicit GO D-SP5-1 — the dependency
+law is satisfied on record) + NEW `lib/motion.ts` (pure tokens:
+`DUR_SLIDE = 0.25`, `DUR_MICRO = 0.15`, `STAGGER = 0.03`, shared
+enter/exit variants — no JSX) + `MotionConfig reducedMotion="user"`
+at the App root (M16 extension). NO component consumes framer yet.
+Acceptance: gates + ban-guard + tsc + build; pins: dependency in
+package.json, tokens pure/node-runnable, zero framer imports outside
+App.tsx/lib; dist freshness. Docs sync + self-merge.
+
+### SP-9 — Motion showcase pass
+
+Audit §6: M10 GlassTabs `layoutId` sliding active pill; M11 Toaster
+AnimatePresence enter/exit + burst stagger; M12 BulkDeleteBar slide-up
+(transform); M4 ActivityDock drawer → AnimatePresence mount/unmount
+≤250 ms (D-SP5-3); M9-adjacent list staggers (dock task rows). All
+compositor-only; reduced-motion honest. Acceptance: gates; CDP — tab
+indicator slides, toast enters/exits, dock opens/closes ≤250 ms, 390 px
+clean, console clean. Docs sync + self-merge.
+
+### SP-10 — Grid/list layout motion (exit + reflow)
+
+Audit §6: M6/M7 hand-rolled `leaving` class-pairs (JobRow/ProjectCard)
+replaced by framer exit + auto-reflow (`layout` + AnimatePresence) on
+Projects/JobRow/Sources grids; `transition-all` amendments (M6). Submit
+deletes stay the SAME mirrors; the exit animation is presentation only
+(delete flow pins untouched). Acceptance: gates; CDP — delete a card →
+exits + siblings reflow smoothly, 390 px clean. Docs sync + self-merge.
+
+### SP-11 — App-wide button sweep (census checklist)
+
+Audit §5/§1.2: migrate the REMAINING census files (JobDetailPage 15,
+ClipEditorPage 11, StudioPage 12, stages, Users/Gpu/Posts/AssetLibrary/
+Home/NewJobForm…) to the SP-6 GlassButton primitive; the audit's
+per-file checklist ticks per file in the commit. Class-level +
+minimal-markup diff only; every submit/click contract pinned-untouched.
+Acceptance: gates + census-complete fence; CDP sweep of 3 surfaces;
+390 px clean. Docs sync + self-merge.
 
 ### SP-4 — Test-suite triage + strict-redundancy deletion (AUTONOMOUS)
 
