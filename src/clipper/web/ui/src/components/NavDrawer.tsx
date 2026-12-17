@@ -19,7 +19,12 @@
  * lib/motion.ts variants — compositor-only (transform/opacity),
  * slides ≤250 ms (D-SP5-3); MotionConfig reducedMotion="user" at the
  * App root collapses the slide under the OS preference. CLICK-ONLY:
- * no pointerenter handlers anywhere (D-SP5-2 reading C). */
+ * no pointerenter handlers anywhere (D-SP5-2 reading C).
+ *
+ * SP-6 migration (audit §5, D-SP6-5): the trigger is the GlassButton
+ * icon variant; the nav-item rows AND the theme toggle get the M3
+ * 150 ms color transition (D-SP5-5). Every SP-5 contract (roles,
+ * aria, focus law, dock-shift wrapper) rides through untouched. */
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Clapperboard,
@@ -39,6 +44,7 @@ import { useEffect, useRef, useState } from "react";
 import { getJson, type UiMe } from "../lib/api";
 import { drawerVariants, microTransition } from "../lib/motion";
 import { useTheme } from "../lib/theme";
+import { GlassButton } from "./GlassButton";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
 
@@ -132,7 +138,7 @@ export function NavDrawer({
       href={href}
       onClick={onClose}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 rounded px-3 py-2 text-sm font-medium ${
+      className={`flex items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 ${
         active
           ? "bg-accent/10 text-accent-deep"
           : "text-ink-soft hover:bg-paper hover:text-ink"
@@ -159,19 +165,18 @@ export function NavDrawer({
           dockOpen ? "-translate-x-80" : ""
         }`}
       >
-        <button
+        <GlassButton
           ref={triggerRef}
           type="button"
           data-role="nav-trigger"
+          variant="icon"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls="nav-drawer"
           aria-label={open ? "Close navigation" : "Open navigation"}
           title={open ? "Close navigation" : "Open navigation"}
-          className="glass-ctl flex size-10 items-center justify-center rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong text-ink-soft hover:text-ink"
-        >
-          <PanelRight size={18} aria-hidden />
-        </button>
+          icon={<PanelRight size={18} aria-hidden />}
+        />
       </div>
       <AnimatePresence>
         {open && (
@@ -254,7 +259,7 @@ export function NavDrawer({
                     : "Switch to dark mode"
                 }
                 aria-pressed={theme === "dark"}
-                className="flex items-center gap-3 rounded px-3 py-2 text-sm text-ink-soft hover:bg-paper hover:text-ink"
+                className="flex items-center gap-3 rounded px-3 py-2 text-sm text-ink-soft transition-colors duration-150 hover:bg-paper hover:text-ink"
               >
                 {theme === "dark" ? (
                   <Sun size={16} aria-hidden className="shrink-0" />

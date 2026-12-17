@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import { getJson, postApi, type TasksEnvelope, type UiTask } from "../lib/api";
 import { useNotify } from "../lib/notify";
 import { StateBadge } from "./bits";
+import { GlassButton } from "./GlassButton";
 
 const POLL_MS = 2500;
 
@@ -111,14 +112,18 @@ export function ActivityDock({ open, onToggle, onClose }: ActivityDockProps) {
           <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft">
             Activity
           </h2>
-          <button
+          {/* SP-6: the close × rides the ghost variant (icon-only, no
+           * chrome). The edge tab keeps its bespoke half-pill (edge
+           * geometry, D-SP6-8) and the task-cancel row keeps its r1
+           * concentric (D-SP6-4). */}
+          <GlassButton
             type="button"
+            variant="ghost"
+            className="size-7"
             onClick={onClose}
             aria-label="Close activity"
-            className="text-ink-soft hover:text-ink"
-          >
-            <X size={14} aria-hidden />
-          </button>
+            icon={<X size={14} aria-hidden />}
+          />
         </div>
 
         <section aria-label="background tasks">

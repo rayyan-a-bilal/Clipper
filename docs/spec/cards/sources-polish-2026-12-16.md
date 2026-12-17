@@ -369,8 +369,9 @@ session 59):**
 - **D-SP6-5 — migration scope this lane** (audit §6 SP-6 list):
   NavDrawer trigger + M3 nav/theme color transitions; ActivityDock
   close ×; SourcesPage delete; SourceProjectActions Auto-clip/Manual;
-  SourceImportPanel Upload/Import; ProjectsPage filter chips + clear
-  filters + New project; StudioPage auto-clip / manual-clip-toggle /
+  SourceImportPanel Upload/Import; ProjectsPage filter chips + select
+  toggle + clear filters + New project; StudioPage auto-clip /
+  manual-clip-toggle /
   manual-clear / transcript-run / manual-create / manual-clear-all.
   SP-11 keeps the REST of census §1.2 (JobDetail, ClipEditor,
   StudioPreviewPage, NewJobForm, all stages + panels, JobRow,

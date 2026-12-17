@@ -25,6 +25,7 @@ import {
 import { useNotify } from "../lib/notify";
 import { FORMAT_OPTIONS } from "../lib/formats";
 import { RECIPES, recipeById } from "../lib/recipes";
+import { GlassButton } from "./GlassButton";
 
 const WATCH_POLL_MS = 2500;
 
@@ -186,10 +187,15 @@ export function SourceProjectActions({
         ))}
       </select>
       <div className="flex items-center gap-2">
-        <button
+        {/* SP-6 (D-SP6-6): F1 primary / F2 secondary ride the primitive;
+         * the submit payloads below stay byte-identical. */}
+        <GlassButton
           type="button"
           disabled={disabled}
           title="Auto-clip — start the project with the selected recipe"
+          variant="primary"
+          className="h-8 flex-1 font-semibold"
+          icon={<Clapperboard size={13} aria-hidden />}
           onClick={() =>
             void start(
               sourceId,
@@ -197,21 +203,20 @@ export function SourceProjectActions({
               "Auto-clip",
             )
           }
-          className="glass-ctl inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-pill border border-glass-edge bg-accent/10 px-3 text-xs font-semibold text-accent-deep disabled:opacity-50"
         >
-          <Clapperboard size={13} aria-hidden />
           {watching ? "Starting…" : "Auto-clip"}
-        </button>
-        <button
+        </GlassButton>
+        <GlassButton
           type="button"
           disabled={disabled}
           title="Manual — quick mode, manual clipping in the studio"
+          variant="secondary"
+          className="h-8 flex-1"
+          icon={<Scissors size={13} aria-hidden />}
           onClick={() => void start(sourceId, { mode: "quick" }, "Manual")}
-          className="glass-ctl inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-pill border border-glass-edge px-3 text-xs font-medium text-ink disabled:opacity-50"
         >
-          <Scissors size={13} aria-hidden />
           Manual
-        </button>
+        </GlassButton>
       </div>
       {footerExtra && (
         /* SP-1: the delete action joins the footer row (right-aligned,

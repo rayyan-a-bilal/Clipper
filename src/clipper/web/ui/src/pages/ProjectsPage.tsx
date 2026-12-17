@@ -37,6 +37,7 @@ import {
   useJobActions,
 } from "../components/JobRow";
 import { BulkDeleteBar } from "../components/BulkDeleteBar";
+import { GlassButton } from "../components/GlassButton";
 import { GlassCard, QuietBadge, StateBadge } from "../components/bits";
 import { useSourceProject } from "../components/SourceProjectActions";
 
@@ -281,20 +282,21 @@ export function ProjectsPage() {
                 role="group"
                 aria-label="View mode"
               >
-                <button
+                {/* SP-6 (D-SP6-5): the select toggle + filter chips +
+                 * clear ride the F8 chip variant; the active state is
+                 * the primitive's SWAP (D-SP6-3). The r1 grid/list
+                 * icon pair keeps its concentric r1 (D-SP6-4). */}
+                <GlassButton
                   type="button"
+                  variant="chip"
+                  active={selectMode}
                   aria-pressed={selectMode}
                   title="select projects for bulk delete"
                   onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-                  className={`glass-ctl rounded-r1 border p-2 text-xs font-medium ${
-                    selectMode
-                      ? "border-accent/40 text-accent-deep"
-                      : "border-glass-edge text-ink-soft"
-                  }`}
                   data-role="select-toggle"
                 >
                   {selectMode ? "selecting" : "Select"}
-                </button>
+                </GlassButton>
                 <button
                   type="button"
                   aria-pressed={view === "grid"}
@@ -317,19 +319,16 @@ export function ProjectsPage() {
             </div>
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="State filter">
               {FILTERS.map((f) => (
-                <button
+                <GlassButton
                   key={f.key}
                   type="button"
+                  variant="chip"
+                  active={filter === f.key}
                   aria-pressed={filter === f.key}
                   onClick={() => setFilter(f.key)}
-                  className={`glass-ctl rounded-pill border px-3 py-1 text-xs font-medium ${
-                    filter === f.key
-                      ? "border-accent/40 text-ink"
-                      : "border-line text-ink-soft"
-                  }`}
                 >
                   {f.label}
-                </button>
+                </GlassButton>
               ))}
             </div>
           </div>
@@ -361,16 +360,12 @@ export function ProjectsPage() {
             /* honest filter-miss state — never a blank page */
             <div className="flex flex-col items-center gap-2 rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">
               No projects match the current search or filter.
-              <button
-                type="button"
-                onClick={() => {
-                  setQ("");
-                  setFilter("all");
-                }}
-                className="glass-ctl rounded-pill border border-line px-3 py-1 text-xs font-medium text-ink"
-              >
+              <GlassButton type="button" variant="chip" onClick={() => {
+                setQ("");
+                setFilter("all");
+              }}>
                 clear search &amp; filters
-              </button>
+              </GlassButton>
             </div>
           ) : view === "grid" ? (
             /* explicit-col grid (S0 lesson: implicit grids overflow) */
@@ -532,15 +527,15 @@ function ProjectCard({
             QC / job detail →
           </a>
           {job.source_id && onFromSource && (
-            <button
+            <GlassButton
               type="button"
+              variant="secondary"
               onClick={() => onFromSource(job.source_id as string)}
-              className="glass-ctl rounded-pill border border-glass-edge px-2.5 py-1 text-xs font-medium text-ink"
               title="new project from this source — start another project from the vault source this one came from"
               data-role="new-project-from-source"
             >
               New project
-            </button>
+            </GlassButton>
           )}
           <JobActions job={job} runq={runq} busy={busy} onAct={onAct} vertical={false} />
         </span>

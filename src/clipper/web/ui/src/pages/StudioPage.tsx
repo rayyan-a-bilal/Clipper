@@ -36,6 +36,7 @@ import { ReframeStage } from "../components/ReframeStage";
 import { SourceControls } from "../components/SourceControls";
 import { StudioAmbient } from "../components/StudioAmbient";
 import { TrackingBoundary, type TrackingHostState } from "../components/TrackingBoundary";
+import { GlassButton } from "../components/GlassButton";
 import { VideoPreview } from "../components/VideoPreview";
 import {
   ApiError,
@@ -697,16 +698,20 @@ function SourceStage({
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           {autoClip.show && (
-            <button
+            /* SP-6 (D-SP6-5): the pill actions ride the GlassButton
+             * primitive; auto-clip keeps its F2 secondary look (the
+             * old class string WAS the secondary lockup). */
+            <GlassButton
               type="button"
               data-role="auto-clip"
+              variant="secondary"
               disabled={autoClip.disabled}
               title={autoClip.title}
               onClick={onAutoClip}
-              className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1 text-xs font-medium text-ink disabled:opacity-50"
+              icon={<Clapperboard size={13} aria-hidden />}
             >
-              <Clapperboard size={13} aria-hidden /> {autoClip.label}
-            </button>
+              {autoClip.label}
+            </GlassButton>
           )}
           {autoClip.show && (
             /* SU-3 (D-SU3-6): the picker renders ONLY while the run
@@ -737,8 +742,14 @@ function SourceStage({
               ))}
             </select>
           )}
-          <button
+          {/* SP-6: the manual toggle rides the F8 chip variant — the
+           * pressed state is the primitive's SWAP (D-SP6-3), never a
+           * class merge. The timeline domain grammar (clip-region
+           * buttons, chips, RegionRow) stays bespoke (D-SP6-4). */}
+          <GlassButton
             type="button"
+            variant="chip"
+            active={manual}
             data-role="manual-clip-toggle"
             aria-pressed={manual}
             disabled={span <= 0}
@@ -749,6 +760,7 @@ function SourceStage({
                   ? "turn manual mode off — the draft is discarded"
                   : "manual mode — drag a range on the timeline to make a clip by hand (30–180 s)"
             }
+            icon={<Scissors size={13} aria-hidden />}
             onClick={() => {
               setManual((m) => !m);
               /* honest zero (D-SU2-2): off discards draft AND queue. */
@@ -756,14 +768,9 @@ function SourceStage({
               setChips([]);
               setSelectedId(null);
             }}
-            className={`glass-ctl inline-flex items-center gap-1.5 rounded-pill border px-3 py-1 text-xs font-medium ${
-              manual
-                ? "border-accent bg-accent/15 text-ink"
-                : "border-glass-edge bg-glass-2 text-ink-soft"
-            } disabled:opacity-50`}
           >
-            <Scissors size={13} aria-hidden /> {manual ? "Manual mode on" : "Manual clip"}
-          </button>
+            {manual ? "Manual mode on" : "Manual clip"}
+          </GlassButton>
           <span className="font-mono text-[0.6875rem] tabular-nums text-ink-soft">
             {fmtTime(vTime)}
             {span > 0 && ` / ${fmtTime(span)}`}
@@ -957,14 +964,14 @@ function SourceStage({
                     : `clips cap at ${MAX_CLIP_S} s — drag a tighter range`}
                 </span>
               )}
-              <button
+              <GlassButton
                 type="button"
+                variant="ghost"
                 data-role="manual-clear"
                 onClick={() => commitDraft(null)}
-                className="glass-ctl inline-flex items-center rounded-pill border border-glass-edge bg-glass-2 px-3 py-1 text-xs font-medium text-ink-soft"
               >
                 clear
-              </button>
+              </GlassButton>
             </>
           )}
           {draft === null && chips.length === 0 && (
@@ -1026,16 +1033,17 @@ function SourceStage({
             <span className="text-warn inline-flex flex-wrap items-center gap-2">
               needs the transcript first
               {transcript.show ? (
-                <button
+                <GlassButton
                   type="button"
+                  variant="primary"
                   data-role="transcript-run"
                   disabled={transcript.disabled}
                   title={transcript.title}
                   onClick={onAutoClip}
-                  className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-50"
+                  icon={<AudioLines size={12} aria-hidden />}
                 >
-                  <AudioLines size={12} aria-hidden /> {transcript.label}
-                </button>
+                  {transcript.label}
+                </GlassButton>
               ) : (
                 "— run Auto-clip (or RUN on the job page), then come back"
               )}
@@ -1043,8 +1051,10 @@ function SourceStage({
           )}
           {chips.length > 0 && (
             <>
-              <button
+              <GlassButton
                 type="button"
+                variant="primary"
+                className="font-semibold"
                 data-role="manual-create"
                 disabled={!canCreate}
                 title={
@@ -1055,22 +1065,21 @@ function SourceStage({
                       : `create ${ok.length} clip${ok.length === 1 ? "" : "s"} from the selection — the server re-checks the gate`
                 }
                 onClick={() => void createAll()}
-                className="glass-ctl inline-flex items-center gap-1.5 rounded-pill border border-accent bg-accent/15 px-3 py-1 text-xs font-semibold text-ink disabled:opacity-50"
+                icon={<Scissors size={12} aria-hidden />}
               >
-                <Scissors size={12} aria-hidden />{" "}
                 {creating
                   ? "Creating…"
                   : `Create ${ok.length} clip${ok.length === 1 ? "" : "s"}`}
-              </button>
+              </GlassButton>
               {chips.length > 1 && (
-                <button
+                <GlassButton
                   type="button"
+                  variant="ghost"
                   data-role="manual-clear-all"
                   onClick={clearAll}
-                  className="glass-ctl inline-flex items-center rounded-pill border border-glass-edge bg-glass-2 px-3 py-1 text-xs font-medium text-ink-soft"
                 >
                   Clear all
-                </button>
+                </GlassButton>
               )}
             </>
           )}

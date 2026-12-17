@@ -29,6 +29,7 @@ import {
 } from "../lib/api";
 import { ago, fmtTime } from "../lib/util";
 import { useNotify } from "../lib/notify";
+import { GlassButton } from "../components/GlassButton";
 import { GlassCard, PillInput, QuietBadge } from "../components/bits";
 import { SourceImportPanel } from "../components/SourceImportPanel";
 import { SourceProjectActions } from "../components/SourceProjectActions";
@@ -109,7 +110,9 @@ function SourceCard({
           /* SP-1: delete folds INTO the actions' border-t footer row
              (SX-4 keeps the confirm + verbatim server refusal). */
           footerExtra={
-            <button
+            /* SP-6: F4 danger rides the primitive (audit §5); the
+             * confirm + verbatim server refusal (SX-4) are untouched. */
+            <GlassButton
               type="button"
               disabled={busy}
               onClick={() => onDelete(row)}
@@ -119,10 +122,11 @@ function SourceCard({
                   : "remove this vault row (the file is already gone)"
               }
               data-role="source-delete"
-              className="inline-flex items-center gap-1 rounded border border-transparent px-2 py-1 text-xs font-medium text-ink-soft transition-colors hover:border-err/40 hover:text-err disabled:opacity-40"
+              variant="danger"
+              icon={<Trash2 size={12} aria-hidden />}
             >
-              <Trash2 size={12} aria-hidden /> delete
-            </button>
+              delete
+            </GlassButton>
           }
         />
       </div>

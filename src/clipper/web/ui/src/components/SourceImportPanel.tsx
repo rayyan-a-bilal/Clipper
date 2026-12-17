@@ -23,6 +23,7 @@ import {
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
 import { PillInput } from "./bits";
+import { GlassButton } from "./GlassButton";
 
 const WATCH_POLL_MS = 2500;
 
@@ -155,26 +156,32 @@ export function SourceImportPanel({
             disabled={disabled}
           />
         </div>
-        <button
+        {/* SP-6 (D-SP6-3/D-SP6-5): the drag-over highlight is the
+         * secondary variant's `active` SWAP — never a class merge; the
+         * file name truncates through labelClassName. Submit contract
+         * (type=submit, payload) untouched (D-SP6-6). */}
+        <GlassButton
           type="button"
+          variant="secondary"
+          size="md"
+          active={dragOver}
+          className="shrink-0 font-medium"
+          labelClassName="block max-w-40 truncate"
+          icon={<Upload size={15} aria-hidden />}
           onClick={() => fileInput.current?.click()}
           disabled={disabled}
-          className={`glass-ctl inline-flex h-10 shrink-0 items-center gap-2 rounded-pill border px-4 text-sm font-medium ${
-            dragOver
-              ? "border-accent/50 text-accent-deep"
-              : "border-glass-edge text-ink"
-          } disabled:opacity-60`}
         >
-          <Upload size={15} aria-hidden />
           {file ? file.name : "Upload file"}
-        </button>
-        <button
+        </GlassButton>
+        <GlassButton
           type="submit"
+          variant="primary"
+          size="md"
+          className="shrink-0 font-semibold"
           disabled={disabled || (!file && !url.trim())}
-          className="glass-ctl inline-flex h-10 shrink-0 items-center rounded-pill border border-glass-edge bg-accent/10 px-4 text-sm font-semibold text-accent-deep disabled:opacity-50"
         >
           {watch ? "Importing…" : busy ? "Queueing…" : "Import"}
-        </button>
+        </GlassButton>
       </div>
       <input
         ref={fileInput}

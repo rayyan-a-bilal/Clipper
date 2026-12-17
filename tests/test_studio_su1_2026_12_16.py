@@ -115,7 +115,10 @@ def test_transcript_button_rides_the_existing_run_handler():
     assert 'data-role="transcript-run"' in src
     # the button's onClick is the page-owned autoClip trigger, threaded
     # through SourceStage's existing onAutoClip prop (already a prop)
-    m = re.search(r"transcript-run[\s\S]{0,600}?</button>", src)
+    # SP-6: the button rides the GlassButton primitive — the terminator
+    # accepts its closing tag (same intent: the transcript-run button
+    # renders and owns an onClick).
+    m = re.search(r"transcript-run[\s\S]{0,600}?</(GlassButton|button)>", src)
     assert m, "the transcript button must render"
     assert "onClick={onAutoClip}" in m.group(0)
 
