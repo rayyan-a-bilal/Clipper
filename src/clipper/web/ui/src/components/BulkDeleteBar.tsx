@@ -4,7 +4,15 @@
  * delete button is danger-ghost grammar (err border on hover, never an
  * accent fill — the studio's accent stays reserved for primaries).
  * Disabled at zero selection; the count in the label IS the confirm
- * count (no separate summary to reconcile). */
+ * count (no separate summary to reconcile).
+ *
+ * SP-9 (D-SP9-4, audit M12): the bar slides up on appear and back down
+ * on exit through the shared `slideUpVariants` (compositor-only
+ * transform + fade; the mount sites wrap it in AnimatePresence). Every
+ * contract — data-role hooks, confirm, busy gating, select-all —
+ * passes through untouched; this is presentation only. */
+import { motion } from "framer-motion";
+import { slideUpVariants } from "../lib/motion";
 
 export function BulkDeleteBar({
   count,
@@ -27,8 +35,12 @@ export function BulkDeleteBar({
   onSelectAll?: () => void;
 }) {
   return (
-    <div
+    <motion.div
       data-role="bulk-delete-bar"
+      variants={slideUpVariants}
+      initial="hidden"
+      animate="show"
+      exit="exit"
       className="flex flex-wrap items-center gap-2 rounded border border-line bg-card px-3 py-2"
     >
       <span className="text-xs font-medium text-ink" aria-live="polite">
@@ -60,6 +72,6 @@ export function BulkDeleteBar({
       >
         cancel
       </button>
-    </div>
+    </motion.div>
   );
 }

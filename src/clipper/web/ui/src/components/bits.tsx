@@ -6,7 +6,9 @@
  * Glass material primitives (GlassPanel/GlassCard/GlassTabs/PillInput).
  * They style with tokens ONLY — no ad-hoc CSS; interaction states live
  * once in index.css `.glass-ctl`. */
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { motion } from "framer-motion";
+import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { tabPillTransition } from "../lib/motion";
 
 export type Tone = "ok" | "warn" | "err" | "accent" | "dim";
 
@@ -153,9 +155,17 @@ export function GlassCard({
 }
 
 /** Stage/tab strip (studio stage rail, caption-studio Presets/Font/
- * Effects): a level-3 glass-2 pill container of real buttons; the selected
- * tab gets the accent hairline via `.glass-ctl[aria-selected]` — state is
- * ARIA, so keyboard/AT semantics come for free. */
+ * Effects): a level-3 glass-2 pill container of real buttons; state is
+ * ARIA, so keyboard/AT semantics come for free.
+ *
+ * SP-9 (D-SP9-1, audit M10): the selected tab's fill is a framer
+ * ``layoutId`` indicator that SLIDES between tabs on the shared micro
+ * token (framer's layout projection is transform-based — the sanctioned
+ * marquee moment). The layoutId is unique PER TABLIST INSTANCE
+ * (React ``useId``) — two mounted strips sharing one id would jump the
+ * pill between them. The button keeps its 150 ms color transition for
+ * the text; the label span rides ``relative`` so it paints above the
+ * pill. */
 export function GlassTabs({
   tabs,
   active,
@@ -169,6 +179,7 @@ export function GlassTabs({
   label: string;
   className?: string;
 }) {
+  const pillId = useId();
   return (
     <div
       role="tablist"
@@ -182,13 +193,21 @@ export function GlassTabs({
           role="tab"
           aria-selected={t.id === active}
           onClick={() => onSelect(t.id)}
-          className={`glass-ctl whitespace-nowrap rounded-pill border px-2.5 py-1 text-[0.8125rem] font-medium transition-colors duration-150 sm:px-3 sm:py-1.5 sm:text-sm ${
+          className={`glass-ctl relative whitespace-nowrap rounded-pill border px-2.5 py-1 text-[0.8125rem] font-medium transition-colors duration-150 sm:px-3 sm:py-1.5 sm:text-sm ${
             t.id === active
-              ? "border-transparent bg-card text-ink"
+              ? "border-transparent text-ink"
               : "border-transparent text-ink-soft hover:text-ink"
           }`}
         >
-          {t.label}
+          {t.id === active && (
+            <motion.span
+              layoutId={`${pillId}-tab-pill`}
+              transition={tabPillTransition}
+              aria-hidden
+              className="absolute inset-0 rounded-pill bg-card"
+            />
+          )}
+          <span className="relative">{t.label}</span>
         </button>
       ))}
     </div>

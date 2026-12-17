@@ -88,11 +88,18 @@ def test_shell_uses_dvh_not_vh() -> None:
 
 
 def test_dock_slide_keeps_the_150ms_cap() -> None:
+    # SP-9 re-aim (2026-12-16, D-SP9-2 — the sanctioned consumer of this
+    # pin, card sources-polish §SP-9): the dock's CSS slide became the
+    # framer slide on the SHARED `slideTransition` token. The S2d law
+    # survives in token form — the slide is ease-out and capped by the
+    # duration law (D-SP5-3: slides ≤250 ms; the CSS class it replaces
+    # was 150 ms, the token ceiling is 250 ms).
     dock = _src("components/ActivityDock.tsx")
-    assert "transition-transform duration-150 ease-out" in dock, (
-        "the dock slide is a HARD 150ms motion cap — ease-out only, never "
-        "a longer duration"
+    assert "slideTransition" in dock, (
+        "the dock slide rides the shared ≤250 ms ease-out token — never "
+        "a longer duration, never layout props"
     )
+    assert "motion.aside" in dock, "the dock shell is a motion element"
 
 
 # --- bundle freshness + bans ---------------------------------------------------

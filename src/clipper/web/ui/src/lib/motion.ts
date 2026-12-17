@@ -49,6 +49,23 @@ export function staggerDelay(index: number): number {
   return index * STAGGER;
 }
 
+/** Burst stagger (SP-9 M11, D-SP9-3): ids NOT in `seen` are this
+ * render's burst — each fresh id takes the next stagger step by
+ * ARRIVAL ORDER (the seen ids consume no step, so a burst of one
+ * always starts at 0). Pure: inputs never mutated, zero-is-valid on
+ * the empty list. Consumed by the Toaster via a seen-ids ref. */
+export function burstStagger(
+  ids: readonly number[],
+  seen: ReadonlySet<number>,
+): Record<number, number> {
+  const out: Record<number, number> = {};
+  let k = 0;
+  for (const id of ids) {
+    if (!seen.has(id)) out[id] = staggerDelay(k++);
+  }
+  return out;
+}
+
 /* -- shared variants (compositor-only props ONLY) -------------------------- */
 
 /** Right-edge drawer (SP-5 nav drawer, D-SHAFT-1 grammar): x-slide + fade. */
@@ -58,10 +75,26 @@ export const drawerVariants = {
   closed: { opacity: 0, x: "100%", transition: slideTransition },
 };
 
-/** Slide-up bar (SP-9 M12, BulkDeleteBar): y-slide + fade. */
+/** Slide-up bar (SP-9 M12, BulkDeleteBar): y-slide + fade in, and the
+ * mirror slide back down on exit (D-SP9-4 — the mount sites wrap the
+ * conditional in AnimatePresence so cancel/deselect animates out). */
 export const slideUpVariants = {
   hidden: { opacity: 0, y: "100%" },
   show: { opacity: 1, y: 0, transition: slideTransition },
+  exit: { opacity: 0, y: "100%", transition: slideTransition },
+};
+
+/** Toast enter/exit (SP-9 M11, D-SP9-3): a short y-slide + fade on the
+ * micro law. `show` takes the burst-stagger delay (seconds) as its
+ * custom value — `burstStagger` feeds it; a solo toast passes 0. */
+export const toastVariants = {
+  hidden: { opacity: 0, y: 8 },
+  show: (delay: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { ...microTransition, delay },
+  }),
+  exit: { opacity: 0, y: 8, transition: microTransition },
 };
 
 /** Plain fade (toasts, scrims, overlays — micro law). */

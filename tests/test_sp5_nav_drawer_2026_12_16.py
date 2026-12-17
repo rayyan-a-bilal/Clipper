@@ -191,12 +191,22 @@ def test_shell_wires_the_mutual_exclusion():
 
 
 def test_dock_slide_stays_transform_based():
-    # the dock keeps its CSS transform slide in SP-5 (the AnimatePresence
-    # conversion is the SP-9 lane per the card §1 SP-9 spec) — but it must
-    # remain the transform pattern, never layout props.
+    # RE-AIMED by SP-9 (2026-12-16, D-SP9-2, card sources-polish
+    # §SP-9 — the SP-9 lane was the sanctioned consumer of this pin):
+    # the dock's CSS transform slide became the framer `motion.aside`
+    # slide on the SHARED `slideTransition` token — still transform-only
+    # (compositor law), never layout props, still ≤250 ms (D-SP5-3).
     dock = _read("components/ActivityDock.tsx")
-    assert "transition-transform duration-150 ease-out" in dock
-    assert "translate-x-full" in dock
+    assert "motion.aside" in dock, "the dock shell is a motion element"
+    assert "slideTransition" in dock, (
+        "the slide rides the shared ≤250 ms token (one vocabulary)"
+    )
+    assert "transition-transform duration-150 ease-out" not in dock, (
+        "the CSS slide was REPLACED by the token slide in SP-9"
+    )
+    assert "translate-x-full" not in dock, (
+        "the closed state is x:'100%' via framer now, not a class swap"
+    )
 
 
 # -- keyboard law (card SP-5 acceptance) ---------------------------------------

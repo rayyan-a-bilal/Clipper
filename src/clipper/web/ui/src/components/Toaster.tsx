@@ -7,18 +7,44 @@
  * errnos) never show in the title, and a "details" disclosure keeps
  * the verbatim server string reachable whenever the two differ.
  * Polish: icon per kind, two-line clamp (no layout jump); the shell,
- * dismiss button, and 10 s auto-clear are unchanged. */
-import { useState } from "react";
+ * dismiss button, and 10 s auto-clear are unchanged.
+ *
+ * SP-9 (D-SP9-3, audit M11): enter/exit under AnimatePresence with the
+ * shared `toastVariants` (short y-slide + fade, micro law) and a BURST
+ * STAGGER — toasts that arrived since the last render stagger in by
+ * arrival order through the ONE pure `burstStagger` helper. The
+ * container renders ALWAYS now (an early `return null` would kill exit
+ * animations, and a persistent `role="status"` live region is the
+ * a11y-correct shape); it is `pointer-events-none` with
+ * `pointer-events-auto` toasts so the always-mounted fixed box never
+ * eats clicks. */
+import { AnimatePresence, motion } from "framer-motion";
 import { Check, TriangleAlert, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { burstStagger, toastVariants } from "../lib/motion";
 import { humanize } from "../lib/humancopy";
 import { useNotify, type Toast } from "../lib/notify";
 
-function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) {
+function ToastItem({
+  t,
+  dismiss,
+  delay,
+}: {
+  t: Toast;
+  dismiss: (id: number) => void;
+  /** burst-stagger delay (seconds) — 0 for a solo toast */
+  delay: number;
+}) {
   const [open, setOpen] = useState(false);
   const copy = humanize(t.text);
   return (
-    <div
-      className={`flex items-start gap-2 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-4 py-2 text-sm ${
+    <motion.div
+      variants={toastVariants}
+      initial="hidden"
+      animate="show"
+      exit="exit"
+      custom={delay}
+      className={`pointer-events-auto flex items-start gap-2 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-4 py-2 text-sm ${
         t.kind === "ok" ? "border-l-2 border-l-ok" : "border-l-2 border-l-err"
       }`}
     >
@@ -59,23 +85,41 @@ function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) 
       >
         <X size={14} aria-hidden />
       </button>
-    </div>
+    </motion.div>
   );
 }
 
 export function Toaster() {
   const { toasts, dismiss } = useNotify();
-  if (toasts.length === 0) return null;
+  /* Burst bookkeeping (D-SP9-3): ids seen as of the previous render —
+   * anything absent from it is part of the CURRENT burst and takes the
+   * next stagger step by arrival order. The ref updates after every
+   * render, so it always tracks the latest visible set (bounded). */
+  const seenRef = useRef<Set<number>>(new Set());
+  const delays = burstStagger(
+    toasts.map((t) => t.id),
+    seenRef.current,
+  );
+  useEffect(() => {
+    seenRef.current = new Set(toasts.map((t) => t.id));
+  });
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+      className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
       role="status"
       aria-live="polite"
       data-role="toaster"
     >
-      {toasts.map((t) => (
-        <ToastItem key={t.id} t={t} dismiss={dismiss} />
-      ))}
+      <AnimatePresence>
+        {toasts.map((t) => (
+          <ToastItem
+            key={t.id}
+            t={t}
+            dismiss={dismiss}
+            delay={delays[t.id] ?? 0}
+          />
+        ))}
+      </AnimatePresence>
     </div>
   );
 }

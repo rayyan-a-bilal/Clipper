@@ -166,7 +166,18 @@ def test_framer_imports_restricted_to_the_app_root():
     # were planned consumers. SP-5 landed components/NavDrawer.tsx
     # (IN-LANE allowlist extension, card note §SP-8); SP-9/SP-10 add
     # theirs the same way when they land.
-    allowlist = {"App.tsx", "components/NavDrawer.tsx"}
+    allowlist = {
+        "App.tsx",
+        "components/NavDrawer.tsx",
+        # SP-9 motion-showcase consumers (D-SP9-5 in-lane extension,
+        # card sources-polish-2026-12-16 §SP-9)
+        "components/bits.tsx",
+        "components/Toaster.tsx",
+        "components/BulkDeleteBar.tsx",
+        "components/ActivityDock.tsx",
+        "pages/ProjectsPage.tsx",
+        "pages/AssetLibraryPage.tsx",
+    }
     offenders = []
     for p in sorted(SRC.rglob("*.ts")) + sorted(SRC.rglob("*.tsx")):
         if p.name == "motion.ts":

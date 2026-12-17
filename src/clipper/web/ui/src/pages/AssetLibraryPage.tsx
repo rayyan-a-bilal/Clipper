@@ -17,6 +17,7 @@
  *    filenames); "used in" links go back to the job / clip editor.
  * Video previews are lazy (`preload="none"`) — the grid never fetches
  * media until asked. */
+import { AnimatePresence } from "framer-motion";
 import { ArrowRight, Download, FileText, Film } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -273,28 +274,32 @@ export function AssetLibraryPage() {
             </div>
           </div>
 
-          {selectMode && (
-            <BulkDeleteBar
-              count={selected.length}
-              total={selectable.length}
-              noun="asset"
-              busy={bulkBusy}
-              onDelete={() => void deleteSelected()}
-              onCancel={exitSelectMode}
-              onSelectAll={() =>
-                setSelected((s) =>
-                  selectable.every((a) => s.includes(a.id))
-                    ? s.filter((id) => !selectable.some((a) => a.id === id))
-                    : [
-                        ...new Set([
-                          ...s,
-                          ...selectable.map((a) => a.id),
-                        ]),
-                      ],
-                )
-              }
-            />
-          )}
+          {/* SP-9 (D-SP9-4): AnimatePresence lets the bar slide OUT on
+           * cancel/deselect — the delete flow itself is untouched. */}
+          <AnimatePresence>
+            {selectMode && (
+              <BulkDeleteBar
+                count={selected.length}
+                total={selectable.length}
+                noun="asset"
+                busy={bulkBusy}
+                onDelete={() => void deleteSelected()}
+                onCancel={exitSelectMode}
+                onSelectAll={() =>
+                  setSelected((s) =>
+                    selectable.every((a) => s.includes(a.id))
+                      ? s.filter((id) => !selectable.some((a) => a.id === id))
+                      : [
+                          ...new Set([
+                            ...s,
+                            ...selectable.map((a) => a.id),
+                          ]),
+                        ],
+                  )
+                }
+              />
+            )}
+          </AnimatePresence>
 
           {visible.length === 0 ? (
             <div className="rounded border border-line bg-card p-6 text-center text-sm text-ink-soft">

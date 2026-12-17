@@ -15,6 +15,7 @@
  *  - the queue summary line is quiet-when-idle;
  *  - unknown states stay visible under "All" — no project can vanish.
  * Intake lives at `#/` (Home, D2) — this page is management-only. */
+import { AnimatePresence } from "framer-motion";
 import { LayoutGrid, List } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -333,28 +334,32 @@ export function ProjectsPage() {
             </div>
           </div>
 
-          {selectMode && visible.length > 0 && (
-            <BulkDeleteBar
-              count={selected.length}
-              total={visible.length}
-              noun="project"
-              busy={bulkBusy}
-              onDelete={() => void deleteSelected()}
-              onCancel={exitSelectMode}
-              onSelectAll={() =>
-                setSelected((s) =>
-                  visible.every((j) => s.includes(j.job_id))
-                    ? s.filter((id) => !visible.some((j) => j.job_id === id))
-                    : [
-                        ...new Set([
-                          ...s,
-                          ...visible.map((j) => j.job_id),
-                        ]),
-                      ],
-                )
-              }
-            />
-          )}
+          {/* SP-9 (D-SP9-4): AnimatePresence lets the bar slide OUT on
+           * cancel/deselect — the delete flow itself is untouched. */}
+          <AnimatePresence>
+            {selectMode && visible.length > 0 && (
+              <BulkDeleteBar
+                count={selected.length}
+                total={visible.length}
+                noun="project"
+                busy={bulkBusy}
+                onDelete={() => void deleteSelected()}
+                onCancel={exitSelectMode}
+                onSelectAll={() =>
+                  setSelected((s) =>
+                    visible.every((j) => s.includes(j.job_id))
+                      ? s.filter((id) => !visible.some((j) => j.job_id === id))
+                      : [
+                          ...new Set([
+                            ...s,
+                            ...visible.map((j) => j.job_id),
+                          ]),
+                        ],
+                  )
+                }
+              />
+            )}
+          </AnimatePresence>
 
           {visible.length === 0 ? (
             /* honest filter-miss state — never a blank page */
