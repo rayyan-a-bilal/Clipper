@@ -9,8 +9,10 @@
  * endpoints), the pure RUN-gating derivation, and the quiet-when-idle
  * queue summary line (M12-5). Extracted wholesale from JobsPage — no
  * second copy of any of it. */
-import { useState } from "react";
+import { forwardRef, useState } from "react";
+import { motion } from "framer-motion";
 import { postApi, type UiJob, type UiRunQueue } from "../lib/api";
+import { gridItemVariants } from "../lib/motion";
 import { useNotify } from "../lib/notify";
 import { ago, prettyTitle } from "../lib/util";
 import { QuietBadge, StateBadge } from "./bits";
@@ -36,13 +38,14 @@ export function runActionState(job: UiJob, runq: UiRunQueue | null) {
   };
 }
 
-/** The action machinery (confirm → mirror → animation → dock inbox).
- * `onDeleted` lets the owning page drop the row from ITS list after the
- * exit animation; `onRan` is the post-run reload. */
+/** The action machinery (confirm → mirror → dock inbox).
+ * `onDeleted` lets the owning page drop the row from ITS list — SP-10
+ * (D-SP10-3): presence drives the exit now, so the drop is IMMEDIATE
+ * and AnimatePresence plays the framer exit; `onRan` is the post-run
+ * reload. */
 export function useJobActions(onDeleted: (job: UiJob) => void, onRan: () => void) {
   const { toast, note } = useNotify();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
 
   async function act(job: UiJob, action: JobAction) {
     if (action === "delete") {
@@ -59,17 +62,11 @@ export function useJobActions(onDeleted: (job: UiJob) => void, onRan: () => void
         // G6 (T1mirror): the jobs-delete MIRROR — the SPA must not call
         // a classic route.
         await postApi(`/api/ui/jobs/${job.job_id}/delete`);
-        // R-a: the row animates out (≤150 ms, reduced-motion safe via
-        // the global CSS rule) then lands in the dock's inbox.
-        setLeaving((s) => new Set(s).add(job.job_id));
-        window.setTimeout(() => {
-          onDeleted(job);
-          setLeaving((s) => {
-            const next = new Set(s);
-            next.delete(job.job_id);
-            return next;
-          });
-        }, 160);
+        // SP-10 (D-SP10-3): presence drives the exit — the job leaves
+        // the list the MOMENT the mirror returns; AnimatePresence plays
+        // the gridItemVariants exit while the surviving cards glide into
+        // the gap. The old 160 ms hand-rolled timer is retired.
+        onDeleted(job);
         note(
           `Job deleted — ${prettyTitle(job.source_path) || job.job_id.slice(0, 8)}`,
           "ok",
@@ -92,7 +89,7 @@ export function useJobActions(onDeleted: (job: UiJob) => void, onRan: () => void
     }
   }
 
-  return { act, busyId, leaving };
+  return { act, busyId };
 }
 
 /** The live queue line (C1/P5c D-C1-1): N running · M waiting over the
@@ -114,30 +111,38 @@ export function RunqSummary({ runq }: { runq: UiRunQueue | null }) {
   );
 }
 
-export function JobRow({
-  job,
-  runq,
-  leaving,
-  busy,
-  onAct,
-  onFromSource,
-  selected,
-  onToggleSelect,
-}: {
-  job: UiJob;
-  runq: UiRunQueue | null;
-  leaving: boolean;
-  busy: boolean;
-  onAct: (action: JobAction) => void;
+/** SP-10 (D-SP10-1/2/7): the row IS a framer grid item — `layout` +
+ * gridItemVariants (the retired hand-rolled pair carried verbatim) inside
+ * the page's AnimatePresence; the forwardRef lands on the motion element
+ * so popLayout can measure the exiting card. */
+export const JobRow = forwardRef<
+  HTMLLIElement,
+  {
+    job: UiJob;
+    runq: UiRunQueue | null;
+    busy: boolean;
+    onAct: (action: JobAction) => void;
   /** SX-2 (D-SX2-8): the row stays dumb — the caller (ProjectsPage)
    * owns the shared useSourceProject hook; the row only renders the
    * trigger when the job actually carries a source link. */
   onFromSource?: (sourceId: string) => void;
   /** SX-4 (D-SX4-5): bulk-select is ADDITIVE — both props absent
    * renders the byte-identical row (the jobs list never selects). */
-  selected?: boolean;
-  onToggleSelect?: (jobId: string) => void;
-}) {
+    selected?: boolean;
+    onToggleSelect?: (jobId: string) => void;
+  }
+>(function JobRow(
+  {
+    job,
+    runq,
+    busy,
+    onAct,
+    onFromSource,
+    selected,
+    onToggleSelect,
+  },
+  ref,
+) {
   const title = prettyTitle(job.source_path) || job.job_id;
   // F2 (card §0.2): the row's primary target IS the studio — grid and
   // list agree (JobRow is the Projects list view); the QC/job-detail
@@ -145,10 +150,13 @@ export function JobRow({
   const primary = `#/job/${job.job_id}/studio`;
   const qc = `#/job/${job.job_id}`;
   return (
-    <li
-      className={`transform-gpu rounded border border-line bg-card transition-all duration-150 ${
-        leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
-      }`}
+    <motion.li
+      ref={ref}
+      layout
+      data-role="grid-item"
+      variants={gridItemVariants}
+      exit="exit"
+      className="rounded border border-line bg-card"
     >
       {/* S2d (user phone review): on phones the row STACKS — the action
        * column used to eat ~112px beside the content anchor, crushing the
@@ -228,9 +236,9 @@ export function JobRow({
           onAct={onAct}
         />
       </div>
-    </li>
+    </motion.li>
   );
-}
+});
 
 /** The action column shared by the row and the grid card — same gating,
  * same mirrors, same copy. `vertical` = the list-row layout (column on

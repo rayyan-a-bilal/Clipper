@@ -19,8 +19,9 @@
  * focus filter (F1 `?filter=` precedent — unknown id → full grid).
  * Grid discipline: explicit columns (S0 lesson — implicit grids
  * overflow on phones). */
+import { AnimatePresence, motion } from "framer-motion";
 import { Film, FolderInput, Link2, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 import {
   getJson,
   postJson,
@@ -28,6 +29,7 @@ import {
   type UiSourceRow,
 } from "../lib/api";
 import { ago, fmtTime } from "../lib/util";
+import { gridItemVariants, listVariants } from "../lib/motion";
 import { useNotify } from "../lib/notify";
 import { GlassButton } from "../components/GlassButton";
 import { GlassCard, PillInput, QuietBadge } from "../components/bits";
@@ -58,22 +60,34 @@ function OriginMark({ row }: { row: UiSourceRow }) {
   );
 }
 
-function SourceCard({
-  row,
-  onDelete,
-  busy,
-}: {
-  row: UiSourceRow;
-  /** SX-4 (D-SX4-4): explicit per-card delete; the page owns the
-   * confirm + the verbatim server refusal. */
-  onDelete: (row: UiSourceRow) => void;
-  busy: boolean;
-}) {
+/** SP-10 (D-SP10-2/6/7): the card IS a framer grid item — `layout` +
+ * gridItemVariants inside the page's AnimatePresence (popLayout); the
+ * delete needs NO new state: the refetch removes the row and presence
+ * plays the exit. forwardRef lands on the motion element so popLayout
+ * measures the exiting card. */
+const SourceCard = forwardRef<
+  HTMLDivElement,
+  {
+    row: UiSourceRow;
+    /** SX-4 (D-SX4-4): explicit per-card delete; the page owns the
+     * confirm + the verbatim server refusal. */
+    onDelete: (row: UiSourceRow) => void;
+    busy: boolean;
+  }
+>(function SourceCard({ row, onDelete, busy }, ref) {
   return (
-    /* SP-1 (card sources-polish-2026-12-16): ProjectCard parity —
+    <motion.div
+      ref={ref}
+      layout
+      data-role="grid-item"
+      variants={gridItemVariants}
+      exit="exit"
+      className="min-w-0"
+    >
+    {/* SP-1 (card sources-polish-2026-12-16): ProjectCard parity —
        GlassCard ships NO padding, so the card owns it: p-4 surface +
        the gap-2 column rhythm + h-full equal-height grid cards (the
-       2026-12-16 user report was content bleeding to the edge). */
+       2026-12-16 user report was content bleeding to the edge). */}
     <GlassCard className="h-full min-w-0 p-4">
       <div className="flex min-w-0 flex-col gap-2" data-role="source-card">
         {row.thumbnail_url && row.exists ? (
@@ -131,8 +145,9 @@ function SourceCard({
         />
       </div>
     </GlassCard>
+    </motion.div>
   );
-}
+});
 
 /** D-SX2-6: seed a focus id from `#/sources?source=<id>` (the F1
  * `?filter=` precedent — validate, unknown/bad param → full grid).
@@ -273,19 +288,28 @@ export function SourcesPage() {
         </GlassCard>
       ) : (
         filtered.length > 0 && (
-          <div
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          /* SP-10 (D-SP10-2/6): popLayout — a deleted card exits while
+           * the survivors glide into the gap; the container staggers the
+           * first paint (listVariants). `relative` keeps a popped item
+           * inside the grid while it fades. */
+          <motion.div
+            className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
             data-role="sources-grid"
+            variants={listVariants}
+            initial="hidden"
+            animate="show"
           >
-            {filtered.map((row) => (
-              <SourceCard
-                key={row.id}
-                row={row}
-                onDelete={(r) => void deleteSource(r)}
-                busy={deletingId === row.id}
-              />
-            ))}
-          </div>
+            <AnimatePresence mode="popLayout">
+              {filtered.map((row) => (
+                <SourceCard
+                  key={row.id}
+                  row={row}
+                  onDelete={(r) => void deleteSource(r)}
+                  busy={deletingId === row.id}
+                />
+              ))}
+            </AnimatePresence>
+          </motion.div>
         )
       )}
 

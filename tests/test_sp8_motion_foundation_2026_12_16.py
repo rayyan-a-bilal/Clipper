@@ -177,6 +177,10 @@ def test_framer_imports_restricted_to_the_app_root():
         "components/ActivityDock.tsx",
         "pages/ProjectsPage.tsx",
         "pages/AssetLibraryPage.tsx",
+        # SP-10 grid-motion consumers (D-SP10-2 in-lane extension,
+        # card sources-polish-2026-12-16 §SP-10)
+        "components/JobRow.tsx",
+        "pages/SourcesPage.tsx",
     }
     offenders = []
     for p in sorted(SRC.rglob("*.ts")) + sorted(SRC.rglob("*.tsx")):

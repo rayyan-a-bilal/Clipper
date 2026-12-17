@@ -111,5 +111,18 @@ export const listItemVariants = {
   show: { opacity: 1, y: 0, transition: microTransition },
 };
 
+/** Grid/list item WITH an exit state (SP-10 M6/M7 conversion,
+ * D-SP10-1): the retired hand-rolled leaving pair — a 4px y-drop,
+ * a .99 scale, a fade (the old `translate-y-1 scale-[.99] opacity-0`
+ * grammar) — carried VERBATIM into framer form on the micro law.
+ * Consumed with `layout` on the item + AnimatePresence `popLayout`
+ * around the grid: the exit fires on removal and the surviving items
+ * glide into the gap (D-SP10-2). Compositor-only props ONLY. */
+export const gridItemVariants = {
+  hidden: { opacity: 0, y: 4 },
+  show: { opacity: 1, y: 0, transition: microTransition },
+  exit: { opacity: 0, y: 4, scale: 0.99, transition: microTransition },
+};
+
 /** Sliding tab indicator (SP-9 M10, GlassTabs) — layoutId pairs with it. */
 export const tabPillTransition = microTransition;

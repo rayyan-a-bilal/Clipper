@@ -15,9 +15,9 @@
  *  - the queue summary line is quiet-when-idle;
  *  - unknown states stay visible under "All" — no project can vanish.
  * Intake lives at `#/` (Home, D2) — this page is management-only. */
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { LayoutGrid, List } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 import {
   getJson,
   postJson,
@@ -27,6 +27,7 @@ import {
   type UiTask,
 } from "../lib/api";
 import { ago, prettyTitle } from "../lib/util";
+import { gridItemVariants, listVariants } from "../lib/motion";
 import { toggleSelect } from "../lib/bulk";
 import { useBulkDeleteWatch } from "../lib/bulkwatch";
 import { useNotify } from "../lib/notify";
@@ -132,7 +133,7 @@ export function ProjectsPage() {
     return () => clearInterval(t);
   }, [shouldPoll, load]);
 
-  const { act, busyId, leaving } = useJobActions(
+  const { act, busyId } = useJobActions(
     (job) => setJobs((js) => (js ? js.filter((j) => j.job_id !== job.job_id) : js)),
     () => void load(),
   );
@@ -374,45 +375,61 @@ export function ProjectsPage() {
             </div>
           ) : view === "grid" ? (
             /* explicit-col grid (S0 lesson: implicit grids overflow) */
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {visible.map((job) => (
-                <ProjectCard
-                  key={job.job_id}
-                  job={job}
-                  runq={runq}
-                  leaving={leaving.has(job.job_id)}
-                  busy={busyId === job.job_id}
-                  onAct={(a) => void act(job, a)}
-                  onFromSource={onFromSource}
-                  selected={selected.includes(job.job_id)}
-                  onToggleSelect={
-                    selectMode
-                      ? (id) => setSelected((s) => toggleSelect(s, id))
-                      : undefined
-                  }
-                />
-              ))}
-            </ul>
+            /* SP-10 (D-SP10-2/4): popLayout — the exiting card leaves the
+             * flow at once and the survivors glide into the gap; the
+             * container staggers the FIRST paint (listVariants), later
+             * mounts (filter changes) fade individually. */
+            <motion.ul
+              className="relative grid grid-cols-1 gap-3 sm:grid-cols-2"
+              variants={listVariants}
+              initial="hidden"
+              animate="show"
+            >
+              <AnimatePresence mode="popLayout">
+                {visible.map((job) => (
+                  <ProjectCard
+                    key={job.job_id}
+                    job={job}
+                    runq={runq}
+                    busy={busyId === job.job_id}
+                    onAct={(a) => void act(job, a)}
+                    onFromSource={onFromSource}
+                    selected={selected.includes(job.job_id)}
+                    onToggleSelect={
+                      selectMode
+                        ? (id) => setSelected((s) => toggleSelect(s, id))
+                        : undefined
+                    }
+                  />
+                ))}
+              </AnimatePresence>
+            </motion.ul>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {visible.map((job) => (
-                <JobRow
-                  key={job.job_id}
-                  job={job}
-                  runq={runq}
-                  leaving={leaving.has(job.job_id)}
-                  busy={busyId === job.job_id}
-                  onAct={(a) => void act(job, a)}
-                  onFromSource={onFromSource}
-                  selected={selected.includes(job.job_id)}
-                  onToggleSelect={
-                    selectMode
-                      ? (id) => setSelected((s) => toggleSelect(s, id))
-                      : undefined
-                  }
-                />
-              ))}
-            </ul>
+            <motion.ul
+              className="relative flex flex-col gap-2"
+              variants={listVariants}
+              initial="hidden"
+              animate="show"
+            >
+              <AnimatePresence mode="popLayout">
+                {visible.map((job) => (
+                  <JobRow
+                    key={job.job_id}
+                    job={job}
+                    runq={runq}
+                    busy={busyId === job.job_id}
+                    onAct={(a) => void act(job, a)}
+                    onFromSource={onFromSource}
+                    selected={selected.includes(job.job_id)}
+                    onToggleSelect={
+                      selectMode
+                        ? (id) => setSelected((s) => toggleSelect(s, id))
+                        : undefined
+                    }
+                  />
+                ))}
+              </AnimatePresence>
+            </motion.ul>
           )}
         </>
       )}
@@ -424,40 +441,49 @@ export function ProjectsPage() {
  * clip-count tile otherwise; badges/chips on real envelope fields only.
  * F2 (card §0.2): the PRIMARY target IS the studio — opening a project
  * opens the assembly place; the QC/job-detail surface stays an explicit
- * secondary action (its retirement is a separate user-gated lane). */
-function ProjectCard({
-  job,
-  runq,
-  leaving,
-  busy,
-  onAct,
-  onFromSource,
-  selected,
-  onToggleSelect,
-}: {
-  job: UiJob;
-  runq: UiRunQueue | null;
-  leaving: boolean;
-  busy: boolean;
-  onAct: (action: "run" | "rerun" | "delete") => void;
-  /** SX-2 (D-SX2-8) — the card stays dumb; ProjectsPage owns the
-   * shared hook. Trigger renders only when the job has a source link. */
-  onFromSource?: (sourceId: string) => void;
-  /** SX-4 (D-SX4-5): additive — absent = the byte-identical card. */
-  selected?: boolean;
-  onToggleSelect?: (jobId: string) => void;
-}) {
+ * secondary action (its retirement is a separate user-gated lane).
+ * SP-10 (D-SP10-1/2/7): framer grid item — `layout` + gridItemVariants
+ * inside the page's AnimatePresence (popLayout); forwardRef lands on
+ * the motion element so popLayout measures the exiting card. */
+const ProjectCard = forwardRef<
+  HTMLLIElement,
+  {
+    job: UiJob;
+    runq: UiRunQueue | null;
+    busy: boolean;
+    onAct: (action: "run" | "rerun" | "delete") => void;
+    /** SX-2 (D-SX2-8) — the card stays dumb; ProjectsPage owns the
+     * shared hook. Trigger renders only when the job has a source link. */
+    onFromSource?: (sourceId: string) => void;
+    /** SX-4 (D-SX4-5): additive — absent = the byte-identical card. */
+    selected?: boolean;
+    onToggleSelect?: (jobId: string) => void;
+  }
+>(function ProjectCard(
+  {
+    job,
+    runq,
+    busy,
+    onAct,
+    onFromSource,
+    selected,
+    onToggleSelect,
+  },
+  ref,
+) {
   const title = prettyTitle(job.source_path) || job.job_id;
   const primary = `#/job/${job.job_id}/studio`;
   const qc = `#/job/${job.job_id}`;
   const rendered = job.rendered_count ?? 0;
   return (
-    <li
-      data-role="project-card"
+    <motion.li
+      ref={ref}
+      layout
+      data-role="grid-item project-card"
       data-selected={onToggleSelect ? (selected ? "true" : "false") : undefined}
-      className={`transform-gpu transition-all duration-150 ${
-        leaving ? "translate-y-1 scale-[.99] opacity-0" : ""
-      }`}
+      variants={gridItemVariants}
+      exit="exit"
+      className="min-w-0"
     >
       <GlassCard className="flex h-full min-w-0 flex-col gap-2 p-4">
         {onToggleSelect && (
@@ -545,6 +571,6 @@ function ProjectCard({
           <JobActions job={job} runq={runq} busy={busy} onAct={onAct} vertical={false} />
         </span>
       </GlassCard>
-    </li>
+    </motion.li>
   );
-}
+});

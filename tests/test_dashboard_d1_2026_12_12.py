@@ -78,8 +78,11 @@ def test_projects_route_renders_projects_page_and_root_stays_jobs():
 
 def test_job_row_is_one_shared_copy():
     # The row + actions live in ONE module both pages consume — no second
-    # copy of the RUN/RE-RUN/delete behavior (drift fence).
-    assert "export function JobRow" in JOB_ROW
+    # copy of the RUN/RE-RUN/delete behavior (drift fence). SP-10
+    # (D-SP10-7): JobRow is now `export const JobRow = forwardRef<…>`
+    # (the framer grid-item conversion) — the ONE-SHARED-COPY law is
+    # unchanged: it is still exported from THIS module and nowhere else.
+    assert "export const JobRow = forwardRef" in JOB_ROW
     assert "export function ClipThumbs" in JOB_ROW
     assert "export function useJobActions" in JOB_ROW
     assert 'from "../components/JobRow"' in JOBS_PAGE

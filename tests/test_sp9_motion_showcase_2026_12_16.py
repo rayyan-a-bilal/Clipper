@@ -234,6 +234,10 @@ def test_framer_allowlist_extended_in_lane():
         "components/ActivityDock.tsx",
         "pages/ProjectsPage.tsx",
         "pages/AssetLibraryPage.tsx",
+        # SP-10 grid-motion consumers (D-SP10-2 in-lane extension,
+        # card sources-polish-2026-12-16 §SP-10)
+        "components/JobRow.tsx",
+        "pages/SourcesPage.tsx",
     }
     offenders = []
     for p in sorted(UI_SRC.rglob("*.tsx")) + sorted(UI_SRC.rglob("*.ts")):
