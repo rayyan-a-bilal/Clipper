@@ -23,9 +23,9 @@ PROJECTS_PAGE = (UI_SRC / "pages" / "ProjectsPage.tsx").read_text(
     encoding="utf-8"
 )
 APP_TSX = (UI_SRC / "App.tsx").read_text(encoding="utf-8")
-SIDEBAR_TSX = (UI_SRC / "components" / "Sidebar.tsx").read_text(
+SIDEBAR_TSX = (UI_SRC / "components" / "NavDrawer.tsx").read_text(
     encoding="utf-8"
-)
+)  # SP-5 re-aim: the nav grammar lives in the right-edge drawer now
 REPO = Path(__file__).parent.parent
 CARD = (REPO / "docs" / "spec" / "cards" / "product-refinement-2026-12-13.md")
 UI_SKILL = REPO / ".agents" / "skills" / "clipper-ui" / "SKILL.md"

@@ -199,8 +199,9 @@ UI_SRC = WEB / "ui" / "src"
 
 
 def test_no_classic_ui_escape_hatches_in_spa_source():
-    sidebar = (UI_SRC / "components" / "Sidebar.tsx").read_text()
-    assert "Classic UI" not in sidebar
+    # SP-5 re-aim: the nav grammar lives in the right-edge drawer now.
+    drawer = (UI_SRC / "components" / "NavDrawer.tsx").read_text()
+    assert "Classic UI" not in drawer
     job_page = (UI_SRC / "pages" / "JobDetailPage.tsx").read_text()
     assert "classic page" not in job_page
     dock = (UI_SRC / "components" / "ActivityDock.tsx").read_text()

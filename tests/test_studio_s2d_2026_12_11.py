@@ -70,12 +70,15 @@ def test_job_row_stacks_below_sm() -> None:
 
 
 def test_shell_uses_dvh_not_vh() -> None:
-    sidebar = _src("components/Sidebar.tsx")
+    """SP-5 re-aim: the dvh law moved with the rail — the shell root
+    keeps min-h-dvh and the right-edge drawer (fixed, h-full) never uses
+    the vh family."""
+    drawer = _src("components/NavDrawer.tsx")
     app = _src("App.tsx")
-    assert "h-dvh" in sidebar and "h-screen" not in sidebar, (
-        "the sidebar must use h-dvh — 100vh desyncs from iOS Safari's "
-        "dynamic toolbar viewport"
+    assert "h-screen" not in drawer and "h-dvh" not in drawer, (
+        "the drawer is fixed h-full — the vh/dvh family must not appear"
     )
+    assert "h-full" in drawer, "the drawer fills the viewport height (fixed)"
     assert "min-h-dvh" in app and "min-h-screen" not in app, (
         "the shell root must use min-h-dvh for the same reason"
     )
@@ -100,8 +103,10 @@ def test_committed_bundle_is_s2d_fresh() -> None:
     js = sorted((DIST / "assets").glob("index-*.js"))
     assert css and js, "committed dist missing — run the build"
     flat = css[-1].read_text(encoding="utf-8").replace(" ", "")
-    assert "height:100dvh" in flat, (
-        "dist/ looks stale — the dvh sidebar height is missing from the css"
+    # SP-5 re-aim: the dvh marker is the shell root's min-height now —
+    # the retired sidebar's h-dvh (height:100dvh) died with the rail.
+    assert "min-height:100dvh" in flat, (
+        "dist/ looks stale — the dvh shell-root height is missing from the css"
     )
     assert "overflow-x:auto" in flat or "overflow-x: auto" in flat, (
         "dist/ looks stale — the thumb strip containment is missing"

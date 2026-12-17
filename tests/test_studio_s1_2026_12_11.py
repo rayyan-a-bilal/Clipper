@@ -110,11 +110,17 @@ def test_env_washes_are_blurred_layers_not_gradients() -> None:
 # --- 4. behaviour surfaces untouched -----------------------------------------
 
 
-def test_shell_collapse_and_theme_keys_unchanged() -> None:
-    """The reskin is class-level only: the persisted collapse key and the
-    theme key are behaviour (R1 + ui-polish P1) and must not drift."""
-    sidebar = (UI_SRC / "components" / "Sidebar.tsx").read_text(encoding="utf-8")
-    assert '"clipper.ui.sidebar"' in sidebar, "sidebar persistence key drifted"
+def test_shell_theme_key_unchanged_collapse_retired() -> None:
+    """SP-5 re-aim (D-SHAFT-1): the persisted collapse key DIED with the
+    retired left rail (a fixed-width drawer has nothing to collapse —
+    honest removal, pinned here so it cannot creep back); the theme key
+    (ui-polish P1) must not drift."""
+    drawer = (UI_SRC / "components" / "NavDrawer.tsx").read_text(
+        encoding="utf-8"
+    )
+    assert '"clipper.ui.sidebar"' not in drawer, (
+        "the retired collapse key must not resurrect in the drawer"
+    )
     index_html = (REPO / "src" / "clipper" / "web" / "ui" / "index.html").read_text(
         encoding="utf-8"
     )

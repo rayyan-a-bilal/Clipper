@@ -7,7 +7,13 @@
  *
  * S1 (studio-redesign): a LEVEL-3 floating control — glass-2 fill, the
  * STRONGER glass backdrop, fine translucent edge. Slide/poll/persistence
- * behaviour is untouched (only material classes changed). */
+ * behaviour is untouched (only material classes changed).
+ *
+ * SP-5 (D-SHAFT-1): the open state is CONTROLLED by the App shell — the
+ * nav drawer and this dock are MUTUALLY EXCLUSIVE (one right-hand
+ * surface at a time; opening one closes the other). The 150 ms
+ * transform slide stays as-is; the AnimatePresence conversion is the
+ * SP-9 lane (card §1). */
 import { Activity, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getJson, postApi, type TasksEnvelope, type UiTask } from "../lib/api";
@@ -16,11 +22,22 @@ import { StateBadge } from "./bits";
 
 const POLL_MS = 2500;
 
-export function ActivityDock() {
+interface ActivityDockProps {
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}
+
+export function ActivityDock({ open, onToggle, onClose }: ActivityDockProps) {
   const { notes, unread, markRead } = useNotify();
-  const [open, setOpen] = useState(false);
   const [tasks, setTasks] = useState<UiTask[]>([]);
   const [pollFailed, setPollFailed] = useState(false);
+
+  /* R-b: opening the dock clears the unread badge (was click-inline
+   * before SP-5 lifted the state to the shell). */
+  useEffect(() => {
+    if (open) markRead();
+  }, [open, markRead]);
 
   useEffect(() => {
     let alive = true;
@@ -73,10 +90,7 @@ export function ActivityDock() {
     >
       <button
         type="button"
-        onClick={() => {
-          setOpen((o) => !o);
-          if (!open) markRead();
-        }}
+        onClick={onToggle}
         aria-expanded={open}
         title={open ? "Close activity" : "Activity"}
         className="absolute -left-9 top-1/2 flex h-16 w-9 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-l-r2 border border-r-0 border-glass-edge bg-glass-2 glass-surface-strong text-ink-soft hover:text-ink"
@@ -99,7 +113,7 @@ export function ActivityDock() {
           </h2>
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={onClose}
             aria-label="Close activity"
             className="text-ink-soft hover:text-ink"
           >

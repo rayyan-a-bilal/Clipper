@@ -451,7 +451,8 @@ def _u(name: str) -> str:
 
 
 def test_sidebar_has_sources_above_projects():
-    src = _u("components/Sidebar.tsx")
+    # SP-5 re-aim: the nav grammar lives in the right-edge drawer now.
+    src = _u("components/NavDrawer.tsx")
     assert '"#/sources"' in src
     assert "Sources" in src
     i_home = src.index('navItem("#/",')

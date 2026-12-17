@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import { ActivityDock } from "./components/ActivityDock";
-import { Sidebar } from "./components/Sidebar";
+import { NavDrawer } from "./components/NavDrawer";
 import { Toaster } from "./components/Toaster";
 import { parseStudioRoute } from "./lib/studionav";
 import { NotifyProvider } from "./lib/notify";
@@ -19,8 +19,14 @@ import { StudioPreviewPage } from "./pages/StudioPreviewPage";
 import { SourcesPage } from "./pages/SourcesPage";
 import { UsersPage } from "./pages/UsersPage";
 
-/** App shell (card R1 + R2): sidebar (R-c collapse) + content + Activity
- * dock (R-b) + toasts (hxflash parity).
+/** App shell (card R1 + R2; SP-5 D-SHAFT-1): right-edge nav drawer +
+ * trigger cluster + content + Activity dock (R-b) + toasts (hxflash
+ * parity). The persistent left rail is RETIRED — its content lives in
+ * components/NavDrawer.tsx (the ONE right-hand click drawer, both
+ * breakpoints). The shell owns BOTH drawer states so they are MUTUALLY
+ * EXCLUSIVE: opening one closes the other (one right-hand surface at a
+ * time — the D-SHAFT-1 collision rule); the drawers overlay, content
+ * never reflows (120fps law).
  *
  * Router: deliberately hand-rolled — the card approved React/Vite/
  * Tailwind/lucide/Recharts only, and a hash router is ~15 lines. Swap
@@ -60,6 +66,17 @@ function useHashRoute(): string {
 
 function Shell() {
   const route = useHashRoute();
+  /* SP-5 mutual exclusion (D-SHAFT-1): one right-hand surface at a time. */
+  const [navOpen, setNavOpen] = useState(false);
+  const [dockOpen, setDockOpen] = useState(false);
+  const toggleNav = () => {
+    setDockOpen(false);
+    setNavOpen((o) => !o);
+  };
+  const toggleDock = () => {
+    setNavOpen(false);
+    setDockOpen((o) => !o);
+  };
   /* the studio family (job id + optional stage + optional /clip/<id>
      selection tail — UX-3 D-UX3-1) is parsed by the ONE grammar copy in
      lib/studionav.ts and must be matched BEFORE the bare job route
@@ -99,7 +116,13 @@ function Shell() {
           className="absolute -bottom-[30%] -right-[15%] size-[55vmax] rounded-full bg-ambient-b blur-[110px]"
         />
       </div>
-      <Sidebar route={route} />
+      <NavDrawer
+        open={navOpen}
+        dockOpen={dockOpen}
+        route={route}
+        onToggle={toggleNav}
+        onClose={() => setNavOpen(false)}
+      />
       <div className="min-w-0 flex-1">
         <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
           {studioJobId ? (
@@ -149,7 +172,11 @@ function Shell() {
         </main>
       </div>
       <Toaster />
-      <ActivityDock />
+      <ActivityDock
+        open={dockOpen}
+        onToggle={toggleDock}
+        onClose={() => setDockOpen(false)}
+      />
     </div>
   );
 }

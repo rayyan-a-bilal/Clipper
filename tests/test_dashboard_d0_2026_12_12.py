@@ -15,7 +15,9 @@ from pathlib import Path
 import pytest
 
 UI_SRC = Path("src/clipper/web/ui/src")
-SIDEBAR = (UI_SRC / "components" / "Sidebar.tsx").read_text(encoding="utf-8")
+# SP-5 re-aim (D-SHAFT-1): the nav grammar moved from the retired left
+# rail into the right-edge click drawer — same labels/hrefs/chip, new home.
+SIDEBAR = (UI_SRC / "components" / "NavDrawer.tsx").read_text(encoding="utf-8")
 APP = (UI_SRC / "App.tsx").read_text(encoding="utf-8")
 DIST_DIR = Path("src/clipper/web/ui/dist")
 

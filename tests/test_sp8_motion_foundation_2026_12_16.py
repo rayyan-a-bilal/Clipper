@@ -162,11 +162,11 @@ def test_motion_module_is_pure():
 
 
 def test_framer_imports_restricted_to_the_app_root():
-    # SP-8 promise: NO component consumes framer yet. The ONLY allowed
-    # framer import site is App.tsx (MotionConfig). lib/motion.ts stays
-    # import-free (purity pin above). When SP-5/SP-9/SP-10 land, their
-    # files are added to this allowlist IN-LANE with a card note.
-    allowlist = {"App.tsx"}
+    # SP-8 promise: NO component consumes framer beyond the lanes that
+    # were planned consumers. SP-5 landed components/NavDrawer.tsx
+    # (IN-LANE allowlist extension, card note §SP-8); SP-9/SP-10 add
+    # theirs the same way when they land.
+    allowlist = {"App.tsx", "components/NavDrawer.tsx"}
     offenders = []
     for p in sorted(SRC.rglob("*.ts")) + sorted(SRC.rglob("*.tsx")):
         if p.name == "motion.ts":
