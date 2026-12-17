@@ -58,18 +58,21 @@ def test_users_page_surfaces_are_glass():
 
 
 # ---------------------------------------------------------------------------
-# D-F3-2 — the ONE established glass button vocabulary (per-file copy,
-# CaptionsStage/ExportStage/ReframeStage precedent — states live in
-# index.css `.glass-ctl`, never re-invented).
+# D-F3-2 — the ONE established glass button vocabulary. SP-11 (2026-12-17)
+# AMENDED the carrier: the per-file `glass-ctl` string copy is RETIRED —
+# buttons ride the GlassButton primitive, which owns the .glass-ctl
+# states (D-SP11-1). The fence tracks the grammar, not the string.
 # ---------------------------------------------------------------------------
 
 def test_button_vocabulary_is_the_glass_control_string():
     for page in (POSTS_PAGE, USERS_PAGE):
-        assert "glass-ctl" in page, "buttons must ride .glass-ctl states (D-F3-2)"
-        assert "bg-glass-2" in page and "glass-surface-strong" in page, (
-            "glass buttons use the glass-2 strong material (D-F3-2)"
+        assert "GlassButton" in page, "buttons must ride GlassButton (D-F3-2/D-SP11-1)"
+        assert "btnCls" not in page, (
+            "the per-file glass string copy is retired (D-SP11-5)"
         )
-        assert "border-glass-edge" in page
+    # the primitive itself carries the .glass-ctl material
+    prim = (UI_SRC / "components" / "GlassButton.tsx").read_text(encoding="utf-8")
+    assert "glass-ctl" in prim and "bg-glass-2" in prim
 
 
 # ---------------------------------------------------------------------------

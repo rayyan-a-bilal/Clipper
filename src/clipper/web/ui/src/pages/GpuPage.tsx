@@ -19,6 +19,7 @@
 import { Activity, Cpu, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { GlassCard, PillInput } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 import {
   getJson,
   postApi,
@@ -117,8 +118,6 @@ function MetricRow({
   );
 }
 
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-semibold text-ink";
 /* D-F4-1: the GPU select takes the glass material at its native density
  * (D-F3-3 precedent); the watts input is the S0 PillInput. */
 const selectCls =
@@ -498,14 +497,13 @@ export function GpuPage() {
                 placeholder="e.g. 200"
               />
             </label>
-            <button
+            <GlassButton
               type="button"
               disabled={busy || watts.trim() === ""}
               onClick={() => void setPower()}
-              className={btnCls}
             >
               apply
-            </button>
+            </GlassButton>
           </div>
           <p className="mt-2 text-xs text-ink-soft">
             validation runs BEFORE any subprocess; every attempt (ok or

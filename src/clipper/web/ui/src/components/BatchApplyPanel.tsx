@@ -24,6 +24,7 @@ import {
   type UiBatchResult,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
+import { GlassButton } from "./GlassButton";
 
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1 text-sm text-ink placeholder:text-ink-soft/60";
@@ -173,14 +174,14 @@ export function BatchApplyPanel({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
+        <GlassButton
           type="button"
+          variant="primary"
           disabled={n === 0 || busy !== null}
           onClick={() => void act("diff")}
-          className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
         >
           Preview diff
-        </button>
+        </GlassButton>
         {diff !== null && (
           <button
             type="button"
@@ -196,15 +197,16 @@ export function BatchApplyPanel({
             APPLY TO {diff.length} CLIP{diff.length === 1 ? "" : "S"} — explicit confirm
           </button>
         )}
-        <button
+        <GlassButton
           type="button"
           disabled={busy !== null}
           title="restore the exact before-state of the last batch apply (one step)"
           onClick={() => void act("undo")}
-          className="ml-auto inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-accent/40 disabled:opacity-50"
+          className="ml-auto"
+          icon={<Undo2 size={13} aria-hidden />}
         >
-          <Undo2 size={13} aria-hidden /> Undo last batch (one step)
-        </button>
+          Undo last batch (one step)
+        </GlassButton>
       </div>
 
       {diff !== null && (

@@ -31,6 +31,7 @@ import {
 import { CaptionOverlay } from "../components/CaptionOverlay";
 import { VideoPreview } from "../components/VideoPreview";
 import { GlassCard, QuietBadge, StateBadge } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 import {
   ApiError,
   getJson,
@@ -45,8 +46,8 @@ import { fmtTime } from "../lib/util";
 /* UX-4 (D-UX4-3): the ONE established glass-ctl button material
    (CaptionsStage precedent — parity-pinned in
    tests/test_studio_ux4_2026_12_16.py). */
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
+/* SP-11 (D-SP11-1): the action-bar pills ride the GlassButton
+ * primitive; the trim handles below stay bespoke (M15 gesture law). */
 
 export function ClipEditorPage({ clipId }: { clipId: string }) {
   const { toast, note } = useNotify();
@@ -229,26 +230,27 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
       {/* action bar */}
       <div className="flex flex-wrap items-center gap-1.5">
         {clip.status === "pending_qc" && (
-          <button
+          <GlassButton
             type="button"
+            variant="primary"
             disabled={busy !== null}
             onClick={() => void mutate(`${clipId}:approve`, `${base}/approve`)}
-            className="glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-accent/60 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper disabled:opacity-50"
+            icon={<Check size={13} aria-hidden />}
           >
-            <Check size={13} aria-hidden /> approve
-          </button>
+            approve
+          </GlassButton>
         )}
         {clip.status !== "rejected" && (
-          <button
+          <GlassButton
             type="button"
             disabled={busy !== null}
             onClick={() => void mutate(`${clipId}:reject`, `${base}/reject`)}
-            className={btnCls}
+            icon={<X size={13} aria-hidden />}
           >
-            <X size={13} aria-hidden /> reject
-          </button>
+            reject
+          </GlassButton>
         )}
-        <button
+        <GlassButton
           type="button"
           disabled={busy !== null}
           title="queue a re-render (watch Activity)"
@@ -257,11 +259,11 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
               relayout: "",
             })
           }
-          className={btnCls}
+          icon={<RefreshCw size={13} aria-hidden />}
         >
-          <RefreshCw size={13} aria-hidden /> re-render
-        </button>
-        <button
+          re-render
+        </GlassButton>
+        <GlassButton
           type="button"
           disabled={busy !== null}
           title="queue a re-render WITH a fresh face/layout pass"
@@ -270,24 +272,25 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
               relayout: "true",
             })
           }
-          className={btnCls}
+          icon={<RefreshCw size={13} aria-hidden />}
         >
-          <RefreshCw size={13} aria-hidden /> re-layout
-        </button>
+          re-layout
+        </GlassButton>
         {/* R5: burn ONE real tier-2 frame at the playhead — the classic
             surface auto-burned after every save; here it is explicit, at
             the time you are looking at (parity: same /preview core). */}
-        <button
+        <GlassButton
           type="button"
           disabled={busy !== null}
           title="burn a real caption frame at the current playhead position"
           onClick={() => void burnPreview()}
-          className={btnCls}
+          icon={<Camera size={13} aria-hidden />}
         >
-          <Camera size={13} aria-hidden /> preview frame @ {fmtTime(vTime)}
-        </button>
-        <button
+          preview frame @ {fmtTime(vTime)}
+        </GlassButton>
+        <GlassButton
           type="button"
+          variant="danger"
           disabled={busy !== null}
           title="delete this clip for good"
           onClick={() => {
@@ -300,10 +303,11 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
               return;
             void mutate(`${clipId}:delete`, `${base}/delete`);
           }}
-          className="glass-ctl ml-auto inline-flex items-center gap-1 rounded-r1 border border-transparent px-2 py-1.5 text-xs font-medium text-ink-soft hover:border-err/40 hover:text-err disabled:opacity-50"
+          className="ml-auto"
+          icon={<Trash2 size={13} aria-hidden />}
         >
-          <Trash2 size={13} aria-hidden /> delete
-        </button>
+          delete
+        </GlassButton>
       </div>
 
       {/* R5: the burned tier-2 frame (real ASS — what the render will
@@ -407,7 +411,7 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
           </label>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
+          <GlassButton
             type="button"
             disabled={
               busy !== null ||
@@ -430,22 +434,21 @@ export function ClipEditorPage({ clipId }: { clipId: string }) {
                 }
               })
             }
-            className={btnCls}
           >
             apply &amp; commit
-          </button>
+          </GlassButton>
           {previewing && (
-            <button
+            <GlassButton
               type="button"
               onClick={() => {
                 setPvFont(null);
                 setPvSize(null);
                 setPvMargin(null);
               }}
-              className={btnCls}
+              icon={<RotateCcw size={13} aria-hidden />}
             >
-              <RotateCcw size={13} aria-hidden /> reset preview
-            </button>
+              reset preview
+            </GlassButton>
           )}
           <span className="text-[0.6875rem] text-ink-soft">
             changes show in-player instantly; commit writes the clip layer
@@ -658,7 +661,7 @@ function TrimTrack({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
+        <GlassButton
           type="button"
           disabled={busy !== null || !valid || !dirty}
           title={
@@ -667,21 +670,20 @@ function TrimTrack({
               : "save the manual cut (re-render to apply)"
           }
           onClick={() => void onSave(lo, hi)}
-          className={btnCls}
         >
           save trim
-        </button>
+        </GlassButton>
         {dirty && valid && (
-          <button
+          <GlassButton
             type="button"
             onClick={() => {
               setLo(data.clip.effective_cut?.[0] ?? wStart);
               setHi(data.clip.effective_cut?.[1] ?? wEnd);
             }}
-            className={btnCls}
+            icon={<RotateCcw size={13} aria-hidden />}
           >
-            <RotateCcw size={13} aria-hidden /> reset
-          </button>
+            reset
+          </GlassButton>
         )}
         <span className="text-[0.6875rem] text-ink-soft">
           saving queues nothing — re-render to bake the new cut

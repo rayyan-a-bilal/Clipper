@@ -265,8 +265,10 @@ def test_posts_page_headline_counts_and_external_link():
 
 def test_posting_sheet_has_one_primary_and_override_fields():
     src = _src("ClipPostingPage.tsx")
-    # D-O2-4: exactly ONE accent-filled primary on the sheet
-    assert src.count("className={btnPrimary}") == 1, (
+    # D-O2-4: exactly ONE accent-filled primary on the sheet.
+    # SP-11 AMENDMENT (D-SP11-1/D-SP11-3): the primary is now the
+    # GlassButton variant="primary" — one per sheet, same intent.
+    assert src.count('variant="primary"') == 1, (
         "the posting sheet must keep exactly one primary button (D-O2-4)"
     )
     # D-O2-2: the override fields exist and ride BOTH enqueue bodies

@@ -15,14 +15,13 @@ import {
   type UiUsersEnvelope,
 } from "../lib/api";
 import { GlassCard, PillInput } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 import { useNotify } from "../lib/notify";
 
 /* D-F3-2: the established glass control material (CaptionsStage /
  * ExportStage precedent) — interaction states live once in index.css.
  * D-F3-3: text inputs are the S0 PillInput; selects take the same glass
  * material at their native density. */
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-2 py-1 text-[0.6875rem] font-semibold text-ink";
 const selectCls =
   "glass-ctl h-10 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-3 text-sm text-ink";
 
@@ -126,8 +125,9 @@ export function UsersPage() {
                 </td>
                 <td className="px-3 py-2 text-xs text-ink-soft">{u.created_at ?? "—"}</td>
                 <td className="px-3 py-2">
-                  <button
+                  <GlassButton
                     type="button"
+                    variant="danger"
                     disabled={busy !== null || u.username === current}
                     onClick={() =>
                       void act(
@@ -135,15 +135,15 @@ export function UsersPage() {
                         `/api/ui/users/${encodeURIComponent(u.username)}/remove`,
                       )
                     }
-                    className={btnCls}
                     title={
                       u.username === current
                         ? "you cannot delete your own account (classic rule)"
                         : "delete the account and its sessions"
                     }
+                    icon={<Trash2 size={11} aria-hidden />}
                   >
-                    <Trash2 size={11} aria-hidden /> remove
-                  </button>
+                    remove
+                  </GlassButton>
                 </td>
               </tr>
             ))}
@@ -185,7 +185,7 @@ export function UsersPage() {
               <option value="admin">admin</option>
             </select>
           </label>
-          <button
+          <GlassButton
             type="button"
             disabled={busy !== null || newName.trim() === "" || newPw === ""}
             onClick={() =>
@@ -198,10 +198,10 @@ export function UsersPage() {
                 setNewPw("");
               })
             }
-            className={btnCls}
+            icon={<ShieldCheck size={11} aria-hidden />}
           >
-            <ShieldCheck size={11} aria-hidden /> create
-          </button>
+            create
+          </GlassButton>
         </div>
         <p className="mt-2 text-xs text-ink-soft">
           The last-admin guard is in the CORE (not here): demoting the only
@@ -238,9 +238,9 @@ function RoleCell({
         <option value="admin">admin</option>
       </select>
       {value !== role && (
-        <button type="button" disabled={busy} onClick={() => onCommit(value)} className={btnCls}>
+        <GlassButton type="button" disabled={busy} onClick={() => onCommit(value)}>
           save
-        </button>
+        </GlassButton>
       )}
     </span>
   );

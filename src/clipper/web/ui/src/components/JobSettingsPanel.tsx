@@ -16,15 +16,12 @@ import { RefreshCw, Save, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { postApi, type UiGateView, type UiAsrView } from "../lib/api";
 import { useNotify } from "../lib/notify";
+import { GlassButton } from "./GlassButton";
 
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink";
 const labelCls =
   "mb-1 block text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
-const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
-const btnPrimary =
-  "inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50";
 
 const FORMATS: Array<{ id: string; label: string }> = [
   { id: "tiktok", label: "TikTok / Shorts — 9:16 portrait" },
@@ -150,23 +147,26 @@ export function JobSettingsPanel({
               emotion {gate.weights.emotion} · clarity {gate.weights.clarity}.
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <button
+              <GlassButton
                 type="button"
+                size="sm"
                 disabled={busy !== null}
                 onClick={() => void post("gate", `${base}/gate-override`, { ...g })}
-                className={btnCls}
+                icon={<Save size={12} aria-hidden />}
               >
-                <Save size={12} aria-hidden /> save gate
-              </button>
-              <button
+                save gate
+              </GlassButton>
+              <GlassButton
                 type="button"
+                variant="primary"
+                size="sm"
                 disabled={busy !== null}
                 title="saves the values, then re-runs selection + clip_plans"
                 onClick={() => void post("reselect", `${base}/reselect`, { ...g })}
-                className={btnPrimary}
+                icon={<RefreshCw size={12} aria-hidden />}
               >
-                <RefreshCw size={12} aria-hidden /> re-select &amp; run
-              </button>
+                re-select &amp; run
+              </GlassButton>
             </div>
           </div>
 
@@ -206,8 +206,10 @@ export function JobSettingsPanel({
               beam 1 (greedy) transcribes ≈1.5–2× faster on large-v3-turbo; 5
               is the historical default. VAD skips silence-only stretches.
             </p>
-            <button
+            <GlassButton
               type="button"
+              size="sm"
+              className="mt-2"
               disabled={busy !== null}
               onClick={() =>
                 void post("asr", `${base}/asr-override`, {
@@ -215,10 +217,10 @@ export function JobSettingsPanel({
                   vad_filter: vad,
                 })
               }
-              className={`mt-2 ${btnCls}`}
+              icon={<Save size={12} aria-hidden />}
             >
-              <Save size={12} aria-hidden /> save asr knobs
-            </button>
+              save asr knobs
+            </GlassButton>
           </div>
 
           {/* -------------------------------------------------- format */}
@@ -250,8 +252,10 @@ export function JobSettingsPanel({
               />
               restamp existing clips
             </label>
-            <button
+            <GlassButton
               type="button"
+              size="sm"
+              className="mt-2"
               disabled={busy !== null}
               onClick={() =>
                 void post("format", `${base}/format`, {
@@ -259,10 +263,10 @@ export function JobSettingsPanel({
                   restamp: restamp ? "1" : "0",
                 })
               }
-              className={`mt-2 ${btnCls}`}
+              icon={<Save size={12} aria-hidden />}
             >
-              <Save size={12} aria-hidden /> save format
-            </button>
+              save format
+            </GlassButton>
           </div>
         </div>
       )}

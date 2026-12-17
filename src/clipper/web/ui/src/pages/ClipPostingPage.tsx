@@ -18,12 +18,8 @@ import {
   type UiPostAllResult,
 } from "../lib/api";
 import { StateBadge } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 import { useNotify } from "../lib/notify";
-
-const btnPrimary =
-  "inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50";
-const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
 const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink placeholder:text-ink-soft/60";
 
@@ -233,15 +229,15 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
               is safe to re-click.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <GlassButton
                 type="button"
                 disabled={busy !== null || !env.eligible || env.locks.held}
                 onClick={() => void enqueueAll(false)}
-                className={btnCls}
                 title="validate every platform end-to-end with zero network calls (the default)"
+                icon={<Send size={13} aria-hidden />}
               >
-                <Send size={13} aria-hidden /> Post to all (dry-run)
-              </button>
+                Post to all (dry-run)
+              </GlassButton>
               <span className="text-xs text-ink-soft">
                 {env.platforms.join(" · ")}
               </span>
@@ -261,17 +257,16 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
                     autoComplete="off"
                   />
                 </label>
-                <button
+                <GlassButton
                   type="button"
                   disabled={
                     busy !== null || !env.eligible || bulkConfirm.trim() !== clipId
                   }
                   onClick={() => void enqueueAll(true)}
-                  className={btnCls}
                   title="publishes for real on every platform without an existing post — requires the exact clip id above"
                 >
                   Post to all LIVE
-                </button>
+                </GlassButton>
               </div>
               <p className="mt-2 text-xs text-ink-soft">
                 Without the confirmation the server fails CLOSED (422, no
@@ -346,15 +341,16 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
                 </select>
               </label>
               <div className="flex flex-wrap items-center gap-2">
-                <button
+                <GlassButton
                   type="button"
+                  variant="primary"
                   disabled={busy !== null || !env.eligible || env.locks.held}
                   onClick={() => void enqueue(false)}
-                  className={btnPrimary}
                   title="validate end-to-end with zero network calls (the default)"
+                  icon={<Send size={13} aria-hidden />}
                 >
-                  <Send size={13} aria-hidden /> Post (dry-run)
-                </button>
+                  Post (dry-run)
+                </GlassButton>
                 <span className="text-xs text-ink-soft">
                   validates eligibility + payload with ZERO network calls.
                 </span>
@@ -374,17 +370,16 @@ export function ClipPostingPage({ clipId }: { clipId: string }) {
                       autoComplete="off"
                     />
                   </label>
-                  <button
+                  <GlassButton
                     type="button"
                     disabled={
                       busy !== null || !env.eligible || confirm.trim() !== clipId
                     }
                     onClick={() => void enqueue(true)}
-                    className={btnCls}
                     title="publishes for real — requires the exact clip id above"
                   >
                     Post LIVE
-                  </button>
+                  </GlassButton>
                 </div>
                 <p className="mt-2 text-xs text-ink-soft">
                   Without the confirmation the server fails CLOSED (422, no

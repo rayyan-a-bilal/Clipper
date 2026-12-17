@@ -38,9 +38,13 @@ import { fmtTime } from "../lib/util";
 import { ASPECTS } from "./ReframeStage";
 import { VideoPreview } from "./VideoPreview";
 import { GlassPanel, QuietBadge, StateBadge } from "./bits";
+import { GlassButton } from "./GlassButton";
 
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
+// SP-11 D-SP11-1 — the anchor actions keep raw markup (GlassButton only
+// renders real buttons); this is its exact class string so the bar
+// reads as one set.
+const anchorCls =
+  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink";
 
 /** D-S7-3: per-platform live-proof status — static ops truth, keyed
  * by the server's shipped vocabulary. The youtube_shorts claim is
@@ -226,7 +230,7 @@ export function ExportStage({
                   href={`${region.video_url}?download=1`}
                   download
                   title="download the rendered file (server-derived filename)"
-                  className="glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-accent/60 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper"
+                  className="glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-accent/50 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent-deep hover:bg-accent/20"
                 >
                   <Download size={13} aria-hidden /> download
                 </a>
@@ -235,39 +239,39 @@ export function ExportStage({
                 data-role="export-post"
                 href={`#/clip/${encodeURIComponent(region.clip_id)}/posting`}
                 title="open the posting sheet — eligibility, dry-run default, typed LIVE confirm"
-                className={btnCls}
+                className={anchorCls}
               >
                 <Send size={13} aria-hidden /> Post…
               </a>
-              <button
+              <GlassButton
                 type="button"
                 disabled={busy !== null}
                 title="queue a re-render of this clip (watch Activity)"
                 onClick={() => void mutate("/rerender", "re-render queued")}
-                className={btnCls}
+                icon={<RefreshCw size={13} aria-hidden />}
               >
-                <RefreshCw size={13} aria-hidden /> re-render
-              </button>
+                re-render
+              </GlassButton>
               <span className="mx-1 h-5 w-px bg-line" aria-hidden />
               {region.status !== "approved" && (
-                <button
+                <GlassButton
                   type="button"
                   disabled={busy !== null}
                   onClick={() => void mutate("/approve", "clip approved")}
-                  className={btnCls}
+                  icon={<Check size={13} aria-hidden />}
                 >
-                  <Check size={13} aria-hidden /> approve
-                </button>
+                  approve
+                </GlassButton>
               )}
               {region.status !== "rejected" && (
-                <button
+                <GlassButton
                   type="button"
                   disabled={busy !== null}
                   onClick={() => void mutate("/reject", "clip rejected")}
-                  className={btnCls}
+                  icon={<X size={13} aria-hidden />}
                 >
-                  <X size={13} aria-hidden /> reject
-                </button>
+                  reject
+                </GlassButton>
               )}
             </div>
 

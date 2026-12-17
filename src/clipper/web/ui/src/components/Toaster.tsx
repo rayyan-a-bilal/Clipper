@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { burstStagger, toastVariants } from "../lib/motion";
 import { humanize } from "../lib/humancopy";
 import { useNotify, type Toast } from "../lib/notify";
+import { GlassButton } from "./GlassButton";
 
 function ToastItem({
   t,
@@ -77,14 +78,14 @@ function ToastItem({
           </>
         )}
       </span>
-      <button
+      <GlassButton
         type="button"
+        variant="ghost"
+        className="size-7"
         onClick={() => dismiss(t.id)}
         aria-label="Dismiss"
-        className="text-ink-soft hover:text-ink"
-      >
-        <X size={14} aria-hidden />
-      </button>
+        icon={<X size={14} aria-hidden />}
+      />
     </motion.div>
   );
 }

@@ -24,6 +24,7 @@ import { Camera, RefreshCw, Crop, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { GlassPanel, QuietBadge } from "./bits";
+import { GlassButton } from "./GlassButton";
 import { BatchReframeSection } from "./BatchReframeSection";
 import { ManualCropPanel } from "./ManualCropPanel";
 import { SubjectPickPanel } from "./SubjectPickPanel";
@@ -55,9 +56,6 @@ export const ASPECTS = [
   { id: "square", label: "1:1", ratio: "1 / 1" },
   { id: "landscape", label: "16:9", ratio: "16 / 9" },
 ];
-
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
 
 export function ReframeStage({
   jobId,
@@ -378,21 +376,18 @@ export function ReframeStage({
                   className="flex flex-wrap gap-1.5"
                 >
                   {ASPECTS.map((a) => (
-                    <button
+                    <GlassButton
                       key={a.id}
                       type="button"
-                      disabled={busy !== null}
+                      variant="chip"
+                      active={current === a.id}
                       aria-pressed={current === a.id}
+                      disabled={busy !== null}
                       title={`save ${a.label} for this clip — re-render to apply`}
                       onClick={() => void commitFormat(a.id)}
-                      className={`glass-ctl rounded-pill border px-3 py-1.5 text-sm font-medium ${
-                        current === a.id
-                          ? "border-accent bg-accent/15 text-ink"
-                          : "border-glass-edge bg-glass-2 text-ink-soft"
-                      }`}
                     >
                       {a.label}
-                    </button>
+                    </GlassButton>
                   ))}
                 </div>
               </div>
@@ -406,40 +401,36 @@ export function ReframeStage({
                 aria-label="reframe mode"
                 className="flex flex-wrap gap-1.5"
               >
-                <button
+                <GlassButton
                   type="button"
+                  variant="chip"
+                  active={mode === "adjust"}
                   data-role="reframe-mode-adjust"
-                  disabled={busy !== null}
                   aria-pressed={mode === "adjust"}
+                  disabled={busy !== null}
                   title="drag/nudge the crop window over the proxy (G5)"
                   onClick={() => setMode("adjust")}
-                  className={`glass-ctl inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-sm font-medium ${
-                    mode === "adjust"
-                      ? "border-accent bg-accent/15 text-ink"
-                      : "border-glass-edge bg-glass-2 text-ink-soft"
-                  }`}
+                  icon={<Crop size={13} aria-hidden />}
                 >
-                  <Crop size={13} aria-hidden /> adjust crop
-                </button>
-                <button
+                  adjust crop
+                </GlassButton>
+                <GlassButton
                   type="button"
+                  variant="chip"
+                  active={mode === "pick"}
                   data-role="reframe-mode-pick"
-                  disabled={busy !== null || !hasCandidates}
                   aria-pressed={mode === "pick"}
+                  disabled={busy !== null || !hasCandidates}
                   title={
                     hasCandidates
                       ? "pick which persisted subjects the crop follows (UR-4b)"
                       : "no candidate tracks persisted — the subject detector has not run for this clip"
                   }
                   onClick={() => setMode("pick")}
-                  className={`glass-ctl inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-sm font-medium ${
-                    mode === "pick"
-                      ? "border-accent bg-accent/15 text-ink"
-                      : "border-glass-edge bg-glass-2 text-ink-soft"
-                  }`}
+                  icon={<Users size={13} aria-hidden />}
                 >
-                  <Users size={13} aria-hidden /> pick subject
-                </button>
+                  pick subject
+                </GlassButton>
               </div>
 
               {/* MOUNT EXCLUSION (verdict 2): adjust → the G5 manual
@@ -481,25 +472,24 @@ export function ReframeStage({
 
               {/* the actions — both ride EXISTING mirrors */}
               <div className="flex min-w-0 flex-wrap gap-2">
-                <button
+                <GlassButton
                   type="button"
                   disabled={busy !== null}
                   title="queue a re-render WITH a fresh face/layout pass — watch Activity"
                   onClick={() => void relayout()}
-                  className={btnCls}
+                  icon={<RefreshCw size={13} aria-hidden />}
                 >
-                  <RefreshCw size={13} aria-hidden /> re-layout &amp; re-render
-                </button>
-                <button
+                  re-layout &amp; re-render
+                </GlassButton>
+                <GlassButton
                   type="button"
                   disabled={busy !== null}
                   title="burn ONE real frame at the playhead — the committed proof (needs a non-stale render)"
                   onClick={() => void burnPreview()}
-                  className={btnCls}
+                  icon={<Camera size={13} aria-hidden />}
                 >
-                  <Camera size={13} aria-hidden /> burn proof @{" "}
-                  {fmtTime(vTime)}
-                </button>
+                  burn proof @ {fmtTime(vTime)}
+                </GlassButton>
               </div>
 
               {/* the burned tier-2 frame — the committed proof */}

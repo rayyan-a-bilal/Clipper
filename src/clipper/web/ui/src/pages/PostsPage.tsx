@@ -10,14 +10,12 @@ import { ExternalLink, RotateCcw, Send, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getJson, postApi, type UiPostsEnvelope } from "../lib/api";
 import { GlassCard, StateBadge } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 import { useNotify } from "../lib/notify";
 import { ago } from "../lib/util";
 
 const POLL_MS = 5000;
 const TERMINAL = new Set(["published", "cancelled"]);
-
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-2 py-1 text-[0.6875rem] font-semibold text-ink";
 
 export function PostsPage() {
   const { toast } = useNotify();
@@ -139,26 +137,26 @@ export function PostsPage() {
                   <td className="px-3 py-2">
                     <div className="flex gap-1">
                       {(r.state === "failed" || r.state === "blocked") && (
-                        <button
+                        <GlassButton
                           type="button"
                           disabled={busy !== null}
                           onClick={() => void act(`${r.id}:retry`, `/api/ui/posts/${encodeURIComponent(r.id)}/retry`)}
-                          className={btnCls}
                           title="explicit retry (m10-5 — the only retry surface)"
+                          icon={<RotateCcw size={11} aria-hidden />}
                         >
-                          <RotateCcw size={11} aria-hidden /> retry
-                        </button>
+                          retry
+                        </GlassButton>
                       )}
                       {!TERMINAL.has(r.state) && (
-                        <button
+                        <GlassButton
                           type="button"
                           disabled={busy !== null}
                           onClick={() => void act(`${r.id}:cancel`, `/api/ui/posts/${encodeURIComponent(r.id)}/cancel`)}
-                          className={btnCls}
                           title="cancel — terminal; re-enqueue to post again"
+                          icon={<XCircle size={11} aria-hidden />}
                         >
-                          <XCircle size={11} aria-hidden /> cancel
-                        </button>
+                          cancel
+                        </GlassButton>
                       )}
                       {TERMINAL.has(r.state) && (
                         <span className="inline-flex items-center gap-1 text-[0.6875rem] text-ink-soft">

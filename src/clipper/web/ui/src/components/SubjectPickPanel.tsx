@@ -36,10 +36,8 @@ import {
 import { useNotify } from "../lib/notify";
 import { fmtTime } from "../lib/util";
 import { QuietBadge } from "./bits";
+import { GlassButton } from "./GlassButton";
 import { VideoPreview } from "./VideoPreview";
-
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
 
 export function SubjectPickPanel({
   jobId,
@@ -265,19 +263,19 @@ export function SubjectPickPanel({
             Pick which subjects the crop follows — drag on the preview to
             snap to a subject, or pin from the candidate strip.
           </p>
-          <button
+          <GlassButton
             type="button"
             data-role="subject-open"
             disabled={busy || stageBusy || !hasPreview}            onClick={() => setOpen(true)}
-            className={btnCls}
             title={
               hasPreview
                 ? "open the subject picker over the preview proxy"
                 : "needs the preview proxy — run the pipeline first"
             }
+            icon={<Users size={13} aria-hidden />}
           >
-            <Users size={13} aria-hidden /> pick subject
-          </button>
+            pick subject
+          </GlassButton>
         </div>
       ) : (
         <div className="mt-2 flex min-w-0 flex-col gap-2">
@@ -538,7 +536,7 @@ export function SubjectPickPanel({
 
           {/* the explicit commit (two-phase — verdict 6) + reset */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <button
+            <GlassButton
               type="button"
               data-role="subject-apply"
               disabled={busy || stageBusy || blocked || !dirty}
@@ -550,21 +548,20 @@ export function SubjectPickPanel({
                     : "no changes yet — pin a subject first"
               }
               onClick={() => void apply()}
-              className={btnCls}
             >
               apply selection
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton
               type="button"
               data-role="subject-reset"
               disabled={busy || stageBusy || saved.length === 0}
               title="clear the saved selection — back to the automatic crop (queues the re-render)"
               onClick={() => void resetToAuto()}
-              className={btnCls}
+              icon={<Eraser size={13} aria-hidden />}
             >
-              <Eraser size={13} aria-hidden /> reset to auto
-            </button>
-            <button
+              reset to auto
+            </GlassButton>
+            <GlassButton
               type="button"
               data-role="subject-close"
               disabled={busy}
@@ -574,11 +571,11 @@ export function SubjectPickPanel({
                 setDrag(null);
                 setMissNote(null);
               }}
-              className={btnCls}
               title="close the picker — unsaved queue changes are discarded"
+              icon={<X size={13} aria-hidden />}
             >
-              <X size={13} aria-hidden /> close
-            </button>
+              close
+            </GlassButton>
             {dirty && !busy && (
               <QuietBadge
                 text="unsaved draft"

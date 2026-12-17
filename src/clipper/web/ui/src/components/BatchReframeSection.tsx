@@ -37,6 +37,7 @@ import {
   type UiStudioRegion,
 } from "../lib/api";
 import { useNotify } from "../lib/notify";
+import { GlassButton } from "./GlassButton";
 
 /** The aspect options — the SAME FormatPreset vocabulary the single-clip
  * selector uses (passed in as a prop; the S4b drift fence owns the list). */
@@ -190,8 +191,6 @@ export function computeBatchPlan(
   return out;
 }
 
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
 const selectCls =
   "h-9 min-w-0 max-w-full rounded-r1 border border-line bg-card px-2 text-sm text-ink";
 const labelCls =
@@ -372,9 +371,8 @@ export function BatchReframeSection({
           </span>
         </h3>
         <div className="flex gap-1.5">
-          <button
+          <GlassButton
             type="button"
-            className={btnCls}
             disabled={busy}
             onClick={() => {
               setResults(null);
@@ -382,10 +380,9 @@ export function BatchReframeSection({
             }}
           >
             select all
-          </button>
-          <button
+          </GlassButton>
+          <GlassButton
             type="button"
-            className={btnCls}
             disabled={busy}
             onClick={() => {
               setResults(null);
@@ -393,7 +390,7 @@ export function BatchReframeSection({
             }}
           >
             none
-          </button>
+          </GlassButton>
         </div>
       </div>
 
@@ -555,15 +552,15 @@ export function BatchReframeSection({
       </p>
 
       <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-        <button
+        <GlassButton
           type="button"
+          variant="primary"
           data-role="reframe-batch-preview"
           disabled={busy || selected.length === 0}
           onClick={preview}
-          className="inline-flex items-center gap-1.5 rounded-r1 border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
         >
           Preview changes
-        </button>
+        </GlassButton>
         {plan !== null && (
           <button
             type="button"

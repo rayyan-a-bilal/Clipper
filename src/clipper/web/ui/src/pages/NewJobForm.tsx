@@ -40,6 +40,7 @@ import { useNotify } from "../lib/notify";
 import { FORMAT_OPTIONS } from "../lib/formats";
 import { RECIPES, recipeById } from "../lib/recipes";
 import { GlassPanel, PillInput } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 
 /** Watcher cadence — the Activity dock's 2.5 s discipline (R1/R-b). */
 const WATCH_POLL_MS = 2500;
@@ -288,16 +289,16 @@ export function NewJobForm({
            * keeps a ~42px floor on inputs, so the field owns its row on
            * phones and the controls stack below it. */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <button
+            <GlassButton
               type="button"
+              variant="icon"
               disabled={disabled}
               title="Upload a video file — or drag one onto this panel"
               aria-label="Upload a video file"
               onClick={() => fileInput.current?.click()}
-              className="glass-ctl flex size-10 shrink-0 items-center justify-center rounded-pill border border-glass-edge bg-glass-2 text-accent-deep disabled:opacity-50"
-            >
-              <Plus size={18} aria-hidden />
-            </button>
+              className="shrink-0"
+              icon={<Plus size={18} aria-hidden />}
+            />
             {/* Hidden picker: NO client-side extension filter — the
              * server allowlist is the single authority (drift = lying
              * picker). Clearing value re-fires change for the same file. */}
@@ -343,15 +344,17 @@ export function NewJobForm({
                 </option>
               ))}
             </select>
-            <button
+            <GlassButton
               type="submit"
+              variant="primary"
+              size="md"
               disabled={disabled}
               title={
                 mode === "quick"
                   ? "Auto-edit — split into clips fast, no scoring pass"
                   : "Get clips — download + full scoring pass"
               }
-              className="shrink-0 rounded-pill bg-accent-deep px-4 py-2 text-sm font-semibold text-paper hover:opacity-90 disabled:opacity-50"
+              className="shrink-0"
             >
               {watch
                 ? "In progress…"
@@ -362,12 +365,14 @@ export function NewJobForm({
                   : mode === "quick"
                     ? "Auto-edit"
                     : "Get clips"}
-            </button>
+            </GlassButton>
             {/* User request 2026-12-16: JUST download the video — the
              * pill's URL goes straight to the vault (yt-dlp, SX-1
              * mirror); no job is created. Disabled without a URL. */}
-            <button
+            <GlassButton
               type="button"
+              variant="secondary"
+              size="md"
               data-role="new-job-download"
               disabled={disabled || downloading || file !== null || !url.trim()}
               title={
@@ -377,10 +382,10 @@ export function NewJobForm({
               }
               aria-label="Download the video to the vault"
               onClick={() => void downloadOnly()}
-              className="glass-ctl shrink-0 rounded-pill border border-glass-edge bg-glass-2 px-4 py-2 text-sm font-semibold text-accent-deep disabled:opacity-50"
+              className="shrink-0"
             >
               {downloading ? "Starting…" : "Download"}
-            </button>
+            </GlassButton>
           </div>
 
           {file && (
@@ -465,9 +470,11 @@ export function NewJobForm({
                 <span className={labelCls}>Mode</span>
                 <div className="flex gap-1" role="group" aria-label="mode">
                   {(["smart", "quick"] as const).map((m) => (
-                    <button
+                    <GlassButton
                       key={m}
                       type="button"
+                      variant="chip"
+                      active={mode === m}
                       aria-pressed={mode === m}
                       title={
                         m === "quick"
@@ -475,14 +482,9 @@ export function NewJobForm({
                           : "Smart — full scoring pass (recommended)"
                       }
                       onClick={() => setMode(m)}
-                      className={`glass-ctl rounded-pill border px-3 py-1.5 text-xs font-semibold ${
-                        mode === m
-                          ? "border-transparent bg-card text-ink"
-                          : "border-glass-edge bg-glass-2 text-ink-soft hover:text-ink"
-                      }`}
                     >
                       {m === "quick" ? "Auto-edit" : "Smart scoring"}
-                    </button>
+                    </GlassButton>
                   ))}
                 </div>
               </div>

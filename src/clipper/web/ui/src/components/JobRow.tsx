@@ -16,6 +16,7 @@ import { gridItemVariants } from "../lib/motion";
 import { useNotify } from "../lib/notify";
 import { ago, prettyTitle } from "../lib/util";
 import { QuietBadge, StateBadge } from "./bits";
+import { GlassButton } from "./GlassButton";
 
 export type JobAction = "run" | "rerun" | "delete";
 
@@ -212,15 +213,15 @@ export const JobRow = forwardRef<
           </span>
         </a>
         {job.source_id && onFromSource && (
-          <button
+          <GlassButton
             type="button"
             onClick={() => onFromSource(job.source_id as string)}
-            className="glass-ctl self-start rounded-pill border border-glass-edge px-2.5 py-1 text-xs font-medium text-ink"
             title="start another project from the vault source this one came from"
             data-role="new-project-from-source"
+            className="self-start"
           >
             New project from source
-          </button>
+          </GlassButton>
         )}
         <a
           href={qc}
@@ -264,14 +265,9 @@ export function JobActions({
       }`}
     >
       {gating.showRun && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onAct("run")}
-          className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
-        >
+        <GlassButton type="button" disabled={busy} onClick={() => onAct("run")}>
           RUN →
-        </button>
+        </GlassButton>
       )}
       {gating.showQueueBadge && (
         <QuietBadge
@@ -284,14 +280,13 @@ export function JobActions({
         />
       )}
       {gating.showRerun && (
-        <button
+        <GlassButton
           type="button"
           disabled={busy}
           onClick={() => onAct("rerun")}
-          className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold hover:border-accent/40 disabled:opacity-50"
         >
           RE-RUN →
-        </button>
+        </GlassButton>
       )}
       {gating.showRunning && (
         <span
@@ -305,15 +300,15 @@ export function JobActions({
           pipeline running
         </span>
       )}
-      <button
+      <GlassButton
         type="button"
+        variant="ghost"
         disabled={busy}
         onClick={() => onAct("delete")}
         title="delete this job for good — clips, stage rows, exports and the downloaded source are removed"
-        className="rounded border border-transparent px-3 py-1.5 text-xs font-medium text-ink-soft hover:border-err/40 hover:text-err disabled:opacity-50"
       >
         delete
-      </button>
+      </GlassButton>
     </span>
   );
 }

@@ -34,6 +34,7 @@ import {
 import { useNotify } from "../lib/notify";
 import { ago, fmtTime, prettyTitle } from "../lib/util";
 import { QuietBadge, StateBadge, TONE_DOT, scoreTone } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 import { JobSettingsPanel } from "../components/JobSettingsPanel";
 import { BatchApplyPanel } from "../components/BatchApplyPanel";
 
@@ -44,8 +45,8 @@ const inputCls =
   "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink placeholder:text-ink-soft/60";
 const labelCls =
   "mb-1 block text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
-const btnCls =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40 disabled:opacity-50";
+/* SP-11 (D-SP11-1): every pill action below rides the GlassButton
+ * primitive; the per-file btnCls constant retired with its last site. */
 const sectionCls =
   "mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
 
@@ -227,19 +228,19 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {job.state === "queued" && (
-            <button type="button" disabled={busy !== null} className={btnCls.replace("border-line", "border-accent/40")} onClick={() => void runJob("run")}>
+            <GlassButton type="button" disabled={busy !== null} onClick={() => void runJob("run")}>
               RUN →
-            </button>
+            </GlassButton>
           )}
           {job.state === "failed" && (
-            <button type="button" disabled={busy !== null} className={btnCls} onClick={() => void runJob("rerun")}>
+            <GlassButton type="button" disabled={busy !== null} onClick={() => void runJob("rerun")}>
               RE-RUN →
-            </button>
+            </GlassButton>
           )}
           {job.state === "running" && (
-            <button type="button" disabled={busy !== null} className={btnCls} onClick={() => void runJob("stop")}>
-              <Square size={12} aria-hidden /> STOP
-            </button>
+            <GlassButton type="button" disabled={busy !== null} onClick={() => void runJob("stop")} icon={<Square size={13} aria-hidden />}>
+              STOP
+            </GlassButton>
           )}
           <a
             href={`#/job/${encodeURIComponent(jobId)}/studio`}
@@ -248,15 +249,16 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
           >
             <MonitorPlay size={13} aria-hidden /> Open studio →
           </a>
-          <button
+          <GlassButton
             type="button"
+            variant="danger"
             disabled={busy !== null}
             onClick={() => void deleteJob()}
             title="delete this job for good"
-            className="inline-flex items-center gap-1.5 rounded border border-transparent px-2 py-1.5 text-xs font-medium text-ink-soft hover:border-err/40 hover:text-err disabled:opacity-50"
+            icon={<Trash2 size={13} aria-hidden />}
           >
-            <Trash2 size={13} aria-hidden /> delete job
-          </button>
+            delete job
+          </GlassButton>
         </div>
       </header>
 
@@ -497,15 +499,14 @@ function RegistryRow({
       </td>
       <td className="px-3 py-2 text-right">
         {!row.selected && (
-          <button
+          <GlassButton
             type="button"
             disabled={busy !== null}
             onClick={() => onMakeClip(row.cand_id)}
             title="force this candidate into a clip (no scoring pass)"
-            className={btnCls}
           >
             make clip
-          </button>
+          </GlassButton>
         )}
       </td>
     </tr>
@@ -674,43 +675,44 @@ function ClipCard({
       {/* persistent action bar */}
       <div className="flex flex-wrap items-center gap-1.5">
         {clip.status === "pending_qc" && (
-          <button
+          <GlassButton
             type="button"
+            variant="primary"
             disabled={busy !== null}
             onClick={() => void approveReject("approve")}
-            className="inline-flex items-center gap-1.5 rounded border border-accent/50 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
+            icon={<Check size={13} aria-hidden />}
           >
-            <Check size={13} aria-hidden /> approve
-          </button>
+            approve
+          </GlassButton>
         )}
         {clip.status !== "rejected" && (
-          <button
+          <GlassButton
             type="button"
             disabled={busy !== null}
             onClick={() => void approveReject("reject")}
-            className={btnCls}
+            icon={<X size={13} aria-hidden />}
           >
-            <X size={13} aria-hidden /> reject
-          </button>
+            reject
+          </GlassButton>
         )}
-        <button
+        <GlassButton
           type="button"
           disabled={busy !== null}
           onClick={() => void rerender(false)}
           title="queue a re-render (watch Activity)"
-          className={btnCls}
+          icon={<RefreshCw size={13} aria-hidden />}
         >
-          <RefreshCw size={13} aria-hidden /> re-render
-        </button>
-        <button
+          re-render
+        </GlassButton>
+        <GlassButton
           type="button"
           disabled={busy !== null}
           onClick={() => void rerender(true)}
           title="queue a re-render WITH a fresh face/layout pass"
-          className={btnCls}
+          icon={<RefreshCw size={13} aria-hidden />}
         >
-          <RefreshCw size={13} aria-hidden /> re-layout
-        </button>
+          re-layout
+        </GlassButton>
         <a
           href={`#/clip/${encodeURIComponent(clip.clip_id)}`}
           title="open the player-first clip editor"
@@ -721,11 +723,11 @@ function ClipCard({
         <a
           href={`#/clip/${encodeURIComponent(clip.clip_id)}/posting`}
           title="open the posting sheet (eligibility + payload preview)"
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent/40"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink hover:border-accent/40"
         >
           <Send size={13} aria-hidden /> post
         </a>
-        <button
+        <GlassButton
           type="button"
           disabled={busy !== null}
           onClick={() =>
@@ -736,10 +738,10 @@ function ClipCard({
             )
           }
           title="regenerate the title/description (LLM with deterministic fallback — m9-6)"
-          className={btnCls}
+          icon={<Sparkles size={13} aria-hidden />}
         >
-          <Sparkles size={13} aria-hidden /> Regen metadata
-        </button>
+          Regen metadata
+        </GlassButton>
         <label className="ml-1 inline-flex cursor-pointer select-none items-center gap-1.5 text-xs font-medium text-ink-soft" title="select for batch apply">
           <input
             type="checkbox"
@@ -749,15 +751,17 @@ function ClipCard({
           />
           batch
         </label>
-        <button
+        <GlassButton
           type="button"
+          variant="danger"
           disabled={busy !== null}
           onClick={() => void deleteClip()}
           title="delete this clip for good"
-          className="ml-auto inline-flex items-center gap-1 rounded border border-transparent px-2 py-1.5 text-xs font-medium text-ink-soft hover:border-err/40 hover:text-err disabled:opacity-50"
+          className="ml-auto"
+          icon={<Trash2 size={13} aria-hidden />}
         >
-          <Trash2 size={13} aria-hidden /> delete
-        </button>
+          delete
+        </GlassButton>
       </div>
 
       {/* edit forms (R2 parity; R3 replaces with the player-first editor) */}
@@ -881,9 +885,9 @@ function TrimForm({
           <input className={inputCls} type="number" step="0.1" min="0" required
             value={end} onChange={(e) => setEnd(e.target.value)} />
         </label>
-        <button type="submit" disabled={busy !== null} className={btnCls}>
+        <GlassButton type="submit" disabled={busy !== null}>
           save trim
-        </button>
+        </GlassButton>
       </div>
       <p className={`mt-1 text-[0.6875rem] ${lenOk ? "text-ink-soft" : "text-warn"}`}>
         length {fmtTime(Number.isFinite(dur) ? dur : null)} — the gate keeps
@@ -970,9 +974,9 @@ function CaptionForm({
         </label>
       </div>
       <div className="mt-2 flex items-center gap-2">
-        <button type="submit" disabled={busy !== null} className={btnCls}>
+        <GlassButton type="submit" disabled={busy !== null}>
           save captions
-        </button>
+        </GlassButton>
         <span className="text-[0.6875rem] text-ink-soft">re-render to see them</span>
       </div>
     </form>
@@ -1082,9 +1086,9 @@ function StyleForm({
             <option value="false">off</option>
           </select>
         </label>
-        <button type="submit" disabled={busy !== null} className={btnCls}>
+        <GlassButton type="submit" disabled={busy !== null}>
           save style &amp; layout
-        </button>
+        </GlassButton>
       </div>
     </form>
   );

@@ -43,6 +43,7 @@ import {
 import { useNotify } from "../lib/notify";
 import { fmtTime } from "../lib/util";
 import { QuietBadge } from "./bits";
+import { GlassButton } from "./GlassButton";
 import { VideoPreview } from "./VideoPreview";
 
 interface Draft {
@@ -51,9 +52,6 @@ interface Draft {
   start: number;
   end: number;
 }
-
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
 
 export function ManualCropPanel({
   jobId,
@@ -373,20 +371,20 @@ export function ManualCropPanel({
             Drag a crop window over the source when tracking drifts — the
             window wins where you set it, the AI crop fills the gaps.
           </p>
-          <button
+          <GlassButton
             type="button"
             data-role="manual-crop-open"
             disabled={busy || stageBusy || !hasProxy || proxyUrl === null}
             onClick={() => setOpen(true)}
-            className={btnCls}
             title={
               hasProxy && proxyUrl !== null
                 ? "open the manual crop editor over the preview proxy"
                 : "needs the preview proxy — run the pipeline first"
             }
+            icon={<Crop size={13} aria-hidden />}
           >
-            <Crop size={13} aria-hidden /> adjust crop manually
-          </button>
+            adjust crop manually
+          </GlassButton>
         </div>
       ) : (
         <div className="mt-2 flex min-w-0 flex-col gap-2">
@@ -569,7 +567,7 @@ export function ManualCropPanel({
           {/* the explicit commit (two-phase: drafts stay local until
               here — the standing render-cost rule) + the reset path */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <button
+            <GlassButton
               type="button"
               data-role="manual-crop-apply"
               disabled={disabled}
@@ -581,21 +579,20 @@ export function ManualCropPanel({
                     : "no changes yet — drag the window or move the edges first"
               }
               onClick={() => void apply()}
-              className={btnCls}
             >
               apply manual crop
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton
               type="button"
               data-role="manual-crop-reset"
               disabled={busy || stageBusy || !isManual}
               title="clear the saved window — back to the AI crop (queues the re-render)"
               onClick={() => void resetToAi()}
-              className={btnCls}
+              icon={<Eraser size={13} aria-hidden />}
             >
-              <Eraser size={13} aria-hidden /> reset to AI
-            </button>
-            <button
+              reset to AI
+            </GlassButton>
+            <GlassButton
               type="button"
               data-role="manual-crop-close"
               disabled={busy}
@@ -604,11 +601,11 @@ export function ManualCropPanel({
                 setDraft(null);
                 setTouched(false);
               }}
-              className={btnCls}
               title="close the editor — unsaved draft changes are discarded"
+              icon={<X size={13} aria-hidden />}
             >
-              <X size={13} aria-hidden /> close
-            </button>
+              close
+            </GlassButton>
             {dirty && !busy && (
               <QuietBadge text="unsaved draft" title="drag edits are local until you apply" />
             )}

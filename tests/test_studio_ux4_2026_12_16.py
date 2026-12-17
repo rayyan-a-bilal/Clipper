@@ -19,7 +19,6 @@ the S0 primitives with a CLASS-ONLY diff:
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -73,35 +72,39 @@ def test_error_notice_keeps_the_bordered_treatment(ed):
 
 
 def test_buttons_use_the_established_glass_material(ed):
-    """D-UX4-3: btnCls IS the one CaptionsStage glass-ctl string."""
-    m = re.search(r"const btnCls =\s*\n?\s*\"([^\"]+)\"", ed)
-    assert m, "btnCls not found"
-    btn = m.group(1)
-    assert "glass-ctl" in btn and "bg-glass-2" in btn and "glass-surface-strong" in btn
-    # parity with the CaptionsStage precedent (the ONE material)
-    stage = CAPTIONS_STAGE.read_text(encoding="utf-8")
-    assert btn in stage, "btnCls drifted from the CaptionsStage material"
+    """D-UX4-3, SP-11 AMENDED (D-SP11-1): the per-file btnCls copy is
+    RETIRED — every action button rides the GlassButton primitive, which
+    owns the ONE glass material (it IS the CaptionsStage precedent,
+    promoted to the app)."""
+    assert "const btnCls" not in ed, (
+        "the per-file glass string copy is retired (D-SP11-5)"
+    )
+    assert "GlassButton" in ed, "editor buttons ride GlassButton (D-SP11-1)"
+    # the primitive owns the material
+    prim = (SRC / "components" / "GlassButton.tsx").read_text(encoding="utf-8")
+    assert "glass-ctl" in prim and "bg-glass-2" in prim
+    assert "glass-surface-strong" in prim
 
 
 def test_approve_is_the_only_primary(ed):
-    """D-UX4-3: the approve button carries the CaptionsStage primary
-    pattern (accent-deep fill), stays conditional on pending_qc, and
-    exactly ONE button in the page is accent-filled."""
-    assert 'border-accent/60 bg-accent-deep' in ed
+    """D-UX4-3, SP-11 AMENDED (D-SP11-1/D-SP11-3): the accent fill IS
+    the primary variant — approve stays conditional on pending_qc and
+    exactly ONE button in the page is variant=primary."""
+    assert 'variant="primary"' in ed
     assert '"pending_qc"' in ed, "approve must stay conditional on pending_qc"
-    # count BUTTON-class accents: the approve button is the only button
-    # with the accent fill (track marks use bg-accent/10 / plain bars).
-    # Scan each button chunk's head (className may sit on its own line;
-    # the head window covers the opening tag without parsing JSX).
-    btn_accent = [
+    assert ed.count('variant="primary"') == 1, "more than one primary button"
+    # the raw accent-fill pattern is retired app-wide (D-SP11-5)
+    raw_accent = [
         c for c in ed.split("<button")[1:] if "bg-accent-deep" in c[:600]
     ]
-    assert len(btn_accent) == 1, "more than one accent-filled button"
+    assert not raw_accent, "raw accent-filled buttons survive (D-SP11-3)"
 
 
 def test_delete_stays_ghost_until_hover(ed):
-    """D-UX4-3: delete keeps the ghost-until-hover danger pattern."""
-    assert "hover:border-err/40" in ed and "hover:text-err" in ed
+    """D-UX4-3, SP-11 AMENDED (D-SP11-1): delete rides the danger
+    variant — the destructive grammar now lives in the primitive."""
+    assert 'variant="danger"' in ed, "delete rides the danger primitive (D-SP11-1)"
+    assert "hover:border-err/40" not in ed, "the bespoke delete class copy is retired"
 
 
 # -- D-UX4-4: headline + hooks -------------------------------------------------

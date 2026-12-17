@@ -165,7 +165,10 @@ def test_gpu_page_surfaces_are_glass():
 
 
 def test_gpu_page_buttons_and_form_are_glass_material():
-    assert "glass-ctl" in GPU_PAGE, "buttons ride .glass-ctl (D-F4-1)"
+    # SP-11 AMENDMENT (D-SP11-1): the BUTTON side of D-F4-1 now rides the
+    # GlassButton primitive (it owns .glass-ctl); the page keeps the glass
+    # material on its form controls.
+    assert "GlassButton" in GPU_PAGE, "buttons ride GlassButton (D-F4-1/D-SP11-1)"
     assert "bg-glass-2" in GPU_PAGE and "glass-surface-strong" in GPU_PAGE
     assert "border-glass-edge" in GPU_PAGE
     assert "PillInput" in GPU_PAGE, "the watts input is PillInput (D-F4-1)"

@@ -5,6 +5,9 @@
  * the visual reference + the CDP verification target for the lane. */
 import { useState } from "react";
 import { GlassCard, GlassPanel, GlassTabs, PillInput } from "../components/bits";
+/* SP-11 (D-SP11-1): the dev gallery demos the PRIMITIVE — every
+ * button below rides GlassButton so the reference stays honest. */
+import { GlassButton } from "../components/GlassButton";
 
 const STAGES = [
   { id: "source", label: "Source" },
@@ -46,12 +49,9 @@ export function StudioPreviewPage() {
             placeholder="Drop a video link…"
             aria-label="Video URL"
           />
-          <button
-            type="button"
-            className="glass-ctl shrink-0 rounded-pill bg-accent-deep px-5 py-2 text-sm font-semibold text-paper"
-          >
+          <GlassButton type="button" variant="primary" size="md" className="shrink-0">
             Get clips
-          </button>
+          </GlassButton>
         </div>
         <p className="mt-2 text-xs text-ink-soft">
           Stage selected: {stage} — switching tabs never touches this input.
@@ -68,38 +68,24 @@ export function StudioPreviewPage() {
           <p className="mt-1 text-sm text-ink-soft">
             Hover: the edge lightens and the blur steps up (+2px). Press: scale .97.
           </p>
-          <button
-            type="button"
-            className="glass-ctl mt-3 rounded-pill border border-glass-edge bg-glass-2 glass-surface-strong px-4 py-2 text-sm font-medium text-ink"
-          >
+          <GlassButton type="button" size="md" className="mt-3">
             Floating control
-          </button>
+          </GlassButton>
         </GlassCard>
 
         {/* The codified states: default / selected / disabled / busy */}
         <GlassCard className="p-4">
           <p className="text-sm font-semibold text-ink">Standard states</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="glass-ctl rounded-pill border border-glass-edge bg-glass-2 px-3 py-1.5 text-sm text-ink"
-            >
+            <GlassButton type="button" size="md" className="h-9">
               Default
-            </button>
-            <button
-              type="button"
-              aria-pressed="true"
-              className="glass-ctl rounded-pill border border-glass-edge bg-glass-2 px-3 py-1.5 text-sm text-ink"
-            >
+            </GlassButton>
+            <GlassButton type="button" size="md" active aria-pressed="true" className="h-9">
               Selected
-            </button>
-            <button
-              type="button"
-              disabled
-              className="glass-ctl rounded-pill border border-glass-edge bg-glass-2 px-3 py-1.5 text-sm text-ink"
-            >
+            </GlassButton>
+            <GlassButton type="button" size="md" disabled className="h-9">
               Disabled
-            </button>
+            </GlassButton>
             <span className="glass-ctl inline-flex items-center gap-2 rounded-pill border border-glass-edge bg-glass-2 px-3 py-1.5 text-sm text-ink">
               <span aria-hidden className="size-2 animate-pulse rounded-full bg-accent" />
               Busy

@@ -157,7 +157,10 @@ def test_bulk_bar_slides_on_the_shared_tokens():
         'data-role="bulk-delete-go"',
         "Delete selected (",
         "onSelectAll",
-        "disabled:opacity-40",
+        # SP-11 AMENDMENT (D-SP11-1): the go button is the danger
+        # primitive; the disabled dimming rides .glass-ctl:disabled.
+        'variant="danger"',
+        "GlassButton",
     ):
         assert marker in src, f"bulk-bar contract lost: {marker}"
 

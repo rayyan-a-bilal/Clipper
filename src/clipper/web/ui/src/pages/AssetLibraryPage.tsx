@@ -32,6 +32,7 @@ import { describeAssets, toggleSelect } from "../lib/bulk";
 import { useBulkDeleteWatch } from "../lib/bulkwatch";
 import { useNotify } from "../lib/notify";
 import { GlassCard, QuietBadge } from "../components/bits";
+import { GlassButton } from "../components/GlassButton";
 import { BulkDeleteBar } from "../components/BulkDeleteBar";
 
 type TypeKey = "all" | UiAsset["type"];
@@ -220,20 +221,19 @@ export function AssetLibraryPage() {
           <div className="flex flex-col gap-2" data-role="asset-filters">
             <div className="flex flex-wrap items-center gap-1.5">
               {TYPE_CHIPS.map((c) => (
-                <button
+                <GlassButton
                   key={c.key}
                   type="button"
+                  variant="chip"
+                  active={type === c.key}
                   aria-pressed={type === c.key}
                   onClick={() => setType(c.key)}
-                  className={`glass-ctl rounded-full px-3 py-1.5 text-xs font-medium ${
-                    type === c.key ? "text-accent-deep" : "text-ink-soft"
-                  }`}
                 >
                   {c.label}
                   <span className="ml-1 tabular-nums opacity-70">
                     {counts[c.key] ?? 0}
                   </span>
-                </button>
+                </GlassButton>
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -257,20 +257,17 @@ export function AssetLibraryPage() {
                   </option>
                 ))}
               </select>
-              <button
+              <GlassButton
                 type="button"
+                variant="chip"
+                active={selectMode}
                 aria-pressed={selectMode}
                 title="select assets for bulk delete"
                 onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-                className={`glass-ctl rounded-full border px-3 py-2 text-xs font-medium ${
-                  selectMode
-                    ? "border-accent/40 text-accent-deep"
-                    : "border-line text-ink-soft"
-                }`}
                 data-role="select-toggle"
               >
                 {selectMode ? "selecting" : "Select"}
-              </button>
+              </GlassButton>
             </div>
           </div>
 

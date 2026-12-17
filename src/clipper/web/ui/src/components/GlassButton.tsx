@@ -105,7 +105,7 @@ export const GlassButton = forwardRef<HTMLButtonElement, GlassButtonProps>(
       "glass-ctl group inline-flex items-center justify-center rounded-pill border",
       VARIANT_BASE[variant],
       active ? (ACTIVE_SWAP[variant] ?? "") : "",
-      isIcon ? "" : SIZE_BASE[size],
+      isIcon ? SIZE_BASE.icon : SIZE_BASE[size],
       variant === "ghost" ? "hover:text-ink" : "",
       className ?? "",
     ]

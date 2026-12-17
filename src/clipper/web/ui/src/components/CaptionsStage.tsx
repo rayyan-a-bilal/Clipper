@@ -40,9 +40,7 @@ import { fmtTime } from "../lib/util";
 import { CaptionOverlay } from "./CaptionOverlay";
 import { VideoPreview } from "./VideoPreview";
 import { GlassCard, GlassPanel, GlassTabs } from "./bits";
-
-const btnCls =
-  "glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-glass-edge bg-glass-2 glass-surface-strong px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50";
+import { GlassButton } from "./GlassButton";
 
 const fldCls =
   "w-full min-w-0 rounded-r1 border border-line bg-card px-2 py-1.5 text-xs text-ink";
@@ -684,42 +682,41 @@ export function CaptionsStage({
 
                 {/* the action bar — every action rides an EXISTING mirror */}
                 <div className="mt-auto flex min-w-0 flex-wrap items-center gap-2 border-t border-line pt-3">
-                  <button
+                  <GlassButton
                     type="button"
+                    variant="primary"
                     disabled={busy !== null || !dirty}
                     title="commit the draft — carries all 20 caption knobs"
                     onClick={() => void apply()}
-                    className="glass-ctl inline-flex items-center gap-1.5 rounded-r1 border border-accent/60 bg-accent-deep px-3 py-1.5 text-xs font-semibold text-paper disabled:opacity-50"
                   >
                     apply
-                  </button>
-                  <button
+                  </GlassButton>
+                  <GlassButton
                     type="button"
                     disabled={busy !== null || !dirty}
                     onClick={resetDraft}
-                    className={btnCls}
+                    icon={<RotateCcw size={13} aria-hidden />}
                   >
-                    <RotateCcw size={13} aria-hidden /> reset draft
-                  </button>
-                  <button
+                    reset draft
+                  </GlassButton>
+                  <GlassButton
                     type="button"
                     disabled={busy !== null}
                     title="queue a re-render (watch Activity)"
                     onClick={() => void rerender()}
-                    className={btnCls}
+                    icon={<RefreshCw size={13} aria-hidden />}
                   >
-                    <RefreshCw size={13} aria-hidden /> re-render
-                  </button>
-                  <button
+                    re-render
+                  </GlassButton>
+                  <GlassButton
                     type="button"
                     disabled={busy !== null}
                     title="burn ONE real frame at the playhead — the committed proof"
                     onClick={() => void burnProof()}
-                    className={btnCls}
+                    icon={<Camera size={13} aria-hidden />}
                   >
-                    <Camera size={13} aria-hidden /> burn proof @{" "}
-                    {fmtTime(vTime)}
-                  </button>
+                    burn proof @ {fmtTime(vTime)}
+                  </GlassButton>
                 </div>
                 <p className="text-[0.6875rem] text-ink-soft">
                   Apply writes the clip&apos;s caption layer (all 20 knobs

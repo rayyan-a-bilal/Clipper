@@ -13,6 +13,7 @@
  * passes through untouched; this is presentation only. */
 import { motion } from "framer-motion";
 import { slideUpVariants } from "../lib/motion";
+import { GlassButton } from "./GlassButton";
 
 export function BulkDeleteBar({
   count,
@@ -47,31 +48,28 @@ export function BulkDeleteBar({
         {count} {noun} selected
       </span>
       {onSelectAll && (
-        <button
-          type="button"
-          onClick={onSelectAll}
-          className="glass-ctl rounded-pill border border-line px-3 py-1 text-xs font-medium text-ink-soft"
-        >
+        <GlassButton type="button" variant="chip" onClick={onSelectAll}>
           select all {total} shown
-        </button>
+        </GlassButton>
       )}
-      <button
+      <GlassButton
         type="button"
+        variant="danger"
         disabled={count === 0 || busy}
         onClick={onDelete}
         data-role="bulk-delete-go"
         title={`delete the ${count} selected ${noun} for good`}
-        className="rounded border border-transparent px-3 py-1.5 text-xs font-semibold text-err transition-colors hover:border-err/40 hover:bg-err/10 disabled:opacity-40 disabled:hover:border-transparent disabled:hover:bg-transparent"
       >
         Delete selected ({count})
-      </button>
-      <button
+      </GlassButton>
+      <GlassButton
         type="button"
+        variant="ghost"
         onClick={onCancel}
-        className="ml-auto rounded border border-transparent px-3 py-1.5 text-xs font-medium text-ink-soft hover:text-ink"
+        className="ml-auto"
       >
         cancel
-      </button>
+      </GlassButton>
     </motion.div>
   );
 }
