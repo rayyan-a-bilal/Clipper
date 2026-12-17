@@ -320,6 +320,83 @@ clean, console clean; pins re-aimed for any changed structure. Docs sync
 
 ### SP-6 — App-wide glass button style (audit-inventoried)
 
+**SP-6 lane verdicts (spec-first, D-SP6-1…8, recorded BEFORE code —
+session 59):**
+
+- **D-SP6-1 — the primitive.** NEW `components/GlassButton.tsx`
+  (standalone file; `bits.tsx` keeps the S0 material primitives).
+  `GlassButton` = `forwardRef` button (React 18) carrying the audit §1.1
+  taxonomy as `variant`: **primary · secondary · ghost · danger · icon ·
+  chip** (F1–F5 + F8). F6 tabs STAY `GlassTabs` (its own component;
+  M10 layoutId indicator is SP-9). F7 nav rows stay the drawer's `<a>`
+  grammar — the M3 amendment (150 ms color transition on nav items +
+  theme toggle) lands in-lane as a class-level diff. Inline text links
+  keep the ghost-LINK grammar (color shift, no nudge) — the primitive
+  targets pill actions.
+- **D-SP6-2 — lockup + hover nudge.** `icon` prop (lucide; size 13 sm /
+  16 md / 18 icon-variant) + the label in a span carrying
+  `whitespace-nowrap transition-transform duration-150
+  group-hover:translate-x-0.5` — the audit §5 signature: the LABEL nudges
+  x+2px on hover, compositor-only transform, ≤150 ms micro law;
+  reduced-motion collapses via the M16 kill-switch. `labelClassName`
+  escape hatch merges onto the label span (truncate cases, e.g. the
+  upload file name). `variant="icon"` is icon-only: no nudge, the
+  aria-label law unchanged. NO framer in the primitive (audit §3 row 6:
+  button micro-interactions stay CSS — framer per-button = bundle cost
+  with zero visual delta).
+- **D-SP6-3 — states without utility conflicts.** `active?: boolean`
+  SWAPS the whole highlighted color set inside the primitive (a Tailwind
+  class append can never win a same-property conflict — order in the
+  generated stylesheet decides, so state must be chosen, not merged):
+  chip `border-line text-ink-soft` ⇄ active `border-accent/60
+  bg-accent/10 text-ink`; secondary gains the same active highlight
+  (the import panel's drag-over highlight and the studio Manual toggle
+  ride it). Primary hover feedback = `bg-accent/10 → accent/20`
+  (color-only, ban-guard clean). Disabled rides the codified
+  `.glass-ctl:disabled` (the repeated inline `disabled:opacity-50`
+  strings retire — identical 0.5). `className` is a GEOMETRY-only
+  escape hatch (h-8/flex-1/shrink-0/px overrides); color/state belongs
+  to the variant system.
+- **D-SP6-4 — sizes.** `sm` = `gap-1.5 px-3 py-1 text-xs` + icon 13
+  (the app's action density, default) · `md` = `h-10 px-4 text-sm gap-2`
+  + icon 16 (form CTAs) · `icon` = `size-10` glass pill + icon 18
+  (shell triggers). Concentric law (§5, "untouched"): NESTED controls
+  keep their own radii and are NOT migrated — the Projects toolbar
+  trio (r1), dock task-cancel (r1), clip-rail chips + timeline region/
+  chip bands (r1/sm, selection grammar), chip-strip micro buttons, and
+  the RegionRow select (truncate/min-w-0 requirement). These are
+  domain/selection grammar, not the pill-action families.
+- **D-SP6-5 — migration scope this lane** (audit §6 SP-6 list):
+  NavDrawer trigger + M3 nav/theme color transitions; ActivityDock
+  close ×; SourcesPage delete; SourceProjectActions Auto-clip/Manual;
+  SourceImportPanel Upload/Import; ProjectsPage filter chips + clear
+  filters + New project; StudioPage auto-clip / manual-clip-toggle /
+  manual-clear / transcript-run / manual-create / manual-clear-all.
+  SP-11 keeps the REST of census §1.2 (JobDetail, ClipEditor,
+  StudioPreviewPage, NewJobForm, all stages + panels, JobRow,
+  Users/Gpu/Posts/Assets/Home, BulkDeleteBar, Toaster, SourceControls,
+  bits). LIVING-DOC AMENDMENT: the plan/card SP-11 text "Studio 12"
+  is amended — StudioPage's pill ACTIONS migrate here; the 6 kept
+  Studio sites are the D-SP6-4 domain grammar, permanently SP-11's or
+  nobody's.
+- **D-SP6-6 — behaviour fence.** ZERO backend diff (frontend-only
+  lane; the D-SP5-4 permission goes unused). Every `data-role`,
+  `onClick`, `disabled`, `title`, `aria-*`, and `type` contract passes
+  through the primitive untouched; submit contracts byte-identical
+  (Auto-clip `{}`, Manual `{mode:"quick"}`, Import, Create-N loop) —
+  the existing sx/su/sp pin families + a CDP fetch recorder prove it.
+- **D-SP6-7 — one-primary law, honestly.** F1 primary = the accent/10
+  ACTION accent (not accent-FILL; no accent-filled button is
+  introduced). Where two primaries can share a view, disabled-gating
+  keeps exactly ONE actionable: transcript-run renders only while the
+  transcript gate holds Create disabled; manual-create is disabled
+  without a transcript. The accent-FILL one-per-view law (UX-4)
+  stands unchanged.
+- **D-SP6-8 — ActivityDock edge tab stays bespoke.** The edge-attached
+  half-pill tab + unread badge is not a pill action (concentric/edge
+  geometry); SP-9 owns the dock's motion pass. Its close × migrates
+  (ghost); the task-cancel row button keeps r1 concentric (D-SP6-4).
+
 Scoped by D-SP6-1: the button/link family gets ONE style language
 throughout the app, derived from the SP-7 census (every family listed
 there migrates in SP-6 or an explicitly appended successor lane). The
@@ -400,6 +477,12 @@ deletes stay the SAME mirrors; the exit animation is presentation only
 exits + siblings reflow smoothly, 390 px clean. Docs sync + self-merge.
 
 ### SP-11 — App-wide button sweep (census checklist)
+
+(LIVING-DOC AMENDMENT, SP-6 session 59: "Studio 12" is DONE —
+StudioPage's pill actions migrated to the GlassButton primitive in
+SP-6; its remaining sites are D-SP6-4 domain grammar, not census
+families. ProjectsPage/SourcesPage/SourceProjectActions/
+SourceImportPanel/NavDrawer/ActivityDock likewise migrated in SP-6.)
 
 Audit §5/§1.2: migrate the REMAINING census files (JobDetailPage 15,
 ClipEditorPage 11, StudioPage 12, stages, Users/Gpu/Posts/AssetLibrary/
