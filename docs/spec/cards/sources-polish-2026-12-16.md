@@ -589,6 +589,58 @@ deletes stay the SAME mirrors; the exit animation is presentation only
 (delete flow pins untouched). Acceptance: gates; CDP — delete a card →
 exits + siblings reflow smoothly, 390 px clean. Docs sync + self-merge.
 
+**SP-10 lane verdicts (spec-first, session 61, committed BEFORE code):**
+
+- **D-SP10-1 — the exit vocabulary is ONE pure addition**: NEW
+  `gridItemVariants` in `lib/motion.ts` carrying the retired hand-rolled
+  leaving pair VERBATIM into framer form (4px y-drop, `scale 0.99`,
+  fade — all compositor-only, micro law ≤150 ms). The module stays pure
+  (zero imports); `listVariants` (container stagger) is REUSED as-is.
+- **D-SP10-2 — reflow mechanism**: `AnimatePresence mode="popLayout"`
+  around each grid's item list + `layout` on EVERY item (Projects grid,
+  Projects list, Sources grid). popLayout pops the exiting item out of
+  flow immediately so siblings GLIDE into the gap during the fade (the
+  audit's "auto-reflow, not just fade" moment); framer projection is
+  transform-only, so the 120fps compositor law holds. The grid
+  containers gain `relative` so a popped item positions against its own
+  grid, not an ancestor.
+- **D-SP10-3 — the hook timer retires**: `useJobActions`' 160 ms
+  `setTimeout` + `leaving` set were hand-coded framer's job. On mirror
+  success `onDeleted` now fires IMMEDIATELY; AnimatePresence drives the
+  exit, then unmounts. `leaving` disappears from the hook return, the
+  JobRow prop, and the ProjectCard prop (ProjectsPage is the only
+  consumer — verified). CONFIRM text, mirrors, toasts, dock note copy:
+  untouched (presentation-only diff).
+- **D-SP10-4 — first-paint stagger (audit §3 row 5, SP-9 deferred the
+  grids here)**: the container pattern ActivityDock already ships —
+  `motion.ul/div` with `listVariants` (`staggerChildren`) + items
+  inheriting the variant labels. Later mounts (filter/search changes)
+  fade in individually without stagger; CDP verifies both legs and any
+  glitch is recorded, not guessed.
+- **D-SP10-5 — Assets grid is OUT of scope**: the census (§1/§2) carries
+  no hand-rolled leaving pair there (deletes are bulk-only through the
+  task watcher + reload); per audit §7 the census IS the discovery, so
+  the §3 row-2 "+ Assets" clause is satisfied by NOT carrying it.
+- **D-SP10-6 — Sources needs ZERO new state**: the delete flow already
+  refetches; the row's key disappears and presence animates the exit +
+  reflow. No hook, no leaving set, no timer.
+- **D-SP10-7 — `forwardRef` on the three item components** (JobRow,
+  ProjectCard, SourceCard) onto their motion element: popLayout measures
+  the exiting child through its ref; the public props are otherwise
+  unchanged (additive-ref pattern).
+- **D-SP10-8 — M6's `transition-all` dies WITH the pair**: the class is
+  removed, not replaced — framer owns enter/exit, CSS keeps hover-only
+  transitions (M8 thumb law untouched). No other surface changes.
+
+Reduced motion rides the standing pair (App-root `MotionConfig
+reducedMotion="user"` + the index.css kill-switch) — unchanged.
+Acceptance per the lane text above; pins: node laws over the REAL
+motion.ts (compositor-only walk incl. the exit variant), source fences
+on the three surfaces + the retired-timer law, the SP-8 framer-import
+allowlist extended IN-LANE (JobRow.tsx, SourcesPage.tsx — ProjectsPage
+already listed), delete-mirror survival fences, dist freshness on the
+`popLayout` marker + real-dist ban guard.
+
 ### SP-11 — App-wide button sweep (census checklist)
 
 (LIVING-DOC AMENDMENT, SP-6 session 59: "Studio 12" is DONE —
