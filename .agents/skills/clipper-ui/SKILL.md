@@ -308,8 +308,14 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   compositor-only props app-wide; button work SHIPPED in SP-6 — ONE shared
   `components/GlassButton.tsx` primitive (audit §1.1 taxonomy as `variant`, label
   hover-nudge via `group-hover:translate-x-0.5`, `active` = in-primitive state SWAP,
-  NO framer) with shell/drawer + Sources/Projects/Studio migrated; SP-11 sweeps the
-  REST of the census onto it. Motion showcases SHIPPED SP-9/SP-10: grid/list items are
+  NO framer). SP-11 SHIPPED 2026-12-17: the REST of the census migrated — 82 sites → the
+  primitive across 21 files; accent-FILL is DEAD (survivors ride `variant="primary"`);
+  per-file `btnCls`/`btnPrimary` constants retired; `tests/test_sp11_button_sweep_2026_12_17.py`
+  fences a 28-file per-file raw-`<button>` KEEP table — a NEW raw `<button>` in a census file
+  FAILS the pin: new action buttons ride GlassButton (or extend the table with a card verdict);
+  documented keeps = domain grammar (Studio rail, SourceControls transport, GlassTabs, nav
+  grammar, warn-bordered write ×2, ExportStage `anchorCls` anchors, etc.). Motion showcases
+  SHIPPED SP-9/SP-10: grid/list items are
   FRAMER items — `gridItemVariants` in `lib/motion.ts` (the retired hand-rolled leaving pair
   verbatim) + `layout` + `forwardRef` onto the motion element + `AnimatePresence
   mode="popLayout"` over `relative` containers (JobRow/ProjectCard/SourceCard carry

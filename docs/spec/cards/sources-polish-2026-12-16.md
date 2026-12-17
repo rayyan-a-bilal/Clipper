@@ -177,7 +177,7 @@ VERDICTS (user answers 2026-12-16 — binding):
   audit-derived lanes — SP-6 is no longer scoped to three surfaces.
 
 ## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 ✅ → SP-8 ✅ →
-SP-5 ✅ → SP-6 ✅ → SP-9 ✅ → SP-10 ✅ → SP-11 → SP-4; SP-2/SP-3 scrapped)
+SP-5 ✅ → SP-6 ✅ → SP-9 ✅ → SP-10 ✅ → SP-11 ✅ → SP-4; SP-2/SP-3 scrapped)
 
 ### SP-7 — Design & animation audit (docs-only) — **DONE 2026-12-16**
 
@@ -748,6 +748,56 @@ Acceptance: gates + census-complete fence; CDP sweep of 3 surfaces;
   gone, survival of every `data-role`/endpoint/click contract
   (spot pins), and dist freshness. Zero backend diff (D-SP6-6 law
   carries).
+
+**SP-11 OUTCOME (SHIPPED — session 62 impl + session 63 recovery-ship,
+branch `sources-polish-sp11-2026-12-17`, spec-first `1fb0c27`):** all
+FIVE verdicts landed as written. **RECOVERY NOTE:** session 62 died
+mid-implementation (model glitch: "No models match pattern
+ollama/qwen4-35b-a3b-128k") after the spec-first commit + full
+implementation, leaving a dirty tree; the driver's dirty-tree guard
+halted the loop correctly; session 63 verified the orphaned WIP green
+and shipped it — no work was redone. Code: **82 button sites migrated
+to the SP-6 primitive** (17 → 99 GlassButton sites in src) across 21
+UI files — JobDetailPage, ClipEditorPage, StudioPreviewPage (the
+showcase now demos the PRIMITIVE), NewJobForm, SubjectPickPanel,
+ReframeStage (format pills + mode toggles → chip `active`),
+JobSettingsPanel, CaptionsStage, ClipPostingPage, ManualCropPanel,
+JobRow, BatchReframeSection, UsersPage, ExportStage, BulkDeleteBar,
+PostsPage, AssetLibraryPage (type chips + select toggle → chip),
+Toaster (dismiss × → ghost `size-7`, the ActivityDock close-×
+precedent), GpuPage. The accent-FILL language is RETIRED app-wide
+(D-SP11-3) — survivors ride `variant="primary"`. **D-SP11-4 primitive
+repair:** the icon variant's skipped size branch fixed
+(`isIcon ? SIZE_BASE.icon : …`) + source pin — the NavDrawer trigger's
+~icon-width bug dies with it. 13 per-file `btnCls`/`btnPrimary`
+constants RETIRED with their last raw site; both retired class strings
+gone from src AND dist. **ONE keep beyond D-SP11-2, documented:**
+ExportStage's anchor actions (GlassButton renders real `<button>`
+only) keep raw markup carrying the primitive's exact class string via
+a local `anchorCls` so the bar reads as one set — anchors are not
+census buttons; the keep table counts `<button` sites and is
+unaffected. Fence `tests/test_sp11_button_sweep_2026_12_17.py`: the
+28-file per-file raw-`<button>` KEEP table (a NEW raw button outside
+the table fails the pin — census stays complete as the app grows),
+full-migration import fences ×11, retired-constant + retired-string
+fences (src + built dist), the icon-size repair pin, 10-surface
+data-role/endpoint/click survival spot pins, dist freshness, real-dist
+ban guard. 5 stale pin files re-aimed (UX-4/F3-2026-12-13/F4/O-2/SP-9
+pins that pinned the retired per-file class strings — verdicts cited
+inline). Suite **2727 passed / 1 skipped**, ruff + ban-guard + tsc +
+build clean, dist fresh + committed (build reproduces byte-identical
+hashes). Review (two-axis, recovery session): 0 hard / 0 spec-missing.
+**CDP 12/12** on a throwaway server (:34811, fresh `/tmp/sp11-cdp`,
+CWD-local config.yaml, auth off, ZERO seeding): three census surfaces
+`#/` (16 primitive buttons incl. the size-10 icon upload at 50px over
+a 20px root — the D-SP11-4 repair measured live), `#/gpu` (3 primitive,
+0 raw), `#/studio-preview` (15 primitive, 0 raw — the showcase demos
+the primitive); 390 px zero overflow on all three; console clean.
+Harness note (1 new face): the per-surface raw-button census must
+EXCLUDE the shell — the NavDrawer theme toggle (F7 keep) renders on
+every page and reads as a stray raw button otherwise. NEXT: **SP-4 —
+test-suite triage** (last lane). Prod: SP-11 goes live on the user's
+next `clipwebrestart`.
 
 ### SP-4 — Test-suite triage + strict-redundancy deletion (AUTONOMOUS)
 
