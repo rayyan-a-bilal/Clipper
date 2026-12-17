@@ -177,7 +177,7 @@ VERDICTS (user answers 2026-12-16 — binding):
   audit-derived lanes — SP-6 is no longer scoped to three surfaces.
 
 ## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 ✅ → SP-8 ✅ →
-SP-5 ✅ → SP-6 → SP-9 → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
+SP-5 ✅ → SP-6 ✅ → SP-9 → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
 
 ### SP-7 — Design & animation audit (docs-only) — **DONE 2026-12-16**
 
@@ -318,7 +318,19 @@ Esc closes, focus returns, drawer + dock never overlap illegally, 390 px
 clean, console clean; pins re-aimed for any changed structure. Docs sync
 + self-merge.
 
-### SP-6 — App-wide glass button style (audit-inventoried)
+### SP-6 — App-wide glass button style (audit-inventoried) — **DONE 2026-12-16**
+
+**SHIPPED** (session 59, branch `sources-polish-sp6-2026-12-16` off
+`bc89190`, merged under the standing GO — see the loop-plan ledger
+line). NEW `components/GlassButton.tsx` (the D-SP6-1…8 verdicts below,
+implemented as written); migration per D-SP6-5 incl. the M3 150 ms
+nav/theme color transitions; suite 2637/1 + ruff + ban-guard + tsc +
+build clean; review 3 findings all fixed in-lane; CDP 15/15 (nudge
+computed 2.5px, M3 0.15s, chip swap, Esc/focus-return, zero console
+errors). Harness faces learned: Tailwind v4 emits the nudge as the CSS
+`translate` PROPERTY (computed-transform probes lie) and headless
+chrome needs `--blink-settings=primaryHoverType=2,availableHoverTypes=2`
+for `@media(hover:hover)` to match.
 
 **SP-6 lane verdicts (spec-first, D-SP6-1…8, recorded BEFORE code —
 session 59):**

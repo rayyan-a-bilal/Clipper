@@ -305,8 +305,11 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   `transition-[width]` dead), `NavDrawer.tsx` = the ONE right-edge click drawer (w-72
   max-w-[85vw], both breakpoints, scrim/Esc/focus-trap) + top-right `nav-trigger` + mutual
   exclusion with the now-CONTROLLED ActivityDock (Shell owns both states); 120fps law =
-  compositor-only props app-wide; button work converges on ONE shared
-  primitive (8-family taxonomy) — SP-6 is next. Census tables in the audit are
+  compositor-only props app-wide; button work SHIPPED in SP-6 — ONE shared
+  `components/GlassButton.tsx` primitive (audit §1.1 taxonomy as `variant`, label
+  hover-nudge via `group-hover:translate-x-0.5`, `active` = in-primitive state SWAP,
+  NO framer) with shell/drawer + Sources/Projects/Studio migrated; SP-11 sweeps the
+  REST of the census onto it. Census tables in the audit are
   the discovery — implementation lanes add to them in-lane, never re-derive. CDP note: full
   chromium won't boot on this box — playwright `chrome-headless-shell` + `--no-sandbox`; the
   O1 roadmap-word scan is comment-inclusive (dodge "translate" in UI comments).
