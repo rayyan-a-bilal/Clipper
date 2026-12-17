@@ -14,7 +14,7 @@
  * still referenced by a project is refused verbatim (409) and the
  * refusal toast is the truth. Bulk asset grids NEVER select sources.
  * SX-2 (D-SX2-6/7): each card carries the shared SourceProjectActions
- * (Auto-clip / Make clips by hand over the ONE mirror), and the studio
+ * (Auto-clip / Manual over the ONE mirror), and the studio
  * head's "start from source" deep link `#/sources?source=<id>` seeds a
  * focus filter (F1 `?filter=` precedent — unknown id → full grid).
  * Grid discipline: explicit columns (S0 lesson — implicit grids
@@ -69,18 +69,22 @@ function SourceCard({
   busy: boolean;
 }) {
   return (
-    <GlassCard>
-      <div className="min-w-0" data-role="source-card">
+    /* SP-1 (card sources-polish-2026-12-16): ProjectCard parity —
+       GlassCard ships NO padding, so the card owns it: p-4 surface +
+       the gap-2 column rhythm + h-full equal-height grid cards (the
+       2026-12-16 user report was content bleeding to the edge). */
+    <GlassCard className="h-full min-w-0 p-4">
+      <div className="flex min-w-0 flex-col gap-2" data-role="source-card">
         {row.thumbnail_url && row.exists ? (
           <img
             src={row.thumbnail_url}
             alt=""
             loading="lazy"
             decoding="async"
-            className="mb-2 aspect-video w-full rounded-lg object-cover"
+            className="aspect-video w-full rounded-lg object-cover"
           />
         ) : (
-          <div className="mb-2 flex aspect-video w-full items-center justify-center rounded-lg border border-line bg-glass-2">
+          <div className="flex aspect-video w-full items-center justify-center rounded-lg border border-line bg-glass-2">
             <Film size={22} aria-hidden className="text-ink-soft" />
           </div>
         )}
@@ -90,7 +94,7 @@ function SourceCard({
         <p className="truncate text-xs text-ink-soft" title={row.filename}>
           {row.filename}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
           <OriginMark row={row} />
           {row.duration_s !== null && (
             <span className="tabular-nums">{fmtTime(row.duration_s)}</span>
@@ -99,21 +103,28 @@ function SourceCard({
           <span>{ago(row.imported_at)}</span>
           {!row.exists && <QuietBadge text="file missing" />}
         </div>
-        <SourceProjectActions sourceId={row.id} exists={row.exists} />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onDelete(row)}
-          title={
-            row.exists
-              ? "delete this source and its file for good"
-              : "remove this vault row (the file is already gone)"
+        <SourceProjectActions
+          sourceId={row.id}
+          exists={row.exists}
+          /* SP-1: delete folds INTO the actions' border-t footer row
+             (SX-4 keeps the confirm + verbatim server refusal). */
+          footerExtra={
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onDelete(row)}
+              title={
+                row.exists
+                  ? "delete this source and its file for good"
+                  : "remove this vault row (the file is already gone)"
+              }
+              data-role="source-delete"
+              className="inline-flex items-center gap-1 rounded border border-transparent px-2 py-1 text-xs font-medium text-ink-soft transition-colors hover:border-err/40 hover:text-err disabled:opacity-40"
+            >
+              <Trash2 size={12} aria-hidden /> delete
+            </button>
           }
-          data-role="source-delete"
-          className="mt-2 inline-flex items-center gap-1 rounded border border-transparent px-2 py-1 text-xs font-medium text-ink-soft transition-colors hover:border-err/40 hover:text-err disabled:opacity-40"
-        >
-          <Trash2 size={12} aria-hidden /> delete
-        </button>
+        />
       </div>
     </GlassCard>
   );
@@ -239,7 +250,7 @@ export function SourcesPage() {
       {rows.length === 0 && !error ? (
         <GlassCard>
           <div
-            className="flex flex-col items-center gap-2 py-10 text-center"
+            className="flex flex-col items-center gap-2 px-6 py-10 text-center"
             data-role="sources-empty"
           >
             <FolderInput

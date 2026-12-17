@@ -141,7 +141,8 @@ def test_source_actions_picker_overrides_only_when_picked():
     assert 'value=""' in src
     # the override lands on the SAME knobs body the recipe uses
     assert re.search(r"if \(formatPick\)[\s\S]{0,40}body\.format = formatPick", src)
-    # "Make clips by hand" is untouched — mode=quick verbatim, no format
+    # "Manual" (SP-1 rename of the old label) is untouched — mode=quick
+    # verbatim, no format
     assert re.search(r'start\(sourceId, \{ mode: "quick" \}', src)
 
 

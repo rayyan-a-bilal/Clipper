@@ -345,7 +345,11 @@ def test_source_project_actions_component_contract():
         "submits ONLY through the SX-2 mirror (ONE endpoint)"
     )
     assert "RECIPES" in src, "recipe pills/select read lib/recipes.ts (ONE list)"
-    assert "Make clips by hand" in src
+    # SP-1 (card sources-polish-2026-12-16): the hand button is "Manual"
+    # (label + tooltip + toast label) — the old long label broke the
+    # card's visual rhythm. The mode=quick SUBMIT payload stays frozen.
+    assert "Manual" in src
+    assert "Make clips by hand" not in src
     assert "Auto-clip" in src
     assert "quick" in src, "the manual path submits mode=quick (SX-3 law)"
     assert "/api/ui/tasks" in src, "O2 watcher discipline"
@@ -393,7 +397,10 @@ def test_committed_dist_carries_the_sx2_hooks():
         for p in DIST_DIR.rglob("*.js")
     ]
     joined = "\n".join(blobs)
-    assert "Make clips by hand" in joined, "dist is stale — rebuild (SX-2)"
+    # SP-1 re-aim: "Manual" is the shipped label (old "Make clips by
+    # hand" string must be GONE from a fresh bundle).
+    assert '"Manual"' in joined, "dist is stale — rebuild (SP-1)"
+    assert "Make clips by hand" not in joined, "dist is stale — rebuild (SP-1)"
 
 
 def test_real_dist_still_passes_the_ban_guard():

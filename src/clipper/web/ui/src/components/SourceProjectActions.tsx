@@ -6,7 +6,7 @@
  * (`POST /api/ui/sources/{id}/job`, knobs via the server's ONE
  * `parse_job_knobs` copy). The recipe select reads `lib/recipes.ts`
  * (ONE list) and offers LIVE recipes only — a coming recipe with real
- * knobs would be a lying control (O1 honesty law). "Make clips by hand"
+ * knobs would be a lying control (O1 honesty law). "Manual"
  * submits `mode=quick` (SX-3 owns the in-stage manual controls).
  *
  * After submit the hook watches `/api/ui/tasks` (O2 watcher discipline,
@@ -15,7 +15,7 @@
  * carries the error). `exists=false` disables everything: a vault row
  * whose file is gone can never start a project. */
 import { Clapperboard, Scissors } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   getJson,
   postJson,
@@ -131,13 +131,20 @@ const LIVE_RECIPES = RECIPES.filter((r) => r.status === "live");
 
 /** The source-card action row: recipe select + the two honest buttons.
  * `exists=false` (file gone) disables both — the vault row is the
- * index, the file is the truth. */
+ * index, the file is the truth. SP-1 (card sources-polish-2026-12-16):
+ * `footerExtra` lets the owning page fold its secondary action (the
+ * vault delete) INTO this border-t footer row instead of floating a
+ * second block under it — the ProjectCard footer discipline. */
 export function SourceProjectActions({
   sourceId,
   exists,
+  footerExtra,
 }: {
   sourceId: string;
   exists: boolean;
+  /** SP-1: rendered right-aligned inside the footer row (additive —
+   * absent renders the byte-identical action block). */
+  footerExtra?: ReactNode;
 }) {
   const { start, watching } = useSourceProject();
   const [recipeId, setRecipeId] = useState("custom");
@@ -147,7 +154,7 @@ export function SourceProjectActions({
   const disabled = !exists || watching;
   return (
     <div
-      className="mt-3 flex flex-col gap-2 border-t border-line pt-2"
+      className="mt-1 flex flex-col gap-2 border-t border-line pt-2"
       data-role="source-project-actions"
     >
       <select
@@ -198,16 +205,19 @@ export function SourceProjectActions({
         <button
           type="button"
           disabled={disabled}
-          title="Make clips by hand — quick mode, manual clipping in the studio (SX-3)"
-          onClick={() =>
-            void start(sourceId, { mode: "quick" }, "Make clips by hand")
-          }
+          title="Manual — quick mode, manual clipping in the studio"
+          onClick={() => void start(sourceId, { mode: "quick" }, "Manual")}
           className="glass-ctl inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-pill border border-glass-edge px-3 text-xs font-medium text-ink disabled:opacity-50"
         >
           <Scissors size={13} aria-hidden />
-          Make clips by hand
+          Manual
         </button>
       </div>
+      {footerExtra && (
+        /* SP-1: the delete action joins the footer row (right-aligned,
+           separated from the start-project primaries). */
+        <div className="flex flex-wrap items-center justify-end gap-2">{footerExtra}</div>
+      )}
       {!exists && (
         <p className="text-[0.6875rem] text-err">
           The file for this source is missing — re-import to make a
