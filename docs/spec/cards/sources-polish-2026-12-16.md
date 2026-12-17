@@ -1,0 +1,301 @@
+# Card — sources polish + design follow-ups + test triage (2026-12-16)
+
+Status: **QUEUED** — Phase SP in `docs/spec/loop-plan-2026-12-12.md`.
+**ROLLING DESIGN CARD (user 2026-12-16: "I want to queue more design
+changes where I guide you a little")** — further user-guided design
+lanes append here as SP-7+ rather than spawning cards.
+Origin: the user's post-SU review (verbatim gist, 2026-12-16):
+
+1. "Look at how the my project card is laid out so nicely, the sources
+   just looks like shit" — the Sources cards must match the ProjectCard
+   layout discipline (padding, rhythm, typography, footer rule).
+2. "instead of 'Make clips by hand' it should be 'Manual' so it doesn't
+   look off" — the long button label breaks the card's visual rhythm.
+3. ~~staggered dropdowns~~ — **SCRAPPED by the user 2026-12-16**
+   ("scrap the drop down for now"): SP-2/SP-3 never worked; the idea may
+   return as a future lane, nothing is deleted from the suite over it.
+4. "I also want to do a refactor of our tests, and remove all the tests
+   that we don't absolutely need" — scoped as SP-4 triage WITH a
+   hard approval gate (see §1 SP-4 constraints; the loop's safety net is
+   the suite — deletions ship only against a user-approved list).
+5. **The pasted example (arrived 2026-12-16, second message):** the
+   motion-sidebar pattern (rail that expands with labels + click drawer).
+   User direction: "Glass buttons do a redesign with this as the baseline
+   around where our buttons are and with the slide out for both the right
+   hand but only if you click, everything should be 120fps."
+   → SP-5 (slide-out redesign, CLICK-only, no hover-expand) + SP-6
+   (glass button redesign).
+6. **User answers + re-scope (2026-12-16, third message — binds every
+   lane below):**
+   - **Q1 = C** — the slide-out is ONE right-hand drawer serving BOTH
+     the desktop and mobile breakpoints, click-to-open (never hover).
+   - **Q2 = explicit GO for framer-motion** — the dependency is
+     authorized (project law satisfied; recorded as D-SP5-1). BUT it is
+     NOT limited to the pasted example: "framer motion… shouldn't only
+     apply to these specific examples" — it is the app-wide motion
+     language; the audit (SP-7) inventories where it applies.
+   - **Q3 = ≤250 ms for drawer/panel slides only** — micro-interactions
+     stay ≤150 ms; reduced-motion collapse unchanged.
+   - **Backend is un-frozen for this phase:** "you can touch the backend
+     if you want… meant for more improvements to our clipper dashboard" —
+     the zero-backend fences relax to zero-backend-WHEN-POSSIBLE for
+     SP-5/SP-6 (still no schema/pipeline changes without a lane verdict).
+   - **Docs re-ordered audit-first:** "redo the docs with audit first
+     then what I've asked" → NEW lane SP-7 (design & animation audit,
+     docs-only) RUNS FIRST; the SP-5/SP-6 implementation lanes consume
+     its inventory. Button styling is APP-WIDE ("implemented a style
+     throughout"), not just the named surfaces.
+
+Merge policy: the standing GO applies (override invariant 5) — each lane
+session merges its own `<milestone>-sp<N>` branch `--ff-only` into main +
+pushes, once green + review-clean + docs-synced.
+
+## 0. Ground truth (verified in code before planning, 2026-12-16)
+
+- **The padding bug (SP-1 seed, ALREADY IN THE WORKING TREE, uncommitted
+  on main):** `GlassCard` (`web/ui/src/components/bits.tsx`) ships NO
+  default padding — every other consumer passes `p-3`/`p-4` — but
+  `SourceCard` in `SourcesPage.tsx` rendered a bare `<GlassCard>`, so
+  thumbnail/title/metadata/actions bled to the card edge (the user's
+  screenshot). The planning session already applied the MINIMAL fix
+  (`p-3` on the card + `px-6` on the empty state) and rebuilt `dist/`;
+  the tree is DIRTY with exactly: `SourcesPage.tsx` (M), `dist/index.html`
+  (M), old dist assets (D), two new dist assets (untracked). **The SP-1
+  session must open with `git checkout -b sources-polish-sp1-2026-12-16`
+  (the dirty tree rides onto the branch), finish the FULL parity below,
+  and commit code + fresh dist together.** Gates already run on the seed
+  fix: build/ban-guard/sx2+sx4 tests green — re-run everything anyway
+  (baseline gate law).
+- **ProjectCard is the reference layout** (`ProjectsPage.tsx` `ProjectCard`,
+  the discipline SP-1 ports onto `SourceCard`):
+  - surface: `GlassCard className="flex h-full min-w-0 flex-col gap-2 p-4"`
+    (the gap-2 rhythm IS the card's spacing system);
+  - thumbnail is a LINK to the primary destination, `min-w-0`, rounded;
+  - title: `truncate text-sm font-medium text-ink hover:text-accent-deep`;
+  - badge row: `flex flex-wrap items-center gap-1.5` of `StateBadge`/
+    `QuietBadge` (the sources card's origin/missing marks belong here);
+  - meta lines: `text-xs text-ink-soft`, duration/size with `tabular-nums`;
+  - footer: `mt-1 flex flex-wrap items-center justify-between gap-2
+    border-t border-line pt-2` — the hairline rule above the actions
+    (SourceProjectActions already carries `border-t border-line pt-2`;
+    the delete button joins the footer row instead of floating);
+  - grid: both pages use explicit-column grids (`grid-cols-1 sm:2 lg:3`
+    sources / `sm:2` projects) — the sources grid may go `sm:grid-cols-2
+    lg:grid-cols-3` → keep, but cards become `h-full` for equal heights.
+- **"Make clips by hand" occurrences (SP-1 rename targets):**
+  `SourceProjectActions.tsx` — button label (L208), `title` tooltip
+  (L201), toast/label string `"Make clips by hand"` passed to `start`
+  (L203) → becomes `"Manual"` (tooltip keeps the fuller explanation:
+  "Manual — quick mode, manual clipping in the studio"). Pins to RE-AIM
+  (not delete): `tests/test_sources_project_sx2_2026_12_16.py` L348 +
+  L396 assert the exact string; `test_studio_su3_2026_12_16.py` L144 is a
+  comment (doc-only touch). Historical ledger/plan text keeps the old
+  name (history is not renamed). The SUBMIT payload `{mode:"quick"}` is
+  byte-frozen — this is a label change only.
+- **Dropdowns today (SP-2/SP-3):** 31 NATIVE `<select>` elements across
+  16 files (SourceProjectActions ×2, StudioPage, NewJobForm,
+  JobSettingsPanel, CaptionsStage, ReframeStage, ExportStage,
+  BatchApplyPanel, BatchReframeSection, AssetLibraryPage, UsersPage,
+  ClipEditorPage, ProjectsPage, GpuPage, JobDetailPage,
+  ClipPostingPage). Native selects CANNOT be animated (OS-painted popup)
+  — the staggered animation requires a CUSTOM listbox component
+  (`GlassSelect`) built on the existing vocabulary: glass-2 level-3
+  surface, `glass-ctl` trigger, tokens only, motion ≤150 ms +
+  `prefers-reduced-motion` (baked in index.css), ban-guard clean.
+  Accessibility law: full listbox pattern (button `aria-haspopup="listbox"`,
+  `role="listbox"`/`option`, ArrowUp/Down + Home/End + Enter/Esc,
+  typeahead optional, focus returns to trigger, click-outside closes).
+  Form law: the component reports value changes through the SAME
+  `value`/`onChange` surface as `<select>` so call sites and the SU-3
+  sentinel/override laws survive untouched (fences must stay green).
+- **Test suite census (SP-4):** 167 test files, 2599 collected tests
+  (2598 passed / 1 skipped as of SU-3). The suite is the loop's safety
+  net and runs in minutes — the motivation is MAINTENANCE noise
+  (167 files, many era-overlapping pins), not runtime.
+- Zero backend change is the target for SP-1…SP-3 (frontend-only lanes);
+  SP-4 touches only `tests/`.
+
+## 0.2 SP-2/SP-3 — SCRAPPED (2026-12-16, user: "scrap the drop down for now")
+
+The staggered GlassSelect primitive + rollout were cancelled before any
+code shipped. Kept here so the census (31 native selects) and the
+accessibility/form laws below stay on record if dropdowns return. The
+existing native selects are untouched.
+
+## 0.5 SP-5/SP-6 ground truth + the ANSWERED verdicts (D-SP5-1…4, user 2026-12-16)
+
+Ground truth (verified in code, 2026-12-16):
+
+- `package.json` has NO framer-motion (react + lucide only) — the user
+  has now given the EXPLICIT dependency GO (law satisfied).
+- 120fps law stands regardless of library: framer-motion may only drive
+  compositor-friendly properties (`transform`/`opacity`; layout
+  animations like `width`/`left`/`height` are banned in OUR app even
+  though the library can do them). The CURRENT sidebar animates
+  `transition-[width]` — layout thrash by definition; SP-5 retires it.
+- Current surfaces: LEFT nav `Sidebar.tsx` (sticky rail, `collapsed`
+  state, `duration-150` width transition) + RIGHT `ActivityDock.tsx`
+  (fixed right-edge drawer, click-opened tab, `translate-x` 150ms).
+- Standing motion law (index.css): ≤150 ms + `prefers-reduced-motion`
+  collapse (baked).
+
+VERDICTS (user answers 2026-12-16 — binding):
+
+- **D-SP5-1 — framer-motion IS a dependency** (explicit user GO,
+  2026-12-16; installs at the SP-7 follow-up lane that first needs it).
+  App-wide motion language, not example-only. Bundle note for the audit:
+  framer-motion adds ~50 kB gz — the audit weighs per-use value.
+- **D-SP5-2 — ONE right-hand drawer, both breakpoints, click-only.**
+  The nav becomes a right-edge click-open slide-out (reading C); the
+  sticky LEFT rail's fate (retire vs icon-rail fallback) is an audit
+  decision (SP-7) recorded before SP-5 code. KNOWN CONFLICT the audit
+  MUST resolve: the ActivityDock is ALSO a right-edge drawer — two
+  right drawers need a stacking/hand-off decision (merged shell, offset
+  lanes, or dock-yields-to-drawer rules).
+- **D-SP5-3 — ≤250 ms for drawer/panel slides only;** micro-interactions
+  stay ≤150 ms; reduced-motion collapse + ban-guard unchanged.
+- **D-SP5-4 — backend unfrozen for Phase SP** (user: "you can touch the
+  backend if you want"): dashboard-supporting backend changes are
+  permitted when a lane genuinely needs them; schema migrations and
+  pipeline/stage code remain out of scope without their own verdict.
+- **D-SP6-1 — the button style is APP-WIDE** ("implemented a style
+  throughout"), inventoried by the SP-7 audit, implemented in
+  audit-derived lanes — SP-6 is no longer scoped to three surfaces.
+
+## 1. Lanes (RUN ORDER: SP-7 → SP-1 → SP-5 → SP-6 → SP-4; SP-2/SP-3 scrapped)
+
+### SP-7 — Design & animation audit (RUNS FIRST; docs-only deliverable)
+
+The user-directed foundation lane ("redo the docs with audit first").
+Deliverable `docs/spec/design-audit-2026-12-16.md` + new implementation
+lanes appended to THIS card (SP-8+) — no code, no dependency install.
+
+Audit inventory (every dashboard surface, file-level):
+
+1. **Interactive-surface census:** every button family (glass-ctl
+   variants, accent primaries, ghost/danger, icon buttons), links, tabs,
+   toggles, selects, drawers (ActivityDock), modals/confirms, toasts,
+   stage panels, cards — WHERE each lives today (the app-wide button
+   census D-SP6-1 needs).
+2. **Motion census:** every existing animation/transition in the app
+   (index.css keyframes + Tailwind duration/transition classes +
+   component-level), classified: keep / amend (duration law) / retire
+   (layout-property animation like the sidebar `width`).
+3. **Framer-motion opportunity map:** per surface family, which
+   patterns earn the dependency (drawer enter/exit via AnimatePresence,
+   layout transitions, stagger, gestures, spring micro-physics) vs which
+   stay CSS (micro-interactions) — with the 120fps law (compositor-only
+   properties) and the ~50 kB bundle cost weighed per use (D-SP5-1).
+4. **Shell decision (D-SP5-2 conflict):** the nav-drawer vs ActivityDock
+   right-edge collision resolution + the left rail's fate, as a recorded
+   verdict with the mobile (≤sm) and desktop (≥md) grammar sketched.
+5. **Implementation lane proposals** appended to this card: SP-8+
+   (dependency install + motion tokens, shell drawer, app-wide button
+   style, per-surface passes) — each with acceptance + gates, ordered,
+   user-guided (the user steers which lane is next).
+
+Acceptance: report committed; every existing animation classified; the
+button + drawer censuses complete enough that SP-5/SP-6 and successors
+need ZERO new discovery; loop-tooling pins green with the appended lanes.
+
+### SP-1 — Source-card parity with ProjectCard + "Manual" rename
+
+Port the ProjectCard layout discipline onto `SourceCard` (padding seed
+fix already in tree — finish it): `p-4` surface (upgrade the `p-3` seed),
+`flex h-full min-w-0 flex-col gap-2` rhythm, badge row for origin/
+duration/size/age/missing marks, meta typography parity, delete button
+folded into a `border-t border-line pt-2` footer row with the actions,
+equal-height cards in the grid. Rename the hand button to "Manual"
+(label + tooltip + toast label) and RE-AIM the two sx2 pins + the su3
+comment. `mode:"quick"` payload frozen; zero backend diff.
+
+Acceptance: full pytest + ruff + ban-guard + tsc + build green; sx2/sx4/
+su3 pins re-aimed and green; dist fresh (rebuilt, committed); CDP on a
+seeded throwaway server — sources cards carry p-4 padding (probe a
+computed-style or bounding-box check), equal heights, footer rule,
+"Manual" label on the card, Auto-clip submit unchanged; 390 px zero
+overflow; console clean. Docs sync + self-merge (standing GO).
+
+### ~~SP-2 — GlassSelect staggered dropdown~~ — SCRAPPED (2026-12-16)
+
+Cancelled by the user before code; see §0.2. Do not work.
+
+### ~~SP-3 — GlassSelect rollout~~ — SCRAPPED (2026-12-16)
+
+Cancelled with SP-2; see §0.2. Do not work.
+
+### SP-5 — Slide-out redesign: ONE right-hand click drawer, both breakpoints
+
+Scoped by D-SP5-1…4 + the SP-7 audit's shell verdict. Rebuild the
+slide-out grammar on the pasted example's BASELINE, adapted to the
+studio glass paradigm (the example's neutral greys never ship as-is):
+
+- ONE right-edge nav drawer, click-open/click-close, BOTH breakpoints
+  (D-SP5-2 reading C); NO hover-expand anywhere. The SP-7 audit decides
+  the left rail's fate + the ActivityDock collision resolution BEFORE
+  code (its verdict is binding here).
+- Motion via framer-motion (installed in the SP-7 successor lane) BUT
+  compositor-only: `transform`/`opacity`, ≤250 ms slides (D-SP5-3),
+  `AnimatePresence` enter/exit, reduced-motion collapse via the existing
+  index.css law (framer's `useReducedMotion` where it matters).
+- All existing `data-role` hooks (`sidebar-nav`, dock hooks) and the R4
+  admin-gating survive; keyboard access (Esc closes, focus trap while
+  open, focus returns to the trigger) is part of the acceptance.
+- Backend: permitted-if-needed (D-SP5-4), not expected.
+
+Acceptance: gates green; CDP — click toggles the drawer at BOTH
+390 px and desktop widths, computed styles prove transform/opacity-only
+animation (no `width`/`left` transition), hover does NOT open anything,
+Esc closes, focus returns, drawer + dock never overlap illegally, 390 px
+clean, console clean; pins re-aimed for any changed structure. Docs sync
++ self-merge.
+
+### SP-6 — App-wide glass button style (audit-inventoried)
+
+Scoped by D-SP6-1: the button/link family gets ONE style language
+throughout the app, derived from the SP-7 census (every family listed
+there migrates in SP-6 or an explicitly appended successor lane). The
+baseline: icon + label lockup, hover = `translate-x` nudge + colour
+shift ≤150 ms (micro-interaction law), consistent radii per the
+concentric law, focus-visible rings kept; framer-motion only where the
+audit's map says it earns it. Zero behaviour change — class-level +
+minimal-markup diff (the UX-4 law); every submit/click contract
+pinned-untouched. Ban-guard clean (no shadows/gradients creep).
+
+Acceptance: gates green; the audit's census checklist ticks every
+migrated family (fence pins where existing btnCls-parity pins exist);
+CDP — hover nudge visible, click contracts unchanged (Auto-clip submit
+byte-identical), 390 px clean, console clean. Docs sync + self-merge.
+
+### SP-4 — Test-suite triage (HARD APPROVAL GATE)
+
+**Constraints (hard):** (1) ZERO test deletions without a user-approved
+list — the lane's first deliverable is the REPORT, then STOP for user
+sign-off (this lane may ship docs-only and leave deletion queued);
+(2) never-categorised-as-deletable: behavior/contract pins, migration
+pins, dist-freshness + ban-guard pins, drift fences, zero-is-valid/honesty
+laws, loop-tooling pins; (3) deletions ride the SAME green-gates + merge
+path as any lane.
+
+Deliverable (docs-only commit): `docs/spec/test-triage-2026-12-16.md` —
+per-file census (167 files): what it pins, era, classification
+KEEP / MERGE-INTO / DELETE-CANDIDATE with a one-line rationale;
+estimated test-count delta per candidate; the suite's structural role
+(pure-logic node pins vs TestClient API pins vs source-fence pins). The
+user approves/edits the list; a follow-up lane (SP-4b, queued only after
+sign-off) executes the deletions + re-aims + gates.
+
+Acceptance: report committed; every DELETE-CANDIDATE row names the pin
+that would otherwise still cover the behavior (or proves none exists);
+no test files touched in this lane.
+
+## 2. NOT in this card
+
+- Dropdown animation of ANY kind (scrapped 2026-12-16 — may return as a
+  new lane; the §0 census + laws stay on record).
+- Schema migrations / pipeline-stage changes (D-SP5-4 unfroze the BACKEND
+  for dashboard support only; M-stage code still needs its own verdict).
+- Renaming historical ledger/plan text (history keeps its words).
+- The `mode:"quick"` submit vocabulary (frozen; only the LABEL changes).
+- Any lane beyond the ones recorded here (the user guides — new work is
+  an appended lane with its own verdicts, never opportunistic).
