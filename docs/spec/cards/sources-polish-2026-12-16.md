@@ -480,6 +480,73 @@ compositor-only; reduced-motion honest. Acceptance: gates; CDP — tab
 indicator slides, toast enters/exits, dock opens/closes ≤250 ms, 390 px
 clean, console clean. Docs sync + self-merge.
 
+**SP-9 lane verdicts (spec-first, D-SP9-1…5, recorded BEFORE code —
+session 60):**
+
+- **D-SP9-1 — M10 GlassTabs sliding pill.** The active tab's `bg-card`
+  class swap becomes a framer `layoutId` indicator: the ACTIVE button
+  renders `motion.span.absolute.inset-0.rounded-pill.bg-card` with
+  `layoutId` unique PER TABLIST INSTANCE (React `useId` — two mounted
+  tablists must never share an id or the pill jumps between them)
+  + `tabPillTransition` (the SP-8 micro token). The button keeps its
+  150 ms `transition-colors` text swap and loses `bg-card` (the
+  indicator carries the fill); the label gets a `relative` span so it
+  paints above the pill. framer layout animations run through its
+  transform projection (the compositor-friendly mechanism — this is
+  the audit §3 row-4 sanctioned marquee moment; the SP-8 variant
+  walk bans layout PROPS in variants, not framer's own projection).
+  Every GlassTabs consumer (studio stages, caption studio, dev
+  gallery) upgrades by construction — ZERO call-site change; the s2b
+  wrap grammar (`flex-wrap` / `sm:flex-nowrap`) is untouched.
+- **D-SP9-2 — M4 ActivityDock: framer slide, NOT unmount (recorded
+  deviation).** The audit's "AnimatePresence mount/unmount" wording is
+  amended: the edge tab lives INSIDE the `<aside>` and is the ONLY
+  affordance to open the dock — unmounting when closed deletes the
+  trigger itself. The honest conversion: `<aside>` becomes
+  `motion.aside` whose `x` is driven by `open` through the shared
+  `slideTransition` token (DUR_SLIDE 0.25 — the D-SP5-3 ceiling;
+  the old 150 ms CSS transition retires), compositor-only transform;
+  the task list `<ul>`/`<li>` carry `listVariants`/`listItemVariants`
+  keyed to `open` (rows stagger in on EVERY open). Polling, the
+  edge tab, markRead, and the mutual-exclusion contract all ride
+  unchanged. SP-5's "dock keeps its CSS slide" pin is RE-AIMED to the
+  framer slide (the transform-only law it protected is unchanged).
+- **D-SP9-3 — M11 Toaster: AnimatePresence + burst stagger.** The
+  container renders ALWAYS (the `return null` early-exit dies — exit
+  animations need a surviving AnimatePresence, and a persistent
+  `role="status"` aria-live region is the a11y-correct shape); the
+  container gains `pointer-events-none` + each toast
+  `pointer-events-auto` (an always-mounted fixed w-80 box must never
+  eat clicks). Per toast: y-8 slide + fade ≤150 ms (`microTransition`,
+  the motion.ts `toastVariants`). BURST STAGGER = NEW pure
+  `burstStagger(ids, seen)` in motion.ts: toasts not in the seen-set
+  get `staggerDelay(k)` by arrival order (a burst of N lands staggered;
+  a single toast has delay 0); Toaster tracks the seen-ids in a ref.
+  Node-pinned over the REAL TS. UX-1 contracts (humancopy, icons,
+  details disclosure, dismiss, 10 s auto-clear, `data-role` hooks)
+  pass through byte-identical.
+- **D-SP9-4 — M12 BulkDeleteBar slide-up + slide-out.** The bar's root
+  becomes `motion.div` with the SP-8 `slideUpVariants` (y-slide +
+  fade, `slideTransition`) AND an exit variant (slides back down);
+  BOTH mount sites (ProjectsPage, AssetLibraryPage) wrap the
+  conditional in `AnimatePresence` so cancel/deselect slides OUT too.
+  Behaviour fence: every prop/`data-role`/confirm/`busy` contract
+  passes through untouched — presentation only.
+- **D-SP9-5 — scope fences.** (1) M9 JobDetailPage chevron stagger is
+  the audit's "may" — NOT this lane (the card's stagger site is the
+  dock rows; first-paint grid staggers belong to SP-10). (2) The SP-8
+  framer-import allowlist extends IN-LANE (its own sanctioned
+  mechanism) to: `bits.tsx`, `Toaster.tsx`, `BulkDeleteBar.tsx`,
+  `ActivityDock.tsx`, `ProjectsPage.tsx`, `AssetLibraryPage.tsx`.
+  (3) ZERO backend diff — frontend-only lane (the D-SP5-4 permission
+  goes unused). (4) framer touches NOTHING on layout props: the only
+  layout-class motion is framer's own `layoutId` projection (D-SP9-1),
+  sanctioned by audit §3 row 4.
+
+Acceptance (unchanged): gates; CDP — tab indicator slides, toast
+enters/exits, dock opens/closes ≤250 ms, 390 px clean, console clean.
+Docs sync + self-merge.
+
 ### SP-10 — Grid/list layout motion (exit + reflow)
 
 Audit §6: M6/M7 hand-rolled `leaving` class-pairs (JobRow/ProjectCard)
