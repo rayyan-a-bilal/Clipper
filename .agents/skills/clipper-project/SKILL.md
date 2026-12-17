@@ -217,14 +217,14 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - Per-session detail goes in EXACTLY one place: the AGENTS.md dated entry. The override carries
   ≤15 lines of current state; a skill line changes when a durable fact changes.
 
-## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-16, session 60)
+## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-17, session 61)
 - **Loop state:** Phase SP in flight — SP-7 (audit) + SP-1 (source-card parity) + SP-8 (motion
   foundation) + SP-5 (D-SHAFT-1 shell drawer) + SP-6 (GlassButton primitive) + SP-9 (motion
-  showcase: GlassTabs layoutId pill, Toaster AnimatePresence + `burstStagger`, BulkDeleteBar
-  slide, ActivityDock framer x-slide while MOUNTED — D-SP9-2 deviation) done; NEXT = SP-10.
-  Run order: SP-10 → SP-11 → SP-4 (card
+  showcase) + SP-10 (grid/list exit + reflow: `gridItemVariants` = the retired leaving pair
+  verbatim, popLayout on Projects grid/list + Sources grid, the 160 ms `useJobActions` timer
+  RETIRED) done; NEXT = SP-11. Run order: SP-11 → SP-4 (card
   `docs/spec/cards/sources-polish-2026-12-16.md`; autonomous queue, no per-lane sign-off).
-- **Suite baseline:** 2652 passed / 1 skipped; ruff + ban-guard + tsc + build clean. `main` ==
+- **Suite baseline:** 2663 passed / 1 skipped; ruff + ban-guard + tsc + build clean. `main` ==
   `origin/main`.
 - **Prod:** systemd `clipper-web.service` on 127.0.0.1:8000, auth ON (loopback curl → 303 is
   expected). Everything shipped since ~session 3u is invisible until the user runs

@@ -177,7 +177,7 @@ VERDICTS (user answers 2026-12-16 — binding):
   audit-derived lanes — SP-6 is no longer scoped to three surfaces.
 
 ## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 ✅ → SP-8 ✅ →
-SP-5 ✅ → SP-6 ✅ → SP-9 ✅ → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
+SP-5 ✅ → SP-6 ✅ → SP-9 ✅ → SP-10 ✅ → SP-11 → SP-4; SP-2/SP-3 scrapped)
 
 ### SP-7 — Design & animation audit (docs-only) — **DONE 2026-12-16**
 
@@ -580,7 +580,7 @@ MOUNTED-but-slid-off drawer's `getBoundingClientRect` includes its
 edge tab (which pokes out by design) — probe the CONTENT child, not
 the shell. NEXT: **SP-10 — grid/list layout motion**.
 
-### SP-10 — Grid/list layout motion (exit + reflow)
+### SP-10 — Grid/list layout motion (exit + reflow) — **DONE 2026-12-17**
 
 Audit §6: M6/M7 hand-rolled `leaving` class-pairs (JobRow/ProjectCard)
 replaced by framer exit + auto-reflow (`layout` + AnimatePresence) on
@@ -640,6 +640,38 @@ on the three surfaces + the retired-timer law, the SP-8 framer-import
 allowlist extended IN-LANE (JobRow.tsx, SourcesPage.tsx — ProjectsPage
 already listed), delete-mirror survival fences, dist freshness on the
 `popLayout` marker + real-dist ban guard.
+
+**SP-10 OUTCOME (SHIPPED — session 61, branch
+`sources-polish-sp10-2026-12-16`, spec-first `0f7f206` + code
+`cecda7d`):** ALL EIGHT verdicts landed as written. NEW `gridItemVariants`
+(the retired pair verbatim: y 4 / scale 0.99 / fade, micro law,
+compositor-only); JobRow/ProjectCard/SourceCard are framer grid items
+(`forwardRef` onto the motion element, `layout`, `exit="exit"`,
+`data-role="grid-item"` — ProjectCard's role is the token list
+`grid-item project-card`, probes use `[data-role~=...]`); the Projects
+grid + list and the Sources grid run `AnimatePresence
+mode="popLayout"` over `relative` containers with `listVariants`
+first-paint stagger; the `useJobActions` 160 ms timer + `leaving` set
+are RETIRED (`onDeleted` fires the moment the mirror returns); Sources
+delete gained zero state; `transition-all` removed from both M6/M7
+surfaces. D1 drift fence re-aimed for the forwardRef form
+(`export const JobRow = forwardRef…` — the one-shared-copy law intact);
+SP-8 AND SP-9 allowlists both extended in-lane. 11 pins
+`tests/test_sp10_grid_motion_2026_12_16.py` — red-first verified (9
+failed + 1 error pre-implementation); dist-freshness marker is
+`grid-item` (the verdict text's `popLayout` marker is NOT dist-unique —
+framer ships the string in the bundle regardless). Suite **2663/1**,
+ruff + ban-guard + tsc + build clean. **CDP 12/12** (:24319, fresh
+`/tmp/sp10-cdp`, 4 jobs + 3 sources seeded): first paint settles opacity
+1 ×4; grid delete → mid-exit opacity **0.41** (the framer exit is REAL,
+not a class swap), 3 cards no ghost, survivors reflow `[209,209,520]`
+(true grid rows); list view 3 LIs, delete → 2 no ghost; sources delete
+→ 2 no ghost; 390 px zero overflow; console clean. Harness faces (3 new):
+a ONE-SHOT dialog listener hangs the second confirm (make it permanent),
+`grep|kill -9` whose pattern text appears elsewhere in the same shell
+command kills the shell itself (137), and reflow-top probes must sleep
+past the 150 ms survivor glide or mid-animation transforms fake bad row
+grouping.
 
 ### SP-11 — App-wide button sweep (census checklist)
 

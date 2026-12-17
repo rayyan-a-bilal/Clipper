@@ -86,19 +86,19 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-16, session 60)
-- **Loop: SP-9 SHIPPED** (motion showcase — GlassTabs `layoutId` pill,
-  Toaster AnimatePresence + pure `burstStagger`, BulkDeleteBar slide
-  in/out, ActivityDock framer x-slide while MOUNTED (D-SP9-2 deviation);
-  CDP 24/24). **NEXT = SP-10** (grid/list exit + reflow). RUN ORDER:
-  SP-10 → SP-11 button sweep → SP-4 test triage.
-  SP-2/3 SCRAPPED. Card:
+## Current status (EDIT IN PLACE — last updated 2026-12-17, session 61)
+- **Loop: SP-10 SHIPPED** (grid/list exit + reflow — `gridItemVariants`
+  carries the retired leaving pair verbatim; JobRow/ProjectCard/SourceCard
+  = framer items + `forwardRef`; popLayout reflow on Projects grid/list +
+  Sources grid; 160 ms `useJobActions` timer RETIRED; CDP 12/12).
+  **NEXT = SP-11** (button sweep census). RUN ORDER: SP-11 → SP-4 test
+  triage. SP-2/3 SCRAPPED. Card:
   `docs/spec/cards/sources-polish-2026-12-16.md`; audit = binding discovery
   (`docs/spec/design-audit-2026-12-16.md`); framer GO (D-SP5-1),
   compositor-only 120fps, slides ≤250 ms (D-SP5-3), backend unfrozen
   (D-SP5-4).
-- **Repo:** `main` == `origin/main` (SP-9 merged under the standing GO);
-  suite **2652/1**, ruff+ban-guard+tsc+build clean.
+- **Repo:** `main` == `origin/main` (SP-10 merged under the standing GO);
+  suite **2663/1**, ruff+ban-guard+tsc+build clean.
 - **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt —
   all old job IDs in docs are dead. Live: 1 queued job
   `172fc2dea407422698cbb27174dbe97a`, 1 vault source.

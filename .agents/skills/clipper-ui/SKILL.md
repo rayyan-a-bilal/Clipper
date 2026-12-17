@@ -309,7 +309,14 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   `components/GlassButton.tsx` primitive (audit §1.1 taxonomy as `variant`, label
   hover-nudge via `group-hover:translate-x-0.5`, `active` = in-primitive state SWAP,
   NO framer) with shell/drawer + Sources/Projects/Studio migrated; SP-11 sweeps the
-  REST of the census onto it. Census tables in the audit are
+  REST of the census onto it. Motion showcases SHIPPED SP-9/SP-10: grid/list items are
+  FRAMER items — `gridItemVariants` in `lib/motion.ts` (the retired hand-rolled leaving pair
+  verbatim) + `layout` + `forwardRef` onto the motion element + `AnimatePresence
+  mode="popLayout"` over `relative` containers (JobRow/ProjectCard/SourceCard carry
+  `data-role="grid-item"` — ProjectCard's role is a token list, probe `[data-role~=...]`);
+  hand-rolled `leaving` pairs + `transition-all` are DEAD — new lists with exits use this
+  vocabulary, never a timer. CDP: a one-shot `Page.javascriptDialogOpening` listener HANGS
+  the second confirm — auto-accept permanently. Census tables in the audit are
   the discovery — implementation lanes add to them in-lane, never re-derive. CDP note: full
   chromium won't boot on this box — playwright `chrome-headless-shell` + `--no-sandbox`; the
   O1 roadmap-word scan is comment-inclusive (dodge "translate" in UI comments).
