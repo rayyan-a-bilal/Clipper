@@ -176,8 +176,8 @@ VERDICTS (user answers 2026-12-16 — binding):
   throughout"), inventoried by the SP-7 audit, implemented in
   audit-derived lanes — SP-6 is no longer scoped to three surfaces.
 
-## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 ✅ → SP-8 →
-SP-5 → SP-6 → SP-9 → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
+## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 ✅ → SP-8 ✅ →
+SP-5 ✅ → SP-6 → SP-9 → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
 
 ### SP-7 — Design & animation audit (docs-only) — **DONE 2026-12-16**
 
@@ -264,7 +264,35 @@ Cancelled by the user before code; see §0.2. Do not work.
 
 Cancelled with SP-2; see §0.2. Do not work.
 
-### SP-5 — Slide-out redesign: ONE right-hand click drawer, both breakpoints
+### SP-5 — Slide-out redesign: ONE right-hand click drawer, both breakpoints — **DONE 2026-12-16**
+
+**SHIPPED** (session 58, branch `sources-polish-sp5-2026-12-16` off
+`855d18a`, merged under the standing GO — see the loop-plan ledger line).
+`Sidebar.tsx` DELETED; content carried verbatim into NEW
+`components/NavDrawer.tsx` (D-SHAFT-1 grammar: `fixed right-0 top-0
+z-50 w-72 max-w-[85vw] h-full`, LEVEL-3 glass dock parity, click-only
+both breakpoints, scrim/Esc/Tab-trap/focus-return, nav-click-navigates-
+and-closes); top-right `data-role="nav-trigger"` (glass-ctl, shifts
+-320px transform-only while the dock is open); ActivityDock CONTROLLED
+(`open`/`onToggle`/`onClose`; markRead rides an open-effect; the 150 ms
+transform slide untouched) with the mutual exclusion in Shell (opening
+either surface closes the other); motion = SP-8 tokens (`drawerVariants`
++ `microTransition`, AnimatePresence, compositor-only ≤250 ms). Collapse
+machinery (`clipper.ui.sidebar` key, `transition-[width]`) died with the
+rail. ZERO backend diff (D-SP5-4 permission unused). 15 red-first pins
+`tests/test_sp5_nav_drawer_2026_12_16.py` + SEVEN stale pin files
+re-aimed off `Sidebar.tsx` (s1 collapse-key pin flipped to honest-
+removal; s2d dvh marker → shell-root `min-height:100dvh`). **SP-8
+allowlist extended IN-LANE** (`components/NavDrawer.tsx` added to the
+framer import fence — the SP-8 section's own sanction). Suite **2623/1**,
+ruff + ban-guard + tsc + build clean; review 0 hard / 0 spec-missing;
+**CDP 17/17** (hover-does-NOT-open, mid-slide transform-only proof,
+mutual exclusion, 390px flush-right + zero overflow, console clean).
+Harness faces: full chromium won't boot on this box → playwright
+`chrome-headless-shell` + `--no-sandbox`; flush-right asserts key on
+`clientWidth` (fixed positioning excludes the 15px scrollbar); the O1
+roadmap-word scan is COMMENT-INCLUSIVE — UI source comments must dodge
+the word "translate". Acceptance below kept verbatim as the record:
 
 Scoped by D-SP5-1…4 + the SP-7 audit's shell verdict. Rebuild the
 slide-out grammar on the pasted example's BASELINE, adapted to the

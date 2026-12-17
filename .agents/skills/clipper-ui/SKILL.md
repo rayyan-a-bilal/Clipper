@@ -299,13 +299,17 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   `docs/spec/design-audit-2026-12-16.md`):** framer-motion ^15 INSTALLED (SP-8) — motion tokens
   live in pure `lib/motion.ts` (DUR_SLIDE 0.25 / DUR_MICRO 0.15 / STAGGER 0.03 + shared
   compositor-only variants, zero imports) and `MotionConfig reducedMotion="user"` wraps the App
-  root; the ONLY framer import site is `App.tsx` (fence-pinned — consumers extend the allowlist
-  in-lane); the shell verdict
-  D-SHAFT-1 retires the left rail → top-right trigger + w-72 right nav drawer (both
-  breakpoints, click-only, mutual exclusion with ActivityDock); 120fps law = compositor-only
-  props app-wide (sidebar `width` transition retired); button work converges on ONE shared
-  primitive (8-family taxonomy) — lanes SP-1/8/5/6/9/10/11/4. Census tables in the audit are
-  the discovery — implementation lanes add to them in-lane, never re-derive.
+  root; the framer import sites are `App.tsx` + `components/NavDrawer.tsx` (fence-pinned —
+  consumers extend the allowlist in-lane); the shell verdict
+  D-SHAFT-1 SHIPPED in SP-5 — left rail RETIRED (`Sidebar.tsx` deleted; collapse key +
+  `transition-[width]` dead), `NavDrawer.tsx` = the ONE right-edge click drawer (w-72
+  max-w-[85vw], both breakpoints, scrim/Esc/focus-trap) + top-right `nav-trigger` + mutual
+  exclusion with the now-CONTROLLED ActivityDock (Shell owns both states); 120fps law =
+  compositor-only props app-wide; button work converges on ONE shared
+  primitive (8-family taxonomy) — SP-6 is next. Census tables in the audit are
+  the discovery — implementation lanes add to them in-lane, never re-derive. CDP note: full
+  chromium won't boot on this box — playwright `chrome-headless-shell` + `--no-sandbox`; the
+  O1 roadmap-word scan is comment-inclusive (dodge "translate" in UI comments).
 - **Studio stages:** source (glass control bar SX-5; audio = companion `<audio>` glued to the
   video clock, UX-2/T2A-1 — M1 proxy stays `-an`; T3 ambient video-behind-glass, NO-blur recipe
   only, perf-fenced) · discover (honest EVAL-PENDING panel — S6a eval is user-gated GPU work) ·

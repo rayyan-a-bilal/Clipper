@@ -86,19 +86,19 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-16, session 57)
-- **Loop: SP-8 SHIPPED** (framer-motion ^15.0.3 + pure `lib/motion.ts`
-  tokens + MotionConfig reducedMotion="user" at App root, `633774e`,
-  bundle +625 B, zero consumers fence-pinned, CDP smoke 10/10).
-  **NEXT = SP-5** (D-SHAFT-1 shell drawer). RUN ORDER: SP-5 → SP-6
-  GlassButton → SP-9 motion showcase → SP-10 grid reflow → SP-11 button
-  sweep → SP-4 test triage. SP-2/3 SCRAPPED. Card:
+## Current status (EDIT IN PLACE — last updated 2026-12-16, session 58)
+- **Loop: SP-5 SHIPPED** (left rail RETIRED → ONE right-edge click drawer
+  `NavDrawer.tsx` w-72 both breakpoints + top-right nav-trigger; dock
+  controlled + mutually exclusive; framer `drawerVariants` compositor-only;
+  CDP 17/17). **NEXT = SP-6** (app-wide glass button style). RUN ORDER:
+  SP-6 → SP-9 motion showcase → SP-10 grid reflow → SP-11 button sweep
+  → SP-4 test triage. SP-2/3 SCRAPPED. Card:
   `docs/spec/cards/sources-polish-2026-12-16.md`; audit = binding discovery
   (`docs/spec/design-audit-2026-12-16.md`); framer GO (D-SP5-1),
   compositor-only 120fps, slides ≤250 ms (D-SP5-3), backend unfrozen
   (D-SP5-4).
-- **Repo:** `main` == `origin/main` (SP-8 merged under the standing GO);
-  suite **2608/1**, ruff+ban-guard+tsc+build clean.
+- **Repo:** `main` == `origin/main` (SP-5 merged under the standing GO);
+  suite **2623/1**, ruff+ban-guard+tsc+build clean.
 - **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt —
   all old job IDs in docs are dead. Live: 1 queued job
   `172fc2dea407422698cbb27174dbe97a`, 1 vault source.
