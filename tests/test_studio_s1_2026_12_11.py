@@ -27,7 +27,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
-import check_ui_bans  # noqa: E402
 
 DIST = REPO / "src" / "clipper" / "web" / "ui" / "dist"
 ASSETS = DIST / "assets"
@@ -81,10 +80,15 @@ def test_committed_bundle_is_s1_fresh() -> None:
 # --- 3. the reskin respects the amended bans --------------------------------
 
 
-def test_real_dist_still_passes_the_ban_guard() -> None:
+def test_real_dist_still_passes_the_ban_guard():
     # The S1 washes are solid low-alpha layers + filter: blur() — the
     # gradient whitelist stays sheen-exclusive; drop shadows stay banned.
-    assert check_ui_bans.check_dist(DIST) == []
+    """ONE SOURCE since SP-4 triage: tests/webdist.py (was copy-pasted in
+    32 lane files, three drifted bodies). The pin stays per-lane; the
+    implementation does not."""
+    from webdist import assert_dist_ban_clean
+
+    assert_dist_ban_clean()
 
 
 def test_env_washes_are_blurred_layers_not_gradients() -> None:

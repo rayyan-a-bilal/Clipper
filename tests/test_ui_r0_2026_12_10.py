@@ -134,8 +134,10 @@ def test_api_ui_jobs_unauthenticated_is_401(tmp_path):
 def test_design_ban_guard_clean():
     # Card §Hard design bans: no gradients, no drop shadows — enforced
     # mechanically on the COMMITTED bundle, not by reviewer taste.
-    problems = check_ui_bans.check_dist(REPO / "src/clipper/web/ui/dist")
-    assert problems == []
+    # ONE SOURCE since SP-4 triage: tests/webdist.py.
+    from webdist import assert_dist_ban_clean
+
+    assert_dist_ban_clean()
 
 
 def test_design_ban_guard_catches_violations(tmp_path):

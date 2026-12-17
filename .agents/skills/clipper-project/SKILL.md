@@ -151,6 +151,7 @@ Paste the outputs as proof. Do not claim done without them.
 - Every stage: typed input → JSON artifact in `data/jobs/<job_id>/` → typed output. Skip only if DB stage `done` AND artifact exists AND `schema_version == 1`. Job goes `queued→running→queued` on success; failure marks stage+job `failed` and raises clean `StageError` (naming the missing artifact AND the milestone/script that produces it).
 - All GPU/ffmpeg/network/model I/O goes through `adapters/`. Pure logic in top-level modules (`candidates.py`, `scoring.py`, `selection.py`, `cuts.py`, `sentences.py`, `audio_analysis.py`) — no I/O, unit-testable without GPU/LLM.
 - Every adapter has a CPU-only Fixture/Mock. Tests never require GPU, CUDA, live Ollama, model downloads, or root.
+- **Ban-guard pin law (SP-4, 2026-12-17):** a lane that ships UI adds its real-dist ban-guard pin as a THIN call to `tests/webdist.py::assert_dist_ban_clean()` — NEVER copy-paste the `check_dist(...) == []` body (34 drifted copies were merged into this one source in SP-4; census `docs/spec/test-triage-2026-12-16.md`).
 - SQLite WAL, stdlib sqlite3, no ORM. One job at a time in v1.
 - `Zero clips/candidates is a valid success` at every stage.
 - No new dependencies without explicit approval. No sudo, no systemd changes, no model downloads in tests.
@@ -217,16 +218,16 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - Per-session detail goes in EXACTLY one place: the AGENTS.md dated entry. The override carries
   ≤15 lines of current state; a skill line changes when a durable fact changes.
 
-## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-17, session 63)
-- **Loop state:** Phase SP in flight — SP-7 (audit) + SP-1 (source-card parity) + SP-8 (motion
-  foundation) + SP-5 (D-SHAFT-1 shell drawer) + SP-6 (GlassButton primitive) + SP-9 (motion
-  showcase) + SP-10 (grid/list exit + reflow) + SP-11 (app-wide button sweep: 82 sites → the
-  primitive, accent-FILL retired, census KEEP-table fence) done; NEXT = SP-4 (test-suite
-  triage — LAST lane; strict-redundancy bar, report `docs/spec/test-triage-2026-12-16.md`).
-  Card `docs/spec/cards/sources-polish-2026-12-16.md` (autonomous queue, no per-lane sign-off).
+## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-17, session 64)
+- **Loop state:** PHASE SP COMPLETE — sources-polish card COMPLETE (SP-7 audit, SP-1, SP-8, SP-5,
+  SP-6, SP-9, SP-10, SP-11, SP-4 test triage all shipped; SP-2/3 scrapped). **Autonomous lane
+  queue is EMPTY** — next work is a user decision (new card wave or the BLOCKED queue). SP-4 facts:
+  census of all 173 test files in `docs/spec/test-triage-2026-12-16.md`; suite 2728→2724 (4
+  proven-redundant deletions); ban-guard cluster merged into `tests/webdist.py`. Future cleanup
+  candidate (recorded, not queued): `app.css` ≈2.6k lines mostly dead classic-UI CSS post-T1a.
   RECOVERY precedent (session 62→63): a driver lane that dies mid-impl leaves a dirty tree —
   the driver halts correctly; the next session verifies the WIP green and ships it, no redo.
-- **Suite baseline:** 2727 passed / 1 skipped; ruff + ban-guard + tsc + build clean. `main` ==
+- **Suite baseline:** 2723 passed / 1 skipped; ruff clean. `main` ==
   `origin/main`.
 - **Prod:** systemd `clipper-web.service` on 127.0.0.1:8000, auth ON (loopback curl → 303 is
   expected). Everything shipped since ~session 3u is invisible until the user runs

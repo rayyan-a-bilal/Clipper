@@ -25,7 +25,6 @@ from clipper import hostmon
 from clipper.adapters.gpu import FixtureGpuAdapter
 from clipper.config import Config, PathsConfig
 from clipper.web import create_app
-from scripts import check_ui_bans
 
 UI_SRC = Path(__file__).parent.parent / "src" / "clipper" / "web" / "ui" / "src"
 DIST_DIR = Path(__file__).parent.parent / "src" / "clipper" / "web" / "ui" / "dist"
@@ -226,4 +225,9 @@ def test_committed_dist_carries_the_f4_hooks():
 
 
 def test_real_dist_still_passes_the_ban_guard():
-    assert check_ui_bans.check_dist(DIST_DIR) == []
+    """ONE SOURCE since SP-4 triage: tests/webdist.py (was copy-pasted in
+    32 lane files, three drifted bodies). The pin stays per-lane; the
+    implementation does not."""
+    from webdist import assert_dist_ban_clean
+
+    assert_dist_ban_clean()

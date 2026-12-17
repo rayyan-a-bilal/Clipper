@@ -37,7 +37,6 @@ REPO = Path(__file__).resolve().parent.parent
 import sys  # noqa: E402
 
 sys.path.insert(0, str(REPO / "scripts"))
-import check_ui_bans  # noqa: E402
 
 UI_SRC = REPO / "src" / "clipper" / "web" / "ui" / "src"
 
@@ -308,6 +307,8 @@ def test_shared_halves_are_one_copy():
 
 
 def test_ban_guard_still_clean():
-    """The lane touches the SPA — the built CSS must stay ban-clean."""
-    dist = REPO / "src" / "clipper" / "web" / "ui" / "dist"
-    assert check_ui_bans.check_dist(dist) == []
+    """The lane touches the SPA — the built CSS must stay ban-clean.
+    ONE SOURCE since SP-4 triage: tests/webdist.py."""
+    from webdist import assert_dist_ban_clean
+
+    assert_dist_ban_clean()

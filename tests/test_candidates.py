@@ -333,6 +333,12 @@ def test_temporal_iou_values():
     assert temporal_iou(0, 10, 10, 20) == 0.0
     # overlap 5, union 15 -> 1/3
     assert abs(temporal_iou(0, 10, 5, 15) - 1.0 / 3.0) < 1e-9
+    # SP-4 merge: the two extra cases formerly pinned only in
+    # test_selection.py (whose pin was deleted as redundant —
+    # test_temporal_iou_reexport_is_m4_helper proves selection re-exports
+    # THIS function, so this file is its canonical coverage home).
+    assert abs(temporal_iou(5, 10, 5, 15) - 0.5) < 1e-9  # containment
+    assert abs(temporal_iou(0, 10, 9, 11) - 1.0 / 11.0) < 1e-9  # sliver
 
 
 def test_nms_suppresses_high_overlap():

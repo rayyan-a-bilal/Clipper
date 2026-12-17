@@ -86,21 +86,16 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-17, session 63)
-- **Loop: SP-11 SHIPPED** (app-wide button sweep — 82 sites → the SP-6
-  GlassButton primitive across 21 UI files; accent-FILL retired into
-  `primary`; icon-size repair; 28-file census KEEP-table fence; CDP
-  12/12, 390px ×3 clean). Session 62 died mid-impl (model glitch);
-  driver's dirty-tree guard halted correctly; session 63 recovered +
-  shipped the green WIP. **NEXT = SP-4** (test-suite triage, LAST lane;
-  strict-redundancy bar → `docs/spec/test-triage-2026-12-16.md`).
-  SP-2/3 SCRAPPED. Card:
-  `docs/spec/cards/sources-polish-2026-12-16.md`; audit = binding discovery
-  (`docs/spec/design-audit-2026-12-16.md`); framer GO (D-SP5-1),
-  compositor-only 120fps, slides ≤250 ms (D-SP5-3), backend unfrozen
-  (D-SP5-4).
-- **Repo:** `main` == `origin/main` (SP-11 merged under the standing GO);
-  suite **2727/1**, ruff+ban-guard+tsc+build clean.
+## Current status (EDIT IN PLACE — last updated 2026-12-17, session 64)
+- **Loop: PHASE SP COMPLETE — autonomous queue EMPTY.** SP-4 SHIPPED
+  (test triage: census of all 173 files → `docs/spec/test-triage-2026-
+  12-16.md`; ban-guard pin MERGED 34× into `tests/webdist.py` — every
+  node survives; 4 proven-redundant tests deleted; 2728→2724).
+  sources-polish card COMPLETE (SP-2/3 scrapped). NEXT = USER DECISION:
+  new card wave or the BLOCKED queue. Future cleanup candidate (noted):
+  `app.css` ≈2.6k lines mostly dead classic-UI CSS post-T1a.
+- **Repo:** `main` == `origin/main` (SP-4 merged under the standing GO);
+  suite **2723/1**, ruff clean.
 - **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt —
   all old job IDs in docs are dead. Live: 1 queued job
   `172fc2dea407422698cbb27174dbe97a`, 1 vault source.

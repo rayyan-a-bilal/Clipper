@@ -158,16 +158,11 @@ def test_gate_reasons_one_per_violated_axis(cfg):
 
 
 # ---------------------------------------------------------------------------
-# temporal_iou (re-exported helper = M4a pure helper)
+# temporal_iou — SP-4 triage: the value pin that lived here was DELETED as
+# redundant (test_candidates.py::test_temporal_iou_values is its canonical
+# home and now carries the full case list; the re-export identity pin below
+# proves selection.temporal_iou IS that function).
 # ---------------------------------------------------------------------------
-def test_temporal_iou_values():
-    assert temporal_iou(0.0, 10.0, 5.0, 15.0) == pytest.approx(5.0 / 15.0)
-    assert temporal_iou(0.0, 10.0, 20.0, 30.0) == 0.0
-    assert temporal_iou(5.0, 10.0, 5.0, 15.0) == pytest.approx(5.0 / 10.0)
-    assert temporal_iou(0.0, 10.0, 0.0, 10.0) == pytest.approx(1.0)
-    assert temporal_iou(0.0, 10.0, 9.0, 11.0) == pytest.approx(1.0 / 11.0)
-
-
 def test_temporal_iou_reexport_is_m4_helper():
     assert temporal_iou is _cand_iou
 

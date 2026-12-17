@@ -1,6 +1,9 @@
 # Card — sources polish + design follow-ups + test triage (2026-12-16)
 
-Status: **QUEUED** — Phase SP in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **COMPLETE** — all lanes shipped 2026-12-16→17 (SP-7 ✅ SP-1 ✅
+SP-8 ✅ SP-5 ✅ SP-6 ✅ SP-9 ✅ SP-10 ✅ SP-11 ✅ SP-4 ✅; SP-2/SP-3
+scrapped by the user). Final lane OUTCOME at §SP-4; per-lane OUTCOMEs
+throughout.
 **AUTONOMOUS DESIGN QUEUE (user amendment 2026-12-16: "I don't want to
 guide anything — I've given you examples of motion and animation and
 metal buttons, let's see where that takes us")** — the pasted
@@ -823,6 +826,33 @@ commit series on the lane branch).
 Acceptance: report committed; every DELETE row names the covering pin
 or the removing commit; full suite + ruff green post-deletion; suite
 delta recorded in the ledger.
+
+#### SP-4 OUTCOME — SHIPPED 2026-12-17 (session 64)
+
+Baseline was RED at entry (SP-11's dist-freshness pin — stale bundle by
+3 ms from session 63's rebuild); fixed with a rebuild only (no tracked-
+file change), then 2727/1 + ruff green before touching anything. Census
+of ALL 173 files (the plan said 167 — the tree grew; the census names
+all) shipped as `docs/spec/test-triage-2026-12-16.md` with the
+never-delete class map and the verified-NOT-redundant list (same-name
+different-subject clusters kept — name collision ≠ redundancy). Executed
+on `sources-polish-sp4-2026-12-17` (37 files modified, 1 added):
+**MERGE A** — the ban-guard pin existed 34× in ≥3 drifted bodies; it is
+never-deletable, so MERGE: new uncollected `tests/webdist.py::
+assert_dist_ban_clean`, 34 pins call through (every node survives by
+name, Δ0); sp6's subprocess form + r0's catches-violations deliberately
+kept (different mechanisms). **MERGE B** — selection's temporal_iou
+value pin deleted (−1) after folding its 2 extra cases into the
+canonical candidates pin; the re-export IDENTITY pin survives (covered
+by named pin). **DELETE C** — MQ-2's `test_fallback_deterministic` (−1),
+covered by `test_metadata.py::test_fallback_deterministic`. **DELETE D**
+— 2 dead-classic-CSS tombstones in `test_ui_polish_2026_12_10.py` (−2),
+feature removed by `d088632` (T1a), covering pins named (d0 identity
+chip; gpu-monitor/W3/F4). Suite **2723 passed / 1 skipped** = 2728 −
+the 4 proven; ruff clean; tests-only diff so no tsc/build/CDP (the
+suite's ban-guard + freshness pins are the UI gate). Discovery for a
+future card: `app.css` ≈2.6k lines mostly dead classic-UI CSS post-T1a
+(cleanup candidate; out of SP-4 scope). **PHASE SP COMPLETE.**
 
 ## 2. NOT in this card
 

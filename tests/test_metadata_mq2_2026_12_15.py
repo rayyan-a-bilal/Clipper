@@ -186,11 +186,11 @@ def test_hashtags_niche_first_then_topic_then_pad():
     assert pads == ["#clip", "#viral", "#video"]
 
 
-def test_fallback_deterministic():
-    a = _meta(F_CONJUNCTION, "gaming highlights")
-    b = _meta(F_CONJUNCTION, "gaming highlights")
-    assert a == b
-    assert a.model_dump_json() == b.model_dump_json()
+# SP-4 triage: test_fallback_deterministic was DELETED from this file as
+# redundant — test_metadata.py::test_fallback_deterministic pins the same
+# property (fallback_metadata is a pure function: same-input ⇒ same-output +
+# same JSON) with the canonical fixtures; a second input here pinned the
+# idiom, not the contract. The G-gate pins around it are untouched.
 
 
 # ---------------------------------------------------------------------------

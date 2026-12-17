@@ -72,40 +72,23 @@ def _login(client: TestClient, username: str, pw: str = "correct horse") -> None
 
 
 # ---------------------------------------------------------------------------
-# P1 — sidebar identity chip: monogram collapse for rail/phone
+# P1 — sidebar identity chip: monogram collapse — SP-4 DELETE (redundant):
+# the pinned feature no longer exists. The classic sidebar shell was removed
+# by d088632 ("ui-retirement T1a: delete classic GET pages, partials +
+# classic statics"); app.css now serves ONLY the login/error pages, so the
+# .sbmono/.sburule rules this test pinned are dead CSS with no live surface.
+# The LIVE identity chrome is pinned by test_dashboard_d0_2026_12_12.py
+# (identity chip reads /api/ui/me) + the R4 envelope tests.
 # ---------------------------------------------------------------------------
 
 
-# UI-RETIREMENT T1a: the sidebar identity chip died with the classic shell
-# — SPA identity chrome is pinned by the R4 tests (/api/ui/me).
-
-
-def test_identity_chip_monogram_hidden_on_desktop_shown_in_rail():
-    css = (STATIC / "app.css").read_text()
-    # desktop: monogram hidden
-    assert ".sbmono {\n  display: none;" in css
-    # rail (≤1100px): monogram shown, name + pill hidden (the overflow fix)
-    assert ".sbuname, .sburule { display: none; }" in css
-    assert ".sbmono { display: inline-flex; }" in css
-    # phone strip: same collapse
-    assert 'html[data-view="phone"] .sburule { display: none; }' in css
-
-
 # ---------------------------------------------------------------------------
-# P2 — GPU cards: meaningful data + the process-path clamp
+# P2 — GPU process table — SP-4 DELETE (redundant): same class as P1 — the
+# classic GPU table rendered by the retired gpumon.js is gone (d088632);
+# the "table-layout: fixed / no 1px hack" rules pinned dead CSS in app.css.
+# The live GPU surface (SPA #/gpu) is pinned by test_gpu_monitor_2026_12_11.py
+# + W3 + the F4 envelope tests.
 # ---------------------------------------------------------------------------
-
-
-def test_gpu_procs_table_uses_fixed_layout():
-    css = (STATIC / "app.css").read_text()
-    assert "table-layout: fixed;" in css
-    # the broken 1px hack is gone
-    assert "max-width: 1px;" not in css
-
-
-# UI-RETIREMENT T1a: gpumon.js is retired — the GPU surface is the SPA
-# #/gpu page; the envelope facts it rendered are pinned by the
-# gpu-monitor + W3 API tests.
 
 
 # ---------------------------------------------------------------------------

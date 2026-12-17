@@ -46,7 +46,6 @@ from tests.test_m9g_mutations import C1, C2, JOB
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
-import check_ui_bans  # noqa: E402
 
 UI_SRC = REPO / "src" / "clipper" / "web" / "ui" / "src"
 DIST_DIR = REPO / "src" / "clipper" / "web" / "ui" / "dist"
@@ -314,4 +313,9 @@ def test_committed_dist_carries_the_f8_hooks():
 
 
 def test_real_dist_still_passes_the_ban_guard():
-    assert check_ui_bans.check_dist(DIST_DIR) == []
+    """ONE SOURCE since SP-4 triage: tests/webdist.py (was copy-pasted in
+    32 lane files, three drifted bodies). The pin stays per-lane; the
+    implementation does not."""
+    from webdist import assert_dist_ban_clean
+
+    assert_dist_ban_clean()

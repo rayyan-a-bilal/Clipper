@@ -212,6 +212,9 @@ def test_committed_dist_carries_the_sx3_hooks():
 
 
 def test_real_dist_still_passes_the_ban_guard():
-    from scripts import check_ui_bans
+    """ONE SOURCE since SP-4 triage: tests/webdist.py (was copy-pasted in
+    32 lane files, three drifted bodies). The pin stays per-lane; the
+    implementation does not."""
+    from webdist import assert_dist_ban_clean
 
-    assert check_ui_bans.check_dist(DIST_DIR) == []
+    assert_dist_ban_clean()
