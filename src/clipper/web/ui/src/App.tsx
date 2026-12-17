@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MotionConfig } from "framer-motion";
 import { ActivityDock } from "./components/ActivityDock";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
@@ -157,7 +158,15 @@ export default function App() {
   return (
     <ThemeProvider>
       <NotifyProvider>
-        <Shell />
+        {/* SP-8 (motion foundation, D-SP5-1 GO): framer-motion enters at
+         * the App root ONLY — MotionConfig makes every animated component
+         * honor the OS reduced-motion preference, pairing honestly with
+         * the index.css kill-switch (audit M16 extension). The shared
+         * tokens/variants live in lib/motion.ts; no component consumes
+         * framer yet (SP-5 drawer / SP-9 showcase / SP-10 reflow do). */}
+        <MotionConfig reducedMotion="user">
+          <Shell />
+        </MotionConfig>
       </NotifyProvider>
     </ThemeProvider>
   );
