@@ -139,7 +139,7 @@ trap); `document.documentElement.scrollWidth` is the 390px blowout meter.
 - Posting: dry-run writes ZERO bytes; LIVE needs typed clip-id confirm; secrets never in any
   response/HTML.
 ## 2026-12-10 React redesign (card `docs/spec/cards/ui-react-2026-12-10.md` — user directive, binds ALL future UI work)
-- **The dashboard is being rebuilt in React 18 + TypeScript + Vite + Tailwind v4 + lucide-react** (+ Recharts when charts land). Do NOT add new Jinja/HTMX pages except bug fixes to the legacy UI until R4 parity.
+- **The dashboard IS React 18 + TypeScript + Vite + Tailwind v4 + lucide-react** — the classic Jinja/HTMX UI is DELETED (ui-retirement T1a/T1b); no new server-rendered pages except login/error pages.
 - Package: `src/clipper/web/ui/` — **build on the dev box** (`npm run build` = tsc + vite), **commit `dist/`** (root .gitignore has a scoped exception; prod runs no Node). **Vite `base` must be `"/ui/"`** — `/ui/assets/` + default assetsDir double-prefixes to `/ui/assets/assets/…` → blank page that TestClient CANNOT see. Root-gitignore trap: global `lib/`/`bin/` rules silently excluded `src/lib/` — keep the scoped `!` exceptions.
 - FastAPI lane: `web/uispa.py` (`register(app)` pattern) — `GET /ui` shell, `/ui/assets` mount, JSON endpoints under `/api/ui/*` (`/api/ui/jobs` R0 — ships `rendered_count` + ≤5 `thumbs` per job; **C1/P5c 2026-12-12 — additive `runq` `{slots, running, pending, busy}` = `RunQueue.snapshot()` (`null` when `app.state.run_queue` unwired); JobsPage renders the queue line only while busy (quiet-when-idle) and derives per-row running/waiting from `runq` membership — RUN hidden while enqueued**; **D2 2026-12-12 — additive `recent_clips` (newest RENDERED clips across jobs, `RECENT_CLIPS_CAP = 8`, job-recency order, accumulated inside the per-job `_clip_rail` read the thumbs already do — zero extra artifact I/O; optional in the TS type)**) (rendered verdict reuses `routes._clip_rail`; jobs-list thumbnail strip); `/api/ui/tasks` R1 = JSON twin of `GET /partials/tasks`, no payload). **Auth is inherited** from AuthMiddleware (`/api/*` → 401 unauth; Origin+CSRF free on unsafe methods) — never write SPA auth code.
 - **THREE-PURPOSE CONTRACT (product-refinement F1, 2026-12-13, user review — binds every dashboard lane):** three surfaces, three distinct purposes, ONE data layer (`/api/ui/jobs`): **Home (`#/`) = the act-now surface** — intake (recipe pill + upload) + quick-start recipes + recent projects/clips + a quiet attention ROUTE (count chip → `#/projects?filter=attention`); it NEVER renders a jobs list. **My Projects (`#/projects`) = the management surface** — the ONLY place a job LIST lives (grid/list, search, state filter chips, sort, RUN/RE-RUN, delete; supports the `?filter=<key>` deep link, unknown keys → "all"). **Asset Library (`#/assets`) = the material surface** — reusable raw material (sources/proxies/clips/thumbnails/captions) with disk-truth honesty; jobs appear only as used-in context. Fence: `tests/test_refinement_f1_2026_12_13.py` (source-level: no JobRow/useJobActions/list in HomePage).
@@ -152,9 +152,8 @@ trap); `document.documentElement.scrollWidth` is the 390px blowout meter.
 - **R5 SHIPPED 2026-12-11 — the port is functionally COMPLETE** (branch `ui-react-r5-2026-12-11`, STACKED on R4): metadata regen + burned preview frame + batch-apply (two-phase m9-13: diff preview is NOT an apply; confirm writes the undo snapshot FIRST) + one-step undo, all mirrored. **The R5 rule for JSON-body mirrors: flatten the JSON INTO the classic form-coercion helpers** (`mutations._caption_from_data`/`_layout_from_data` take a plain dict — stringify bools to "true"/"false"), never write a second knob parser. `postJson` client gotcha: the response body is one-shot — `guard()` consumes it, reuse its return (CDP caught the double-read; the build could not). Pre-existing core rule to respect in ANY batch UI: `_batch_updates` ALWAYS applies style_id — style "inherit" CLEARS the clip's preset (the diff shows it before confirm). Pins: `tests/test_ui_r5_2026_12_11.py`.
 - **Shipped UI work gets a real-browser check, never TestClient alone:** zero-dep CDP driver (`/tmp/cdp_check.mjs` pattern: http + ws, Target/CDP domains, `fetch` keepalive beacon) against the cached headless chromium shell (`~/.cache/ms-playwright/chromium_headless_shell-*/`) on a throwaway `CLIPPER_DATA_DIR` + `CLIPPER_WEB_AUTH=0` server; assert zero console errors, no horizontal overflow, and the interaction flows.
 - **HARD design bans (standing, mechanical):** no heavy drop shadows, no neon gradients — `scripts/check_ui_bans.py` fails the build on `gradient(`/non-whitelisted shadows in the BUILT css. Also: motion ≤150ms + reduced-motion (baked in `index.css`), tokens in `src/index.css` `@theme` mirror app.css palette (accent `#22D3C5`, ink `#14202A`, paper `#F7FAFC`, panel `#0B0E14`).
-- Session loop: one lane per fresh session via `/next-lane ui-react-2026-12-10`; card Status checkboxes are the queue.
-- **R2→R5 FF-MERGED to `main` 2026-12-11** (`6bb25d9..c86f14e`, user GO, `--no-verify`): the full React port is on main; viewing `/ui` needs the usual `clipper-web` restart. Jinja deletion deferred to a post-validation lane (user directive).
-- **ui-polish SHIPPED 2026-12-11** (branch `ui-polish-2026-12-11`, card `docs/spec/cards/ui-polish-2026-12-11.md`): **dark mode is the standing default** — the theme is ONE class on `<html>`: `.dark` in `index.css` redefines the `--color-*` tokens (unlayered CSS beats Tailwind's layered `@theme` output, so every utility flips with zero `dark:` variants). Rules that hold: **never hard-code surface colors** — `--color-card` is the panel token (light `#ffffff`, dark `#121722`); `accent-deep` LIGHTENS in dark because it doubles as text color, and primary buttons pair it with `text-paper` (not `text-white`) so contrast holds in both themes. Toggle = sidebar button + `localStorage["clipper.theme"]` + the pre-paint bootstrap script in `index.html` (default dark; without the script there's a white flash TestClient can never see). **GPU page spec (user directive): ALL GPUs in ONE view** — classic-parity cards with hand-rolled SVG sparklines (30-sample scale mirroring the server ring, nulls skip) over `GET /api/gpu` `history`; no per-GPU or per-metric switching; recharts dep REMOVED. Pins: `tests/test_ui_polish_2026_12_11.py`.
+- Session loop: one lane per fresh session via `/next-lane`; card Status checkboxes are the queue.
+- **Dark mode is the standing default (ui-polish, card `docs/spec/cards/ui-polish-2026-12-11.md`): **dark mode is the standing default** — the theme is ONE class on `<html>`: `.dark` in `index.css` redefines the `--color-*` tokens (unlayered CSS beats Tailwind's layered `@theme` output, so every utility flips with zero `dark:` variants). Rules that hold: **never hard-code surface colors** — `--color-card` is the panel token; `accent-deep` LIGHTENS in dark because it doubles as text color, and primary buttons pair it with `text-paper` (not `text-white`) so contrast holds in both themes. Toggle = sidebar button + `localStorage["clipper.theme"]` + the pre-paint bootstrap script in `index.html` (default dark; without the script there's a white flash TestClient can never see). **GPU page spec (user directive): ALL GPUs in ONE view** — hand-rolled SVG sparklines (30-sample scale mirroring the server ring, nulls skip) over `GET /api/gpu` `history`; no per-GPU or per-metric switching; recharts dep REMOVED. Pins: `tests/test_ui_polish_2026_12_11.py`.
 - **P4 root scale (standing):** the SPA pins `html { font-size: 125% }` (operator directive — 100% browser zoom must look like 125% zoom). Consequence: **never use px text utilities** (`text-[11px]` stays small while everything else grows) — rem everywhere; the classic app.css document is NOT affected.
 - **Studio-redesign S0 SHIPPED (2026-12-11, branch `studio-redesign-s0`,
   card `docs/spec/cards/studio-redesign-2026-12-11.md`):** user answered D1–D6
@@ -188,8 +187,7 @@ trap); `document.documentElement.scrollWidth` is the 390px blowout meter.
   tab strip blew the viewport to 421px at 390px) — always spell out
   `grid-cols-1 sm:grid-cols-2`. Pins: `tests/test_studio_s0_2026_12_11.py`;
   CDP 12/12 both themes. Audit/gap evidence: `docs/spec/studio-audit-2026-12-11.md`.
-- **Studio-redesign S1 SHIPPED (2026-12-11, branch `studio-redesign-s1`; S0
-  merged to `main` first):** the three-level hierarchy is now on the standing
+- **Studio-redesign S1 SHIPPED (2026-12-11, branch `studio-redesign-s1`):** the three-level hierarchy is now on the standing
   shell, **class-level only — zero behaviour change**. Long-lived facts: the
   page backdrop is `--color-env` (light `#eaeff5` / `.dark` `#05070b` —
   NEVER revert the shell root to `bg-paper`); the Level-1 washes are
@@ -233,8 +231,7 @@ trap); `document.documentElement.scrollWidth` is the 390px blowout meter.
   six: `source|discover|candidates|reframe|captions|export`; unknown stage →
   source. (5) The workspace player plays the PROXY via the `/media` route —
   never the data API. Suite 1919/1; CDP 13/13.
-- **Studio-redesign S3 SHIPPED (2026-12-11, branch `studio-redesign-s3`; S2
-  merged to `main` first; S3 itself NOT merged yet):** Experience C. Long-lived
+- **Studio-redesign S3 SHIPPED (2026-12-11, branch `studio-redesign-s3`):** Experience C. Long-lived
   facts: (1) the clip-row envelope (`_clip_row_json`, uimutate.py) ships
   `weighted_score` + `duration_s` + `platforms` — the gallery reads THESE, never
   fabricates: score badges are **quick-gated** (quick jobs carry 0.0 by
@@ -244,17 +241,13 @@ trap); `document.documentElement.scrollWidth` is the 390px blowout meter.
   scans for "linkedin"/"twitter" only because React's production banner
   legally contains "Facebook"). (2) Score tone lives in ONE `scoreTone()`
   (JobDetailPage.tsx) — registry pill + gallery badge; never re-inline the
-  7.2/5.5 thresholds. (3) The intake pill (`NewJobForm.tsx`) posts to the
-  UNCHANGED `POST /jobs/new`; it was URL-only until **opus-intake O1
-  (2026-12-12) superseded it** — see the O0+O1 section at the bottom of this
-  skill. (4) Phone
+  7.2/5.5 thresholds. (3) The intake pill (`NewJobForm.tsx`) submits through the O0 JSON mirrors (`/api/ui/jobs/new|upload` — classic flash fragments are invisible to fetch()); recipe knobs ride the ONE `sources.parse_job_knobs()`. Detail: the opus-intake card. (4) Phone
   lesson (CDP): Chrome keeps a ~42px floor on an `input`, so a pill row with
   two buttons needs `flex-wrap` + `basis-full` field below `sm` at the 125%
   root scale. (5) Gallery grid uses EXPLICIT cols (`grid-cols-1 sm:grid-cols-2
   xl:grid-cols-3`) — the S0 implicit-grid overflow trap applies to every grid.
   Suite 1941/1; CDP 14/14. Pins: `tests/test_studio_s3_2026_12_11.py`.
-- **GPU monitor lane SHIPPED (2026-12-11 session 3r, branch `gpu-monitor-2026-12-11`,
-  NOT merged yet):** `#/gpu` is now a one-stop monitor — Host CPU/RAM/load/swap panel
+- **GPU monitor lane SHIPPED (2026-12-11 session 3r, branch `gpu-monitor-2026-12-11`):** `#/gpu` is now a one-stop monitor — Host CPU/RAM/load/swap panel
   + real per-GPU process tables. Long-lived facts: (1) host telemetry lives in pure
   **`src/clipper/hostmon.py`** (/proc parsers, injectable `proc_root`, NO psutil / no new
   deps — never add one for this); cpu_pct is a DELTA between cache-miss samples (first
@@ -294,11 +287,7 @@ trap); `document.documentElement.scrollWidth` is the 390px blowout meter.
   CLOSED; post-lock contention = honest "queued, processing deferred".
   Individual per-platform controls are user-required — bulk is strictly
   additive. Pins: `tests/test_social_o1_2026_12_12.py`.
-- **S3U backend landed (2026-12-12 session 3s, branch `studio-redesign-s3u`):
-  `POST /jobs/upload` (`web/uploads.py`). SUPERSEDED for the SPA by opus-intake
-  O0/O1:** the SPA posts multipart to the JSON mirror `/api/ui/jobs/upload`
-  (classic flash fragments are invisible to fetch()) — see the O0+O1 section at
-  the bottom of this skill. Reuse `sources.parse_job_knobs()` for any intake form.
+- **S3U upload backend:** `POST /jobs/upload` (`web/uploads.py`); the SPA posts multipart to the JSON mirror `/api/ui/jobs/upload` (O0). Reuse `sources.parse_job_knobs()` for any intake form.
 
 ## Anti-bloat rule (user directive 2026-12-16)
 This file is EDIT-IN-PLACE state — never append dated "SHIPPED" lane blocks (that is how it
