@@ -86,8 +86,10 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-17, session 64)
-- **Loop: PHASE SP COMPLETE — autonomous queue EMPTY.** SP-4 SHIPPED
+## Current status (EDIT IN PLACE — last updated 2026-12-17, session 65)
+- **Loop: PHASE SP COMPLETE — autonomous queue EMPTY (checkbox closeout done
+  session 65: session 64 missed the SP-4 loop-plan flip; now `[x]` — next run
+  prints LOOP-DONE).** SP-4 SHIPPED
   (test triage: census of all 173 files → `docs/spec/test-triage-2026-
   12-16.md`; ban-guard pin MERGED 34× into `tests/webdist.py` — every
   node survives; 4 proven-redundant tests deleted; 2728→2724).
