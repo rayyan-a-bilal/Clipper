@@ -177,7 +177,7 @@ VERDICTS (user answers 2026-12-16 — binding):
   audit-derived lanes — SP-6 is no longer scoped to three surfaces.
 
 ## 1. Lanes (RUN ORDER per the SP-7 audit: SP-7 ✅ → SP-1 ✅ → SP-8 ✅ →
-SP-5 ✅ → SP-6 ✅ → SP-9 → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
+SP-5 ✅ → SP-6 ✅ → SP-9 ✅ → SP-10 → SP-11 → SP-4; SP-2/SP-3 scrapped)
 
 ### SP-7 — Design & animation audit (docs-only) — **DONE 2026-12-16**
 
@@ -546,6 +546,39 @@ session 60):**
 Acceptance (unchanged): gates; CDP — tab indicator slides, toast
 enters/exits, dock opens/closes ≤250 ms, 390 px clean, console clean.
 Docs sync + self-merge.
+
+**SP-9 OUTCOME (SHIPPED — session 60, branch
+`sources-polish-sp9-2026-12-16`, standing merge GO):** all five
+verdicts landed as specified. D-SP9-1 `layoutId` pill live (useId
+per tablist — CDP-proven exactly-one-pill-per-tablist before AND
+after a slide); D-SP9-2 dock is `motion.aside` on `slideTransition`
+(stays mounted, off-screen when closed, mid-slide samples differ with
+width constant — compositor-only law proven in a real browser);
+D-SP9-3 Toaster always-mounted + `burstStagger` node-pinned over the
+REAL TS (laws: fresh ids stagger by arrival order, seen ids consume
+no step, zero-is-valid, inputs never mutated); D-SP9-4 bar slides
+in/out via AnimatePresence at BOTH mount sites; D-SP9-5 fences hold
+(allowlist extended in-lane, JobDetailPage framer-free, zero backend).
+16 red-first pins `tests/test_sp9_motion_showcase_2026_12_16.py`.
+Stale pins re-aimed IN-LANE (both were SP-5/SP-9-sanctioned consumers
+of the CSS-slide pin): `test_sp5::test_dock_slide_stays_transform_based`
++ `test_studio_s2d::test_dock_slide_keeps_the_150ms_cap` → the token
+slide (the s2d cap note: the class it replaces was 150 ms; the token
+ceiling is D-SP5-3's 250 ms). Suite **2652 passed / 1 skipped**, ruff
++ ban-guard + tsc + build clean. Review: ONE hard finding caught and
+fixed in-lane before merge — the dock list container animated to
+`"open"/"closed"` while `listVariants` keys are `hidden`/`show`
+(silently dead stagger; CDP couldn't see it because the seeded dock
+was empty) — fixed + a fence now pins the animate-state names. CDP
+**24/24** on a throwaway server (:8731/8732, fresh `/tmp/sp9-cdp`,
+CWD-local config.yaml, auth off, seeded job; re-run after the fix).
+Harness notes (2 new faces): (a) a fixed right-edge element's flush
+assert must key on `document.documentElement.clientWidth` — the
+classic 15px scrollbar makes `innerWidth` over-count (SP-5 lesson,
+second occurrence, now burned into the probe); (b) measuring a
+MOUNTED-but-slid-off drawer's `getBoundingClientRect` includes its
+edge tab (which pokes out by design) — probe the CONTENT child, not
+the shell. NEXT: **SP-10 — grid/list layout motion**.
 
 ### SP-10 — Grid/list layout motion (exit + reflow)
 
