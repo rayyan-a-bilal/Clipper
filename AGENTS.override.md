@@ -90,10 +90,11 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - **Loop: Phase SP QUEUED** (card `docs/spec/cards/sources-polish-2026-12-16.md`, ROLLING
   design card). RUN ORDER: **SP-7 audit FIRST (docs-only)** → SP-1 card parity + "Manual"
   (seed p-3 fix UNCOMMITTED on main — SP-1 branches carrying it) → SP-5 ONE right-hand
-  click drawer both breakpoints → SP-6 app-wide button style → SP-4 test triage (approval-
-  gated). **framer-motion: explicit user GO (D-SP5-1), app-wide motion language, compositor-
-  only 120fps law, slides ≤250 ms (D-SP5-3); backend unfrozen for dashboard work (D-SP5-4).**
-  SP-2/3 dropdowns SCRAPPED. Audit answers: card §0.5.
+  click drawer both breakpoints → SP-6 app-wide button style → SP-4 test triage (autonomous,
+  strict-redundancy deletions only). **AUTONOMOUS queue — user 2026-12-16: "I don't want to
+  guide anything"; the pasted motion-sidebar example + verdicts are the brief; audit appends
+  SP-8+ and the loop works them. framer-motion GO (D-SP5-1), compositor-only 120fps, slides
+  ≤250 ms (D-SP5-3), backend unfrozen for dashboard work (D-SP5-4). SP-2/3 SCRAPPED. §0.5.**
 - **Repo:** `main` == `origin/main` + DIRTY tree (SP-1 seed: SourcesPage p-3 +
   rebuilt dist); suite **2598/1**, ruff+ban-guard+tsc+build clean.
 - **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt — all old job IDs in

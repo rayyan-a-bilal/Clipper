@@ -1,9 +1,15 @@
 # Card — sources polish + design follow-ups + test triage (2026-12-16)
 
 Status: **QUEUED** — Phase SP in `docs/spec/loop-plan-2026-12-12.md`.
-**ROLLING DESIGN CARD (user 2026-12-16: "I want to queue more design
-changes where I guide you a little")** — further user-guided design
-lanes append here as SP-7+ rather than spawning cards.
+**AUTONOMOUS DESIGN QUEUE (user amendment 2026-12-16: "I don't want to
+guide anything — I've given you examples of motion and animation and
+metal buttons, let's see where that takes us")** — the pasted
+motion-sidebar example, the glass-button direction, and the §0.5
+verdicts ARE the complete design brief. Lanes run back-to-back WITHOUT
+per-lane user sign-off; the audit (SP-7) appends its implementation
+lanes (SP-8+) and the loop simply works them in order. Standing laws
+unchanged: red-green gates, ban-guard, CDP on shipped UI, self-merge
+under the standing GO.
 Origin: the user's post-SU review (verbatim gist, 2026-12-16):
 
 1. "Look at how the my project card is laid out so nicely, the sources
@@ -45,6 +51,14 @@ Origin: the user's post-SU review (verbatim gist, 2026-12-16):
      docs-only) RUNS FIRST; the SP-5/SP-6 implementation lanes consume
      its inventory. Button styling is APP-WIDE ("implemented a style
      throughout"), not just the named surfaces.
+   - **AMENDMENT (third message, later that day): NO user guidance.**
+     "I don't want to guide anything… let's see where that takes us" —
+     the audit appends SP-8+ and the loop runs them; SP-4's deletion
+     gate converts from user-approval to STRICT-REDUNDANCY (below).
+     If a future design judgement is genuinely irreversibly ambiguous,
+     the lane records the decision + rationale in the card and PROCEEDS
+     (BLOCKED.md only for hard blockers: missing credentials, GPU,
+     sudo, destructive/irreversible actions).
 
 Merge policy: the standing GO applies (override invariant 5) — each lane
 session merges its own `<milestone>-sp<N>` branch `--ff-only` into main +
@@ -189,10 +203,11 @@ Audit inventory (every dashboard surface, file-level):
 4. **Shell decision (D-SP5-2 conflict):** the nav-drawer vs ActivityDock
    right-edge collision resolution + the left rail's fate, as a recorded
    verdict with the mobile (≤sm) and desktop (≥md) grammar sketched.
-5. **Implementation lane proposals** appended to this card: SP-8+
+5. **Implementation lanes** appended to this card: SP-8+
    (dependency install + motion tokens, shell drawer, app-wide button
-   style, per-surface passes) — each with acceptance + gates, ordered,
-   user-guided (the user steers which lane is next).
+   style, per-surface passes) — each with acceptance + gates, ordered;
+   the loop runs them back-to-back autonomously (user amendment
+   2026-12-16 — no per-lane steering).
 
 Acceptance: report committed; every existing animation classified; the
 button + drawer censuses complete enough that SP-5/SP-6 and successors
@@ -267,27 +282,30 @@ migrated family (fence pins where existing btnCls-parity pins exist);
 CDP — hover nudge visible, click contracts unchanged (Auto-clip submit
 byte-identical), 390 px clean, console clean. Docs sync + self-merge.
 
-### SP-4 — Test-suite triage (HARD APPROVAL GATE)
+### SP-4 — Test-suite triage + strict-redundancy deletion (AUTONOMOUS)
 
-**Constraints (hard):** (1) ZERO test deletions without a user-approved
-list — the lane's first deliverable is the REPORT, then STOP for user
-sign-off (this lane may ship docs-only and leave deletion queued);
-(2) never-categorised-as-deletable: behavior/contract pins, migration
-pins, dist-freshness + ban-guard pins, drift fences, zero-is-valid/honesty
-laws, loop-tooling pins; (3) deletions ride the SAME green-gates + merge
-path as any lane.
+Amended 2026-12-16 (user: "I don't want to guide anything") — the
+user-approval gate is REPLACED by a strict-redundancy bar the lane must
+prove per deletion. **Constraints (hard):** (1) a test is deletable
+ONLY if it is PROVABLY redundant: its behavior is already covered by a
+named surviving test, OR it pins a feature that no longer exists (name
+the commit that removed it); (2) never deletable: behavior/contract
+pins, migration pins, dist-freshness + ban-guard pins, drift fences,
+zero-is-valid/honesty laws, loop-tooling pins — coverage count is NOT
+the criterion, COVERAGE LOSS is; (3) MERGE (consolidating overlapping
+pins) preferred over delete; (4) deletions ride the SAME green-gates +
+merge path as any lane; (5) the ledger line reports the exact delta and
+the surviving-suite count.
 
-Deliverable (docs-only commit): `docs/spec/test-triage-2026-12-16.md` —
-per-file census (167 files): what it pins, era, classification
-KEEP / MERGE-INTO / DELETE-CANDIDATE with a one-line rationale;
-estimated test-count delta per candidate; the suite's structural role
-(pure-logic node pins vs TestClient API pins vs source-fence pins). The
-user approves/edits the list; a follow-up lane (SP-4b, queued only after
-sign-off) executes the deletions + re-aims + gates.
+Deliverable: `docs/spec/test-triage-2026-12-16.md` — per-file census
+(167 files): what it pins, era, classification KEEP / MERGE / DELETE
+with the one-line redundancy proof; then the SAME lane executes the
+MERGE/DELETE commits + re-aims + gates (report and execution may be one
+commit series on the lane branch).
 
-Acceptance: report committed; every DELETE-CANDIDATE row names the pin
-that would otherwise still cover the behavior (or proves none exists);
-no test files touched in this lane.
+Acceptance: report committed; every DELETE row names the covering pin
+or the removing commit; full suite + ruff green post-deletion; suite
+delta recorded in the ledger.
 
 ## 2. NOT in this card
 
@@ -297,5 +315,7 @@ no test files touched in this lane.
   for dashboard support only; M-stage code still needs its own verdict).
 - Renaming historical ledger/plan text (history keeps its words).
 - The `mode:"quick"` submit vocabulary (frozen; only the LABEL changes).
-- Any lane beyond the ones recorded here (the user guides — new work is
-  an appended lane with its own verdicts, never opportunistic).
+- Pipeline/stage feature work beyond dashboard support (D-SP5-4) — this
+  phase is design + the recorded lanes; genuinely NEW design ideas the
+  audit surfaces become appended lanes, worked autonomously, but brand-
+  new FEATURE scope is a future card.
