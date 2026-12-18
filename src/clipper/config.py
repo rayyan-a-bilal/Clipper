@@ -166,9 +166,10 @@ class ClipsConfig(BaseSettings):
 
     target_count: int = 3
     max_count: int = 5
-    # quickclip card 2026-12-09: 30s min / 3min max (user directive).
-    # NOTE: cuts.py MIN_CLIP_S/MAX_CLIP_S own the actual enforcement —
-    # these mirror the documented contract.
+    # SPLIT POLICY, not a validity fence (CF-1, 2026-12-18 — D-M5-CF1-1):
+    # a clip may be ANY length. These knobs are the DOCUMENTED CONTRACT
+    # MIRROR only (cuts.py MIN_CLIP_S/MAX_CLIP_S are the policy constants;
+    # nothing — not even cuts.py — reads these fields).
     min_duration: float = 30.0
     max_duration: float = 180.0
     overlap_threshold: float = 0.3

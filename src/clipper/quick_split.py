@@ -15,6 +15,11 @@ selection entirely — windows ARE the clips:
 - sub-``MIN_CLIP_S`` (30 s) tails merge into the previous chunk unless
   that would exceed 180 s; a tail that still cannot merge is dropped
   (it could never become a valid clip).
+
+NOTE (CF-1, 2026-12-18 — D-M5-CF1-1): the numbers above are GENERATION
+POLICY only (how the packer chunks sentences), NOT a validity fence —
+anything this emits (and anything a user hand-picks) is valid at ANY
+length. Behaviour is intentionally unchanged by CF-1.
 """
 
 from __future__ import annotations

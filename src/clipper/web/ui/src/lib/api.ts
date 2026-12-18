@@ -470,7 +470,8 @@ export interface UiEditorEnvelope {
     manual_crop?: UiManualCrop | null;
   };
   window: { start: number; end: number };
-  gate: { min_s: number; max_s: number };
+  /* CF-1 (D-CF-1-4, 2026-12-18): the `gate` {min_s, max_s} fence blob is
+   * DEAD — a clip may be ANY length; trims clamp to the window bounds. */
   /** null when captions.ass is absent (nothing was burned in). */
   captions: UiEditorCaptions | null;
   /** S4a (D-S4a-2): the tracking overlay — null when layout.json is

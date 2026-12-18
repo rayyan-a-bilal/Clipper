@@ -385,16 +385,16 @@ def test_effective_cut_manual_can_widen_beyond_original_end():
     assert effective_cut(_plan(manual_start=20.0, manual_end=50.0)) == (20.0, 50.0)
 
 
-def test_effective_cut_rejects_short_with_actual_duration():
-    err = pytest.raises(CutError, effective_cut,
-                        _plan(manual_start=20.0, manual_end=30.0))
-    assert "too short: 10.000s < 30" in str(err.value)  # Q1 floor
+def test_effective_cut_accepts_short_cf1():
+    """CF-1 re-aim (D-CF-1-2): the fence is DEAD — a 10s manual span is
+    VALID (was test_effective_cut_rejects_short_with_actual_duration)."""
+    assert effective_cut(_plan(manual_start=20.0, manual_end=30.0)) == (20.0, 30.0)
 
 
-def test_effective_cut_rejects_long_with_actual_duration():
-    err = pytest.raises(CutError, effective_cut,
-                        _plan(manual_start=5.0, manual_end=200.0))
-    assert "too long: 195.000s > 180" in str(err.value)  # Q1 ceiling
+def test_effective_cut_accepts_long_cf1():
+    """CF-1 re-aim (D-CF-1-2): a 195s manual span is VALID (was
+    test_effective_cut_rejects_long_with_actual_duration)."""
+    assert effective_cut(_plan(manual_start=5.0, manual_end=200.0)) == (5.0, 200.0)
 
 
 def test_effective_cut_rejects_inverted():
@@ -402,15 +402,13 @@ def test_effective_cut_rejects_inverted():
         effective_cut(_plan(manual_start=45.0))
 
 
-def test_effective_cut_uses_existing_cuts_validation_surface():
-    from clipper import cuts
+def test_effective_cut_has_no_fence_vocabulary_cf1():
+    """CF-1 re-aim (D-CF-1-2, was test_effective_cut_uses_existing_cuts_
+    validation_surface): the surviving CutError names NO duration bound."""
     err = pytest.raises(CutError, effective_cut,
-                        _plan(manual_start=20.0, manual_end=30.0))
-    assert "30" in str(err.value)  # bound names the real constant value
-    assert f"{cuts.MIN_CLIP_S:.1f}s" in str(err.value)
-    assert f"{cuts.MAX_CLIP_S:.1f}s" in str(
-        pytest.raises(CutError, effective_cut,
-                      _plan(manual_start=0.0, manual_end=200.0)).value)
+                        _plan(manual_start=30.0, manual_end=20.0))
+    assert "short" not in str(err.value)
+    assert "long" not in str(err.value)
 
 
 # ---------------------------------------------------------------------------
@@ -490,36 +488,30 @@ def test_overrides_module_imports_no_filesystem_or_network_modules():
         and n.func.id == "open" for n in ast.walk(tree))
 
 # ---------------------------------------------------------------------------
-# Q1 quickclip card (2026-12-09): 30s floor / 180s ceiling + grandfathering.
-# Clips created under the old 15-75s bounds stay valid for display, editing
-# and rerender (legacy_ok=True keeps the 15s floor for them); NEW cuts are
-# always held to the 30s floor.
+# CF-1 (clip-flow card, 2026-12-18 — D-M5-CF1-1): the fence is DEAD.
+# The old Q1 grandfathering block (15s legacy floor / 30s new floor /
+# 180s ceiling, legacy_ok=True) was re-aimed to its inverse: ANY length
+# validates, the legacy_ok parameter no longer exists.
 # ---------------------------------------------------------------------------
 
-def test_legacy_plan_under_30s_passes_with_legacy_ok():
-    plan = _plan(start=10.0, end=32.0)  # born 22s — predates the 30s floor
-    assert effective_cut(plan, legacy_ok=True) == (10.0, 32.0)
-    with pytest.raises(CutError, match=r"too short: 22\.000s < 30\.0s"):
-        effective_cut(plan)  # strict (new-cut) validation still rejects
+def test_legacy_plan_under_30s_passes_without_any_flag():
+    plan = _plan(start=10.0, end=32.0)  # born 22s — always valid now
+    assert effective_cut(plan) == (10.0, 32.0)
 
 
-def test_legacy_plan_manual_trim_keeps_15s_floor():
+def test_legacy_plan_manual_trim_any_length_passes():
     plan = _plan(start=10.0, end=32.0, manual_start=10.0, manual_end=26.0)
-    assert effective_cut(plan, legacy_ok=True) == (10.0, 26.0)
-    with pytest.raises(CutError, match=r"too short: 14\.000s < 15\.0s"):
-        bad = plan.model_copy(update={"manual_end": 24.0})
-        effective_cut(bad, legacy_ok=True)
+    assert effective_cut(plan) == (10.0, 26.0)
+    tiny = plan.model_copy(update={"manual_end": 10.5})  # 0.5s — valid
+    assert effective_cut(tiny) == (10.0, 10.5)
 
 
-def test_new_plan_trim_below_30s_rejected_even_with_legacy_ok():
+def test_new_plan_trim_below_30s_passes():
     plan = _plan(start=10.0, end=100.0, manual_start=10.0, manual_end=45.0)
-    assert effective_cut(plan, legacy_ok=True) == (10.0, 45.0)
-    bad = plan.model_copy(update={"manual_end": 39.0})  # 29s < 30s floor
-    with pytest.raises(CutError, match=r"too short: 29\.000s < 30\.0s"):
-        effective_cut(bad, legacy_ok=True)
+    bad = plan.model_copy(update={"manual_end": 39.0})  # 29s — was rejected
+    assert effective_cut(bad) == (10.0, 39.0)
 
 
-def test_legacy_plan_still_capped_at_180s():
+def test_any_length_is_capped_by_nothing():
     plan = _plan(start=10.0, end=32.0, manual_start=0.0, manual_end=200.0)
-    with pytest.raises(CutError, match=r"too long: 200\.000s > 180\.0s"):
-        effective_cut(plan, legacy_ok=True)
+    assert effective_cut(plan) == (0.0, 200.0)

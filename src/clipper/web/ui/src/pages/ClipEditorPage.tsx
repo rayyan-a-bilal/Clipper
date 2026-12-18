@@ -483,7 +483,6 @@ function TrimTrack({
 }) {
   const { start: wStart, end: wEnd } = data.window;
   const span = Math.max(wEnd - wStart, 0.001);
-  const gate = data.gate;
   const [lo, setLo] = useState(data.clip.effective_cut?.[0] ?? wStart);
   const [hi, setHi] = useState(data.clip.effective_cut?.[1] ?? wEnd);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -503,32 +502,18 @@ function TrimTrack({
     [wStart, span],
   );
 
-  /* gate enforcement client-side (the mirror re-validates verbatim):
-     length must land in [min_s, max_s]; the moving handle stops at the
-     bound instead of fighting the drag. */
+  /* CF-1 (D-CF-1-4, 2026-12-18): the duration fence is DEAD — a trim may
+     be ANY length. The moving handle stops at the WINDOW bounds and
+     never crosses its partner instead of fighting the drag. */
   const clamp = (v: number, lower: number, upper: number) =>
     Math.min(Math.max(v, Math.min(lower, upper)), Math.max(lower, upper));
   const clampMove = useCallback(
     (which: "lo" | "hi", sec: number): number => {
       const s = Math.round(sec * 10) / 10;
-      if (which === "lo") {
-        // lo ∈ [wStart, hi]; length ∈ [min_s, max_s] ⇒
-        // lo ∈ [max(wStart, hi−max_s), max(wStart, hi−min_s)]
-        return clamp(
-          s,
-          Math.max(wStart, hi - gate.max_s),
-          Math.max(wStart, hi - gate.min_s),
-        );
-      }
-      // hi ∈ [lo, wEnd]; length ∈ [min_s, max_s] ⇒
-      // hi ∈ [min(wEnd, lo+min_s), min(wEnd, lo+max_s)]
-      return clamp(
-        s,
-        Math.min(wEnd, lo + gate.min_s),
-        Math.min(wEnd, lo + gate.max_s),
-      );
+      if (which === "lo") return clamp(s, wStart, hi);
+      return clamp(s, lo, wEnd);
     },
-    [wStart, wEnd, hi, lo, gate],
+    [wStart, wEnd, hi, lo],
   );
 
   useEffect(() => {
@@ -550,7 +535,7 @@ function TrimTrack({
   }, [secAt, clampMove]);
 
   const dur = hi - lo;
-  const valid = dur >= gate.min_s - 1e-9 && dur <= gate.max_s + 1e-9;
+  const valid = dur > 1e-9; // the surviving law: start < end, any length
   const dirty =
     Math.abs(lo - (data.clip.effective_cut?.[0] ?? wStart)) > 0.05 ||
     Math.abs(hi - (data.clip.effective_cut?.[1] ?? wEnd)) > 0.05;
@@ -581,8 +566,7 @@ function TrimTrack({
           {fmtTime(lo)} – {fmtTime(hi)} · {fmtTime(dur)}
           {!valid && (
             <span className="ml-2 font-sans text-err">
-              clip length must be {fmtTime(gate.min_s)}–
-              {fmtTime(gate.max_s)}
+              the handles overlap — move one apart
             </span>
           )}
         </span>
@@ -666,7 +650,7 @@ function TrimTrack({
           disabled={busy !== null || !valid || !dirty}
           title={
             !valid
-              ? "length outside the gate — move a handle"
+              ? "the trim has no length — move a handle apart"
               : "save the manual cut (re-render to apply)"
           }
           onClick={() => void onSave(lo, hi)}

@@ -55,8 +55,6 @@ import { useNotify } from "../lib/notify";
 import { runView, type ActionButtonView } from "../lib/runview";
 import {
   clampWindow,
-  MIN_CLIP_S,
-  MAX_CLIP_S,
   MIN_DRAG_S,
   nudgeEdge,
   nudgeChip,
@@ -758,7 +756,7 @@ function SourceStage({
                 ? "unknown source duration — the timeline needs the probe first"
                 : manual
                   ? "turn manual mode off — the draft is discarded"
-                  : "manual mode — drag a range on the timeline to make a clip by hand (30–180 s)"
+                  : "manual mode — drag a range on the timeline to make a clip by hand (any length)"
             }
             icon={<Scissors size={13} aria-hidden />}
             onClick={() => {
@@ -959,9 +957,9 @@ function SourceStage({
               </span>
               {verdict !== "ok" && (
                 <span className="text-warn">
-                  {verdict === "too-short"
-                    ? `clips must be at least ${MIN_CLIP_S} s — drag a wider range`
-                    : `clips cap at ${MAX_CLIP_S} s — drag a tighter range`}
+                  {/* CF-1: the fence is dead — the only "failure" left is
+                      a sub-click drag (D-SX3-2 / D-CF-1-5). */}
+                  drag at least {MIN_DRAG_S} s to make a range
                 </span>
               )}
               <GlassButton
@@ -976,9 +974,9 @@ function SourceStage({
           )}
           {draft === null && chips.length === 0 && (
             <span className="text-ink-soft">
-              Drag on the timeline to pick a range ({MIN_CLIP_S}–{MAX_CLIP_S} s)
-              — every committed drag joins the selection; Create loops the
-              whole set. A click just clears.
+              Drag on the timeline to pick a range (any length — a clip of
+              any duration is valid) — every committed drag joins the
+              selection; Create loops the whole set. A click just clears.
             </span>
           )}
           {chips.length > 0 && (
@@ -1026,7 +1024,7 @@ function SourceStage({
           {chips.length > 0 && ok.length < chips.length && (
             <span className="text-warn">
               {chips.length - ok.length} range{chips.length - ok.length === 1 ? "" : "s"} excluded
-              — outside the {MIN_CLIP_S}–{MAX_CLIP_S} s gate
+              — shorter than a click
             </span>
           )}
           {!transcribeDone && (draft !== null || chips.length > 0) && (
@@ -1061,8 +1059,8 @@ function SourceStage({
                   !transcribeDone
                     ? "the transcript is not ready yet"
                     : ok.length === 0
-                      ? `every selected range is outside the ${MIN_CLIP_S}–${MAX_CLIP_S} s gate`
-                      : `create ${ok.length} clip${ok.length === 1 ? "" : "s"} from the selection — the server re-checks the gate`
+                      ? "every selected range is shorter than a click"
+                      : `create ${ok.length} clip${ok.length === 1 ? "" : "s"} from the selection — the server re-checks the window`
                 }
                 onClick={() => void createAll()}
                 icon={<Scissors size={12} aria-hidden />}

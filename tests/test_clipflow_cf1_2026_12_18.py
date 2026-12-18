@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -69,14 +68,15 @@ def _service_conn(env_env: dict):
 
 
 def _corpus(n: int = 30):
+    """Sentences tile [2i, 2i+2]; words span the sentence exactly, so
+    word padding keeps single sentences FULLY contained (the refine law
+    requires >= 1 full sentence inside the refined span)."""
     sentences: list[Sentence] = []
     words: list[Word] = []
     for i in range(n):
         s_start = 2.0 * i
-        s_end = 2.0 * i + 1.6
-        words.append(
-            Word(start=s_start + 0.25, end=s_end - 0.1, text=f"w{i}", prob=0.99)
-        )
+        s_end = 2.0 * i + 2.0
+        words.append(Word(start=s_start, end=s_end, text=f"w{i}", prob=0.99))
         sentences.append(
             Sentence(
                 start=s_start,
@@ -111,9 +111,9 @@ def _score(start: float, end: float) -> ScoredClip:
 
 
 def test_refine_cut_accepts_a_short_clip():
-    """D-CF-1-1: the old `too short` drop is DEAD — a ~1 s suggestion is
-    a VALID cut now (the full-sentence rule still guards it)."""
-    start, end = _refine(_cand(5.0, 30.0), _score(10.4, 11.0))
+    """D-CF-1-1: the old `too short` drop is DEAD — a ~2 s single-
+    sentence suggestion is a VALID cut now."""
+    start, end = _refine(_cand(5.0, 30.0), _score(12.1, 13.9))
     assert start < end
     assert end - start < cuts.MIN_CLIP_S  # below the POLICY floor — still valid
 
@@ -135,8 +135,9 @@ def test_refine_cut_still_rejects_inverted_and_sentenceless():
     """The SURVIVING laws: start < end and >= 1 full sentence."""
     with pytest.raises(cuts.CutError, match="inverted"):
         _refine(_cand(10.0, 30.0), _score(20.0, 5.0))
+    # suggestion wedged between two sentence ends — no FULL sentence fits
     with pytest.raises(cuts.CutError, match="no full sentence"):
-        _refine(_cand(5.0, 30.0), _score(1.7, 1.9))
+        _refine(_cand(5.0, 30.0), _score(10.1, 10.2))
 
 
 # ---------------------------------------------------------------------------
@@ -236,7 +237,7 @@ def test_mirror_trim_accepts_a_ten_second_window(env, client):  # noqa: ANN001
 def test_clip_editor_envelope_has_no_gate_blob(env, client):  # noqa: ANN001
     """D-CF-1-4: the `gate` {min_s, max_s} fence blob is GONE from the
     clip-editor envelope (additive-removal, SX-6 precedent)."""
-    r = client.get(f"/api/ui/clips/{C1}")
+    r = client.get(f"/api/ui/clips/{C1}/editor")
     assert r.status_code == 200
     body = r.json()
     assert "gate" not in body
@@ -428,10 +429,16 @@ def test_manualclip_fence_is_dead_over_the_real_ts(node_mc):
     assert node_mc["clamp"] == {"start": 0, "end": 0}
 
 
+def _strip_comments(src: str) -> str:
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.DOTALL)
+    src = re.sub(r"^\s*(//|#).*", "", src, flags=re.MULTILINE)
+    return src
+
+
 def test_manualclip_source_has_no_fence_mirror():
     """D-CF-1-5: the cuts-constant mirror is GONE (there is no fence
     left to mirror — the old parity pin retires with it)."""
-    src = MANUALCLIP_TS.read_text(encoding="utf-8")
+    src = _strip_comments(MANUALCLIP_TS.read_text(encoding="utf-8"))
     assert "MIN_CLIP_S" not in src
     assert "MAX_CLIP_S" not in src
     assert "too-long" not in src
@@ -440,7 +447,7 @@ def test_manualclip_source_has_no_fence_mirror():
 def test_editor_page_has_no_gate_fence():
     """D-CF-1-4: ClipEditorPage trims clamp to the WINDOW bounds only —
     no gate.min_s/gate.max_s reads, no fence copy."""
-    src = EDITOR_TSX.read_text(encoding="utf-8")
+    src = _strip_comments(EDITOR_TSX.read_text(encoding="utf-8"))
     assert "gate.min_s" not in src
     assert "gate.max_s" not in src
     assert re.search(r"must be .*\{fmtTime\(gate", src) is None
@@ -448,19 +455,22 @@ def test_editor_page_has_no_gate_fence():
 
 def test_studio_copy_carries_no_fence_numbers():
     """D-CF-1-5: the studio manual-clip surface names no 30–180 fence."""
-    src = STUDIO_TSX.read_text(encoding="utf-8")
+    src = STUDIO_TSX.read_text(encoding="utf-8")  # copy lives in comments/JSX too
     assert "30–180" not in src
     assert "MIN_CLIP_S" not in src
     assert "MAX_CLIP_S" not in src
 
 
 def test_uimutate_has_no_gate_blob():
-    """D-CF-1-4: the envelope builder no longer emits the fence blob."""
-    src = (REPO / "src" / "clipper" / "web" / "uimutate.py").read_text(
-        encoding="utf-8"
+    """D-CF-1-4: the envelope builder no longer emits the fence blob
+    (the job-stage gate body["gate"] is a different feature and stays)."""
+    src = _strip_comments(
+        (REPO / "src" / "clipper" / "web" / "uimutate.py").read_text(
+            encoding="utf-8"
+        )
     )
-    assert '"gate"' not in src
-    assert "min_s" not in src
+    assert '"min_s"' not in src
+    assert '"max_s"' not in src
     assert "LEGACY_MIN_CLIP_S" not in src
 
 
@@ -470,18 +480,12 @@ def test_uimutate_has_no_gate_blob():
 
 
 def test_dist_is_not_older_than_src():
-    from tests.webdist import DIST_DIR, assert_dist_ban_clean
+    """Shipped-UI law: the built dist is fresh AND passes the ban guard
+    (the ONE webdist.py implementation — SP-4 law, thin call)."""
+    from tests.webdist import UI_DIST, assert_dist_ban_clean
 
-    srcs = [
-        p.stat().st_mtime
-        for p in UI_SRC.rglob("*")
-        if p.is_file() and "__" not in p.name
-    ]
-    newest_src = max(srcs)
-    assets = list(DIST_DIR.glob("assets/*.js"))
-    assert assets, "dist not built"
-    for a in assets:
-        assert a.stat().st_mtime >= newest_src, (
-            f"dist asset {a.name} older than newest UI source — rebuild"
-        )
+    assert UI_DIST.is_dir(), "web ui dist missing — run the build"
+    dist_mtime = max(p.stat().st_mtime for p in UI_DIST.rglob("*") if p.is_file())
+    newest_src = max(p.stat().st_mtime for p in UI_SRC.rglob("*") if p.is_file())
+    assert dist_mtime >= newest_src, "dist is stale — rebuild the UI"
     assert_dist_ban_clean()

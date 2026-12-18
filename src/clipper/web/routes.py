@@ -380,7 +380,7 @@ def _clip_rail(
             latest_version = None
             version_count = 0
         try:
-            effective = overrides.effective_cut(plan, legacy_ok=True)
+            effective = overrides.effective_cut(plan)
             effective_error = None
         except Exception as exc:  # CutError is an Exception, not ValueError
             effective = None

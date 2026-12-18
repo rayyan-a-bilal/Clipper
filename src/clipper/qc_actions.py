@@ -245,11 +245,8 @@ def force_select(
             force_reason=reason,
         )
         try:
-            # legacy_ok: a forced clip INHERITS the candidate's window — for
-            # pre-Q1 jobs whose candidates are 15-30s, the old floor applies
-            # (Q2 quickclip card: "make clip" must work on legacy jobs too).
-            # New-pipeline candidates are >= 30s, so they keep the new floor.
-            effective_cut(plan, legacy_ok=True)  # concrete CutError on violation
+            # CF-1: no fence — only start < end (D-M5-CF1-1).
+            effective_cut(plan)  # concrete CutError on violation
         except CutError as exc:
             raise QCActionsError(f"force-select {cand_id}: {exc}") from exc
 
@@ -282,13 +279,13 @@ def create_clip_from_window(
     ``forced``/``force_reason`` channel (m10-13 precedent — no new pure
     surface); the default reason is ``"manual window pick"``.
 
-    **D-V0-2 — the gate is STRICT**: the window is a NEW cut, so
-    ``effective_cut`` runs with ``legacy_ok=False`` (Q1: new cuts never
-    grandfather); ``start < 0`` is refused concretely (a timeline window
-    has nothing to clamp against — force_select clamps only because its
-    PADDING extends outward). The concrete ``CutError`` text rides
-    through ``QCActionsError``; a rejected window writes NOTHING
-    (persist happens AFTER validation).
+    **D-V0-2 — the gate is STRICT**: ``start < 0`` is refused concretely
+    (a timeline window has nothing to clamp against — force_select clamps
+    only because its PADDING extends outward). The duration fence is
+    DEAD since CF-1 (D-M5-CF1-1): ``effective_cut`` validates
+    ``start < end`` only, so ANY window length creates. The concrete
+    ``CutError`` text rides through ``QCActionsError``; a rejected window
+    writes NOTHING (persist happens AFTER validation).
 
     **D-V0-3 — format**: the plan inherits the JOB's format preset
     (the Q4 select-stage rule); the per-clip override is
@@ -337,8 +334,7 @@ def create_clip_from_window(
             format=fmt,
         )
         try:
-            # STRICT (D-V0-2): the plan's own window IS this window, so
-            # the Q1 floor applies in full — no legacy grandfathering.
+            # CF-1: the fence is DEAD — start < end is the whole gate.
             effective_cut(plan)
         except CutError as exc:
             raise QCActionsError(f"window {start}–{end}: {exc}") from exc

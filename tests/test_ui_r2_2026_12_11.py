@@ -156,12 +156,13 @@ def test_trim_validation_errors_verbatim(env, client):  # noqa: ANN001
     json_r = client.post(f"/api/ui/clips/{C1}/trim", data={"start": "30"})
     assert json_r.status_code == 422
     assert "end" in json_r.json()["error"]
-    # out-of-gate trim — the CutError text surfaces VERBATIM (no clamping)
+    # CF-1 re-aim (D-CF-1-4): the fence is dead — a 1s trim SUCCEEDS
+    # (was a verbatim "too short" 422).
     json_r = client.post(
         f"/api/ui/clips/{C1}/trim", data={"start": "30", "end": "31"}
     )
-    assert json_r.status_code == 422
-    assert "too short" in json_r.json()["error"]  # CutError text verbatim
+    assert json_r.status_code == 200, json_r.text
+    assert json_r.json()["ok"] is True
 
 
 def test_caption_mirror_saves_knob(env, client):  # noqa: ANN001

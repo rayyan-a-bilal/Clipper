@@ -316,36 +316,31 @@ def test_force_select_start_clamped_at_zero(tmp_path):
     assert plan.end == 50.25
 
 
-def test_force_select_too_short_rejects_and_writes_nothing(tmp_path):
+def test_force_select_short_candidate_accepted_cf1(tmp_path):
+    """CF-1 re-aim (D-CF-1-1): the fence is DEAD — a 5s candidate
+    force-selects (was test_force_select_too_short_rejects_and_writes_
+    nothing)."""
     cfg, dbobj, conn, job_dir = _setup(tmp_path)
     _insert_candidate(conn, _candidate(100.0, 105.0))  # span + 0.37s pad
     _sentences_env(job_dir)
 
-    # Q1/Q2 (quickclip card): force-select now inherits legacy tolerance —
-    # a sub-15s candidate is rejected against the OLD 15s floor (a 15-30s
-    # legacy candidate would now be accepted, which is the point of Q2).
-    with pytest.raises(
-        QCActionsError, match="too short: 5\\.370s < 15\\.0s"
-    ) as exc:
-        qc_actions.force_select(CAND_ID, None, cfg, conn)
-    assert CAND_ID in str(exc.value)
-    # rejected cut writes NOTHING
-    assert not (job_dir / "clip_plans.json").exists()
-    assert _clip_rows(conn) == {}
+    plan = qc_actions.force_select(CAND_ID, None, cfg, conn)
+    assert plan.clip_id
+    assert (job_dir / "clip_plans.json").exists()
+    assert _clip_rows(conn) != {}
 
 
-def test_force_select_too_long_rejects_and_writes_nothing(tmp_path):
+def test_force_select_long_candidate_accepted_cf1(tmp_path):
+    """CF-1 re-aim (D-CF-1-1): a >180s candidate force-selects (was
+    test_force_select_too_long_rejects_and_writes_nothing)."""
     cfg, dbobj, conn, job_dir = _setup(tmp_path)
-    _insert_candidate(conn, _candidate(100.0, 280.0))  # 180s + 0.37s pad (Q1 ceiling)
+    _insert_candidate(conn, _candidate(100.0, 280.0))
     _sentences_env(job_dir)
 
-    with pytest.raises(
-        QCActionsError, match="too long: 180\\.370s > 180\\.0s"
-    ) as exc:
-        qc_actions.force_select(CAND_ID, None, cfg, conn)
-    assert CAND_ID in str(exc.value)
-    assert not (job_dir / "clip_plans.json").exists()
-    assert _clip_rows(conn) == {}
+    plan = qc_actions.force_select(CAND_ID, None, cfg, conn)
+    assert plan.clip_id
+    assert (job_dir / "clip_plans.json").exists()
+    assert _clip_rows(conn) != {}
 
 
 def test_force_select_unknown_candidate_error(tmp_path):
@@ -716,7 +711,9 @@ def test_cli_force_select_happy(cli_env, tmp_path):
     conn.close()
 
 
-def test_cli_force_select_invalid_cut_exit_1(cli_env, tmp_path):
+def test_cli_force_select_short_cut_succeeds_cf1(cli_env, tmp_path):
+    """CF-1 re-aim (D-CF-1-1): the sub-30s force-select now SUCCEEDS
+    (was test_cli_force_select_invalid_cut_exit_1)."""
     cfg, dbobj = cli_env
     conn = dbobj.get_connection()
     job_dir = _cli_job_dir(cfg)
@@ -726,10 +723,8 @@ def test_cli_force_select_invalid_cut_exit_1(cli_env, tmp_path):
     runner = CliRunner()
 
     result = runner.invoke(cli.app, ["force-select", CAND_ID])
-    assert result.exit_code == 1
-    assert "Error:" in result.output
-    assert "too short" in result.output
-    assert "15.0s" in result.output  # Q2: legacy floor for sub-30s candidates
+    assert result.exit_code == 0
+    assert "Error:" not in result.output
     conn.close()
 
 

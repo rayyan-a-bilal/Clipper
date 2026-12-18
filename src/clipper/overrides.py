@@ -12,10 +12,9 @@ Implements the M9 pure-resolution surface from ``docs/spec/m9.md``:
   platform whose bundle is absent from the passed ``safe_zones`` dict is
   a hard error: ``"platform preset not installed: <name>"``.
 - ``effective_cut`` (m9-2): ``manual_start``/``manual_end`` when set,
-  else the plan's own ``start``/``end``; validated against the EXISTING
-  cuts validation surface (``CutError``, ``MIN_CLIP_S``, ``MAX_CLIP_S``
-  from ``clipper.cuts``) — duration MUST stay within MIN_CLIP_S–MAX_CLIP_S
-  (30–180 s since the quickclip card; legacy plans keep the 15 s floor),
+  else the plan's own ``start``/``end``; validated (CF-1, 2026-12-18 —
+  D-M5-CF1-1) as ``start < end`` ONLY — the duration fence and the legacy
+  15 s floor are DEAD (``CutError`` from ``clipper.cuts`` otherwise),
   NO clamping.
 - ``dirty_set`` (m9-5): rerender invalidation tokens ``"caption"`` /
   ``"trim"`` / ``"layout"`` (``forced``/``force_reason`` alone are
@@ -70,7 +69,7 @@ from typing import Any
 
 from .captions import HIGHLIGHT_COLOR, SUNG_COLOR
 from .config import CaptionsConfig, FacesConfig
-from .cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S, CutError
+from .cuts import CutError
 from .models import (
     CaptionOverrides,
     ClipPlan,
@@ -273,32 +272,19 @@ def resolve_manual_crop(plan: ClipPlan) -> ResolvedManualCrop:
 # m9-2 — effective cut (manual trims, validated, no clamping)
 # ---------------------------------------------------------------------------
 
-def effective_cut(plan: ClipPlan, *, legacy_ok: bool = False) -> tuple[float, float]:
+def effective_cut(plan: ClipPlan) -> tuple[float, float]:
     """The cut that will actually be rendered (m9-2).
 
     ``manual_start`` / ``manual_end`` when set, else the plan's own
-    ``start`` / ``end`` (each independently).  Validated through the
-    existing cuts validation surface (M9b-J1): ``start < end`` and
-    ``MIN_CLIP_S <= end - start <= MAX_CLIP_S`` — otherwise :class:`
-    CutError` with a concrete message naming the ACTUAL duration and the
-    violated bound.  NO clamping, ever.
+    ``start`` / ``end`` (each independently).  Validated (CF-1, 2026-12-18 —
+    D-M5-CF1-1): ``start < end`` — the duration fence (``too short`` /
+    ``too long``) and the ``legacy_ok`` grandfather are DEAD; a clip may
+    be ANY length.  NO clamping, ever.
     """
     start = plan.manual_start if plan.manual_start is not None else plan.start
     end = plan.manual_end if plan.manual_end is not None else plan.end
     if not start < end:
         raise CutError(f"inverted cut: start ({start}) >= end ({end})")
-    duration = end - start
-    # Grandfathering (quickclip card): a plan whose ORIGINAL window was
-    # already shorter than MIN_CLIP_S predates the 30s floor — it keeps the
-    # old 15s bound so existing clips stay valid/editable/rerenderable.
-    # NEW cuts (force-select, generation) never pass legacy_ok.
-    floor = MIN_CLIP_S
-    if legacy_ok and (plan.end - plan.start) < MIN_CLIP_S:
-        floor = LEGACY_MIN_CLIP_S
-    if duration < floor:
-        raise CutError(f"too short: {duration:.3f}s < {floor:.1f}s")
-    if duration > MAX_CLIP_S:
-        raise CutError(f"too long: {duration:.3f}s > {MAX_CLIP_S:.1f}s")
     return (start, end)
 
 

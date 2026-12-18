@@ -55,7 +55,6 @@ from clipper import progress as progress_mod
 from clipper.adapters import qc as qc_adapters
 from clipper.adapters.credentials import REDACTED
 from clipper.captions import ass_to_events
-from clipper.cuts import LEGACY_MIN_CLIP_S, MAX_CLIP_S, MIN_CLIP_S
 from clipper.models import (
     ClipLayoutArtifact,
     ClipPlan,
@@ -514,7 +513,8 @@ def register(app: FastAPI) -> None:
     @app.get("/api/ui/clips/{clip_id}/editor", include_in_schema=False)
     async def api_clip_editor(request: Request, clip_id: str):
         """The player-first editor envelope (card R3): clip head +
-        effective cut + gate bounds, the parsed captions.ass (the EXACT
+        effective cut (fence-free since CF-1), the parsed captions.ass (the
+        EXACT
         document the render burned in — null when the file is absent),
         shot markers clipped to the clip's window (clip-relative seconds)
         and the picker inventories. Same artifact readers as the Jinja
@@ -539,18 +539,13 @@ def register(app: FastAPI) -> None:
                 "clip_plans.json"
             )
         try:
-            cut = list(overrides.effective_cut(plan, legacy_ok=True))
+            cut = list(overrides.effective_cut(plan))
             cut_error = None
         except Exception as exc:  # CutError — surfaced verbatim (m9-2)
             cut, cut_error = None, str(exc)
-        # Gate bounds mirror overrides.effective_cut's grandfathering:
-        # a plan whose ORIGINAL window predates the 30 s floor keeps the
-        # legacy 15 s bound (cuts.py). The client hint must not lie.
-        floor = (
-            MIN_CLIP_S
-            if (plan.end - plan.start) >= MIN_CLIP_S
-            else LEGACY_MIN_CLIP_S
-        )
+        # CF-1 (2026-12-18): the client fence blob (gate {min_s, max_s})
+        # is GONE — a clip may be ANY length; the client clamps trims to
+        # the window bounds only (D-CF-1-4).
         # captions: parse the RENDERED document (zero-is-valid: junk in →
         # empty events out); absent file → null (nothing was burned in).
         ass_path = clip_dir / "captions.ass"
@@ -619,7 +614,6 @@ def register(app: FastAPI) -> None:
                     ).model_dump(mode="json"),
                 },
                 "window": {"start": plan.start, "end": plan.end},
-                "gate": {"min_s": floor, "max_s": MAX_CLIP_S},
                 "captions": captions,
                 # S4a (D-S4a-2): the tracking overlay — the PURE
                 # serializer over the clip's layout.json (normalized
@@ -832,7 +826,8 @@ def register(app: FastAPI) -> None:
         """V0 (video-editor card, D-V0-1): "create clip from window" —
         the source-timeline in/out pick becomes a real clip through the
         force-select lockstep core (quickclip semantics: the window IS
-        the selection — no candidate, no scoring; strict 30–180 s gate).
+        the selection — no candidate, no scoring; start < end is the whole
+        gate — the fence is DEAD since CF-1).
         JSON body ``{"start": s, "end": s, "reason": str?}``; render is
         a separate explicit rerender task (never per-keystroke)."""
         data = _flat_form(await _json_body(request))

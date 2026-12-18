@@ -142,9 +142,9 @@ def test_editor_envelope_rendered_clip(env, client):  # noqa: ANN001
     # effective cut = plan window (no manual trim in the seed)
     assert body["window"] == {"start": 30.0, "end": 62.0}
     assert clip["effective_cut"] == [30.0, 62.0]
-    # gate bounds mirror the cuts.py floor rule: a 32 s original window
-    # is NOT grandfathered → floor 30, ceiling 180 (quickclip card)
-    assert body["gate"] == {"min_s": 30.0, "max_s": 180.0}
+    # CF-1 re-aim (D-CF-1-4): the `gate` {min_s, max_s} fence blob is
+    # GONE — a clip may be ANY length; the client clamps to window bounds.
+    assert "gate" not in body
     # captions: the seed's captions.ass is junk → parses to ZERO events
     # (never an error — zero-is-valid), not null (the file EXISTS)
     assert body["captions"] is not None
@@ -231,9 +231,10 @@ def test_editor_requires_auth(tmp_path, monkeypatch):  # noqa: ANN001
         assert r.status_code == 401
 
 
-def test_editor_gate_floor_grandfathers_legacy_windows(env, client):  # noqa: ANN001
-    # A plan whose ORIGINAL window is < 30 s keeps the LEGACY 15 s floor
-    # (cuts.py grandfathering) — the client hint must mirror it.
+def test_editor_accepts_a_10s_window_without_fence(env, client):  # noqa: ANN001
+    # CF-1 re-aim (D-CF-1-4, was test_editor_gate_floor_grandfathers_
+    # legacy_windows): a 10 s window is a first-class clip — the envelope
+    # carries NO fence hint of any kind.
     import json
     import sqlite3
 
@@ -259,4 +260,6 @@ def test_editor_gate_floor_grandfathers_legacy_windows(env, client):  # noqa: AN
     finally:
         conn.close()
     body = client.get(f"/api/ui/clips/{C2}/editor").json()
-    assert body["gate"] == {"min_s": 15.0, "max_s": 180.0}
+    assert "gate" not in body
+    assert body["window"] == {"start": 100.0, "end": 110.0}
+    assert body["clip"]["effective_cut"] == [100.0, 110.0]

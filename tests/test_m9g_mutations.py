@@ -335,16 +335,18 @@ def test_trim_valid_saves_manual_cut(env, client):
     assert (plan.manual_start, plan.manual_end) == (30.0, 62.0)
 
 def test_trim_invalid_is_422_with_concrete_text(env, client):
-    too_short = client.post(f"/api/ui/clips/{C1}/trim",
+    # CF-1 re-aim (D-CF-1-4): a 2s trim is VALID now — the fence is
+    # dead; the surviving 422 is the malformed-form error (verbatim).
+    ok_short = client.post(f"/api/ui/clips/{C1}/trim",
                             data={"start": "40", "end": "42"})
-    assert too_short.status_code == 422
-    assert "too short" in too_short.json()["error"]
+    assert ok_short.status_code == 200, ok_short.text
+    assert ok_short.json()["ok"] is True
 
     not_a_number = client.post(f"/api/ui/clips/{C1}/trim",
                                data={"start": "abc", "end": "45"})
     assert not_a_number.status_code == 422
     # a rejected trim must not leave the plan modified
-    assert _plans(env)[C1].manual_start is None
+    assert _plans(env)[C1].manual_start == 40.0
 
 def test_unknown_clip_is_404_on_clip_routes(env, client):
     for path, body in (

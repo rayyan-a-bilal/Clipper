@@ -243,7 +243,7 @@ def _check_caption_state(
         cfg.captions, preset, job_ovr, plan.caption_overrides, safe_zones
     )
     try:
-        effective_cut(plan, legacy_ok=True)
+        effective_cut(plan)
     except CutError as exc:
         raise QCEditsError(f"invalid cut for {plan.clip_id}: {exc}") from exc
 
@@ -332,7 +332,7 @@ def set_layout_overrides(
             updated.layout_overrides,
         )
         try:
-            effective_cut(updated, legacy_ok=True)
+            effective_cut(updated)
         except CutError as exc:
             raise QCEditsError(f"invalid cut for {clip_id}: {exc}") from exc
         _replace_plan_in_artifact(job_dir, updated)
@@ -441,7 +441,7 @@ def set_manual_cut(
             update={"manual_start": manual_start, "manual_end": manual_end}
         )
         try:
-            effective_cut(updated, legacy_ok=True)
+            effective_cut(updated)
         except CutError as exc:
             raise QCEditsError(str(exc)) from exc
         job_dir = _job_dir(cfg, job_id)
@@ -480,7 +480,7 @@ def set_manual_crop(
             raise QCEditsNotFound(f"unknown job {job_id!r} for clip {clip_id!r}")
         updated = plan.model_copy(update={"manual_crop": manual})
         try:
-            _cut_start, cut_end = effective_cut(updated, legacy_ok=True)
+            _cut_start, cut_end = effective_cut(updated)
         except CutError as exc:
             raise QCEditsError(str(exc)) from exc
         if manual is not None and manual.windows:
@@ -543,7 +543,7 @@ def set_selection(
 
         updated = plan.model_copy(update={"selection": selection})
         try:
-            _cut_start, cut_end = effective_cut(updated, legacy_ok=True)
+            _cut_start, cut_end = effective_cut(updated)
         except CutError as exc:
             raise QCEditsError(str(exc)) from exc
 
@@ -625,7 +625,7 @@ def _clip_window_transcript(
     `[start, end]`) — the M5c-5 / M9d rule, never the full transcript."""
     del conn
     try:
-        cut_start, cut_end = effective_cut(plan, legacy_ok=True)
+        cut_start, cut_end = effective_cut(plan)
     except CutError:
         cut_start, cut_end = plan.start, plan.end
     sentences = qc.read_sentences(_job_dir(cfg, job_id))
@@ -690,7 +690,7 @@ def _duration_s(plan: ClipPlan) -> float:
     """The clip's own duration (effective cut when valid, else the plan
     bounds) — carried in the m9-6 request payload like M5c."""
     try:
-        start, end = effective_cut(plan, legacy_ok=True)
+        start, end = effective_cut(plan)
     except CutError:
         start, end = plan.start, plan.end
     return end - start
@@ -803,7 +803,7 @@ def _validate_batch_clip(
         fonts,
     )
     try:
-        effective_cut(plan, legacy_ok=True)
+        effective_cut(plan)
     except CutError as exc:
         raise QCEditsError(f"invalid cut for {plan.clip_id}: {exc}") from exc
 

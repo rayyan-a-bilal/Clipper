@@ -133,7 +133,9 @@ def test_form_controls_are_glass_at_native_density(ed):
 
 def test_behaviour_fence_mirrors_and_carry(ed):
     """D-UX4-6: the diff is CLASS-ONLY — every mirror URL, the caption
-    carry, the delete confirm and the trim clamp law are untouched."""
+    carry and the delete confirm are untouched. CF-1 re-aim (D-CF-1-4):
+    the gate.max_s/gate.min_s trim-clamp markers retired WITH the fence
+    — the surviving clamp law is the window-bounds clamp (D-CF-1-4)."""
     for frag in (
         "${base}/approve",
         "${base}/reject",
@@ -144,10 +146,9 @@ def test_behaviour_fence_mirrors_and_carry(ed):
         "${base}/preview",
         "captionBody(caps",
         "window.confirm(",
-        "gate.max_s",
-        "gate.min_s",
     ):
         assert frag in ed, f"behaviour marker missing: {frag}"
+    assert "clamp(s, wStart, hi)" in ed  # the window-bounds clamp law
     # the shared carry import survives (S5b one-copy law)
     assert "lib/captions" in ed
     assert "const CAPTION_KEYS" not in ed

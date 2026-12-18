@@ -15,6 +15,8 @@ sentence.
 import pytest
 
 from clipper.cuts import (
+    MAX_CLIP_S,
+    MIN_CLIP_S,
     PAD_END,
     PAD_START,
     SENTENCE_SNAP,
@@ -176,25 +178,27 @@ def test_mid_gap_suggestion_snaps_to_nearest_boundary():
     assert end == pytest.approx(43.75)
 
 
-def test_too_short_rejected():
-    cand, score = _cand(5.0, 30.0), _score(10.4, 11.0)
-    with pytest.raises(CutError) as exc:
-        _refine(cand, score)
-    assert "too short" in str(exc.value)
+def test_short_span_accepted_cf1():
+    """CF-1 re-aim (D-CF-1-1): the fence is DEAD — a sub-30s refined span
+    is a VALID cut (was test_too_short_rejected)."""
+    cand, score = _cand(5.0, 30.0), _score(10.4, 30.0)
+    start, end = _refine(cand, score)
+    assert start < end
+    assert end - start < MIN_CLIP_S
 
 
-def test_too_long_rejected():
-    """suggestion clamp allows cand window +8s; a ~207s span after sentence
-    snap exceeds MAX_CLIP_S (180s since the quickclip card Q1) and is dropped."""
+def test_long_span_accepted_cf1():
+    """CF-1 re-aim (D-CF-1-1): a >180s span is a VALID cut (was
+    test_too_long_rejected — the 180s cap was POLICY, not validity)."""
     corpus = _make_corpus(120)  # covers to ~240s
     cand = Candidate(
         cand_id="cut-1", start=2.0, end=200.0, sentence_range=(0, 10),
         cheap_score=0.5,
     )
     score = _score(0.3, 250.0)
-    with pytest.raises(CutError) as exc:
-        _refine(cand, score, corpus=corpus, duration=250.0)
-    assert "too long" in str(exc.value)
+    start, end = _refine(cand, score, corpus=corpus, duration=250.0)
+    assert start < end
+    assert end - start > MAX_CLIP_S
 
 
 def test_inverted_suggestion_rejected():

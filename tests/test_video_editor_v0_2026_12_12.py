@@ -134,11 +134,12 @@ def test_window_clip_inherits_job_format(env):  # noqa: ANN001
 # ---------------------------------------------------------------------------
 
 
+# CF-1 re-aim (D-CF-1-6, 2026-12-18): the fence is DEAD — only the
+# inverted + negative-start rejections survive; a 20 s or 200 s window
+# CREATES (covered by tests/test_clipflow_cf1_2026_12_18.py).
 @pytest.mark.parametrize(
     "start,end,needle",
     [
-        (30.0, 50.0, "too short"),   # 20 s < the 30 s floor
-        (0.0, 200.0, "too long"),    # 200 s > the 180 s cap
         (62.0, 30.0, "inverted cut"),
         (-5.0, 40.0, ">= 0"),        # a timeline window never clamps
     ],
@@ -220,15 +221,16 @@ def test_mirror_window_clip_junk_number(env, client):  # noqa: ANN001
     assert "start must be a number" in r.json()["error"]
 
 
-def test_mirror_window_clip_gate_verbatim(env, client):  # noqa: ANN001
-    # The CORE CutError text rides verbatim through the dispatcher.
+def test_mirror_window_clip_short_window_creates_cf1(env, client):  # noqa: ANN001
+    # CF-1 re-aim (D-CF-1-6, was test_mirror_window_clip_gate_verbatim):
+    # a 20 s window is a VALID clip through the mirror.
     r = client.post(
         f"/api/ui/jobs/{JOB}/clip-from-window",
         json={"start": 30.0, "end": 50.0},
     )
-    assert r.status_code == 422
-    assert "too short" in r.json()["error"]
-    assert set(_plans(env)) == {C1, C2}  # nothing written
+    assert r.status_code == 200, r.text
+    assert C3 in _plans(env)
+    assert set(_plans(env)) == {C1, C2, C3}
 
 
 def test_mirror_window_clip_unknown_job_404(env, client):  # noqa: ANN001

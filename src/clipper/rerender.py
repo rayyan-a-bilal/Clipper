@@ -743,7 +743,7 @@ def rerender_clip(
 
         # ---- effective cut (m9-2, existing validated surface) ----------
         try:
-            cut_start, cut_end = effective_cut(plan, legacy_ok=True)
+            cut_start, cut_end = effective_cut(plan)
         except CutError as exc:
             raise RerenderError(
                 f"invalid cut for {clip_id}: {exc} — fix the manual trim and "
@@ -1057,7 +1057,7 @@ def preview_frame(
             )
 
         try:
-            cut_start, cut_end = effective_cut(plan, legacy_ok=True)
+            cut_start, cut_end = effective_cut(plan)
         except CutError as exc:
             raise RerenderError(
                 f"preview for {clip_id}: the pending cut is invalid ({exc}) — "

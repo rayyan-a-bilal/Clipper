@@ -219,6 +219,10 @@ def _build_windows(
 
     For each start index ``i`` (stride STRIDE) and length L in 3..8 inclusive,
     end_idx = i + L - 1; keep only if MIN_CLIP_S <= duration <= MAX_CLIP_S.
+
+    NOTE (CF-1, 2026-12-18 — D-M5-CF1-1): the bounds here are WINDOWING
+    POLICY (which spans candidates are worth scoring) — not a validity
+    fence; candidates and clips at any length are valid downstream.
     """
     n = len(sentences)
     windows: list[tuple[int, int, float, float]] = []

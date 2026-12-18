@@ -4,7 +4,7 @@ Implements the fixed M5c rules and STRICT order from ``docs/spec/m5.md``:
 
 ```
 clamp suggestion -> sentence snap -> word padding ->
-silence snap -> shot snap -> validate 15..75s
+silence snap -> shot snap -> validate start < end
 ```
 
 i.e. each step refines the previous one:
@@ -24,9 +24,10 @@ i.e. each step refines the previous one:
    edge within ``SILENCE_SNAP``.
 5. **shot snap**    — each boundary is moved to the nearest shot boundary
    within ``SHOT_SNAP``.
-6. **validate**     — ``start < end`` and the duration is within
-   ``MIN_CLIP_S..MAX_CLIP_S`` (30-180 since the quickclip card); the clip
-   contains at least one FULL sentence; a violation raises
+6. **validate**     — ``start < end`` and the clip contains at least one
+   FULL sentence. Durations are NOT validated — since CF-1 (2026-12-18)
+   a clip may be ANY length (``CutError`` reasons "too short"/"too long"
+   are DEAD; ``docs/spec/m5.md`` D-M5-CF1-1); a violation raises
    :class:`CutError` with a specific reason (the caller drops the candidate
    and backfills — it never crashes the job).
 """
@@ -36,7 +37,7 @@ from __future__ import annotations
 from .models import Candidate, ScoredClip, Sentence, Shot, SilenceRegion, Word
 
 # ---------------------------------------------------------------------------
-# Cut constants (fixed verbatim by docs/spec/m5.md — do NOT drift)
+# Cut constants (docs/spec/m5.md — do NOT drift)
 # ---------------------------------------------------------------------------
 SUGGEST_SLACK = 8.0    # LLM suggestion may deviate from candidate by <= 8s
 SENTENCE_SNAP = 1.0    # snap suggestion to the nearest sentence boundary <= 1.0s
@@ -44,24 +45,23 @@ PAD_START = 0.120      # word-level padding before the first kept word (s)
 PAD_END = 0.250        # word-level padding after the last kept word (s)
 SILENCE_SNAP = 0.300   # snap to nearby silence region edge (s)
 SHOT_SNAP = 0.400      # snap to nearby shot boundary (s)
-# quickclip card 2026-12-09 (user directive): clips are 30s-180s now.
-# Existing shorter clips remain valid — these bounds fire on NEW cuts only.
+# NOTE (CF-1, 2026-12-18 — docs/spec/m5.md D-M5-CF1-1): these are NOT a
+# validity fence anymore — they are POLICY for cut GENERATION only:
+# quick_split's chunking targets and candidates.py's window generation.
+# A hand-picked / refined / overridden clip of ANY length is valid; nothing
+# downstream rejects on length. Do NOT re-use them as validation bounds.
+# (The old LEGACY_MIN_CLIP_S grandfather died with the fence.)
 MIN_CLIP_S = 30.0
 MAX_CLIP_S = 180.0
-# Grandfather bound: clips created BEFORE the quickclip change may be
-# 15-75s. They stay valid, editable and rerenderable — for those plans the
-# floor is the OLD 15s bound, never the new 30s one. New cuts always need
-# >= MIN_CLIP_S.
-LEGACY_MIN_CLIP_S = 15.0
 _EPS = 1e-3
 
 
 class CutError(Exception):
     """Raised when a suggestion cannot be refined into a valid clip.
 
-    ``str(error)`` carries the specific reason (``too short`` /
-    ``too long`` / ``no full sentence`` / ``inverted`` / ``no sentences``)
-    for decision records and the rejection summary.
+    ``str(error)`` carries the specific reason (``no full sentence`` /
+    ``inverted`` / ``no sentences``; ``too short`` / ``too long`` died
+    with the CF-1 fence) for decision records and the rejection summary.
     """
 
 
@@ -188,14 +188,10 @@ def refine_cut(
     start = _clamp(start, 0.0, duration)
     end = _clamp(end, 0.0, duration)
 
-    # 6. validate LAST
+    # 6. validate LAST — the fence is DEAD (CF-1, 2026-12-18):
+    # only start < end remains; any length is a valid cut.
     if not start < end:
         raise CutError("cut start >= end after snapping (inverted cut)")
-    duration_cut = end - start
-    if duration_cut < MIN_CLIP_S:
-        raise CutError(f"too short: {duration_cut:.3f}s < {MIN_CLIP_S:.1f}s")
-    if duration_cut > MAX_CLIP_S:
-        raise CutError(f"too long: {duration_cut:.3f}s > {MAX_CLIP_S:.1f}s")
     if not any(
         s.start >= start - _EPS and s.end <= end + _EPS for s in sentences
     ):

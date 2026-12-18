@@ -3,9 +3,10 @@
 Red-first pins for the SX-3 lane (verdicts D-SX3-1…6, card §0.3):
   - NODE behaviour tests run the REAL ``lib/manualclip.ts`` through
     ``node --experimental-strip-types`` (the G5/UX-1/UX-2/UX-3
-    pattern): the frozen gate constants must MATCH ``clipper.cuts``
-    (drift fails the suite), the clamp/nudge/window geometry, and the
-    honest 30–180 s verdict law.
+    pattern). CF-1 re-aim (D-CF-1-5, 2026-12-18): the 30–180 s fence
+    mirror is DEAD — the frozen-constants parity pin retired with it;
+    the surviving laws are clamp/nudge geometry + the click-law
+    backstop verdict.
   - Purity fence: manualclip.ts stays pure logic (no React, no JSX).
   - Source-level fences on StudioPage: the Manual-clip toggle
     (aria-pressed), the drag track, the draft readout + Create clip,
@@ -23,8 +24,6 @@ from pathlib import Path
 
 import pytest
 
-from clipper import cuts
-
 SRC = Path(__file__).parent.parent / "src" / "clipper" / "web" / "ui" / "src"
 DIST_DIR = SRC.parent / "dist"
 LIB = SRC / "lib" / "manualclip.ts"
@@ -40,11 +39,11 @@ def node_mc(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("sx3")
     harness = tmp / "harness.ts"
     harness.write_text(
-        f"import {{ MIN_CLIP_S, MAX_CLIP_S, MIN_DRAG_S, clampWindow, "
+        f"import {{ MIN_DRAG_S, clampWindow, "
         f"pctToSec, secToPct, nudgeEdge, windowVerdict }} "
         f"from {str(LIB)!r};\n"
         "const out = {\n"
-        "  min: MIN_CLIP_S, max: MAX_CLIP_S, minDrag: MIN_DRAG_S,\n"
+        "  minDrag: MIN_DRAG_S,\n"
         "  clamp: [\n"
         "    clampWindow(7, 2, 100),      // unsorted -> sorted\n"
         "    clampWindow(-10, 500, 100),  // beyond span -> clamped\n"
@@ -59,12 +58,12 @@ def node_mc(tmp_path_factory):
         "    nudgeEdge({ start: 10, end: 199 }, 'end', 5, 200),    // stops at span\n"
         "  ],\n"
         "  verdict: [\n"
-        "    windowVerdict(0, 30),        // ok (boundary)\n"
-        "    windowVerdict(0, 29.9),      // too-short\n"
-        "    windowVerdict(0, 180),       // ok (boundary)\n"
-        "    windowVerdict(0, 180.5),     // too-long\n"
+        "    windowVerdict(0, 30),        // ok\n"
+        "    windowVerdict(0, 0.4),       // too-short (sub-click drag)\n"
+        "    windowVerdict(0, 180),       // ok\n"
+        "    windowVerdict(0, 180.5),     // ok (no cap, ever — CF-1)\n"
         "    windowVerdict(10, 40),       // ok (offset window)\n"
-        "    windowVerdict(50, 60),       // too-short (offset)\n"
+        "    windowVerdict(50, 50.2),     // too-short (offset, sub-click)\n"
         "  ],\n"
         "};\n"
         "process.stdout.write(JSON.stringify(out));\n",
@@ -84,9 +83,8 @@ def node_mc(tmp_path_factory):
 
 
 def test_gate_constants_match_the_python_core(node_mc):  # noqa: ANN001
-    """The TS constants are MIRRORS of cuts.py — drift fails here."""
-    assert node_mc["min"] == cuts.MIN_CLIP_S
-    assert node_mc["max"] == cuts.MAX_CLIP_S
+    """CF-1 re-aim (D-CF-1-5): the fence-constant parity pin is DEAD —
+    nothing is mirrored anymore; only MIN_DRAG_S (a pure UI law) stays."""
     assert node_mc["minDrag"] == 0.5
 
 
@@ -115,8 +113,9 @@ def test_nudge_edge_law(node_mc):  # noqa: ANN001
 
 def test_window_verdict_law(node_mc):  # noqa: ANN001
     v = node_mc["verdict"]
+    # CF-1 re-aim (D-CF-1-5): only a sub-click drag fails; no cap.
     assert v == [
-        "ok", "too-short", "ok", "too-long", "ok", "too-short",
+        "ok", "too-short", "ok", "ok", "ok", "too-short",
     ]
 
 

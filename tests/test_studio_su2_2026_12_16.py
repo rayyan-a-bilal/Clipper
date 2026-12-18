@@ -74,17 +74,19 @@ def queue_laws(tmp_path_factory):
         "  // remove by id; unknown id -> unchanged\n"
         "  removed: removeChip(q2, 1),\n"
         "  unknownRemove: removeChip(q2, 99) === q2,\n"
-        "  // verdict per chip (windowVerdict law: 30/180 boundaries ok)\n"
+        "  // CF-1 (D-CF-1-5): the fence is DEAD — the verdict law is the\n"
+        "  // click-law backstop only (MIN_DRAG_S=0.5); 30/180 no longer\n"
+        "  // matter, only a sub-click drag fails\n"
         "  verdicts: [\n"
-        "    chipVerdict(w2c(0, 30)), chipVerdict(w2c(0, 29.9)),\n"
+        "    chipVerdict(w2c(0, 30)), chipVerdict(w2c(0, 0.4)),\n"
         "    chipVerdict(w2c(0, 180)), chipVerdict(w2c(0, 180.5)),\n"
         "  ],\n"
-        "  // okChips: gate-filtered, CREATION order preserved\n"
+        "  // okChips: verdict-filtered, CREATION order preserved\n"
         "  okOfMixed: okChips([\n"
-        "    { id: 5, start: 0, end: 10 },   // too short -> out\n"
+        "    { id: 5, start: 0, end: 0.2 },  // sub-click drag -> out\n"
         "    { id: 3, start: 0, end: 40 },   // ok\n"
-        "    { id: 4, start: 0, end: 500 },  // too long -> out\n"
-        "    { id: 6, start: 0, end: 180 },  // ok (boundary)\n"
+        "    { id: 4, start: 0, end: 500 },  // ok (no cap, ever)\n"
+        "    { id: 6, start: 0, end: 180 },  // ok\n"
         "  ]),\n"
         "  // nudgeChip: acts on the target id only, nudgeEdge law\n"
         "  nudged: nudgeChip(q1, 1, 'start', 5, 200),\n"
@@ -127,12 +129,14 @@ def test_remove_by_id_and_unknown_id_is_a_noop(queue_laws):  # noqa: ANN001
 
 
 def test_chip_verdict_reuses_the_gate_law(queue_laws):  # noqa: ANN001
-    assert queue_laws["verdicts"] == ["ok", "too-short", "ok", "too-long"]
+    # CF-1 re-aim (D-CF-1-5): only a sub-click drag fails now.
+    assert queue_laws["verdicts"] == ["ok", "too-short", "ok", "ok"]
 
 
 def test_ok_chips_filters_and_preserves_creation_order(queue_laws):  # noqa: ANN001
     assert queue_laws["okOfMixed"] == [
         {"id": 3, "start": 0, "end": 40},
+        {"id": 4, "start": 0, "end": 500},
         {"id": 6, "start": 0, "end": 180},
     ]
 
