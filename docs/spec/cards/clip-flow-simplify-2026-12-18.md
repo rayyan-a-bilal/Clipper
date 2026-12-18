@@ -1,6 +1,7 @@
 # Card — clip-flow simplify (CF phase, 2026-12-18)
 
-Status: **QUEUED** — phase CF in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **IN FLIGHT** — CF-1 SHIPPED (2026-12-18, session 66); CF-2…CF-6
+queued in `docs/spec/loop-plan-2026-12-12.md`.
 Binding discovery: `docs/spec/clipflow-audit-2026-12-18.md` (findings
 F1–F8 + verdicts D-CF-0a…d — read it first; it is the brief).
 
@@ -81,6 +82,20 @@ with zero CutError paths (CPU tests); suite + gates green; dist fresh.
   seeded throwaway server, a sub-30 s clip trims via the real handles,
   and a ~10 s manual drag commits a chip that is NOT excluded and
   creates a clip; 390 px + console clean.
+
+#### CF-1 OUTCOME — SHIPPED 2026-12-18 (session 66)
+Branch `clip-flow-cf1-2026-12-18` (spec-first `d1aae6f`, red `911c706`,
+code `0dd00cd`, review-nits follow-up). All seven verdicts implemented
+as written; the SIXTH site (`lib/manualclip.ts`) folded in per D-CF-1-5.
+Acceptance evidence: suite **2739 passed / 1 skipped** + ruff +
+ban-guard + tsc + build clean; the 10 s create/trim/rerender chain pinned
+CPU-only in `tests/test_clipflow_cf1_2026_12_18.py` (18 pins); 11 legacy
+fence pins re-aimed by name across 9 files (SX-3 parity pin retired);
+**CDP 15/15** (editor 10 s trim dragged + saved `[52,62]`, studio 10 s
+drag → non-excluded chip → clip created, 390 px ×2 + console clean).
+Harness discovery for later CF lanes: below-the-fold tracks need
+scrollIntoView before trusted CDP drags; synthetic PointerEvents break
+`setPointerCapture` — use `Input.dispatchMouseEvent`.
 
 ### CF-2 — "Generate transcript" means TRANSCRIPT
 

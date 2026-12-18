@@ -162,7 +162,7 @@ Paste the outputs as proof. Do not claim done without them.
 - `weighted = 0.30*hook + 0.25*payoff + 0.20*self_contained + 0.15*emotion + 0.10*clarity` (single source: `scoring.weighted_score`)
 - Gate (from `cfg.clips.gate.*`): weighted ≥ 7.2, hook ≥ 6, self_contained ≥ 7.
 - Target 3, max 5 (`cfg.clips.target_count`/`max_count`). Dedupe temporal IoU > 0.30; backfill from next eligible.
-- Cut order (module constants in `cuts.py`): clamp suggested ±8s (`SUGGEST_SLACK`) → sentence snap (1.0) → word padding (−0.120/+0.250) → silence snap (≤0.300) → shot snap (≤0.400) → validate 15–75s LAST; `CutError` carries a specific reason.
+- Cut order (module constants in `cuts.py`): clamp suggested ±8s (`SUGGEST_SLACK`) → sentence snap (1.0) → word padding (−0.120/+0.250) → silence snap (≤0.300) → shot snap (≤0.400) → validate LAST (CF-1 2026-12-18: `start < end` + full-sentence only — the 15–75 s fence is DEAD, `MIN/MAX_CLIP_S` are GENERATION POLICY for quick_split/candidates only; `CutError` carries a specific reason).
 - Selection and cuts are pure Python and NEVER call the LLM.
 - Metadata is one optional LLM call per batch of selected clips (selected-clip transcripts only, never the full video). Retry then deterministic fallback + warning — metadata failure must NEVER fail the job.
 - Batch failure after `cfg.llm.max_retries` rejects those candidates (`reject_reason`), job continues.
@@ -245,6 +245,10 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
   data copy — TestClient alone has missed shipped bugs repeatedly. Headless shell:
   `~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/…` + node CDP
   (zero new deps). Randomize the CDP port; orphaned chrome pollutes the next run.
+- CDP drag law (CF-1 2026-12-18): scroll target into view BEFORE trusted `Input.dispatchMouseEvent`
+  drags (below-the-fold tracks swallow un-scrolled rect coords); NEVER use synthetic `PointerEvent`
+  dispatch for element pointer handlers — the app's `setPointerCapture` throws NotFoundError and
+  kills the React handler.
 - Throwaway servers MUST run from a CWD with a local `config.yaml` — yaml init-kwargs BEAT env
   vars (prod storage paths leak otherwise). Kill by the server's OWN pid from `ss -ltnp`;
   `pkill -f` self-matches the wrapper shell.

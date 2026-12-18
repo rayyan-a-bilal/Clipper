@@ -87,23 +87,15 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
   (clipper-project SKILL §Verification harness law)
 
 ## Current status (EDIT IN PLACE — last updated 2026-12-18, session 66)
-- **Loop: PHASE SP COMPLETE; Phase CF QUEUED** — clip-flow simplify from
-  user live-testing 2026-12-18 (remove the 30 s clip fence; "Generate
-  transcript" must not run the full pipeline; subject pick per clip gated
-  by tracking not render; ONE player in reframe; page consolidation).
-  Binding discovery `docs/spec/clipflow-audit-2026-12-18.md` (F1–F8,
-  D-CF-0a…d); card `docs/spec/cards/clip-flow-simplify-2026-12-18.md`.
-  RUN ORDER CF-1→CF-6. Standing laws carry (glass, ban-guard,
-  compositor-only, spec-first verdicts, self-merge GO).
-- **Repo:** `main` == `origin/main`; suite **2723/1** (post SP-4 triage),
-  ruff+ban-guard+tsc+build clean.
-- **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt —
-  all old job IDs in docs are dead. Live: 1 queued job
-  `172fc2dea407422698cbb27174dbe97a`, 1 vault source.
-- **Prod:** systemd `clipper-web.service`, auth ON; everything since ~session
-  3u needs the user's next `clipwebrestart` to go live.
+- **Loop: Phase CF in flight — CF-1 SHIPPED; CF-2 next.** CF-1 removed the
+  30–180 s clip fence at SIX sites (audit's five + `lib/manualclip.ts`);
+  any length is valid, `legacy_ok`/`LEGACY_MIN_CLIP_S` dead; MIN/MAX_CLIP_S
+  live on as generation policy. Suite 2739/1, CDP 15/15. Ledger + verdicts:
+  `docs/spec/loop-plan-2026-12-12.md`, card `clip-flow-simplify-2026-12-18.md`.
+- **Repo:** `main` == `origin/main`; ruff+ban-guard+tsc+build clean.
+- **Prod:** CF-1 needs the user's next `clipwebrestart` to go live
+  (systemd `clipper-web.service`, auth ON).
 - **User-supervised pending:** `clipwebrestart` · fresh dashboard job → M6/M7
-  bench proofs + manual-crop NVENC proof + S6a eval (GPU-free window, strata
-  stopped; S6a needs ≥12 GB free VRAM) · UR-6 worksheet · MQ Tier B ·
-  TikTok/IG credentials · UR-5 (needs torch-install OK). Full list:
+  bench proofs + manual-crop NVENC proof + S6a eval (≥12 GB free VRAM) ·
+  UR-6 worksheet · MQ Tier B · TikTok/IG credentials · UR-5. Full list:
   `BLOCKED.md` + `docs/OPS-RUNBOOK.md` §10.
