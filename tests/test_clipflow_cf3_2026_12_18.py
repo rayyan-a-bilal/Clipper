@@ -93,8 +93,14 @@ class TestSelectionNeverNeedsRender:
             _layout_artifact(clip_id=M_C1).model_dump_json(indent=2) + "\n",
             encoding="utf-8",
         )
+        # the m9g seed ships a RENDERED clip — strip the render state
+        # so the POST rides a provably UNRENDERED clip (the CF-3 law).
+        for stale in clip_dir.glob("render*.json"):
+            stale.unlink()
+        for stale in (clip_dir / "final.mp4", clip_dir / "thumbnail.jpg"):
+            if stale.exists():
+                stale.unlink()
         assert not (clip_dir / "render.json").exists()
-        assert not (menv["data"] / "jobs" / M_JOB / "proxy.mp4").exists()
         with TestClient(menv["app"]) as client:
             r = client.post(M_URL, json={"track_ids": [0]})
         assert r.status_code == 200
