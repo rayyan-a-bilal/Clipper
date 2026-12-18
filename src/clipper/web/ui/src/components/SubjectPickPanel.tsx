@@ -18,10 +18,13 @@
  *    amber is reserved for degradation, D-ST-4);
  *  - saved ids that match NO persisted candidate BLOCK apply with a
  *    concrete note (verdict 6 — no silent loss);
- *  - no candidates → the panel stands down with the concrete reason
- *    (prod today: no detector model ⇒ inert by construction).
+ *  - no candidates → CF-3 (D-CF-3-3): a THREE-STATE honest machine
+ *    keyed on `region.candidates` — `[]` (detector ran, zero subjects)
+ *    and `null` (detector has not run) each answer with their OWN
+ *    sentence + the re-run action (the parent's ONE relayout mirror
+ *    copy); the render-pointing "run the pipeline" dead ends are dead.
  */
-import { Eraser, Users, X } from "lucide-react";
+import { Eraser, RefreshCw, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { UiStudioRegion } from "../lib/api";
@@ -46,6 +49,7 @@ export function SubjectPickPanel({
   proxyUrl,
   vTime,
   stageBusy,
+  onRelayout,
   onCommitted,
 }: {
   jobId: string;
@@ -59,6 +63,9 @@ export function SubjectPickPanel({
   vTime: number;
   /** A stage action is in flight. */
   stageBusy: boolean;
+  /** CF-3 (D-CF-3-3): the parent's EXISTING re-layout action — the
+   * empty states' re-run button rides it (ONE copy of the mirror). */
+  onRelayout: () => void;
   /** Parent's envelope reload after a commit (the badge/timeline flip
    * from the RELOADED state — never from the response text alone). */
   onCommitted: () => void;
@@ -211,10 +218,15 @@ export function SubjectPickPanel({
     }
   }
 
+  /* CF-3 (D-CF-3-3): null/undefined and [] are DIFFERENT truths —
+     the detector not having run vs having run and finding nothing.
+     Each state is honest and carries the re-run action. */
   if (candidates.length === 0) {
+    const zeroDetected =
+      region.candidates !== null && region.candidates !== undefined;
     return (
       <section
-        data-role="subject-pick-panel"
+        data-role="subject-pick-panel subject-pick-empty"
         aria-label="pick subject"
         className="min-w-0 rounded-r1 border border-line bg-paper p-3"
       >
@@ -222,11 +234,26 @@ export function SubjectPickPanel({
           pick subject
         </p>
         <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-          no candidate tracks persisted for this clip — the subject
-          detector has not run (the model is not installed on this
-          host). Install it, then re-layout the job; the candidates
-          will appear here to pick from.
+          {zeroDetected
+            ? "no subjects detected for this clip — the subject " +
+              "detector ran and found no subjects. Re-run detection " +
+              "to try again; candidates appear here to pick from."
+            : "subject tracking has not run for this clip yet — " +
+              "re-layout runs the subject detector and candidates " +
+              "appear here to pick from."}
         </p>
+        <div className="mt-2">
+          <GlassButton
+            type="button"
+            data-role="subject-rerun"
+            disabled={busy || stageBusy}
+            title="queue a re-layout — the subject detector runs again for this clip"
+            onClick={onRelayout}
+            icon={<RefreshCw size={13} aria-hidden />}
+          >
+            re-run detection
+          </GlassButton>
+        </div>
       </section>
     );
   }
@@ -263,15 +290,15 @@ export function SubjectPickPanel({
             Pick which subjects the crop follows — drag on the preview to
             snap to a subject, or pin from the candidate strip.
           </p>
+          {/* CF-3 (D-CF-3-4): busy is the ONLY disabled reason — the
+              selection is timeline data; the proxy only feeds the
+              drag preview. */}
           <GlassButton
             type="button"
             data-role="subject-open"
-            disabled={busy || stageBusy || !hasPreview}            onClick={() => setOpen(true)}
-            title={
-              hasPreview
-                ? "open the subject picker over the preview proxy"
-                : "needs the preview proxy — run the pipeline first"
-            }
+            disabled={busy || stageBusy}
+            onClick={() => setOpen(true)}
+            title="open the subject picker — drag-snap or pin from the strip"
             icon={<Users size={13} aria-hidden />}
           >
             pick subject
@@ -291,8 +318,11 @@ export function SubjectPickPanel({
           {/* the proxy at NATIVE aspect — drag draws a free rect; the
               release SNAPS to the nearest candidate box (verdict 3) */}
           {!hasPreview ? (
+            /* CF-3 (D-CF-3-4): honest note, not a dead end — the
+               strip-pin flow below is unaffected. */
             <p className="text-xs text-ink-soft">
-              no preview proxy yet — run the pipeline first
+              no source proxy on this job — pin subjects from the
+              strip below; the drag preview appears once a proxy exists
             </p>
           ) : (
           <figure className="m-0 min-w-0">

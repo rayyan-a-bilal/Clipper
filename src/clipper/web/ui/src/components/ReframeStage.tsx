@@ -393,9 +393,10 @@ export function ReframeStage({
               </div>
 
               {/* UR-4b verdict 2 — the mode toggle: MOUNT EXCLUSION,
-                  exactly one editor mounted. The pick mode is disabled
-                  with a concrete reason when the clip has NO persisted
-                  candidates (prod today: no detector model ⇒ inert). */}
+                  exactly one editor mounted. CF-3 (D-CF-3-3): the pick
+                  mode is NEVER candidates-gated — a clip without a
+                  candidate set opens the picker's honest state (with
+                  its re-run action), never a dead grey button. */}
               <div
                 role="group"
                 aria-label="reframe mode"
@@ -420,11 +421,11 @@ export function ReframeStage({
                   active={mode === "pick"}
                   data-role="reframe-mode-pick"
                   aria-pressed={mode === "pick"}
-                  disabled={busy !== null || !hasCandidates}
+                  disabled={busy !== null}
                   title={
                     hasCandidates
                       ? "pick which persisted subjects the crop follows (UR-4b)"
-                      : "no candidate tracks persisted — the subject detector has not run for this clip"
+                      : "no subject candidates yet — the picker shows the honest state with a re-run action"
                   }
                   onClick={() => setMode("pick")}
                   icon={<Users size={13} aria-hidden />}
@@ -461,6 +462,7 @@ export function ReframeStage({
                     proxyUrl={proxyUrl}
                     vTime={vTime}
                     stageBusy={busy !== null}
+                    onRelayout={() => void relayout()}
                     onCommitted={() => {
                       setPreviewAt(null);
                       void loadEnv();

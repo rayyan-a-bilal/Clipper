@@ -588,6 +588,15 @@ def _validate_selection(
     surface, REUSED from the pure resolver (the ONE copy of the
     vocabulary — unknown/duplicate ids + the prompt refusal carry the
     EXACT core text, the ManualCropError-verbatim precedent)."""
+    if artifact.candidates is not None and len(artifact.candidates) == 0:
+        # CF-3 (D-CF-3-2): the detector RAN and found ZERO subjects —
+        # its OWN honest sentence (the model-install message would be
+        # a lie in this state).
+        raise QCEditsError(
+            f"clip {plan.clip_id!r} has no candidate tracks — the "
+            "subject detector ran for this clip and detected no "
+            "subjects; re-layout the job to run detection again"
+        )
     if not artifact.candidates:
         raise QCEditsError(
             f"clip {plan.clip_id!r} has no persisted candidate tracks — "

@@ -274,6 +274,10 @@ class TestSetter:
         assert "layout" in str(exc.value).lower()
 
     def test_missing_candidates_names_the_detector(self, tmp_path):
+        """RE-AIMED by CF-3 (D-CF-3-2): this seed is candidates=[] —
+        the detector RAN and found ZERO subjects — so the refusal is
+        the ZERO-DETECTION sentence (the model-install message is the
+        None-state twin, pinned in test_clipflow_cf3_2026_12_18)."""
         cfg, conn, db, job_dir, clip_dir = _setup(tmp_path)
         (clip_dir / "layout.json").write_text(
             _layout_artifact(candidates=[]).model_dump_json() + "\n",
@@ -283,9 +287,10 @@ class TestSetter:
             qc_edits.set_selection(
                 CLIP01, SubjectSelection(track_ids=[0]), cfg, conn
             )
-        text = str(exc.value).lower()
-        assert "candidate" in text
-        assert "detector" in text or "model" in text
+        text = str(exc.value)
+        assert "detected no subjects" in text
+        assert "re-layout" in text
+        assert "not installed" not in text
 
     def test_invalid_cut_refuses(self, tmp_path):
         cfg, conn, db, job_dir, clip_dir = _setup(

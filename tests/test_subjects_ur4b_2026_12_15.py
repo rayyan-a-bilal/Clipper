@@ -292,8 +292,13 @@ def test_pick_panel_exists_with_the_cdp_hooks():
     assert "/selection" in src
     assert "track_ids" in src
     assert "clear: true" in src
-    # verdict 2 — no-candidates pick is disabled with a concrete reason
-    assert "no candidate" in src
+    # RE-AIMED by CF-3 (D-CF-3-3): the no-candidates state is a
+    # THREE-STATE honest machine with a re-run action — never a dead
+    # grey button (the model-install-only copy is gone).
+    assert "subject-pick-empty" in src
+    assert "subject-rerun" in src
+    assert "no subjects detected" in src
+    assert "run the pipeline first" not in src
     # thumbnail honesty: a dead URL hides itself, never shows a broken img
     assert "onError" in src or "onerror" in src
 
@@ -305,9 +310,11 @@ def test_reframe_stage_mount_exclusion_toggle():
     assert 'data-role="reframe-mode-adjust"' in src
     assert 'data-role="reframe-mode-pick"' in src
     assert '"adjust"' in src  # default mode
-    # verdict 2 — the pick button is disabled with a reason when the
-    # clip has NO persisted candidates (prod today: no model ⇒ inert)
-    assert "no candidate" in src
+    # RE-AIMED by CF-3 (D-CF-3-3): the pick toggle is NEVER
+    # candidates-gated (the dead grey button died) — the empty state
+    # lives in the panel with the re-run action riding ONE mirror copy
+    assert "!hasCandidates" not in src
+    assert "onRelayout" in src
 
 
 def test_boundary_carries_the_additive_subjects_field():

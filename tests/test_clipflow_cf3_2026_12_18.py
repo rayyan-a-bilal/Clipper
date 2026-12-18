@@ -22,16 +22,15 @@ from fastapi.testclient import TestClient
 
 from clipper import qc_edits
 from clipper.models import SubjectSelection
-
+from tests import test_m9g_mutations as m9g  # noqa: E402
+from tests.test_m9g_mutations import C1 as M_C1  # noqa: E402
+from tests.test_m9g_mutations import JOB as M_JOB  # noqa: E402
+from tests.test_m9g_mutations import _clip_row  # noqa: E402
 from tests.test_subjects_ur4a_2026_12_15 import (  # noqa: E402
     CLIP01,
     _layout_artifact,
     _setup,
 )
-from tests import test_m9g_mutations as m9g  # noqa: E402
-from tests.test_m9g_mutations import C1 as M_C1  # noqa: E402
-from tests.test_m9g_mutations import JOB as M_JOB  # noqa: E402
-from tests.test_m9g_mutations import _clip_row  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 UI_SRC = REPO / "src" / "clipper" / "web" / "ui" / "src"
@@ -181,8 +180,9 @@ def test_pick_panel_is_a_three_state_machine():
     not-run-yet (null) — each honest, the empty states carrying the
     re-run action; the render-pointing copy is dead."""
     src = PICK.read_text(encoding="utf-8")
-    # the three states
-    assert 'data-role="subject-pick-empty"' in src
+    # the three states (token membership — the empty state rides the
+    # panel's data-role as a SECOND token, the [data-role~=…] idiom)
+    assert 'data-role="subject-pick-panel subject-pick-empty"' in src
     assert 'data-role="subject-rerun"' in src
     assert "no subjects detected" in src  # the [] state
     assert "has not run" in src  # the null state
