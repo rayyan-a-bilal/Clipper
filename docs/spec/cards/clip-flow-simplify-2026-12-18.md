@@ -1,7 +1,7 @@
 # Card — clip-flow simplify (CF phase, 2026-12-18)
 
-Status: **IN FLIGHT** — CF-1…CF-4 SHIPPED (2026-12-18, sessions
-66–69); CF-5…CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **IN FLIGHT** — CF-1…CF-5 SHIPPED (2026-12-18, sessions
+66–70); CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
 Binding discovery: `docs/spec/clipflow-audit-2026-12-18.md` (findings
 F1–F8 + verdicts D-CF-0a…d — read it first; it is the brief).
 
@@ -476,7 +476,7 @@ update the same player; 390 px clean; console clean.
   apply → wired `POST /selection` + the badge flips on the SAME page;
   390 px zero overflow; console clean.
 
-### CF-5 — Page consolidation (detail = management, editing = studio)
+### CF-5 — Page consolidation (detail = management, editing = studio) — **SHIPPED**
 
 F5. Verdict-first split of the job/clip surfaces: `ClipEditorPage`
 trim/caption verbs fold into the studio's per-clip context (or are
@@ -590,6 +590,38 @@ for one clip; CDP walk of the surviving routes; suite green.
   **CDP walk** of the surviving routes (shim redirect both destination
   branches, JobDetail management-only, reframe trim+framing, export
   copy) on a seeded throwaway server.
+
+#### CF-5 OUTCOME — SHIPPED 2026-12-18 (session 70)
+
+Branch `clip-flow-cf5-2026-12-18` off `8024868` (self-merged under the
+standing GO). Spec `a7ed03d` → red pins `9c319f7` → code `741f24f`.
+Baseline entry RED (5 stale dist pins ~1 ms) → rebuild-only fix → green.
+
+- **`pages/ClipEditorPage.tsx` DELETED**; `#/clip/<id>` renders
+  `components/ClipRedirect.tsx` — the honest shim over the existing
+  `/editor` envelope + the frozen `clipDestination` law. Both
+  destination branches + the unknown-clip error notice + posting
+  precedence proven live (CDP).
+- **`components/TrimTrack.tsx`** — M15 law verbatim; mounted in
+  ReframeStage over `/trim`; playhead = source seconds. CDP-proved
+  wired save (`{start:6.00, end:25.00}`).
+- **Framing disclosure** in ReframeStage over `/layout` carrying the
+  current font + hidden `safe_zone_platform` (merge law — verified
+  against `mutations.apply_layout`'s caption-layer merge); zero new
+  endpoints, zero backend diff.
+- **JobDetailPage = management only** (editing verbs + the three edit
+  forms + the player-editor link die; F2 gate honoured).
+- **12 legacy fences re-aimed by name + ux4 editor pins retired with
+  the page** (ban-guard survives); SP-11 census row replaced
+  (`ClipEditorPage` → `TrimTrack`, JobDetail keep 1→0, ReframeStage
+  0→1 = the framing disclosure header).
+- Suite **2777/1**, ruff + ban-guard + tsc + build clean; **CDP 16/16**
+  (:8991, fresh `/tmp/cf5-cdp` seed, clip01 unrendered + clip04
+  rendered). Review 0 hard / 0 spec / 1 cosmetic nit (indent, CF-4
+  precedent).
+- Harness notes: the clamp law correctly refuses a +1 nudge at the
+  window edge (nudge the START handle in CDP); `pkill -f` self-kill
+  trap hit a third time — kill by PID.
 
 ### CF-6 — Detection reliability (CODE CPU-only; live proof user-supervised)
 

@@ -284,5 +284,14 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
   is the only interactive `<video>`; the stage/panel players + the CSS crop-preview figure are
   DEAD; editors portal into `div[data-role="player-editor-host"]` (detail: clipper-ui SKILL
   §Studio stages). Census law: count INTERACTIVE videos (exclude `[data-role="studio-ambient"]`).
+- CF-5 law (2026-12-18): there is ONE editor per clip and it lives in the studio —
+  `pages/ClipEditorPage.tsx` is DELETED; `#/clip/<id>` is an honest redirect shim
+  (`components/ClipRedirect.tsx`: `/editor` envelope → frozen `studionav.clipDestination`
+  law → `#/job/<id>/studio/<dest>/clip/<id>`; unknown clip → error notice + `#/projects`;
+  `/posting` suffix never reaches it). Trim = `components/TrimTrack.tsx` (M15 law) in
+  ReframeStage over `/trim`; coarse framing knobs = a collapsed disclosure in ReframeStage
+  over `/layout` CARRYING current font + hidden `safe_zone_platform` (merge law). JobDetail
+  is MANAGEMENT ONLY. New dead links must never point at `#/clip/<id>` except the shim's
+  own consumers (HomePage strip) — SP-11 census + CF-5 pins fence it.
   Baseline note: a fresh checkout can ship dist ~1 ms "stale" (mtime artifact) — the fix is a
   rebuild only, never a pin edit.

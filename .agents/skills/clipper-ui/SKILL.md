@@ -350,6 +350,17 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   1:1 because the workspace video fills its 16:9 box (the TrackingBoundary discipline).
   Boundary lift falls back to `env.tracking_overlay` when candidates exist WITHOUT a region
   track (D-CF-4-4) — subject boxes ride the player on those clips too ·
+  **CF-5 (2026-12-18): ONE editor per clip, and it lives in the studio** —
+  `pages/ClipEditorPage.tsx` is DELETED; the bare `#/clip/<id>` route renders
+  `components/ClipRedirect.tsx`, an honest shim over the existing `/editor` envelope + the
+  FROZEN `studionav.clipDestination` law (rendered → export, unrendered → reframe); unknown
+  clip → the old editor's error treatment + `#/projects`; `#/clip/<id>/posting` never reaches
+  it (R4 precedence). ReframeStage owns the trim fold (`components/TrimTrack.tsx` — M15 law,
+  over `/trim`, playhead = SOURCE seconds) + a collapsed "coarse framing" disclosure over
+  `/layout` that CARRIES the clip's current font + hidden `safe_zone_platform` (the merge
+  law — a partial body would clear the caption layer). JobDetailPage is MANAGEMENT ONLY;
+  links to `#/clip/<id>` are dead-except-the-shim (only HomePage's recent-clips strip and
+  the shim itself may emit them).
   captions (S5a/b; the burn engine consumes ONLY font/size/margins/max_words/max_chars/max_lines)
   · export (S7 — download/post/re-render/QC over existing mirrors).
 - **Manual clipping:** multi-range chip queue (SU-2 — commit logic reads a REF mirror, never the

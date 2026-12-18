@@ -86,18 +86,17 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-18, session 69)
-- **Loop: Phase CF in flight — CF-1…CF-4 SHIPPED; CF-5 next.**
-  CF-4 killed "3 players popup / dragging does nothing": F6 reproduced
-  pre-change (3–4 `<video>`, dead boundary drag); the stage's CSS
-  crop-preview figure dies; ONE workspace player + a
-  `player-editor-host` portal the manual-crop/pick overlays ride
-  (drag ALIVE, applies wired, edge-fix boxes ride too). Suite 2777/1,
-  CDP 16/16. Ledger + verdicts:
+## Current status (EDIT IN PLACE — last updated 2026-12-18, session 70)
+- **Loop: Phase CF in flight — CF-1…CF-5 SHIPPED; CF-6 next (LAST lane).**
+  CF-5 killed the standalone clip editor: `ClipEditorPage.tsx` DELETED,
+  `#/clip/<id>` is an honest redirect shim over the frozen destination
+  law; TrimTrack (M15) + a coarse-framing disclosure fold into
+  ReframeStage over existing mirrors; JobDetail = management only.
+  Suite 2777/1, CDP 16/16. Ledger + verdicts:
   `docs/spec/loop-plan-2026-12-12.md`, card
   `clip-flow-simplify-2026-12-18.md`.
 - **Repo:** `main` == `origin/main`; ruff+ban-guard+tsc+build clean.
-- **Prod:** CF-1…CF-4 need the user's next `clipwebrestart` to
+- **Prod:** CF-1…CF-5 need the user's next `clipwebrestart` to
   go live (systemd `clipper-web.service`, auth ON).
 - **User-supervised pending:** `clipwebrestart` · fresh dashboard job → M6/M7
   bench proofs + manual-crop NVENC proof + S6a eval (≥12 GB free VRAM) ·
