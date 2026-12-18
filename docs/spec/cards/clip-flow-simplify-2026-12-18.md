@@ -237,6 +237,82 @@ without a rendered preview (the crop math is timeline data, not pixels)
 selection works on an unrendered clip with tracks; zero-track clip says
 so honestly; pins updated.
 
+#### CF-3 lane verdicts (spec-first, committed BEFORE code)
+
+- **D-CF-3-1 — the selection chain is ALREADY tracking-gated; verify,
+  don't rebuild.** `qc_edits.set_selection` validates against the
+  clip's OWN `layout.json` (candidates + the pure track vocabulary) —
+  it NEVER reads render artifacts or the proxy. The UR-4a mirror pins
+  already seed layout.json with NO render artifacts anywhere and get
+  200 + persisted selection + relayout=false rerender enqueued — i.e.
+  the acceptance "selection works on an unrendered clip with tracks"
+  is TRUE today at the mirror level. CF-3 adds the explicit, NAMED
+  CPU pin recording the law (`selection_never_requires_a_render` —
+  unrendered clip + tracks → POST /selection 200, plan.selection
+  persisted, rerender task queued) so a future lane cannot silently
+  regress it.
+- **D-CF-3-2 — the mirror's zero-track refusal splits into TWO honest
+  sentences (F3/D-CF-0c).** `layout.json` distinguishes three states
+  the envelope already carries faithfully: missing file →
+  `candidates: null` + the "no layout artifact — run the layout stage
+  first" refusal (already honest); `candidates: null` (detector did
+  not run — model absent / pre-UR artifact) → the existing
+  model-install message; `candidates: []` (detector RAN, found ZERO
+  subjects) → currently the SAME model-install message — a lie. New
+  law: `[]` answers "no candidate tracks — the subject detector ran
+  for this clip and detected no subjects; re-layout the job to run
+  detection again". The UR-4a pin
+  `test_missing_candidates_names_the_detector` (seeds `[]`) is
+  RE-AIMED by name to the zero-detection sentence + a new sibling pin
+  for the `None` (detector-not-run) sentence.
+- **D-CF-3-3 — the frontend pick gate = tracking data, never render;
+  the dead grey button DIES (the user's reported failure mode).**
+  (a) ReframeStage's "pick subject" mode toggle is no longer disabled
+  on `!hasCandidates` — it opens the panel for EVERY selected clip
+  (busy stays the only transient gate). (b) SubjectPickPanel becomes a
+  THREE-STATE honest machine keyed on `region.candidates` (the `?? []`
+  conflation dies — null and [] are DIFFERENT truths):
+  non-empty → the full picker (byte-behaviour unchanged);
+  `[]` → "no subjects detected" state + a RE-RUN action; `null` →
+  "subject tracking has not run for this clip" state + the same
+  re-run action. New hooks `data-role="subject-pick-empty"` +
+  `data-role="subject-rerun"`. (c) The re-run action REUSES the
+  existing re-layout mirror through ONE copy: ReframeStage passes its
+  existing `relayout()` as a new `onRelayout` prop (payload
+  `{relayout: "true"}` — the layout stage re-resolves the subject
+  detector from the installed model, so the action genuinely fills
+  the candidate set; no new endpoint). The UR-4b pins asserting the
+  disabled-with-reason toggle grammar (`"no candidate" in src` ×2)
+  are RE-AIMED by name to the new honest-state copy.
+- **D-CF-3-4 — the picker's preview gate demotes from dead button to
+  honest note.** SubjectPickPanel's "pick subject" open button no
+  longer disables on `!hasPreview` (the F3 tooltip "needs the preview
+  proxy — run the pipeline first" pointed at the wrong thing — the
+  proxy is the INGEST proxy, and selection is timeline data anyway);
+  busy/stageBusy stay the only disabled reasons. With no proxy (near-
+  impossible once candidates exist — prep writes proxy.mp4 before
+  layout) the drag figure is replaced by an honest note ("no source
+  proxy on this job — pin subjects from the strip below") and the
+  strip-pin flow is unaffected.
+- **D-CF-3-5 — candidates stay AT the subject stage only (verified,
+  not built).** Census: the subject-candidate strip + boxes live ONLY
+  in SubjectPickPanel + the Reframe-stage TrackingBoundary overlay
+  (unmounted on stage switch). `CandidatesStage` is the M4 SCORING
+  registry — a different concept, untouched. No new candidate surface
+  ships; pinned as an observation.
+- **D-CF-3-6 — acceptance pins (CPU-only) + CDP (standing harness
+  law).** CPU: the D-CF-3-1 unrendered-selection pin, the D-CF-3-2
+  two-sentence pair + nothing-written refusals, frontend fences
+  (toggle never candidates-disabled; three-state machine; no
+  "run the pipeline first" copy in the pick panel; re-run rides the
+  existing mirror). CDP on a seeded throwaway server: clip WITH
+  candidates → toggle enabled → open → pin from strip → apply →
+  `POST /selection` on the wire (worker/job flocks HELD per the CF-2
+  precedent so no pipeline runs); clip with `candidates: []` → toggle
+  ENABLED (not grey) → honest "no subjects detected" state +
+  re-run button → click → `POST /rerender` `{relayout: "true"}` on
+  the wire; 390 px + console clean.
+
 ### CF-4 — ONE player reframe flow (the marquee UX lane)
 
 F4/F6/F8/D-CF-0b. Reproduce the F6 dead-drag on a real seeded clip
