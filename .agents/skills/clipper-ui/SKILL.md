@@ -339,6 +339,17 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   relayout mirror (`POST /api/ui/clips/{id}/rerender` `{relayout:"true"}` — no new endpoint);
   the open button's old `hasPreview` gate + "run the pipeline first" tooltip are DEAD
   (selection is timeline data, not pixels) ·
+  **CF-4 (2026-12-18): the ONE-PLAYER law binds the reframe flow** — StudioPage mounts the
+  ONLY interactive `<video>` and an additive child host `div[data-role="player-editor-host"]`
+  (`pointer-events-none absolute inset-0`, ref-callback state `editorHost`) + intrinsic dims
+  via `onLoadedMetadata` (`videoDims`); ReframeStage/ManualCropPanel/SubjectPickPanel mount NO
+  `VideoPreview` — the stage's CSS crop-approximation figure is DEAD, and the editors
+  `createPortal` their interactive overlays (crop window/scrims, candidate boxes, drag
+  surface) into the host, threaded `editorHost`/`videoDims` through ReframeStage. Overlays may
+  CONTROL the workspace player, never mount their own (audit D-CF-0b). Overlay %-geometry maps
+  1:1 because the workspace video fills its 16:9 box (the TrackingBoundary discipline).
+  Boundary lift falls back to `env.tracking_overlay` when candidates exist WITHOUT a region
+  track (D-CF-4-4) — subject boxes ride the player on those clips too ·
   captions (S5a/b; the burn engine consumes ONLY font/size/margins/max_words/max_chars/max_lines)
   · export (S7 — download/post/re-render/QC over existing mirrors).
 - **Manual clipping:** multi-range chip queue (SU-2 — commit logic reads a REF mirror, never the

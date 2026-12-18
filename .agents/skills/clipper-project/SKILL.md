@@ -280,3 +280,9 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
   test; run WITHOUT flocks and let enqueued rerender tasks fail/quarantine in the throwaway
   `/tmp` root. `pgrep -f`/`pkill -f` self-match the wrapper shell — use a bracketed pattern
   (`898[1]`) or the server's own pid.
+- CF-4 law (2026-12-18): the reframe flow is ONE-PLAYER — StudioPage's workspace `VideoPreview`
+  is the only interactive `<video>`; the stage/panel players + the CSS crop-preview figure are
+  DEAD; editors portal into `div[data-role="player-editor-host"]` (detail: clipper-ui SKILL
+  §Studio stages). Census law: count INTERACTIVE videos (exclude `[data-role="studio-ambient"]`).
+  Baseline note: a fresh checkout can ship dist ~1 ms "stale" (mtime artifact) — the fix is a
+  rebuild only, never a pin edit.

@@ -86,17 +86,18 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-18, session 68)
-- **Loop: Phase CF in flight — CF-1 + CF-2 + CF-3 SHIPPED; CF-4 next.**
-  CF-3 killed "can't pick the subject on the second clip, it's greyed
-  out": pick toggle never candidates-gated, three-state honest pick
-  panel (`[]` zero-detection vs `null` not-run, both with re-run riding
-  the existing relayout mirror), mirror refusal split, open-button
-  render gate + "run the pipeline first" lie die. Suite 2766/1, CDP
-  20/20. Ledger + verdicts: `docs/spec/loop-plan-2026-12-12.md`,
-  card `clip-flow-simplify-2026-12-18.md`.
+## Current status (EDIT IN PLACE — last updated 2026-12-18, session 69)
+- **Loop: Phase CF in flight — CF-1…CF-4 SHIPPED; CF-5 next.**
+  CF-4 killed "3 players popup / dragging does nothing": F6 reproduced
+  pre-change (3–4 `<video>`, dead boundary drag); the stage's CSS
+  crop-preview figure dies; ONE workspace player + a
+  `player-editor-host` portal the manual-crop/pick overlays ride
+  (drag ALIVE, applies wired, edge-fix boxes ride too). Suite 2777/1,
+  CDP 16/16. Ledger + verdicts:
+  `docs/spec/loop-plan-2026-12-12.md`, card
+  `clip-flow-simplify-2026-12-18.md`.
 - **Repo:** `main` == `origin/main`; ruff+ban-guard+tsc+build clean.
-- **Prod:** CF-1 + CF-2 + CF-3 need the user's next `clipwebrestart` to
+- **Prod:** CF-1…CF-4 need the user's next `clipwebrestart` to
   go live (systemd `clipper-web.service`, auth ON).
 - **User-supervised pending:** `clipwebrestart` · fresh dashboard job → M6/M7
   bench proofs + manual-crop NVENC proof + S6a eval (≥12 GB free VRAM) ·

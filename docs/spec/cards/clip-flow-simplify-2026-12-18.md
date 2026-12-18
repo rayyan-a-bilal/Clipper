@@ -1,7 +1,7 @@
 # Card — clip-flow simplify (CF phase, 2026-12-18)
 
-Status: **IN FLIGHT** — CF-1 + CF-2 + CF-3 SHIPPED (2026-12-18, sessions
-66–68); CF-4…CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **IN FLIGHT** — CF-1…CF-4 SHIPPED (2026-12-18, sessions
+66–69); CF-5…CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
 Binding discovery: `docs/spec/clipflow-audit-2026-12-18.md` (findings
 F1–F8 + verdicts D-CF-0a…d — read it first; it is the brief).
 
@@ -361,7 +361,10 @@ job-level one; (c) the CDP check is STATEFUL against a live seed — a
 second run against the same root flips "pin" into "unpin" (the saved
 selection persists) — reseed fresh per run.
 
-### CF-4 — ONE player reframe flow (the marquee UX lane)
+### CF-4 — ONE player reframe flow (the marquee UX lane) — **SHIPPED**
+(session 69, 2026-12-18, branch `clip-flow-cf4-2026-12-18`; verdicts
+D-CF-4-1…8 below; suite 2777/1; CDP 16/16; ledger line in the loop
+plan)
 
 F4/F6/F8/D-CF-0b. Reproduce the F6 dead-drag on a real seeded clip
 FIRST (root-cause before redesign). Then: subject pick + manual crop
