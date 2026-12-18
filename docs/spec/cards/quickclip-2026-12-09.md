@@ -170,3 +170,14 @@ Sizing: ~400-500 lines. Biggest lane on the card; schedule after Q2/Q3 unless us
 | Q4 format presets | ✅ DONE 2026-12-09 |
 | Q5 knob feedback | ✅ DONE 2026-12-09 |
 | Q6 task queue / concurrency | ✅ DONE 2026-12-09 |
+## 5. SUPERSEDED (2026-12-18)
+
+Q1's duration VALIDATION fence (30–180 s, `MIN_CLIP_S`/`MAX_CLIP_S` +
+`LEGACY_MIN_CLIP_S` grandfathering) is DEAD per the 2026-12-18 user
+directive ("clips of ANY length") — `docs/spec/clipflow-audit-2026-12-18.md`
+D-CF-0a, executed by lane CF-1 (card
+`clip-flow-simplify-2026-12-18.md`, decisions D-CF-1-1…7; milestone
+decision `docs/spec/m5.md` D-M5-CF1-1). The constants survive as
+quick_split/candidate windowing POLICY only (Q3 chunking behaviour
+byte-identical); the client gate mirrors (clip-editor `gate` blob,
+`lib/manualclip.ts` 30–180 verdict law) are removed with the fence.

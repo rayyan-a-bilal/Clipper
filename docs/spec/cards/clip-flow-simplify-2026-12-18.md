@@ -24,6 +24,64 @@ with the fence. Supersedes the quickclip 2026-12-09 directive — the
 card/audit record it. Acceptance: a 10 s clip trims/overrides/rerenders
 with zero CutError paths (CPU tests); suite + gates green; dist fresh.
 
+#### CF-1 lane verdicts (spec-first, committed BEFORE code)
+
+- **D-CF-1-1 — the surviving validity law is `start < end`** (plus the
+  full-sentence rule in `refine_cut` for AUTO cuts). `cuts.refine_cut`
+  step 6 loses the `too short`/`too long` raises; `overrides.effective_cut`
+  keeps ONLY the inverted check. `CutError` survives with the reduced
+  reason vocabulary (`inverted` / `no sentences` / `no full sentence`).
+  Old values on record (m5.md D-M5-CF1-1): MIN 30 s / MAX 180 s /
+  LEGACY floor 15 s — all dead as VALIDATION per D-CF-0a.
+- **D-CF-1-2 — the constants live on as POLICY, re-commented not
+  renamed.** `MIN_CLIP_S`/`MAX_CLIP_S` stay in `cuts.py` with honest
+  comments: they are the quick_split PACKING target and the M4 candidate
+  window GENERATION bounds — never validity. Names kept (the quickclip
+  card sanctions "renamed or re-commented"; a rename ripples through
+  `candidates.py`/`quick_split.py`/pins for zero behaviour). 
+  `LEGACY_MIN_CLIP_S` is DELETED and the `legacy_ok` parameter dies with
+  it — every call site (`qc_edits` ×8, `qc_actions` ×2, `routes` ×1,
+  `rerender` ×2, `uimutate` ×1) drops the argument; the QC/rerender
+  chain inherits the new law automatically (no other behaviour change).
+- **D-CF-1-3 — quick_split + candidates behaviour is BYTE-IDENTICAL**
+  (chunking/window policy only; docstring honesty updates only).
+  DISCOVERY (recorded, not acted on): `cfg.clips.min_duration`/
+  `max_duration` have ZERO consumers — quick_split takes the cuts
+  constants as parameter defaults and never reads config. The knobs are
+  re-commented as split-policy targets; wiring them into quick_split is
+  new behaviour and NOT this lane.
+- **D-CF-1-4 — the `gate` blob dies with the fence (additive-removal,
+  SX-6 precedent).** The clip-editor envelope drops `gate`
+  (`{min_s, max_s}`), `api.ts` drops the field, and `ClipEditorPage`
+  trims clamp to the WINDOW bounds only; validity = strictly positive
+  length (`dur > 0` — the handles' own law keeps lo < hi in all but the
+  degenerate drag-to-past case, and Apply disables honestly). The
+  "clip length must be X–Y" note dies. The UX-4 behaviour fence pin
+  (`gate.min_s`/`gate.max_s` markers) is RE-AIMED to the new law.
+- **D-CF-1-5 — SIXTH SITE (mid-lane scope discovery, NOT in audit F1):
+  `lib/manualclip.ts` mirrors the fence client-side** (D-V0-2 law:
+  `MIN_CLIP_S`/`MAX_CLIP_S` constants + `windowVerdict` too-short/
+  too-long + the StudioPage draft/chip/Create copy naming "30–180 s").
+  Left alone it would keep refusing 10 s drags in the studio — the user's
+  verbatim ask dead on the manual path. Verdict: the mirror constants
+  die; `windowVerdict` reduces to the click-law backstop (`too-short`
+  only below `MIN_DRAG_S`, else `ok`; `too-long` verdict deleted); the
+  chip excluded/warn machinery stays as dormant honesty; StudioPage copy
+  re-aimed (no fence numbers anywhere). SX-3/SU-2 node-verdict + parity
+  pins are RE-AIMED to the new law (parity pin deleted — there is
+  nothing left to mirror).
+- **D-CF-1-6 — acceptance pins (CPU-only):** a 10 s window creates a
+  clip (`create_clip_from_window` + the mirror), a 10 s trim applies
+  (`qc_edits.set_manual_cut`), the override chain + rerender consume it
+  with zero CutError paths, and `refine_cut` no longer drops short/long
+  suggestions. Legacy fence pins re-aimed by name (test_cuts, 
+  test_m9b_resolution, test_m9d_qc_actions, test_m9g_mutations,
+  test_ui_r2, test_video_editor_v0, sx3/su2 node laws, ux4 fence).
+- **D-CF-1-7 — shipped UI gets the CDP check** (standing harness law):
+  seeded throwaway server, a sub-30 s clip trims via the real handles,
+  and a ~10 s manual drag commits a chip that is NOT excluded and
+  creates a clip; 390 px + console clean.
+
 ### CF-2 — "Generate transcript" means TRANSCRIPT
 
 F2. Backend: transcript-only run — the run queue/worker gain a
