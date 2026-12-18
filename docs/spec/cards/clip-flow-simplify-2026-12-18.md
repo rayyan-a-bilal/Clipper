@@ -373,6 +373,106 @@ EXACTLY ONE `<video>` in the studio reframe stage, drag moves the
 boundary visibly (computed-style proof), subject apply + crop nudge
 update the same player; 390 px clean; console clean.
 
+#### CF-4 lane verdicts (spec-first, committed BEFORE code)
+
+- **D-CF-4-1 — F6 REPRODUCED (pre-change, seeded throwaway server,
+  `/tmp/cf4-cdp`, clip with a REAL face track + candidates): three
+  root causes, all recorded with evidence.**
+  (a) the tracking boundary is `pointer-events: none` + `aria-hidden`
+  — a DISPLAY-ONLY overlay with zero drag affordance; a trusted CDP
+  drag across it leaves its computed geometry byte-identical (the
+  "dead drag"); (b) the "little reframe player" (ReframeStage's CSS
+  crop-preview figure) is a passive `objectFit: cover` video — a drag
+  on it only scrubs native playback (measured 0 → 0.50 s), framing
+  never changes; (c) the only genuinely draggable surfaces
+  (`manual-crop-window`, `subject-drag`) live inside the two collapsed
+  panels, each of which mounts its OWN second/third player — measured
+  census: reframe stage default = 3 `<video>` elements (ambient +
+  workspace + crop preview); opening the manual-crop editor = 4
+  (3 interactive). That census IS the user's "3 players popup when I
+  try reframe".
+- **D-CF-4-2 — the crop-preview figure DIES (the one-player law).**
+  ReframeStage's `VideoPreview videoKey=<job>:crop` figure + the
+  "CSS crop approximation" caption are removed: the target ratio is
+  still carried by the aspect pills + badge, and the crop itself is
+  now VISIBLE on the workspace player (the boundary rides it; the
+  manual window rides it in adjust mode). Accepted loss, recorded:
+  the cover-crop approximation preview (the committed proof was always
+  the explicit tier-2 burn, which stays). `VideoPreview`'s additive
+  `objectFit` prop STAYS (S4b pin green; additive API). The S4b
+  `test_reframe_stage_honest_copy` approximation clause is RE-AIMED
+  (the word dies with the figure; "computed offline" honesty copy
+  stays). Scope note: the card's wording says "the panels lose their
+  own VideoPreview" — the acceptance "EXACTLY ONE <video>" forces the
+  stage figure out too; recorded as the sanctioned scope reading.
+- **D-CF-4-3 — the editors ride the workspace player through ONE
+  portal host (the TrackingBoundary lift precedent, extended).**
+  StudioPage mounts ONE additive host div — `data-role="player-
+  editor-host"`, `absolute inset-0 pointer-events-none` — inside the
+  workspace `VideoPreview` (a child, never a second player), holds it
+  in state via the ref callback, and passes it + `videoDims` down
+  through ReframeStage to the panels. Each panel, WHEN OPEN, portals
+  its INTERACTIVE overlay into the host: ManualCropPanel → the four
+  scrims + the draggable/keyboard window rect; SubjectPickPanel → the
+  drag surface + live drag rect. ALL draft/two-phase/apply logic stays
+  inside the panels (zero logic lift, zero backend diff, zero new
+  endpoints). Opening an editor scrolls the player into view (the
+  in-place fix is invisible if the player is off-screen — F8
+  discoverability). The host is empty + pointer-events-none when no
+  editor is open (zero visual/interaction impact).
+- **D-CF-4-4 — candidate boxes are NOT duplicated: the boundary lift
+  already carries them (UR-4b verdict 7).** The workspace boundary
+  draws the persisted subject boxes in queue colors; the pick panel's
+  portaled surface therefore ships ONLY the drag rect + drag surface.
+  Draft (unsaved) pin colors live in the strip chips; the PLAYER's box
+  colors update on APPLY (envelope reload → new saved queue) — that is
+  exactly the acceptance "subject apply updates the same player".
+  EDGE FIX (discovered mid-design): the lift today requires
+  `tracking_overlay` tracks with boxes; a clip with candidates but NO
+  region track would lift nothing and lose the boxes the panel player
+  used to show. The lift effect now also lifts a minimal host state
+  (the env's empty-track overlay + clip window) when subject boxes
+  exist, so the player shows subjects even without a crop track.
+- **D-CF-4-5 — video dims come from the workspace player.** The panel
+  players' `onLoadedMetadata` dims reporting dies with the players;
+  StudioPage reports the workspace player's intrinsic
+  `videoWidth/videoHeight` (additive `onLoadedMetadata`) as `videoDims`
+  and threads it to the panels (ManualCropPanel's cell math is
+  UNCHANGED — `cropCellFractions` over intrinsic dims). Honesty note:
+  overlay % geometry assumes the player frame matches the source
+  aspect (the S2 workspace player is 16/9 by design; non-16:9 sources
+  already distort on it — pre-existing, recorded not fixed here).
+- **D-CF-4-6 — the one-video law counts INTERACTIVE players.**
+  `StudioAmbient` (D-T3-1) is the sanctioned NON-interactive background
+  (aria-hidden, pointer-events-none, `-z-20`, muted); the audit's F4
+  table excluded it from its "interactive surfaces" count for the same
+  reason. The acceptance counts `<video>` elements OUTSIDE
+  `[data-role="studio-ambient"]`: exactly ONE in the reframe flow —
+  the workspace player.
+- **D-CF-4-7 — the dead drag dies as a CONSEQUENCE, not a new
+  mechanism.** The boundary itself stays display-only (it is the
+  honest record of the last layout pass — no invented motion). The
+  draggability lives on the editor window/rect that rides the SAME
+  player: adjust mode open → the crop window (seeded ON the AI
+  position under the playhead) drags/arrow-keys live on the workspace
+  player; pick mode open → drag draws the rect and snaps. G5/UR-4b
+  explicit open/close stays (two-phase honesty unchanged).
+- **D-CF-4-8 — acceptance pins (CPU-only) + CDP (standing harness
+  law).** CPU (new
+  `tests/test_clipflow_cf4_2026_12_18.py`): ReframeStage + both panels
+  carry NO `VideoPreview` import/usage; StudioPage mounts the host +
+  reports dims; the panels portal (`createPortal`) + take `editorHost`
+  /`videoDims`; copy re-aims (no "CSS crop approximation", the drag
+  copy points at the player above); dist freshness + the thin real-dist
+  ban-guard call; re-aims by name: S4b honest-copy pin, G5
+  ReframeStage copy pin. CDP on a FRESH seed per run (CF-3 round-3
+  law): exactly ONE non-ambient `<video>` in the reframe flow (the
+  census proves the 4→2 collapse); open manual crop → trusted CDP drag
+  on the window → its computed left/top CHANGES (the F6 dead drag is
+  now alive) + no new `<video>`; pick mode → drag → strip pin flips;
+  apply → wired `POST /selection` + the badge flips on the SAME page;
+  390 px zero overflow; console clean.
+
 ### CF-5 — Page consolidation (detail = management, editing = studio)
 
 F5. Verdict-first split of the job/clip surfaces: `ClipEditorPage`
