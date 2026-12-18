@@ -258,14 +258,18 @@ def _quick_split(job_id: str, cfg: Config, conn: sqlite3.Connection) -> None:
 def _layout(job_id: str, cfg: Config, conn: sqlite3.Connection) -> None:
     """`layout` = M6e per-clip face tracking + layout decision. The
     vision adapter and face detector are injected (GPU0 per SKILL.md;
-    the stage closes the detector in its own `finally`). NO LLM."""
+    the stage closes the detector in its own `finally`). NO LLM.
+
+    CF-6 / M6i-1: the detector comes from the RESILIENT factory — a
+    GPU-path failure (the 8ee5 cuDNN class) degrades LOUDLY to CPU so
+    the job completes instead of dying at layout."""
     _require_job(conn, job_id)
     layout.run_layout(
         job_id,
         cfg,
         conn,
         vision_adapters.get_vision_adapter(cfg),
-        face_adapters.get_face_detector(cfg),
+        face_adapters.get_face_detector_resilient(cfg),
     )
 
 

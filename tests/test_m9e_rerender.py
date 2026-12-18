@@ -569,7 +569,12 @@ class TestRerenderClip:
             _set_clip_row(conn, _base_plan(layout=Layout.face_follow))
 
         monkeypatch.setattr(rer, "run_layout", fake_run_layout)
-        monkeypatch.setattr(rer, "get_face_detector", lambda cfg: "fake-detector")
+        # CF-6 (D-CF-6-3): the relayout detector now rides the RESILIENT
+        # factory (GPU death degrades LOUDLY to CPU) — re-aimed from the
+        # old plain get_face_detector pin.
+        monkeypatch.setattr(
+            rer, "get_face_detector_resilient", lambda cfg: "fake-detector"
+        )
         monkeypatch.setattr(rer, "get_vision_adapter", lambda cfg: "fake-vision")
         result = rer.rerender_clip(CLIP01, cfg, conn, relayout=True)
 

@@ -45,6 +45,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ..adapters.faces import GpuFaceDetectionError
 from ..adapters.vision import select_vision_fps
 from ..config import Config
 from ..layouts import build_tracks, decide_layout
@@ -332,6 +333,17 @@ def _shot_boundaries_in_window(
     )
 
 
+def _fallback_cpu_detector(cfg: Config):
+    """CF-6 / M6i-2 (docs/spec/m6.md): the CPU fallback detector used when
+    the GPU path dies mid-run (the ``8ee5`` cuDNN class). A module-level
+    seam so tests inject a fake — the factory contract itself is the
+    sanctioned explicit CPU path (``get_face_detector(cfg, cpu=True)``,
+    decision 9 as amended by M6i-1: LOUD job-path fallback only)."""
+    from ..adapters.faces import get_face_detector
+
+    return get_face_detector(cfg, cpu=True)
+
+
 def _process_clip(
     plan: ClipPlan,
     job_dir: Path,
@@ -373,16 +385,57 @@ def _process_clip(
         _write_manifest(clip_dir, segment, source_path)
 
     reader = frame_reader if frame_reader is not None else default_frame_reader
-    detections_by_frame: list[list[FaceDetection]] = []
     # UR-4a verdict 6: the SUBJECT detector is an ADDITIVE per-frame pass
     # — the FACE path below stays byte-unchanged (the G2 regression bar).
-    unified_by_frame: list | None = [] if subject_detector is not None else None
-    for frame, t in reader(segment.path, segment.fps):
-        face_dets = list(detector.detect(frame, t))
-        detections_by_frame.append(face_dets)
-        if subject_detector is not None:
-            object_dets = list(subject_detector.detect(frame, t))
-            unified_by_frame.append(unify_detections(face_dets, object_dets))
+
+    def _detect_all(det):
+        """ONE full decode+detect pass over the segment (the mid-run
+        fallback redoes the WHOLE clip from frame 0 — CF-6/M6i-2)."""
+        rows: list[list[FaceDetection]] = []
+        unified: list | None = (
+            [] if subject_detector is not None else None
+        )
+        for frame, t in reader(segment.path, segment.fps):
+            face_dets = list(det.detect(frame, t))
+            rows.append(face_dets)
+            if subject_detector is not None:
+                object_dets = list(subject_detector.detect(frame, t))
+                unified.append(unify_detections(face_dets, object_dets))
+        return rows, unified
+
+    gpu_fallback = False
+    try:
+        detections_by_frame, unified_by_frame = _detect_all(detector)
+        detector_name = detector.name()
+    except GpuFaceDetectionError as gpu_err:
+        # CF-6 / M6i-2: the 8ee5 shape — a cuDNN-class death inside the
+        # GPU session. ONE loud WARNING, then the clip's detection is
+        # redone FROM FRAME 0 on the CPU fallback detector.
+        logger.warning(
+            "%s: GPU face detection FAILED mid-run (%s) — redoing this "
+            "clip's detection on the CPU fallback (loud, honest: "
+            "layout.json records gpu_fallback=true).",
+            plan.clip_id, gpu_err,
+        )
+        fallback = _fallback_cpu_detector(cfg)
+        try:
+            detector_name = fallback.name()
+            (
+                detections_by_frame,
+                unified_by_frame,
+            ) = _detect_all(fallback)
+        except Exception as cpu_err:
+            # BOTH paths dead — fail loud naming both (never a mystery).
+            raise StageError(
+                f"{plan.clip_id}: face detection failed on BOTH paths — "
+                f"GPU: {gpu_err}; CPU fallback: {cpu_err}"
+            ) from cpu_err
+        finally:
+            try:
+                fallback.close()
+            except Exception:  # noqa: BLE001 — close is best-effort
+                pass
+        gpu_fallback = True
 
     tracks = bridge_tracks(associate(detections_by_frame))  # M6g
     summary = summarize(
@@ -444,7 +497,10 @@ def _process_clip(
         native_fps=probe.fps,
         tracks=list(region_tracks),
         face_track_count=len(tracks),
-        detector=detector.name(),
+        # CF-6 / M6i-1 honesty: the detector that ACTUALLY produced the
+        # tracks (the CPU fallback name when the GPU path died).
+        detector=detector_name,
+        gpu_fallback=gpu_fallback,
         layout_source="manual" if forced_layout is not None else "auto",
         # Q4: record the format the geometry was built for (skip rule).
         format=fmt.value,
@@ -486,10 +542,13 @@ def _process_clip(
         "clip_id": plan.clip_id,
         "layout": layout.value,
         "face_track_count": len(tracks),
-        "detector": detector.name(),
+        "detector": detector_name,
         "keyframe_count": len(crop.keys),
         "layout_source": artifact.layout_source,
         "elapsed_seconds": round(time.monotonic() - started, 3),
+        # CF-6 / M6i-1: the honest degradation flag (False = the GPU
+        # detector produced these tracks).
+        "gpu_fallback": gpu_fallback,
         # UR-4a verdict 6: the honest candidate count (None = the
         # subject detector did not run for this clip).
         "candidate_count": (

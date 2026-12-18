@@ -266,6 +266,12 @@ export interface UiStudioRegion {
   /** The clip's CURRENT output-format preset (S4a D-V0-3 — additive;
    * optional so a stale server degrades to no chip, never a blank). */
   format?: string | null;
+  /* -- CF-6 (D-CF-6-2, additive): the clip's detection truth (same
+   * trio as the editor envelope) — null face_track_count = no layout
+   * artifact yet (zero-is-valid). */
+  face_track_count?: number | null;
+  gpu_fallback?: boolean;
+  detector?: string | null;
   /* -- S7 (D-S7-1, additive): the export stage's fields — same values
      as the job-detail clip row; optional so a stale server degrades to
      the window-length fallback, never a blank. ------------------------ */
@@ -478,6 +484,16 @@ export interface UiEditorEnvelope {
    * absent/unusable (zero-is-valid; the reframe stage hides the
    * boundary honestly). */
   tracking_overlay?: UiTrackingOverlay | null;
+  /* -- CF-6 (D-CF-6-2, additive): the clip's OWN detection truth —
+   * the reframe stage renders the honest zero-track / CPU-fallback
+   * notes from these. OPTIONAL: a stale server degrades to no notes,
+   * never a blank. face_track_count null = no layout artifact yet
+   * (zero-is-valid — never a fabricated zero); gpu_fallback = the
+   * tracking ran on the CPU fallback after a GPU detection failure;
+   * detector = the detector that ACTUALLY produced the tracks. */
+  face_track_count?: number | null;
+  gpu_fallback?: boolean;
+  detector?: string | null;
   markers: Array<{ start: number; end: number }>;
   shots_total: number;
   video_url: string;

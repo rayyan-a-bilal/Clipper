@@ -33,6 +33,18 @@ class FaceDetectorError(RuntimeError):
     """Clean failure for face-detection setup/detection problems."""
 
 
+class GpuFaceDetectionError(FaceDetectorError):
+    """CF-6 / M6i-1 (docs/spec/m6.md): the FALLBACK-ELIGIBLE GPU-path
+    failure class — onnxruntime import failure, CUDA EP unavailable,
+    ``InferenceSession`` construction failure, or ANY ``session.run``
+    failure (the cuDNN class, e.g. ``CUDNN_BACKEND_API_FAILED`` — the
+    ``8ee5`` job killer).
+
+    A MISSING MODEL stays a plain ``FaceDetectorError``: the CPU path
+    needs the same model file, so falling back would only relocate the
+    error."""
+
+
 @runtime_checkable
 class FaceDetector(Protocol):
     """Protocol for per-frame face detectors (M6b)."""
@@ -125,18 +137,22 @@ class YuNetOnnxDetector:
         try:
             import onnxruntime as ort
         except ImportError as e:
-            raise FaceDetectorError(
+            # M6i-1: GPU-path failure class — jobs fall back to the CPU
+            # detector LOUDLY (`get_face_detector_resilient`); the CLI
+            # factory still fails loud.
+            raise GpuFaceDetectionError(
                 "onnxruntime is not installed; install `onnxruntime-gpu` "
                 "to enable M6 GPU face detection"
             ) from e
 
         available = list(ort.get_available_providers())
         if "CUDAExecutionProvider" not in available:
-            raise FaceDetectorError(
+            raise GpuFaceDetectionError(
                 "CUDAExecutionProvider is NOT available in onnxruntime "
                 f"(available: {available}). M6 face detection must run on "
-                "GPU0 — it will NEVER silently fall back to CPU "
-                "(docs/spec/m6.md). Check the onnxruntime-gpu install and "
+                "GPU0 — it will NEVER SILENTLY fall back to CPU "
+                "(docs/spec/m6.md M6i-1 sanctions only the LOUD job-path "
+                "fallback). Check the onnxruntime-gpu install and "
                 "the CUDA runtime libraries (user-local CUDA libs: "
                 f"{self._applied.describe()})"
             )
@@ -147,11 +163,11 @@ class YuNetOnnxDetector:
                 provider_options=[{"device_id": self._device_id}, {}],
             )
         except Exception as e:
-            raise FaceDetectorError(
+            raise GpuFaceDetectionError(
                 f"onnxruntime InferenceSession failed for {model_path!r}: {e}"
             ) from e
         if "CUDAExecutionProvider" not in list(session.get_providers()):
-            raise FaceDetectorError(
+            raise GpuFaceDetectionError(
                 "InferenceSession did not use CUDAExecutionProvider "
                 f"(session providers: {list(session.get_providers())}); "
                 "refusing to run face detection on CPU (user-local CUDA "
@@ -233,7 +249,16 @@ class YuNetOnnxDetector:
             np.asarray(_resize_to_size(frame, self._det_size))
         )
         blob = resized.transpose(2, 0, 1)[np.newaxis, ...].astype(np.float32)
-        outputs = self._session.run(None, {self._input_name: blob})
+        try:
+            outputs = self._session.run(None, {self._input_name: blob})
+        except Exception as e:
+            # M6i-1: the 8ee5 shape — a cuDNN-class runtime death inside
+            # session.run is the fallback-eligible GPU failure class.
+            raise GpuFaceDetectionError(
+                f"GPU face detection failed mid-run ({e}) — job paths "
+                "degrade to the CPU detector LOUDLY (docs/spec/m6.md "
+                "M6i-1)"
+            ) from e
         loc, conf = self._prepare_heads(outputs)
         raw = facedec.decode_yunet(
             loc,
@@ -392,3 +417,30 @@ def get_face_detector(cfg: Config, cpu: bool = False) -> FaceDetector:
         )
         return Cv2CpuFaceDetector(cfg)
     return YuNetOnnxDetector(cfg)
+
+
+def get_face_detector_resilient(cfg: Config) -> FaceDetector:
+    """CF-6 / M6i-1 (docs/spec/m6.md): the JOB-path factory — try the GPU
+    detector; a fallback-eligible GPU failure (``GpuFaceDetectionError``:
+    ORT/CUDA-EP/session/cuDNN-run class) degrades LOUDLY to the CPU
+    detector with ONE big WARNING (the original error verbatim). A plain
+    ``FaceDetectorError`` (missing model etc.) still fails loud — the CPU
+    path would only relocate it.
+
+    Used by the two job paths ONLY (``worker_stages._layout`` and
+    ``rerender._run_layout_for_clip``); the CLI keeps the fail-loud
+    ``get_face_detector`` (docs/spec/m6.md decision 9 as amended).
+    Honesty chain: the WARNING + ``ClipLayoutArtifact.detector`` +
+    ``gpu_fallback`` flag + the studio UI note."""
+    try:
+        return YuNetOnnxDetector(cfg)
+    except GpuFaceDetectionError as e:
+        logger.warning(
+            "GPU face detector FAILED (%s) — degrading to CPU face "
+            "detection (cv2.FaceDetectorYN) for this run. The job will "
+            "COMPLETE but tracking is CPU-slow and layout.json records "
+            "gpu_fallback=true. Fix the GPU path (onnxruntime-gpu + "
+            "user-local CUDA libs) before the next run.",
+            e,
+        )
+        return Cv2CpuFaceDetector(cfg)

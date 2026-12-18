@@ -91,6 +91,12 @@ def _patch_factories(monkeypatch) -> None:
         ws.face_adapters, "get_face_detector",
         lambda cfg, cpu=False: "FACE_DETECTOR",
     )
+    # CF-6 (D-CF-6-1): the worker's layout runner rides the RESILIENT
+    # factory (GPU death degrades LOUDLY to CPU) — same stand-in.
+    monkeypatch.setattr(
+        ws.face_adapters, "get_face_detector_resilient",
+        lambda cfg: "FACE_DETECTOR",
+    )
     monkeypatch.setattr(
         ws.render_adapters, "get_render_adapter",
         lambda cfg, cpu_render=None: "RENDER_ADAPTER",

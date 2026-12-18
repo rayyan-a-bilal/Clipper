@@ -621,6 +621,35 @@ export function ReframeStage({
                 </figure>
               )}
 
+              {/* CF-6 (D-CF-6-2): the honest detection state — the
+                  clip's OWN layout truth (face_track_count /
+                  gpu_fallback on the envelope). Zero-is-valid: a null
+                  count (no layout artifact yet) renders NO note. */}
+              {env !== null &&
+                env.face_track_count !== null &&
+                env.face_track_count !== undefined &&
+                env.face_track_count === 0 && (
+                  <p
+                    data-role="reframe-zero-track-note"
+                    className="m-0 min-w-0 rounded-r1 border border-line bg-paper px-3 py-2 text-xs leading-relaxed text-ink-soft"
+                  >
+                    No face tracking found for this clip — the crop
+                    stays centered. If a face is in the footage, lower
+                    the face threshold in the coarse framing below and
+                    re-layout, or pick the subject manually.
+                  </p>
+                )}
+              {env !== null && env.gpu_fallback === true && (
+                <p
+                  data-role="reframe-gpu-fallback-note"
+                  className="m-0 min-w-0 rounded-r1 border border-line bg-paper px-3 py-2 text-xs leading-relaxed text-ink-soft"
+                >
+                  Tracking for this clip was computed on CPU — GPU face
+                  detection failed on that run. Re-layout when the GPU
+                  path is healthy for faster, GPU-accurate tracking.
+                </p>
+              )}
+
               {/* CF-5 (D-CF-5-2): the framing disclosure — the retired
                   clip editor's coarse knob set, collapsed by default
                   (the stage stays about the player; the knobs ride the

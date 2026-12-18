@@ -189,6 +189,22 @@ def _subject_envelope_fields(
             else None
         ),
         "subject_segments": segments,
+        # CF-6 / D-CF-6-2: the clip's OWN layout truth, additive on the
+        # SAME artifact read (zero new queries). face_track_count null =
+        # no layout artifact (zero-is-valid — never a fabricated zero);
+        # gpu_fallback = the M6i-1 loud-CPU-fallback honesty flag; the
+        # ReframeStage renders the zero-track / CPU-fallback notes.
+        "face_track_count": (
+            artifact.face_track_count if artifact is not None else None
+        ),
+        "gpu_fallback": bool(
+            artifact is not None and artifact.gpu_fallback
+        ),
+        "detector": (
+            (artifact.detector or None)
+            if artifact is not None
+            else None
+        ),
     }
 
 
@@ -626,6 +642,24 @@ def register(app: FastAPI) -> None:
                         clip_dir / "layout.json", ClipLayoutArtifact
                     ))
                     is not None
+                    else None
+                ),
+                # CF-6 / D-CF-6-2: the clip's layout honesty trio, from
+                # the SAME artifact read (the walrus above). Null/false
+                # when the artifact is absent — zero-is-valid; the
+                # ReframeStage renders the zero-track / CPU-fallback
+                # notes from these.
+                "face_track_count": (
+                    layout_artifact.face_track_count
+                    if layout_artifact is not None
+                    else None
+                ),
+                "gpu_fallback": bool(
+                    layout_artifact is not None and layout_artifact.gpu_fallback
+                ),
+                "detector": (
+                    (layout_artifact.detector or None)
+                    if layout_artifact is not None
                     else None
                 ),
                 "markers": markers,

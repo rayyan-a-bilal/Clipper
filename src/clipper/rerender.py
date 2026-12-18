@@ -72,7 +72,7 @@ import clipper.adapters.qc as qc
 from clipper import subjects as subject_core
 from clipper import worker
 from clipper.adapters import assets as m9_assets
-from clipper.adapters.faces import get_face_detector
+from clipper.adapters.faces import get_face_detector_resilient
 from clipper.adapters.render import (
     CPU_RENDER_WARNING,
     FFmpegRenderAdapter,
@@ -640,7 +640,14 @@ def _run_layout_for_clip(
     Face knobs apply at their RESOLVED value: `run_layout` reads the
     selection knobs from `cfg.faces`, so we pass a shadow config carrying
     the `ResolvedLayout` concrete values (M9e-J3 — same shadow-cfg
-    discipline as the ASS build; `run_layout` itself is unchanged)."""
+    discipline as the ASS build; `run_layout` itself is unchanged).
+
+    CF-6 / D-CF-6-3 (= D-M6i-3): the DETECTOR is built from the SAME
+    shadow cfg (old value on record: base cfg — the resolved
+    `score_threshold` never reached the session, so "lower the threshold
+    and re-layout" was a silent no-op) and from the RESILIENT factory
+    (D-CF-6-1: a GPU-path death degrades LOUDLY to CPU instead of
+    killing the rerender)."""
     faces = cfg.faces
     shadow_cfg = cfg.model_copy(
         update={
@@ -654,7 +661,7 @@ def _run_layout_for_clip(
         }
     )
     vision = get_vision_adapter(cfg)
-    detector = get_face_detector(cfg)
+    detector = get_face_detector_resilient(shadow_cfg)
     try:
         run_layout(job_id, shadow_cfg, conn, vision, detector, clip_id=clip_id)
     except Exception as exc:

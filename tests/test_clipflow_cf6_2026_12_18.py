@@ -36,7 +36,6 @@ from fastapi.testclient import TestClient
 
 from clipper.adapters import faces as faces_mod
 from clipper.adapters.faces import (
-    Cv2CpuFaceDetector,
     FaceDetectorError,
     FixtureFaceDetector,
     GpuFaceDetectionError,
@@ -47,19 +46,18 @@ from clipper.config import Config, PathsConfig
 from clipper.db import Database
 from clipper.models import ClipLayoutArtifact, ResolvedLayout
 from clipper.stages import StageError
-from clipper.stages.layout import run_layout
 from clipper.worker_stages import _layout as worker_layout
 from tests import test_m9g_mutations as m9g
 from tests.test_layout_stage import (  # noqa: F401 — shared harness
+    _FACE,
     END,
     JOB_ID,
     N_FRAMES,
     START,
-    _FACE,
-    _RecordingVision,
     _clip_row,
     _detections_all_frames,
     _frame_reader,
+    _RecordingVision,
     _run,
     _setup,
 )
@@ -343,8 +341,6 @@ class TestStageMidRunFallback:
     def test_gpu_flag_defaults_false_and_old_artifacts_validate(self):
         """D-CF-6-1 additive law: pre-M6i artifacts (no gpu_fallback key)
         validate unchanged; the flag defaults False; schema_version stays 1."""
-        from tests.test_layout_stage import _clip_record  # noqa: F401
-
         artifact = ClipLayoutArtifact(
             schema_version=1,
             clip_id="x-clip01",
@@ -377,6 +373,7 @@ class TestJobPathsUseResilientFactory:
     ):
         from clipper.adapters import faces as face_adapters
 
+        (tmp_path / "data").mkdir(parents=True, exist_ok=True)
         cfg = Config(paths=PathsConfig(data_dir=str(tmp_path / "data")))
         db = Database(cfg)
         assert db.create_job(JOB_ID, "/tmp/x.mp4", "client", "saas")
@@ -396,7 +393,7 @@ class TestJobPathsUseResilientFactory:
         )
         # run_layout will fail on missing artifacts — the PIN is only that
         # the worker built the detector through the resilient factory.
-        with pytest.raises(Exception):
+        with pytest.raises(StageError):
             worker_layout(JOB_ID, cfg, conn)
         assert seen.get("called") is True
 
@@ -408,6 +405,7 @@ class TestJobPathsUseResilientFactory:
         gets, via the resilient factory."""
         from clipper import rerender as rer
 
+        (tmp_path / "data").mkdir(parents=True, exist_ok=True)
         cfg = Config(paths=PathsConfig(data_dir=str(tmp_path / "data")))
         db = Database(cfg)
         assert db.create_job(JOB_ID, "/tmp/x.mp4", "client", "saas")
@@ -420,11 +418,12 @@ class TestJobPathsUseResilientFactory:
             follow_persistence_min=0.3,
             sources={"score_threshold": "clip"},
         )
+        def _resilient(cfg2):
+            captured["detector_cfg"] = cfg2
+            return "fake-detector"
+
         monkeypatch.setattr(
-            rer,
-            "get_face_detector_resilient",
-            lambda cfg2: captured.setdefault("detector_cfg", cfg2)
-            or "fake-detector",
+            rer, "get_face_detector_resilient", _resilient
         )
         monkeypatch.setattr(
             rer, "get_vision_adapter", lambda _cfg: "fake-vision"

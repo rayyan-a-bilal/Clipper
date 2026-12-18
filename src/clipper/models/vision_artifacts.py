@@ -92,6 +92,12 @@ class ClipLayoutArtifact(BaseModel):
     # come from a manual window downstream). Additive default: pre-G3
     # layout.json files validate unchanged, schema_version stays 1.
     manual_crop: bool = False
+    # CF-6 (M6i-2, docs/spec/m6.md): honesty flag — True when the GPU
+    # face detector failed (the 8ee5 cuDNN class) and this clip's tracks
+    # were produced by the LOUD CPU fallback (`detector` then names the
+    # detector that ACTUALLY ran). Additive default: pre-M6i layout.json
+    # files validate unchanged, schema_version stays 1.
+    gpu_fallback: bool = False
     # UR-1 (subject-track card 2026-12-14): the subject-focus record
     # (which tracks were followed + honest loss evidence, D-ST-4) and
     # the persisted candidate tracks (D-UR-7 — the selection UI pins
