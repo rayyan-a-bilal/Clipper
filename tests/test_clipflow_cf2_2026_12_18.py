@@ -166,6 +166,22 @@ def test_run_job_stop_after_unknown_stage_raises_before_anything_runs(
     assert _state(conn, JOB) == "queued"
 
 
+def test_stop_after_outside_the_mode_plan_fails_loudly(tmp_path):
+    """Review hardening (pre-landing): a knob valid in the stage
+    VOCABULARY but absent from the job's MODE plan ("scoring" on a quick
+    job) must NEVER degrade into a silent full run — WorkerError before
+    any state write, no runner runs, the job row stays `queued`."""
+    cfg = _cfg(tmp_path)
+    _mk_job(cfg, mode="quick")
+    dbobj = Database(cfg)
+    conn = dbobj.get_connection()
+    runners = _runners(cfg, "quick")
+    with pytest.raises(worker.WorkerError, match="mode plan"):
+        worker.run_job(JOB, cfg, conn, runners, stop_after="scoring")
+    assert all(not r.calls for r in runners.values())
+    assert _state(conn, JOB) == "queued"
+
+
 # ------------------------------------------------------ D-CF-2-2 final state
 
 

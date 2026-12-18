@@ -445,6 +445,15 @@ def run_job(
         # scoring → selection for the single deterministic quick_split.
         plan = worker_plan.plan_for(job_row.get("mode"))
         resolved = _runners_for(runners, plan)
+        if stop_after is not None and stop_after not in {s.name for s in plan}:
+            # CF-2 review hardening (pre-landing, session 67): a knob naming
+            # a stage the job's MODE plan lacks ("scoring" on a quick job)
+            # must NEVER degrade into a silent full run — fail loudly
+            # BEFORE any state write (the job row stays untouched).
+            raise WorkerError(
+                f"job {job_id}: stop_after={stop_after!r} is not in this "
+                f"job's mode plan ({[s.name for s in plan]})"
+            )
         if retry:
             db.reset_failed_stages(conn, job_id)
         db.set_job_state(conn, job_id, "running")
