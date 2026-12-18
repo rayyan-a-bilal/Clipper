@@ -324,7 +324,26 @@ Record the result in the card either way: verified → ASD model on GPU2
 (ASD model download = separate explicit approval); NOT verified → CPU ASD
 or the VAD×presence fallback (D-UR-4).
 
-**5. Finish:** restart strata; `clipstat` (dashboard should still answer —
+**5. CF-6 detection-reliability live proof (D-CF-6-4, shipped 2026-12-18
+session 71 — CPU code + CPU tests only, live proof OWED):**
+re-run a layout on a job whose GPU detector can fail (the `8ee5`-class
+`CUDNN_BACKEND_API_FAILED` scenario, or simply re-layout the current
+review job) and verify the new degrade-loudly law:
+```bash
+source scripts/cuda_env.sh
+python scripts/layout_job.py <job_id> --score-threshold 0.5
+# then a WORKER-path layout (the resilient factory lives there, not the CLI):
+#   run the job through the dashboard re-layout, or `clipper` worker rerun
+# expect: layout.json records `detector` (identity that ran) and
+#   `gpu_fallback` (false when GPU works); if a GPU failure occurs the
+#   stage logs a LOUD WARNING, re-runs on CPU, and the JOB COMPLETES
+#   (never a stage death) + the studio ReframeStage shows the
+#   GPU-fallback note.
+```
+Record the outcome in the CF-6 OUTCOME section of
+`docs/spec/cards/clip-flow-simplify-2026-12-18.md` and strike this item.
+
+**6. Finish:** restart strata; `clipstat` (dashboard should still answer —
 it's systemd, independent of strata); queue any new lanes into
 `docs/spec/loop-plan-2026-12-12.md` and run `cliploop`.
 

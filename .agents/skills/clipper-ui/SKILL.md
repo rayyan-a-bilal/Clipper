@@ -360,7 +360,16 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   `/layout` that CARRIES the clip's current font + hidden `safe_zone_platform` (the merge
   law — a partial body would clear the caption layer). JobDetailPage is MANAGEMENT ONLY;
   links to `#/clip/<id>` are dead-except-the-shim (only HomePage's recent-clips strip and
-  the shim itself may emit them).
+  the shim itself may emit them). ·
+  **CF-6 (2026-12-18): detection honesty trio + honest reframe notes** — the studio
+  envelope's region rows and the editor envelope carry three ADDITIVE optional fields:
+  `face_track_count` / `gpu_fallback` / `detector` (from `ClipLayoutArtifact` + the
+  layout artifact; legacy rows parse as None/False and stay honest — no migration).
+  `ReframeStage` renders two conditional notes off them: `data-role="reframe-zero-track-note"`
+  (detector ran and found no subject — rides the CF-3 three-state machine, re-run button
+  via the EXISTING clip-level relayout mirror) and `reframe-gpu-fallback-note` (layout ran
+  on CPU after a GPU failure). Healthy clips render NO notes (silence stays silent). Zero
+  new endpoints; the threshold knob ships in the CF-5 framing disclosure.
   captions (S5a/b; the burn engine consumes ONLY font/size/margins/max_words/max_chars/max_lines)
   · export (S7 — download/post/re-render/QC over existing mirrors).
 - **Manual clipping:** multi-range chip queue (SU-2 — commit logic reads a REF mirror, never the

@@ -79,26 +79,28 @@ face/layout/crop → GPU render+captions → worker orchestration → QC dashboa
 URL sources → dashboard-run). Since then: card-based lanes — studio-redesign S0–S7, ui-retirement
 T0–T3, video-editor V0, dashboard-evolution D0–D5, social O0–O2, product-refinement F1–F9,
 manual-crop G1–G5, subject-track UR-1…UR-6a, metadata-quality MQ-1/2, studio-ux UX-1…4,
-sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones.md` + cards.
+sources-vault SX-1…6, studio-followups SU-1…3, clip-flow CF-1…6.
+Detail: `docs/spec/milestones.md` + cards.
 
 ## Testing Rules
 - All tests CPU-only; no GPU/CUDA, no live LLM, no model downloads, no root
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-18, session 70)
-- **Loop: Phase CF in flight — CF-1…CF-5 SHIPPED; CF-6 next (LAST lane).**
-  CF-5 killed the standalone clip editor: `ClipEditorPage.tsx` DELETED,
-  `#/clip/<id>` is an honest redirect shim over the frozen destination
-  law; TrimTrack (M15) + a coarse-framing disclosure fold into
-  ReframeStage over existing mirrors; JobDetail = management only.
-  Suite 2777/1, CDP 16/16. Ledger + verdicts:
-  `docs/spec/loop-plan-2026-12-12.md`, card
-  `clip-flow-simplify-2026-12-18.md`.
+## Current status (EDIT IN PLACE — last updated 2026-12-18, session 71)
+- **Loop: PHASE CF COMPLETE (CF-1…CF-6 all SHIPPED) — the autonomous
+  queue is EMPTY.** CF-6 (last lane) made layout detection degrade
+  LOUDLY: `GpuFaceDetectionError` + `get_face_detector_resilient` on the
+  two job paths → CPU YuNet re-run, `detector`/`gpu_fallback`/
+  `face_track_count` honesty trio on studio rows + ReframeStage notes;
+  latent rerender shadow-cfg threshold bug fixed. Suite 2796/1, CDP 7/7.
+  Ledger + verdicts: `docs/spec/loop-plan-2026-12-12.md`, card
+  `clip-flow-simplify-2026-12-18.md` (COMPLETE).
 - **Repo:** `main` == `origin/main`; ruff+ban-guard+tsc+build clean.
-- **Prod:** CF-1…CF-5 need the user's next `clipwebrestart` to
+- **Prod:** CF-1…CF-6 need the user's next `clipwebrestart` to
   go live (systemd `clipper-web.service`, auth ON).
-- **User-supervised pending:** `clipwebrestart` · fresh dashboard job → M6/M7
-  bench proofs + manual-crop NVENC proof + S6a eval (≥12 GB free VRAM) ·
-  UR-6 worksheet · MQ Tier B · TikTok/IG credentials · UR-5. Full list:
+- **User-supervised pending:** `clipwebrestart` · CF-6 live proof (re-run
+  of job `8ee5…` — D-CF-6-4) · fresh dashboard job → M6/M7 bench proofs
+  + manual-crop NVENC proof + S6a eval (≥12 GB free VRAM) · UR-6
+  worksheet · MQ Tier B · TikTok/IG credentials · UR-5. Full list:
   `BLOCKED.md` + `docs/OPS-RUNBOOK.md` §10.

@@ -13,6 +13,8 @@ Three items only. None blocks `clipper run` (M8 complete) or the dashboard (M9a-
 > agent, so the loop can never free the GPUs; user runs §10 top-to-bottom in
 > one window). Entries below stay as the detail records.
 
+**CF-6 detection-reliability live proof (added 2026-12-18, session 71, lane CF-6 — D-CF-6-4):** CF-6 shipped CPU code + CPU tests only (GPU detection failure now degrades LOUDLY to a CPU YuNet re-run in job paths — `GpuFaceDetectionError` / `get_face_detector_resilient`, `docs/spec/m6.md` §M6i). The LIVE proof (worker-path layout on a real job; a cuDNN failure must complete the job with the honest studio note, never kill it) needs a GPU window → **`docs/OPS-RUNBOOK.md` §10 item 5**. Record the outcome in the CF-6 OUTCOME section of `docs/spec/cards/clip-flow-simplify-2026-12-18.md`.
+
 ### 1. GPU benchmark proofs owed (supervised session: GPU0 free + coding agent STOPPED)
 ```
 cd /home/rbilal/clipper && source .venv/bin/activate && source scripts/cuda_env.sh

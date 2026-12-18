@@ -103,6 +103,7 @@ full session history: `AGENTS.md` (dated entries — the canonical log).
 - Layout precedence: `facecam > split_screen > face_track (≥0.6 persistence) > face_follow > center_crop` (`layouts.decide_layout`).
 - `face_follow` (M6f): the face-stabilized zoom — same dynamic sendcmd+`crop` mezzanine path as `face_track` (`DYNAMIC_CROP_LAYOUTS` shares both), milder pan law `FOLLOW_EMA_TAU_S=0.5` / `FOLLOW_DEAD_ZONE=0.10` / `FOLLOW_MAX_PAN_FRAC_PER_S=0.40` (face_track keeps M6d: 0.8/0.20/0.30). Faceless `face_follow` → STATIC centered window, never raises. Knobs: `faces.face_follow_enabled` (default true), `faces.follow_persistence_min` (default 0.3) — both config + per-run, dashboard-ready.
 - **Detection bar is global 0.6; per-run override is `scripts/layout_job.py --score-threshold`** (applied to `cfg.faces` before `get_face_detector`). The TED review footage needs `--score-threshold 0.5` (YuNet best score/frame ~0.50 there).
+- **CF-6 (2026-12-18) — GPU detection failure degrades LOUDLY to CPU in jobs; it never kills the job** (`docs/spec/m6.md` §M6i). New `GpuFaceDetectionError(FaceDetectorError)` in `adapters/faces.py` = the fallback-eligible class (ORT import / CUDA EP missing / session construction / ANY `session.run` failure incl. cuDNN `CUDNN_BACKEND_API_FAILED`); missing model files stay plain `FaceDetectorError` = fail-loud. `get_face_detector_resilient(cfg)` (GPU → loud WARNING → CPU YuNet) is wired into the TWO job paths only (`worker_stages._layout`, `rerender._run_layout_for_clip` — the latter builds from the SHADOW cfg so the resolved threshold reaches the detector); CLI `scripts/layout_job.py` keeps the fail-loud factory. `stages/layout.py` also guards per-clip (`_fallback_cpu_detector` seam; both dead → `StageError` naming both) and records `detector` + additive `gpu_fallback` on `ClipLayoutArtifact` (schema_version stays 1). Studio rows + editor envelope carry the honesty trio `face_track_count` / `gpu_fallback` / `detector`; ReframeStage renders the zero-track / CPU-fallback notes. Live proof (re-run of the `8ee5` cuDNN death) is OWED — BLOCKED.md GPU-window item (D-CF-6-4).
 - Tracking flow: `associate(greedy-IoU, max_gap_frames=3)` → **`bridge_tracks` (M6g: merges segments with gap ≤ 1.0s and centroid dist ≤ 0.30 — spotty-but-real detections become one track, so `face_track` ≥ 0.6 fires where only `face_follow` did)** → `summarize` (fills `dominant_persistence`) → `build_tracks`.
 - Diagnosing a bad crop/track: first read the per-clip `layout.json` (`layout`, `layout_source`, `face_track_count`, tracks), then probe raw detector scores on the actual `vision.mp4` frames, before touching any threshold.
 
@@ -218,24 +219,21 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - Per-session detail goes in EXACTLY one place: the AGENTS.md dated entry. The override carries
   ≤15 lines of current state; a skill line changes when a durable fact changes.
 
-## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-17, session 64)
-- **Loop state:** PHASE SP COMPLETE — sources-polish card COMPLETE (SP-7 audit, SP-1, SP-8, SP-5,
-  SP-6, SP-9, SP-10, SP-11, SP-4 test triage all shipped; SP-2/3 scrapped). **Autonomous lane
-  queue is EMPTY** — next work is a user decision (new card wave or the BLOCKED queue). SP-4 facts:
-  census of all 173 test files in `docs/spec/test-triage-2026-12-16.md`; suite 2728→2724 (4
-  proven-redundant deletions); ban-guard cluster merged into `tests/webdist.py`. Future cleanup
-  candidate (recorded, not queued): `app.css` ≈2.6k lines mostly dead classic-UI CSS post-T1a.
-  RECOVERY precedent (session 62→63): a driver lane that dies mid-impl leaves a dirty tree —
-  the driver halts correctly; the next session verifies the WIP green and ships it, no redo.
-- **Suite baseline:** 2723 passed / 1 skipped; ruff clean. `main` ==
+## Status — current (EDIT IN PLACE — snapshot, not a log; last updated 2026-12-18, session 71)
+- **Loop state:** PHASE CF COMPLETE — clip-flow card COMPLETE (CF-1 fence removal, CF-2
+  transcript-only run, CF-3 tracking-gated subject pick, CF-4 ONE-player reframe, CF-5 page
+  consolidation — ClipEditorPage deleted behind the `ClipRedirect` shim, CF-6 detection
+  reliability all shipped 2026-12-18, sessions 66–71). **Autonomous lane queue is EMPTY** —
+  next work is a user decision (new card wave or the BLOCKED queue).
+- **Suite baseline:** 2796 passed / 1 skipped; ruff clean. `main` ==
   `origin/main`.
 - **Prod:** systemd `clipper-web.service` on 127.0.0.1:8000, auth ON (loopback curl → 303 is
-  expected). Everything shipped since ~session 3u is invisible until the user runs
-  `clipwebrestart`.
+  expected). Everything shipped since ~session 3u (incl. all of CF) is invisible until the user
+  runs `clipwebrestart`.
 - **DATA ROOT RESET (discovered 2026-12-16):** `/mnt/rai-storage/clips` was wiped/rebuilt — every
-  job ID in older docs is dead. Live now: 1 queued job `172fc2dea407422698cbb27174dbe97a`
-  (ingest done, 0 clips), 1 vault source. Bench/eval/manual-crop proofs need a fresh run first.
-- **User-supervised pending:** `clipwebrestart` · M6/M7 bench + manual-crop NVENC + S6a eval
+  job ID in older docs is dead. Bench/eval/manual-crop proofs need a fresh run first.
+- **User-supervised pending:** `clipwebrestart` · CF-6 live proof (re-run of job `8ee5…` —
+  D-CF-6-4, GPU window) · M6/M7 bench + manual-crop NVENC + S6a eval
   (GPU-free window; S6a also needs ≥12 GB free VRAM — currently nowhere near) · UR-6 worksheet ·
   MQ Tier B prompt eval · TikTok dev app + Instagram R2/Meta credentials · UR-5 needs user OK for
   `pip install torch`.

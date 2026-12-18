@@ -1,7 +1,8 @@
 # Card — clip-flow simplify (CF phase, 2026-12-18)
 
-Status: **IN FLIGHT** — CF-1…CF-5 SHIPPED (2026-12-18, sessions
-66–70); CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **COMPLETE** — CF-1…CF-6 all SHIPPED 2026-12-18 (sessions
+66–71). One OWED item survives the card: the D-CF-6-4 live proof (re-run
+of the `8ee5`-class job) — a GPU-window BLOCKED.md / OPS-RUNBOOK §10 item.
 Binding discovery: `docs/spec/clipflow-audit-2026-12-18.md` (findings
 F1–F8 + verdicts D-CF-0a…d — read it first; it is the brief).
 
@@ -623,7 +624,7 @@ Baseline entry RED (5 stale dist pins ~1 ms) → rebuild-only fix → green.
   window edge (nudge the START handle in CDP); `pkill -f` self-kill
   trap hit a third time — kill by PID.
 
-### CF-6 — Detection reliability (CODE CPU-only; live proof user-supervised)
+### CF-6 — Detection reliability (CODE CPU-only; live proof user-supervised) — **SHIPPED**
 
 F7. (a) Layout stage: cuDNN `ONNXRuntimeError` must not kill the job —
 verdict-first on the fallback design (CPU-EP retry within the stage,
@@ -674,6 +675,45 @@ the lane ships code + CPU tests and records the proof as owed.
   re-run (real cuDNN failure → CPU fallback → completed job + honest UI
   note) needs the user's GPU-free window; it stays a BLOCKED.md /
   OPS-RUNBOOK §10 item. This lane ships code + CPU tests only.
+
+#### CF-6 OUTCOME (SHIPPED 2026-12-18, session 71, branch `clip-flow-cf6-2026-12-18`)
+
+All four verdicts shipped exactly as written; D-CF-6-4 remains OWED
+(GPU-window item, recorded in `BLOCKED.md` + `docs/OPS-RUNBOOK.md` §10).
+
+- **Commits:** spec-first `fec0d96` (`docs/spec/m6.md` §M6i-1…3 + this
+  section) → red pins `6428577` (`tests/test_clipflow_cf6_2026_12_18.py`,
+  19 tests) → code `e47868b` (incl. re-aimed `test_m9e_rerender.py` +
+  `test_worker_stages.py`).
+- **(a) Fallback (D-CF-6-1/2):** `adapters/faces.py` gained
+  `GpuFaceDetectionError(FaceDetectorError)` — raised on ORT import
+  failure, missing CUDA EP, session construction failure, and ANY
+  `session.run` failure (the cuDNN `CUDNN_BACKEND_API_FAILED` class from
+  job `8ee5`, message-carrying re-raise); missing model files stay plain
+  `FaceDetectorError` (fail-loud, unchanged). New
+  `get_face_detector_resilient(cfg)`: GPU first → loud WARNING + CPU
+  YuNet on `GpuFaceDetectionError`; wired into the TWO job paths only
+  (`worker_stages._layout`, `rerender._run_layout_for_clip`); CLI
+  `scripts/layout_job.py` keeps the fail-loud factory. `stages/layout.py`
+  additionally guards per-clip: a detector-build failure re-runs that
+  clip from frame 0 on the `_fallback_cpu_detector(cfg)` seam; both dead
+  → `StageError` naming both.
+- **(b) Honesty (D-CF-6-2):** additive `gpu_fallback: bool = False` on
+  `ClipLayoutArtifact` (schema_version stays 1); artifact + summary
+  record `detector` (identity that actually ran); `web/uimutate.py`
+  carries the trio `face_track_count` / `gpu_fallback` / `detector` on
+  studio region rows + the editor envelope; `ReframeStage` renders two
+  honest notes (`data-role="reframe-zero-track-note"`,
+  `reframe-gpu-fallback-note`). Zero new endpoints.
+- **(c) Latent bug (D-CF-6-3):** `_run_layout_for_clip` built the
+  detector from the BASE cfg while `run_layout` got the shadow cfg — the
+  resolved `score_threshold` never reached the detector. Fixed: the
+  resilient factory builds from the same shadow cfg.
+- **Gates:** suite **2796 passed / 1 skipped**; ruff + ban-guard + tsc +
+  build clean. Review 0 hard / 0 spec / 1 documented judgement (trio
+  computed at two envelope sites — existing repo precedent). **CDP 7/7**
+  (:8993, `/tmp/cf6-cdp`: trio on rows, zero-track note + re-run button,
+  GPU-fallback note, healthy clip silent, 390px, console clean).
 
 ## Cross-lane laws
 
