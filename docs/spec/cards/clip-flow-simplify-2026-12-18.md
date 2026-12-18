@@ -488,6 +488,109 @@ routes/redirects honest. Deletions follow the SP-4 strict-redundancy
 bar (named covering pins). Acceptance: no route renders two editors
 for one clip; CDP walk of the surviving routes; suite green.
 
+#### CF-5 lane verdicts (spec-first, committed BEFORE code, 2026-12-18, session 70)
+
+- **D-CF-5-1 — `ClipEditorPage` RETIRES; `#/clip/<id>` becomes an
+  honest redirect shim.** The 2026-12-18 user directive ("simplify,
+  delete redundant pages") + audit §2 ("the separate clip editor folds
+  into the studio's per-clip context") + surface #4 SUPERSEDE D-UX3-6
+  ("KEPT as the deep-linkable full editor") and D-UX4-1's kept-page
+  premise. The route is NOT deleted outright: it renders a small shim
+  that fetches the EXISTING editor envelope (`/api/ui/clips/{id}/editor`
+  — the only source of the clip's `job_id` + rendered verdict), applies
+  the FROZEN destination law (`studionav.clipDestination` — rendered →
+  `export`, unrendered → `reframe`) and lands on
+  `#/job/<jobId>/studio/<dest>/clip/<clipId>`. Unknown clip → the
+  honest error notice + projects link (the old editor's error state,
+  verbatim treatment). Old deep links therefore stay honest — the shim
+  redirects, never falls through to Home. `#/clip/<id>/posting` is a
+  DIFFERENT route (the posting sheet) and is untouched; the App keeps
+  the R4 ordering law (posting suffix wins over the bare clip route).
+- **D-CF-5-2 — the coverage ledger: every editor verb has a named
+  studio home (all over EXISTING mirrors — zero new endpoints).**
+  - approve / reject → **ExportStage** (covering pins:
+    `test_studio_s7_2026_12_12.py`);
+  - re-render → **ExportStage** + **CaptionsStage** (s7 + s5b pins);
+  - re-layout → **ReframeStage** (s4b/cf3 pins);
+  - caption overlay laws (karaoke `\kf` round-trip, `timeOffset`,
+    PlayRes scaling) + all 20 knobs + in-player preview + apply&commit
+    carry-all → **CaptionsStage** (the s5b core karaoke pin + the
+    carry-all-20 pin — the editor's caption UI was a strict SUBSET);
+  - burn-preview frame @ playhead (tier-2) → **CaptionsStage** "burn
+    proof" + **ReframeStage** "burn proof" (same `/preview` mirror);
+  - download → ExportStage + the JobDetail card chip (both stay);
+  - clip delete / metadata regen / batch apply / posting sheet →
+    MANAGEMENT verbs — they stay on **JobDetailPage** (+ the posting
+    route), they were never editor-exclusive.
+  - **trim handles (M15 gesture law) → FOLD:** `TrimTrack` is extracted
+    VERBATIM from `ClipEditorPage.tsx` into `components/TrimTrack.tsx`
+    (same DOM, same `data-role="trim-track"`, same pointer-drag +
+    arrow-key nudge law, same window-bounds clamp, start<end, dirty/
+    reset, shot markers orientation-only) and mounts in **ReframeStage**
+    (the shaping stage; destination law sends unrendered clips there;
+    rendered clips reach it via the stage tab). Save rides the EXISTING
+    `/trim` mirror; after save the stage refetches its envelope.
+    Playhead mapping SIMPLIFIES honestly: the studio player is
+    SOURCE-only (D-UX3-5), so the playhead IS source seconds (`vTime`
+    from the workspace player) — the old rendered-time remap dies with
+    the editor page it depended on.
+  - coarse framing knobs (style / font / face threshold / face-follow —
+    the job page's StyleForm field set, the `/layout` mirror) → **FOLD:
+    a collapsed "framing" disclosure in ReframeStage** riding the
+    EXISTING `/layout` mirror, CARRYING the clip's current font + style
+    (the merge rule — a partial body clears the caption layer). The
+    safe-zone-platform field needs no home here: the SAME caption-layer
+    field is already a CaptionsStage Effects knob. Zero backend change —
+    the editor envelope already ships `styles` + `fonts` and the clip's
+    `layout_overrides`/`caption_overrides`.
+- **D-CF-5-3 — `JobDetailPage` sheds editing verbs → management only.
+  REMOVED from the clip card: approve / reject / re-render / re-layout
+  buttons, the TrimForm + CaptionForm + StyleForm edit disclosure (the
+  "edit trim · captions · style" toggle and its stale 15–75 s copy die
+  with them — CF-1 already killed that fence server-side), and the
+  "player editor" link (its route retired — a link to the shim would
+  be a redirect, not a destination). KEPT: artifact media + badges,
+  download chip, Post… link, Regen metadata, batch select + batch
+  apply, delete (danger, two-step confirm), status/version facts. The
+  page stays the management/QC surface — the F2 retirement gate is
+  honoured (JobDetailPage + `#/job/<id>` route + the "QC / job detail"
+  secondary all stay pinned present).
+- **D-CF-5-4 — copy/links honest everywhere (no dead `#/clip/<id>`
+  destinations).** ExportStage's "full clip editor" footer link is
+  REPLACED by in-studio guidance (trim → reframe stage, captions →
+  captions stage); ReframeStage's "coarse framing knobs live in the
+  clip editor / open the clip editor" copy is replaced by the in-stage
+  framing disclosure. HomePage's recent-clips links keep pointing at
+  `#/clip/<id>` ON PURPOSE — the shim is their redirect (the D2 pin
+  `"#/clip/" in HomePage` stays green and honest).
+- **D-CF-5-5 — deletions under the SP-4 strict-redundancy bar.**
+  `ClipEditorPage.tsx` dies with named covering pins: every surviving
+  verb above names its covering test; the two FOLDED contracts get NEW
+  CF-5 pins first (trim law re-aimed onto `components/TrimTrack.tsx`,
+  framing disclosure behaviour pin). Pin re-aims: CF-1's editor clamp
+  pin → TrimTrack; UX-4's editor restyle pins die WITH the page (the
+  page WAS the feature — the glass vocabulary survives via TrimTrack +
+  the stage pins; recorded here as the deletion proof per SP-4);
+  S5b's "editor imports the shared carry" pin dies with the page (the
+  carry rule itself stays pinned on CaptionsStage); SP-11 census table:
+  the `pages/ClipEditorPage.tsx` raw-button row is replaced by
+  `components/TrimTrack.tsx` (the trim handles are the same one JSX
+  site, M15); T1mirror/UX-2/T2audio/S2/SX-5 source pins naming the
+  editor file re-aim to TrimTrack or drop the editor from the scanned
+  set with the reason in the pin.
+- **D-CF-5-6 — acceptance.** Red-first pins: (1) JobDetailPage source
+  carries NO per-clip editing mutation calls (approve/reject/trim/
+  caption/layout/rerender) and no `#/clip/` editor link; (2) TrimTrack
+  law pins run against the REAL component file (window clamp, start<end,
+  keyboard nudge, dirty/reset, `/trim` mirror); (3) ReframeStage mounts
+  TrimTrack + the framing disclosure over the existing mirrors;
+  (4) the App shim: no `ClipEditorPage` import, `#/clip/<id>` renders
+  the redirect shim, posting route precedence intact; (5) dist gates
+  (fresh + ban-clean). Then: ban-guard + tsc + build + full suite +
+  **CDP walk** of the surviving routes (shim redirect both destination
+  branches, JobDetail management-only, reframe trim+framing, export
+  copy) on a seeded throwaway server.
+
 ### CF-6 — Detection reliability (CODE CPU-only; live proof user-supervised)
 
 F7. (a) Layout stage: cuDNN `ONNXRuntimeError` must not kill the job —
