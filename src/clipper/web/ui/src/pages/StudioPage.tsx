@@ -112,6 +112,18 @@ export function StudioPage({
      these references (never by DOM query). Null until mount. */
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
+  /* CF-4 (D-CF-4-3): the ONE editor-overlay host — a child div inside
+     the workspace player that the reframe editors (manual crop /
+     subject pick) portal their interactive overlay into. Overlays may
+     CONTROL the player; they never mount their own (D-CF-0b). Null
+     until mount (or when there is no player — no proxy). */
+  const [editorHost, setEditorHost] = useState<HTMLDivElement | null>(null);
+  /* CF-4 (D-CF-4-5): the workspace player's intrinsic dims — the
+     reframe editors' cell math reads THESE (the panel-local players'
+     metadata reports died with the players). */
+  const [videoDims, setVideoDims] = useState<{ w: number; h: number } | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     try {
@@ -389,6 +401,11 @@ export function StudioPage({
                    every other VideoPreview consumer keeps the default. */
                 nativeControls={false}
                 onTimeUpdate={(el) => setVTime(el.currentTime)}
+                onLoadedMetadata={(el) => {
+                  if (el.videoWidth > 0 && el.videoHeight > 0) {
+                    setVideoDims({ w: el.videoWidth, h: el.videoHeight });
+                  }
+                }}
                 onAudioState={setAudioState}
                 onMediaRef={(el) => {
                   playerRef.current = el;
@@ -404,6 +421,14 @@ export function StudioPage({
                     subjects={tracking.subjects}
                   />
                 )}
+                {/* CF-4 (D-CF-4-3): the ONE editor-overlay host — empty
+                    and pointer-events-none until a reframe editor
+                    portals into it (never a second player). */}
+                <div
+                  ref={setEditorHost}
+                  data-role="player-editor-host"
+                  className="pointer-events-none absolute inset-0"
+                />
               </VideoPreview>
               {/* SX-5 (D-SX5-5): pure UI over element truth — zero
                   backend change; the UX-2 chip row below stays as-is. */}
@@ -521,6 +546,8 @@ export function StudioPage({
           onMutated={load}
           selectedClipId={clipId ?? null}
           onSelectClip={selectClip}
+          editorHost={editorHost}
+          videoDims={videoDims}
         />
       ) : stage === "candidates" ? (
         /* F5 (D-F5-1): the registry renders from the studio envelope the

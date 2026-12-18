@@ -7,16 +7,24 @@
  * stage switches never remount the player), the explicit tier-2 burn
  * proof, and the re-layout action riding the existing rerender mirror.
  *
+ * CF-4 (clip-flow simplify, 2026-12-18, D-CF-4-2/3): ONE PLAYER — the
+ * stage mounts NO player of its own. The workspace player (the studio
+ * shell's, boundary and all) is the single surface; the manual-crop
+ * and subject-pick editors portal their interactive overlay into the
+ * shell's `player-editor-host` (passed down as `editorHost`). The old
+ * CSS crop-approximation figure died with the one-player law — the
+ * target ratio rides the aspect pills + badge, and the crop itself is
+ * visible on the player (the boundary + the manual window).
+ *
  * Honesty rules (card §User experience + the video-editor card):
- *  - tracking is computed OFFLINE per clip — this stage shows the
+ *  - tracking is computed OFFLINE per clip — the boundary shows the
  *    current crop track from the last layout pass; no live-tracking
  *    claim, no invented motion;
- *  - the crop preview is a CSS approximation labelled as such — the
- *    committed proof is the real tier-2 burn (EXPLICIT button, the
+ *  - the committed proof is the real tier-2 burn (EXPLICIT button, the
  *    standing render-cost rule: never per-keystroke);
  *  - manual crop (G5, card manual-crop-2026-12-13.md): the
  *    ManualCropPanel rides this stage's control column — drag/nudge a
- *    window over a native-aspect proxy, resize its TIME extent, commit
+ *    window over the workspace player, resize its TIME extent, commit
  *    through the G4 mirror (two-phase). The layout-override knobs stay
  *    as the coarse manual-framing path in the clip editor.
  */
@@ -32,7 +40,6 @@ import type {
   SubjectOverlayTrack,
   TrackingHostState,
 } from "./TrackingBoundary";
-import { VideoPreview } from "./VideoPreview";
 import {
   ApiError,
   getJson,
@@ -67,6 +74,8 @@ export function ReframeStage({
   onMutated,
   selectedClipId,
   onSelectClip,
+  editorHost = null,
+  videoDims = null,
 }: {
   jobId: string;
   regions: UiStudioRegion[];
@@ -85,6 +94,13 @@ export function ReframeStage({
   /** UX-3 (D-UX3-7): picker changes ride UP — StudioPage writes the
    * URL (the ONE selection channel, D-UX3-1). */
   onSelectClip?: (id: string) => void;
+  /** CF-4 (D-CF-4-3): the shell's ONE editor-overlay host (inside the
+   * workspace player) — the editors portal into it; null = no player
+   * (no proxy) and the panels keep their honest notes. */
+  editorHost?: HTMLDivElement | null;
+  /** CF-4 (D-CF-4-5): the workspace player's intrinsic dims — the
+   * manual-crop cell math reads these (panel players died). */
+  videoDims?: { w: number; h: number } | null;
 }) {
   const { toast, note } = useNotify();
   const [clipId, setClipId] = useState<string | null>(null);
@@ -148,21 +164,34 @@ export function ReframeStage({
     }));
   }, [region]);
 
-  /* lift the merged host state (boundary + subject boxes) */
+  /* lift the merged host state (boundary + subject boxes). CF-4
+     (D-CF-4-4) EDGE FIX: candidates WITHOUT a region track (the
+     detector found subjects but no crop track) still lift — the env's
+     empty-track overlay + the clip window — so the workspace player
+     shows the subject boxes the old panel player used to show. */
   useEffect(() => {
-    if (hostState === null) {
+    const hasSubjects = subjectTracks.length > 0;
+    const lifted =
+      hostState ??
+      (hasSubjects &&
+      env !== null &&
+      env.tracking_overlay !== null &&
+      env.tracking_overlay !== undefined
+        ? {
+            overlay: env.tracking_overlay,
+            clipStart: env.clip.start,
+            clipEnd: env.clip.end,
+          }
+        : null);
+    if (lifted === null) {
       onTracking(null);
       return;
     }
-    onTracking(
-      subjectTracks.length > 0
-        ? { ...hostState, subjects: subjectTracks }
-        : hostState,
-    );
+    onTracking(hasSubjects ? { ...lifted, subjects: subjectTracks } : lifted);
     /* unmount/re-run parity with the S4b lift: the boundary rests the
        moment this stage stops owning it (stage switch = unmount). */
     return () => onTracking(null);
-  }, [hostState, subjectTracks, onTracking]);
+  }, [hostState, subjectTracks, onTracking, env]);
 
   const loadEnv = useCallback(async () => {
     if (base === null) return;
@@ -268,7 +297,6 @@ export function ReframeStage({
 
   const current = env?.clip.format ?? null;
   const aspect = ASPECTS.find((a) => a.id === current) ?? null;
-  const previewAspect = aspect ?? ASPECTS[0];
 
   return (
     <GlassPanel className="min-w-0 p-4 sm:p-6">
@@ -334,38 +362,13 @@ export function ReframeStage({
             </p>
           )}
 
-          <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* RIGHT (per the card's side-by-side; the LEFT frame is the
-                persistent workspace player — the boundary rides it) */}
-            <figure className="m-0 min-w-0">
-              {hasProxy && proxyUrl !== null ? (
-                <VideoPreview
-                  videoKey={`${jobId}:crop`}
-                  src={proxyUrl}
-                  aspectRatio={previewAspect.ratio}
-                  objectFit="cover"
-                  rendered
-                  maxHeight="42vh"
-                  placeholderLabel="no preview"
-                />
-              ) : (
-                <div
-                  className="mx-auto flex w-full flex-col items-center justify-center gap-2 rounded-r1 bg-panel text-center text-xs text-ink-soft"
-                  style={{ aspectRatio: previewAspect.ratio, maxHeight: "42vh" }}
-                >
-                  no preview proxy yet — run the pipeline first
-                </div>
-              )}
-              <figcaption className="mt-1.5 text-[0.6875rem] text-ink-soft">
-                preview — CSS crop approximation at {previewAspect.label}; the
-                committed render follows the next re-render
-              </figcaption>
-            </figure>
-
-            <div className="flex min-w-0 flex-col gap-3">
+          {/* CF-4 (D-CF-4-2): the crop-preview figure DIED with the
+              one-player law — the workspace player above IS the preview
+              surface (boundary + editor overlay ride it). */}
+          <div className="mt-4 flex min-w-0 flex-col gap-3">
               {/* the aspect selector — commits via the V0 per-clip
-                  format mirror (server message is the toast; the CSS
-                  preview above swaps instantly with the selection) */}
+                  format mirror (server message is the toast; the format
+                  badge swaps instantly with the selection) */}
               <div>
                 <p className="mb-1.5 text-[0.6875rem] uppercase tracking-wide text-ink-soft">
                   target aspect
@@ -409,7 +412,7 @@ export function ReframeStage({
                   data-role="reframe-mode-adjust"
                   aria-pressed={mode === "adjust"}
                   disabled={busy !== null}
-                  title="drag/nudge the crop window over the proxy (G5)"
+                  title="drag/nudge the crop window on the workspace player (G5)"
                   onClick={() => setMode("adjust")}
                   icon={<Crop size={13} aria-hidden />}
                 >
@@ -440,13 +443,14 @@ export function ReframeStage({
               {mode === "adjust" ? (
                 env !== null && (
                   <ManualCropPanel
-                    jobId={jobId}
                     env={env}
                     aspects={ASPECTS}
                     hasProxy={hasProxy}
                     proxyUrl={proxyUrl}
                     vTime={vTime}
                     stageBusy={busy !== null}
+                    editorHost={editorHost}
+                    videoDims={videoDims}
                     onCommitted={() => {
                       setPreviewAt(null);
                       void loadEnv();
@@ -456,12 +460,12 @@ export function ReframeStage({
               ) : (
                 region !== null && (
                   <SubjectPickPanel
-                    jobId={jobId}
                     region={region}
                     hasProxy={hasProxy}
                     proxyUrl={proxyUrl}
                     vTime={vTime}
                     stageBusy={busy !== null}
+                    editorHost={editorHost}
                     onRelayout={() => void relayout()}
                     onCommitted={() => {
                       setPreviewAt(null);
@@ -518,10 +522,11 @@ export function ReframeStage({
                 </p>
                 <p className="mt-1.5">
                   Format changes save immediately but apply on the next
-                  re-render; the burned frame above is the committed proof.
+                  re-render; the burned frame is the committed proof.
                 </p>
                 <p className="mt-1.5">
-                  Manual crop (the drag window above) overrides the AI crop
+                  Manual crop (the drag window on the player) overrides the
+                  AI crop
                   where you set it; coarse framing knobs (forced layout,
                   face-follow) live in the clip editor —{" "}
                   <a
@@ -533,7 +538,6 @@ export function ReframeStage({
                   .
                 </p>
               </div>
-            </div>
           </div>
         </>
       )}

@@ -296,8 +296,9 @@ def test_reframe_stage_wires_the_panel_and_aims_the_copy():
     assert 'import { ManualCropPanel } from "./ManualCropPanel";' in src
     assert "<ManualCropPanel" in src
     # verdict 5: the S4b "manual framing" copy is RE-AIMED — the drag
-    # window is the manual path now, the knobs stay the coarse path
-    assert "Manual crop (the drag window above)" in src
+    # window is the manual path now, the knobs stay the coarse path.
+    # CF-4 (2026-12-18): the window rides the WORKSPACE player now.
+    assert "Manual crop (the drag window on the player)" in src
     assert "Manual framing (forced layout, face-follow) lives in" not in src
 
 

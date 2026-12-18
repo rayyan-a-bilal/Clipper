@@ -23,9 +23,15 @@
  *    and `null` (detector has not run) each answer with their OWN
  *    sentence + the re-run action (the parent's ONE relayout mirror
  *    copy); the render-pointing "run the pipeline" dead ends are dead.
+ *
+ * CF-4 (clip-flow simplify, 2026-12-18, D-CF-4-3): the ONE-player law
+ * — this panel mounts NO player of its own. The candidate boxes, the
+ * live drag rect, and the drag surface PORTAL into the workspace
+ * player's `player-editor-host`; the snap math is unchanged.
  */
 import { Eraser, RefreshCw, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { UiStudioRegion } from "../lib/api";
 import { ApiError, postJson } from "../lib/api";
@@ -40,19 +46,17 @@ import { useNotify } from "../lib/notify";
 import { fmtTime } from "../lib/util";
 import { QuietBadge } from "./bits";
 import { GlassButton } from "./GlassButton";
-import { VideoPreview } from "./VideoPreview";
 
 export function SubjectPickPanel({
-  jobId,
   region,
   hasProxy,
   proxyUrl,
   vTime,
   stageBusy,
+  editorHost = null,
   onRelayout,
   onCommitted,
 }: {
-  jobId: string;
   /** The studio region row — carries the additive subject fields
    * (selection / candidates / subject / subject_segments). */
   region: UiStudioRegion;
@@ -63,6 +67,10 @@ export function SubjectPickPanel({
   vTime: number;
   /** A stage action is in flight. */
   stageBusy: boolean;
+  /** CF-4 (D-CF-4-3): the workspace player's editor-overlay host —
+   * the drag surface portals into it. Null = no player mounted; the
+   * strip-pin flow answers with the honest note. */
+  editorHost: HTMLDivElement | null;
   /** CF-3 (D-CF-3-3): the parent's EXISTING re-layout action — the
    * empty states' re-run button rides it (ONE copy of the mirror). */
   onRelayout: () => void;
@@ -82,7 +90,6 @@ export function SubjectPickPanel({
   /* two-phase honesty (verdict 6): the queue is a LOCAL draft seeded
      from the SAVED selection; only APPLY writes. */
   const [queue, setQueue] = useState<number[]>(saved);
-  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const [drag, setDrag] = useState<{
     x0: number;
     y0: number;
@@ -137,6 +144,14 @@ export function SubjectPickPanel({
   function pin(id: number) {
     setQueue((q) => togglePin(q, id));
     setMissNote(null);
+  }
+
+  /* CF-4 (D-CF-4-3): opening the picker brings the workspace player
+     into view — the drag surface lives there now, not in a panel-local
+     player. */
+  function openEditor() {
+    setOpen(true);
+    editorHost?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   /* -- drag-pick (verdict 3): free rect on the proxy; on release SNAP
@@ -297,8 +312,8 @@ export function SubjectPickPanel({
             type="button"
             data-role="subject-open"
             disabled={busy || stageBusy}
-            onClick={() => setOpen(true)}
-            title="open the subject picker — drag-snap or pin from the strip"
+            onClick={openEditor}
+            title="open the subject picker — drag-snap on the workspace player or pin from the strip"
             icon={<Users size={13} aria-hidden />}
           >
             pick subject
@@ -315,92 +330,84 @@ export function SubjectPickPanel({
             </p>
           )}
 
-          {/* the proxy at NATIVE aspect — drag draws a free rect; the
-              release SNAPS to the nearest candidate box (verdict 3) */}
-          {!hasPreview ? (
+          {/* CF-4 (D-CF-4-3): the drag surface PORTALS into the
+              workspace player's editor host — drag draws a free rect;
+              the release SNAPS to the nearest candidate box (verdict
+              3). The panel mounts no player of its own. */}
+          {hasPreview && editorHost !== null ? (
+            createPortal(
+              <div ref={boxRef} className="pointer-events-none absolute inset-0">
+                {/* every candidate's CURRENT box at the playhead —
+                    hold-step sampling, queue colors (verdict 4) */}
+                {active.map((a) => (
+                  <div
+                    key={a.track_id}
+                    className="absolute rounded-sm border"
+                    style={{
+                      left: `${a.box.x * 100}%`,
+                      top: `${a.box.y * 100}%`,
+                      width: `${a.box.w * 100}%`,
+                      height: `${a.box.h * 100}%`,
+                      borderColor: queueColor(
+                        queueIndexOf(a.track_id),
+                      ),
+                    }}
+                  >
+                    <span
+                      className="absolute -top-4 left-0 rounded-sm px-1 font-mono text-[0.625rem] font-medium text-paper"
+                      style={{
+                        background: queueColor(queueIndexOf(a.track_id)),
+                      }}
+                    >
+                      {a.class_label} · #{a.track_id}
+                    </span>
+                  </div>
+                ))}
+                {/* the live drag rect */}
+                {drag !== null && (
+                  <div
+                    aria-hidden
+                    className="absolute border-2 border-dashed border-ink-soft"
+                    style={{
+                      left: `${Math.min(drag.x0, drag.x1) * 100}%`,
+                      top: `${Math.min(drag.y0, drag.y1) * 100}%`,
+                      width: `${Math.abs(drag.x1 - drag.x0) * 100}%`,
+                      height: `${Math.abs(drag.y1 - drag.y0) * 100}%`,
+                    }}
+                  />
+                )}
+                {/* the drag surface (above the boxes, below nothing
+                    interactive — the strip/chips own their own hit
+                    areas outside this frame) */}
+                <div
+                  data-role="subject-drag"
+                  role="application"
+                  aria-label="drag over the workspace player to pick a subject — the pick snaps to the nearest candidate at the playhead"
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={() => setDrag(null)}
+                  className="pointer-events-auto absolute inset-0 cursor-crosshair touch-none"
+                />
+              </div>,
+              editorHost,
+            )
+          ) : (
             /* CF-3 (D-CF-3-4): honest note, not a dead end — the
                strip-pin flow below is unaffected. */
             <p className="text-xs text-ink-soft">
-              no source proxy on this job — pin subjects from the
-              strip below; the drag preview appears once a proxy exists
+              {hasProxy && proxyUrl !== null
+                ? "the workspace player is not mounted — pin subjects from the strip below; the drag surface appears once the player mounts"
+                : "no source proxy on this job — pin subjects from the strip below; the drag surface appears once a proxy exists"}
             </p>
-          ) : (
-          <figure className="m-0 min-w-0">
-            <div ref={boxRef} className="relative min-w-0">
-              <VideoPreview
-                videoKey={`${jobId}:subject`}
-                src={proxyUrl as string}
-                aspectRatio={dims !== null ? `${dims.w} / ${dims.h}` : "16 / 9"}
-                rendered
-                maxHeight="42vh"
-                placeholderLabel="no preview"
-                onLoadedMetadata={(el) => {
-                  if (el.videoWidth > 0 && el.videoHeight > 0) {
-                    setDims({ w: el.videoWidth, h: el.videoHeight });
-                  }
-                }}
-              >
-                <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                  {/* every candidate's CURRENT box at the playhead —
-                      hold-step sampling, queue colors (verdict 4) */}
-                  {active.map((a) => (
-                    <div
-                      key={a.track_id}
-                      className="absolute rounded-sm border"
-                      style={{
-                        left: `${a.box.x * 100}%`,
-                        top: `${a.box.y * 100}%`,
-                        width: `${a.box.w * 100}%`,
-                        height: `${a.box.h * 100}%`,
-                        borderColor: queueColor(
-                          queueIndexOf(a.track_id),
-                        ),
-                      }}
-                    >
-                      <span
-                        className="absolute -top-4 left-0 rounded-sm px-1 font-mono text-[0.625rem] font-medium text-paper"
-                        style={{
-                          background: queueColor(queueIndexOf(a.track_id)),
-                        }}
-                      >
-                        {a.class_label} · #{a.track_id}
-                      </span>
-                    </div>
-                  ))}
-                  {/* the live drag rect */}
-                  {drag !== null && (
-                    <div
-                      aria-hidden
-                      className="absolute border-2 border-dashed border-ink-soft"
-                      style={{
-                        left: `${Math.min(drag.x0, drag.x1) * 100}%`,
-                        top: `${Math.min(drag.y0, drag.y1) * 100}%`,
-                        width: `${Math.abs(drag.x1 - drag.x0) * 100}%`,
-                        height: `${Math.abs(drag.y1 - drag.y0) * 100}%`,
-                      }}
-                    />
-                  )}
-                  {/* the drag surface (above the boxes, below nothing
-                      interactive — the strip/chips own their own hit
-                      areas outside this frame) */}
-                  <div
-                    data-role="subject-drag"
-                    role="application"
-                    aria-label="drag over the preview to pick a subject — the pick snaps to the nearest candidate at the playhead"
-                    onPointerDown={onPointerDown}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={onPointerUp}
-                    onPointerCancel={() => setDrag(null)}
-                    className="pointer-events-auto absolute inset-0 cursor-crosshair touch-none"
-                  />
-                </div>
-              </VideoPreview>
-              <figcaption className="mt-1.5 text-[0.6875rem] text-ink-soft">
-                drag over the preview — the release snaps to the nearest
-                subject under the playhead ({fmtTime(rel)} into the clip)
-              </figcaption>
-            </div>
-          </figure>
+          )}
+
+          {hasPreview && editorHost !== null && (
+            <p className="text-[0.6875rem] text-ink-soft">
+              drag over the workspace player — the release snaps to the
+              nearest subject under the playhead ({fmtTime(rel)} into the
+              clip)
+            </p>
           )}
 
           {missNote !== null && (

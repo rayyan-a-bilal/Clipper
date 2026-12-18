@@ -86,8 +86,11 @@ def test_reframe_stage_honest_copy():
     src = _read("components/ReframeStage.tsx")
     low = src.lower()
     assert "computed offline" in low, "the card's honest copy is missing"
-    assert "css" in low and "approximation" in low.lower() or "approx" in low, (
-        "the crop preview must be labelled a CSS approximation"
+    # CF-4 (D-CF-4-2, 2026-12-18) re-aim: the CSS crop-approximation
+    # FIGURE died with the one-player law — the stage must not claim a
+    # CSS preview any more (the workspace player IS the surface).
+    assert "css crop approximation" not in low, (
+        "the retired CSS crop-preview claim must not come back"
     )
     # no real-time tracking claims
     assert "real-time" not in low or "no real-time" in low

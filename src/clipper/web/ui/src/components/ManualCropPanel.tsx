@@ -21,9 +21,16 @@
  *    the others (verdict 4: no silent loss);
  *  - zero-is-valid: no proxy → honest note; stale server (no
  *    `manual_crop` field) → the AUTO state, never a blank.
+ *
+ * CF-4 (clip-flow simplify, 2026-12-18, D-CF-4-3/5): the ONE-player
+ * law — this panel mounts NO player of its own. The window/scrim
+ * overlay PORTALS into the workspace player's `player-editor-host`
+ * (the shell reports the host element + the player's intrinsic dims);
+ * the cell math and the two-phase draft logic are unchanged.
  */
 import { Crop, Eraser, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { UiEditorEnvelope } from "../lib/api";
 import { ApiError, postJson } from "../lib/api";
@@ -44,7 +51,6 @@ import { useNotify } from "../lib/notify";
 import { fmtTime } from "../lib/util";
 import { QuietBadge } from "./bits";
 import { GlassButton } from "./GlassButton";
-import { VideoPreview } from "./VideoPreview";
 
 interface Draft {
   cx: number;
@@ -54,16 +60,16 @@ interface Draft {
 }
 
 export function ManualCropPanel({
-  jobId,
   env,
   aspects,
   hasProxy,
   proxyUrl,
   vTime,
   stageBusy,
+  editorHost = null,
+  videoDims = null,
   onCommitted,
 }: {
-  jobId: string;
   /** The selected clip's EDITOR envelope (additive `manual_crop`,
    * D-G5-1 — undefined on a stale server reads as AUTO). */
   env: UiEditorEnvelope;
@@ -75,6 +81,14 @@ export function ManualCropPanel({
   vTime: number;
   /** A stage action (format/relayout/burn) is in flight. */
   stageBusy: boolean;
+  /** CF-4 (D-CF-4-3): the workspace player's editor-overlay host — the
+   * window/scrim overlay portals into it. Null = no player mounted;
+   * the open editor answers with the honest note. */
+  editorHost: HTMLDivElement | null;
+  /** CF-4 (D-CF-4-5): the workspace player's intrinsic dims (the
+   * shell's metadata report of the ONE player) — the cell math's
+   * source. Null until the metadata lands. */
+  videoDims: { w: number; h: number } | null;
   /** Parent's envelope reload after a commit (badge flips from the
    * RELOADED state — never from the response text alone). */
   onCommitted: () => void;
@@ -99,7 +113,6 @@ export function ManualCropPanel({
      real user interaction (drag/nudge/edge move) makes it one, so the
      editor opens with APPLY honestly disabled ("no changes yet"). */
   const [touched, setTouched] = useState(false);
-  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const dragRef = useRef<{
     x: number;
@@ -152,12 +165,13 @@ export function ManualCropPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clipId, env, isManual]);
 
-  /* Re-clamp when the cell changes (format pill) or the proxy's real
-     dims arrive — the draft must never hold an out-of-bounds center. */
+  /* Re-clamp when the cell changes (format pill) or the workspace
+     player's real dims arrive — the draft must never hold an
+     out-of-bounds center. */
   useEffect(() => {
     setDraft((d) => {
-      if (d === null || dims === null) return d;
-      const cell = cropCellFractions(dims.w, dims.h, aw, ah);
+      if (d === null || videoDims === null) return d;
+      const cell = cropCellFractions(videoDims.w, videoDims.h, aw, ah);
       const c = clampCenter(d.cx, d.cy, cell.w, cell.h);
       return {
         ...d,
@@ -167,17 +181,19 @@ export function ManualCropPanel({
         end: Math.min(Math.max(d.end, d.start + MIN_SPAN_S), dur),
       };
     });
-  }, [aw, ah, dims, dur]);
+  }, [aw, ah, videoDims, dur]);
 
-  /* Close + reseed on clip switch (the draft belongs to one clip). */
+  /* Close + reseed on clip switch (the draft belongs to one clip).
+     The dims PERSIST — every clip rides the same source proxy. */
   useEffect(() => {
-    setDims(null);
     setOpen(isManual);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clipId]);
 
   const cell =
-    dims !== null ? cropCellFractions(dims.w, dims.h, aw, ah) : null;
+    videoDims !== null
+      ? cropCellFractions(videoDims.w, videoDims.h, aw, ah)
+      : null;
 
   /* dirty vs the SAVED state (AUTO: any INTERACTED draft is a
      change — the seed itself is not). */
@@ -191,7 +207,7 @@ export function ManualCropPanel({
       r2(draft.start) !== r2(savedWindows[0].start_s) ||
       r2(Math.min(draft.end, dur)) !== r2(savedWindows[0].end_s));
 
-  const disabled = busy || stageBusy || blocked || dims === null || !dirty;
+  const disabled = busy || stageBusy || blocked || videoDims === null || !dirty;
 
   function setCenter(cx: number, cy: number) {
     if (draft === null || cell === null) return;
@@ -375,11 +391,16 @@ export function ManualCropPanel({
             type="button"
             data-role="manual-crop-open"
             disabled={busy || stageBusy || !hasProxy || proxyUrl === null}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setOpen(true);
+              /* CF-4 (D-CF-4-3): the window rides the workspace player —
+                 opening the editor brings the player into view. */
+              editorHost?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }}
             title={
               hasProxy && proxyUrl !== null
-                ? "open the manual crop editor over the preview proxy"
-                : "needs the preview proxy — run the pipeline first"
+                ? "open the manual crop editor — the window rides the workspace player"
+                : "the job has no preview proxy — the player cannot mount"
             }
             icon={<Crop size={13} aria-hidden />}
           >
@@ -396,99 +417,88 @@ export function ManualCropPanel({
               blocked. Reset to AI clears every window; the per-segment
               editor is a follow-up.
             </p>
-          ) : hasProxy && proxyUrl !== null ? (
+          ) : editorHost !== null ? (
             <>
-              <figure className="m-0 min-w-0">
-                <VideoPreview
-                  videoKey={`${jobId}:manual`}
-                  src={proxyUrl}
-                  aspectRatio={
-                    dims !== null ? `${dims.w} / ${dims.h}` : "16 / 9"
-                  }
-                  rendered
-                  maxHeight="42vh"
-                  placeholderLabel="no preview"
-                  onLoadedMetadata={(el) => {
-                    if (el.videoWidth > 0 && el.videoHeight > 0) {
-                      setDims({ w: el.videoWidth, h: el.videoHeight });
-                    }
-                  }}
-                >
-                  {dims !== null &&
-                    dims.w > 0 &&
-                    cell !== null &&
-                    draft !== null && (
-                      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                        {/* dimmed surroundings — the window is the lit
-                            part (four scrims — flat veils, sanctioned
-                            vocabulary only) */}
-                        <div
-                          aria-hidden
-                          className="absolute inset-x-0 top-0"
-                          style={{
-                            height: `${(draft.cy - cell.h / 2) * 100}%`,
-                            background: "rgba(9, 9, 11, 0.62)",
-                          }}
-                        />
-                        <div
-                          aria-hidden
-                          className="absolute inset-x-0 bottom-0"
-                          style={{
-                            height: `${(1 - draft.cy - cell.h / 2) * 100}%`,
-                            background: "rgba(9, 9, 11, 0.62)",
-                          }}
-                        />
-                        <div
-                          aria-hidden
-                          className="absolute bottom-0 left-0"
-                          style={{
-                            top: `${(draft.cy - cell.h / 2) * 100}%`,
-                            width: `${(draft.cx - cell.w / 2) * 100}%`,
-                            height: `${cell.h * 100}%`,
-                            background: "rgba(9, 9, 11, 0.62)",
-                          }}
-                        />
-                        <div
-                          aria-hidden
-                          className="absolute right-0 bottom-0"
-                          style={{
-                            top: `${(draft.cy - cell.h / 2) * 100}%`,
-                            left: `${(draft.cx + cell.w / 2) * 100}%`,
-                            height: `${cell.h * 100}%`,
-                            background: "rgba(9, 9, 11, 0.62)",
-                          }}
-                        />
-                        {/* the window itself — drag it, or focus + arrows */}
-                        <div
-                          data-role="manual-crop-window"
-                          role="group"
-                          tabIndex={0}
-                          aria-label={
-                            `crop window at ${draft.cx.toFixed(2)}, ` +
-                            `${draft.cy.toFixed(2)} — arrow keys move it, ` +
-                            `shift for bigger steps`
-                          }
-                          onPointerDown={onWindowPointerDown}
-                          onPointerMove={onWindowPointerMove}
-                          onPointerUp={onWindowPointerUp}
-                          onPointerCancel={onWindowPointerUp}
-                          onKeyDown={onWindowKeyDown}
-                          className="pointer-events-auto absolute cursor-grab touch-none rounded-sm border-2 border-accent active:cursor-grabbing"
-                          style={{
-                            left: `${(draft.cx - cell.w / 2) * 100}%`,
-                            top: `${(draft.cy - cell.h / 2) * 100}%`,
-                            width: `${cell.w * 100}%`,
-                            height: `${cell.h * 100}%`,
-                          }}
-                        />
-                      </div>
-                    )}
-                </VideoPreview>
-                <figcaption className="mt-1.5 text-[0.6875rem] text-ink-soft">
-                  drag the window (or focus it and use the arrow keys) — CSS
-                  geometry only; the committed render follows the re-render
-                </figcaption>
-              </figure>
+              {/* CF-4 (D-CF-4-3): the window/scrim overlay PORTALS into
+                  the workspace player's editor host — the ONE player
+                  carries the draft geometry (the panel's video fills the
+                  host box, so the content fractions map 1:1). */}
+              {videoDims !== null &&
+                videoDims.w > 0 &&
+                cell !== null &&
+                draft !== null &&
+                createPortal(
+                  <div className="pointer-events-none absolute inset-0">
+                    {/* dimmed surroundings — the window is the lit
+                        part (four scrims — flat veils, sanctioned
+                        vocabulary only) */}
+                    <div
+                      aria-hidden
+                      className="absolute inset-x-0 top-0"
+                      style={{
+                        height: `${(draft.cy - cell.h / 2) * 100}%`,
+                        background: "rgba(9, 9, 11, 0.62)",
+                      }}
+                    />
+                    <div
+                      aria-hidden
+                      className="absolute inset-x-0 bottom-0"
+                      style={{
+                        height: `${(1 - draft.cy - cell.h / 2) * 100}%`,
+                        background: "rgba(9, 9, 11, 0.62)",
+                      }}
+                    />
+                    <div
+                      aria-hidden
+                      className="absolute bottom-0 left-0"
+                      style={{
+                        top: `${(draft.cy - cell.h / 2) * 100}%`,
+                        width: `${(draft.cx - cell.w / 2) * 100}%`,
+                        height: `${cell.h * 100}%`,
+                        background: "rgba(9, 9, 11, 0.62)",
+                      }}
+                    />
+                    <div
+                      aria-hidden
+                      className="absolute right-0 bottom-0"
+                      style={{
+                        top: `${(draft.cy - cell.h / 2) * 100}%`,
+                        left: `${(draft.cx + cell.w / 2) * 100}%`,
+                        height: `${cell.h * 100}%`,
+                        background: "rgba(9, 9, 11, 0.62)",
+                      }}
+                    />
+                    {/* the window itself — drag it, or focus + arrows */}
+                    <div
+                      data-role="manual-crop-window"
+                      role="group"
+                      tabIndex={0}
+                      aria-label={
+                        `crop window at ${draft.cx.toFixed(2)}, ` +
+                        `${draft.cy.toFixed(2)} — arrow keys move it, ` +
+                        `shift for bigger steps`
+                      }
+                      onPointerDown={onWindowPointerDown}
+                      onPointerMove={onWindowPointerMove}
+                      onPointerUp={onWindowPointerUp}
+                      onPointerCancel={onWindowPointerUp}
+                      onKeyDown={onWindowKeyDown}
+                      className="pointer-events-auto absolute cursor-grab touch-none rounded-sm border-2 border-accent active:cursor-grabbing"
+                      style={{
+                        left: `${(draft.cx - cell.w / 2) * 100}%`,
+                        top: `${(draft.cy - cell.h / 2) * 100}%`,
+                        width: `${cell.w * 100}%`,
+                        height: `${cell.h * 100}%`,
+                      }}
+                    />
+                  </div>,
+                  editorHost,
+                )}
+              <p className="text-[0.6875rem] text-ink-soft">
+                drag the window on the player above (or focus it and use
+                the arrow keys) — CSS geometry only; the committed render
+                follows the re-render
+              </p>
 
               {/* the time-extent strip (verdict 2: resize = time extent,
                   the spatial size stays format-derived) */}
@@ -560,7 +570,8 @@ export function ManualCropPanel({
             </>
           ) : (
             <p className="text-xs text-ink-soft">
-              no preview proxy yet — run the pipeline first
+              the workspace player is not mounted — the drag overlay needs
+              it (the player mounts with the job&apos;s preview proxy)
             </p>
           )}
 
