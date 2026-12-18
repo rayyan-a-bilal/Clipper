@@ -955,6 +955,15 @@ def register(app: FastAPI) -> None:
         clean = runs_lane.submit_run(app, job_id, retry=True)
         return _ok(runs_lane.RERUN_QUEUED_MSG, f"/jobs/{clean}")
 
+    @app.post("/api/ui/jobs/{job_id}/transcribe", include_in_schema=False)
+    def api_transcribe_job(job_id: str):
+        """CF-2 (D-CF-2-4) mirror — the transcript-only run: the shared
+        half enqueues ``retry=False, stop_after="transcribe"`` (no
+        candidates, no clips). Unknown job → 404, busy → 409 via the
+        same path-aware dispatcher as /run; success → the ONE message."""
+        clean = runs_lane.submit_transcribe(app, job_id)
+        return _ok(runs_lane.TRANSCRIBE_QUEUED_MSG, f"/jobs/{clean}")
+
     @app.post("/api/ui/jobs/{job_id}/stop", include_in_schema=False)
     def api_stop_job(job_id: str):
         """G4 mirror — thin over ``runs.stop_run`` (``RunQueue.request_stop``).

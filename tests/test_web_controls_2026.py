@@ -93,7 +93,7 @@ def test_request_stop_busy_vs_idle(tmp_path):
     started = threading.Event()
     release = threading.Event()
 
-    def run_fn(job_id, retry):
+    def run_fn(job_id, retry, stop_after=None):
         started.set()
         release.wait(timeout=5)
 

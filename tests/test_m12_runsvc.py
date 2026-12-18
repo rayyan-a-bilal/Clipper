@@ -83,7 +83,7 @@ class _FakeRun:
         self.cfg = cfg
         return self
 
-    def __call__(self, job_id: str, retry: bool) -> None:
+    def __call__(self, job_id: str, retry: bool, stop_after: str | None = None) -> None:
         assert self.cfg is not None
         self.calls.append((job_id, retry, threading.get_ident()))
         if self.hold is not None:

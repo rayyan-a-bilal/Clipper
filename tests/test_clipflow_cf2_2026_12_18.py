@@ -26,6 +26,7 @@ from clipper import runsvc, worker
 from clipper.config import Config, PathsConfig
 from clipper.db import Database
 from clipper.worker_plan import (
+    ALL_STAGE_SPECS,
     QUICK_STAGE_PLAN,
     STAGE_PLAN,
 )
@@ -100,8 +101,14 @@ class RecordingRunner:
 
 
 def _runners(cfg: Config, mode: str) -> dict:
+    """Mode plan wins for shared stages; fill the rest of the runner
+    vocabulary so `_runners_for` validation passes (a stop_after run
+    still registers the whole dict — production STAGE_RUNNERS does)."""
     plan = QUICK_STAGE_PLAN if mode == "quick" else STAGE_PLAN
-    return {spec.name: RecordingRunner(cfg, spec) for spec in plan}
+    specs = {spec.name: spec for spec in plan}
+    for spec in ALL_STAGE_SPECS:
+        specs.setdefault(spec.name, spec)
+    return {name: RecordingRunner(cfg, spec) for name, spec in specs.items()}
 
 
 # ------------------------------------------------------- D-CF-2-1 worker knob
@@ -411,7 +418,10 @@ def test_dist_fresh_and_ban_clean():
 
 def test_bundle_carries_the_transcribe_endpoint():
     bundle_dir = REPO / "src" / "clipper" / "web" / "ui" / "dist" / "assets"
-    texts = [p.read_text(encoding="utf-8", errors="replace") for p in bundle_dir.glob("*.js")]
+    texts = [
+        p.read_text(encoding="utf-8", errors="replace")
+        for p in bundle_dir.glob("*.js")
+    ]
     assert any("/transcribe" in t for t in texts), (
         "the built bundle must carry the new transcript mirror call"
     )

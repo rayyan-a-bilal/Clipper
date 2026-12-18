@@ -77,7 +77,7 @@ class _Blocker:
         self.started: list[str] = []
         self._lock = threading.Lock()
 
-    def __call__(self, job_id: str, retry: bool) -> None:
+    def __call__(self, job_id: str, retry: bool, stop_after: str | None = None) -> None:
         with self._lock:
             self.started.append(job_id)
         self.release.wait(timeout=15.0)

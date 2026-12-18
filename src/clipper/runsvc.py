@@ -46,16 +46,20 @@ class RunUnknownJob(Exception):
     """No `jobs` row for this job id (checked before the queue)."""
 
 
-def default_run_fn(cfg: Config) -> Callable[[str, bool], None]:
+def default_run_fn(cfg: Config) -> Callable[[str, bool, str | None], None]:
     """m12-1: the EXACT CLI pipeline path (`worker.run_job` +
     `worker_stages.STAGE_RUNNERS`), with its own connection per run.
 
     2026-12-07: also wires the queue's STOP event (if one was requested)
     so the dashboard STOP button halts the run at the next stage boundary.
+
+    CF-2 (D-CF-2-1/3, 2026-12-18): the THIRD argument is the stop-after
+    knob (`None` = the full pipeline, unchanged); it rides straight into
+    `worker.run_job(stop_after=...)`.
     """
     from clipper import worker_stages
 
-    def run(job_id: str, retry: bool) -> None:
+    def run(job_id: str, retry: bool, stop_after: str | None = None) -> None:
         stop = _stop_evt  # the ONE persistent event (see FIX note above)
         conn = Database(cfg).get_connection()
         try:
@@ -66,6 +70,7 @@ def default_run_fn(cfg: Config) -> Callable[[str, bool], None]:
                 worker_stages.STAGE_RUNNERS,
                 retry=retry,
                 stop_event=stop,
+                stop_after=stop_after,
             )
         finally:
             conn.close()
@@ -178,13 +183,13 @@ class RunQueue:
     def __init__(
         self,
         cfg: Config,
-        run_fn: Callable[[str, bool], None] | None = None,
+        run_fn: Callable[[str, bool, str | None], None] | None = None,
         max_concurrent: int = 1,
     ) -> None:
         self.cfg = cfg
         self.run_fn = run_fn if run_fn is not None else default_run_fn(cfg)
         self._max = max(1, int(max_concurrent))
-        self._q: _queue.Queue[tuple[str, bool]] = _queue.Queue(
+        self._q: _queue.Queue[tuple[str, bool, str | None]] = _queue.Queue(
             maxsize=max(1, self._max)
         )
         self._state_lock = threading.Lock()
@@ -207,8 +212,25 @@ class RunQueue:
 
     # -- API ---------------------------------------------------------------
 
-    def enqueue(self, job_id: str, retry: bool = False) -> None:
-        """Register one run. Raises `RunUnknownJob` / `RunBusy`."""
+    def enqueue(
+        self, job_id: str, retry: bool = False, stop_after: str | None = None
+    ) -> None:
+        """Register one run. Raises `RunUnknownJob` / `RunBusy`.
+
+        CF-2 (D-CF-2-3, 2026-12-18): `stop_after` ends the run after the
+        named coarse stage ("transcript-only" runs); a bad knob is a
+        caller error — `ValueError` BEFORE any queue mutation (no ghost
+        entry, the queue stays idle).
+        """
+        if stop_after is not None:
+            from clipper.worker_plan import ALL_STAGE_SPECS
+
+            valid = sorted({spec.name for spec in ALL_STAGE_SPECS})
+            if stop_after not in valid:
+                raise ValueError(
+                    f"unknown stop_after stage {stop_after!r}; "
+                    f"expected one of {valid}"
+                )
         if not _job_exists(self.cfg, job_id):
             raise RunUnknownJob(
                 f"unknown job {job_id!r} (no jobs row in the database)"
@@ -228,7 +250,7 @@ class RunQueue:
                     else f"job {job_id!r} is already running or pending"
                 )
             self._inflight.add(job_id)
-            self._q.put_nowait((job_id, retry))
+            self._q.put_nowait((job_id, retry, stop_after))
 
     def is_busy(self) -> bool:
         with self._state_lock:
@@ -288,7 +310,7 @@ class RunQueue:
     def _loop(self) -> None:
         while not self._stop.is_set():
             try:
-                job_id, retry = self._q.get(timeout=0.25)
+                job_id, retry, stop_after = self._q.get(timeout=0.25)
             except _queue.Empty:
                 continue
             with self._state_lock:
@@ -296,8 +318,13 @@ class RunQueue:
                 self._active_count += 1
                 self._running.add(job_id)
             try:
-                log.info("runq: starting job %s (retry=%s)", job_id, retry)
-                self.run_fn(job_id, retry)
+                log.info(
+                    "runq: starting job %s (retry=%s, stop_after=%s)",
+                    job_id,
+                    retry,
+                    stop_after,
+                )
+                self.run_fn(job_id, retry, stop_after)
                 log.info("runq: finished job %s", job_id)
             except Exception as e:  # noqa: BLE001 — clean per-job failure
                 log.warning("runq: job %s failed: %s", job_id, e)

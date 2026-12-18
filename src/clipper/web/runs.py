@@ -56,6 +56,17 @@ def _safe_id(job_id: str) -> str:
 #: (pinned in tests/test_ui_retirement_t1mirror_*).
 RUN_QUEUED_MSG = "Run queued — the pipeline starts when the worker is free."
 RERUN_QUEUED_MSG = "Re-run queued — it resumes from the last completed stage."
+# CF-2 (D-CF-2-4, clip-flow simplify 2026-12-18): "Generate transcript"
+# becomes a TRANSCRIPT-ONLY run (stop_after="transcribe"): no candidates,
+# no clips. The message says exactly that — the UI carries the same copy
+# in the button tooltip (D-CF-2-5).
+TRANSCRIBE_QUEUED_MSG = (
+    "Transcription queued — transcript only; no candidates, no clips. "
+    "Auto-clip still runs the full pipeline."
+)
+
+#: The ONE stop-after knob value the transcript mirror uses (D-CF-2-4).
+TRANSCRIBE_STOP_AFTER = "transcribe"
 STOP_REQUESTED_MSG = (
     "Stop requested — the current stage is finishing, then the "
     "pipeline stops. RE-RUN resumes where it left off."
@@ -78,6 +89,26 @@ def submit_run(app: FastAPI, job_id: str, *, retry: bool) -> str:
     finally:
         conn.close()
     app.state.run_queue.enqueue(clean, retry=retry)
+    return clean
+
+
+def submit_transcribe(app: FastAPI, job_id: str) -> str:
+    """CF-2 (D-CF-2-4) shared half: "Generate transcript" is a run that
+    ENDS after the transcribe stage (no candidates, no clips). Enqueues
+    ``retry=False, stop_after="transcribe"`` and returns the ONE message
+    copy. Raises ``runsvc.RunUnknownJob`` / ``RunBusy`` — the dispatcher
+    maps them to 404/409, identical to the /run mirror. The /run and
+    /rerun mirrors deliberately stay knob-free (SU-3 D-SU3-3)."""
+    clean = _safe_id(job_id)
+    conn = Database(app.state.cfg).get_connection()
+    try:
+        if get_job(conn, clean) is None:
+            raise runsvc.RunUnknownJob(f"unknown job {clean!r}")
+    finally:
+        conn.close()
+    app.state.run_queue.enqueue(
+        clean, retry=False, stop_after=TRANSCRIBE_STOP_AFTER
+    )
     return clean
 
 

@@ -94,7 +94,7 @@ def test_stop_event_is_shared_with_the_inflight_run(tmp_path):
     release = threading.Event()
     seen: dict = {}
 
-    def run_fn(job_id, retry):
+    def run_fn(job_id, retry, stop_after=None):
         seen["evt"] = runsvc._stop_evt  # what default_run_fn would capture
         started.set()
         release.wait(timeout=5)

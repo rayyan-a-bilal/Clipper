@@ -109,18 +109,21 @@ def test_page_derives_one_run_view_and_both_buttons_from_it():
         assert frag in src
 
 
-def test_transcript_button_rides_the_existing_run_handler():
-    """D-SU1-2: the button fires onAutoClip — no new endpoint, no new POST."""
+def test_transcript_button_rides_its_own_transcribe_handler():
+    """D-SU1-2 ("no new endpoint") SUPERSEDED by CF-2 D-CF-2-5
+    (2026-12-18): "Generate transcript" now fires the page-owned
+    transcribeOnly → the NEW /transcribe mirror (stop_after=transcribe,
+    D-CF-2-4) — clicking it must NOT run the full pipeline. Re-aimed in
+    the CF-2 session, same session that superseded the verdict."""
     src = _page()
     assert 'data-role="transcript-run"' in src
-    # the button's onClick is the page-owned autoClip trigger, threaded
-    # through SourceStage's existing onAutoClip prop (already a prop)
     # SP-6: the button rides the GlassButton primitive — the terminator
     # accepts its closing tag (same intent: the transcript-run button
     # renders and owns an onClick).
     m = re.search(r"transcript-run[\s\S]{0,600}?</(GlassButton|button)>", src)
     assert m, "the transcript button must render"
-    assert "onClick={onAutoClip}" in m.group(0)
+    assert "onClick={onTranscribe}" in m.group(0)
+    assert "onAutoClip" not in m.group(0)
 
 
 def test_note_keeps_its_text_and_the_fallback_copy_survives():

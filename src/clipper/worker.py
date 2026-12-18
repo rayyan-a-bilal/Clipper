@@ -391,6 +391,7 @@ def run_job(
     runners: dict[str, StageRunner],
     retry: bool = False,
     stop_event: threading.Event | None = None,
+    stop_after: str | None = None,
 ) -> JobReport:
     """Run one job start to finish (M8 decisions 2–8).
 
@@ -403,7 +404,21 @@ def run_job(
     report, and raise a clean `WorkerError` (later stages never start);
     on success: job -> `awaiting_qc` (>= 1 clip) or `done` (zero clips);
     write `report.json` + DB report; release the lock (always).
+
+    CF-2 (D-CF-2-1/2, clip-flow simplify 2026-12-18): `stop_after` ends
+    the run after the NAMED coarse stage (skipped-if-done or executed —
+    later stages never start) and the job then returns to `queued` (the
+    established pipeline-not-run state; a later full run resumes at the
+    first unfinished coarse stage). An unknown stage name is a caller
+    error — `ValueError` before the lock, nothing runs, nothing writes.
     """
+    if stop_after is not None:
+        valid = sorted({spec.name for spec in worker_plan.ALL_STAGE_SPECS})
+        if stop_after not in valid:
+            raise ValueError(
+                f"unknown stop_after stage {stop_after!r}; "
+                f"expected one of {valid}"
+            )
     resolved = _runners_for(runners)
     # 2026-12-07 (job 33a01746 failed at `transcribe`: "Library
     # libcublas.so.12 is not found or cannot be loaded"): make BOTH
@@ -439,6 +454,7 @@ def run_job(
         progress.clear_progress(cfg.resolved_data_dir / "jobs" / job_id)
         started_at = _now_iso()
         stage_reports: list[StageReport] = []
+        stopped_early = False
         try:
             for spec in plan:
                 if worker_plan.is_coarse_done(conn, job_id, spec):
@@ -450,31 +466,37 @@ def run_job(
                             artifact_paths=_staged_artifacts(conn, job_id, spec),
                         )
                     )
-                    continue
-                if stop_event is not None and stop_event.is_set():
-                    # STAGE BOUNDARY — the only safe place to stop (2026-12-07).
-                    raise RunStopped(
-                        f"stopped by user (STOP button) before stage {spec.name!r} "
-                        f"— completed stages are kept; RE-RUN resumes here"
-                    )
-                entry = StageReport(
-                    name=spec.name,
-                    required=list(spec.required),
-                    state="running",
-                    started_at=_now_iso(),
-                )
-                stage_reports.append(entry)
-                if spec.name in GPU0_COMPUTE_STAGES:
-                    # P5b: ASR + layout are GPU0-only (ORT/ct2 reject the
-                    # P100s) — serialize them ACROSS concurrent jobs; the
-                    # rest of the pipeline overlaps freely.
-                    with gpu0_lock(cfg):
-                        resolved[spec.name].run(job_id, cfg, conn)
                 else:
-                    resolved[spec.name].run(job_id, cfg, conn)
-                entry.state = "done"
-                entry.finished_at = _now_iso()
-                entry.artifact_paths = _staged_artifacts(conn, job_id, spec)
+                    if stop_event is not None and stop_event.is_set():
+                        # STAGE BOUNDARY — the only safe place to stop (2026-12-07).
+                        raise RunStopped(
+                            f"stopped by user (STOP button) before stage {spec.name!r} "
+                            f"— completed stages are kept; RE-RUN resumes here"
+                        )
+                    entry = StageReport(
+                        name=spec.name,
+                        required=list(spec.required),
+                        state="running",
+                        started_at=_now_iso(),
+                    )
+                    stage_reports.append(entry)
+                    if spec.name in GPU0_COMPUTE_STAGES:
+                        # P5b: ASR + layout are GPU0-only (ORT/ct2 reject the
+                        # P100s) — serialize them ACROSS concurrent jobs; the
+                        # rest of the pipeline overlaps freely.
+                        with gpu0_lock(cfg):
+                            resolved[spec.name].run(job_id, cfg, conn)
+                    else:
+                        resolved[spec.name].run(job_id, cfg, conn)
+                    entry.state = "done"
+                    entry.finished_at = _now_iso()
+                    entry.artifact_paths = _staged_artifacts(conn, job_id, spec)
+                # CF-2 (D-CF-2-1): the stop-after knob — the run ENDS after
+                # the named stage (skipped or executed); later stages never
+                # start. A SUCCESSFUL partial run (see the final block).
+                if stop_after is not None and spec.name == stop_after:
+                    stopped_early = True
+                    break
         except Exception as exc:
             for entry in reversed(stage_reports):
                 if entry.state == "running":
@@ -518,7 +540,15 @@ def run_job(
             _persist_report(cfg, conn, job_id, failed_report)
             raise WorkerError(f"job {job_id}: halted before any stage: {exc}") from exc
         clip_count = _clip_count(conn, job_id)
-        final_state = "awaiting_qc" if clip_count > 0 else "done"
+        if stopped_early:
+            # CF-2 (D-CF-2-2): an early stop is a SUCCESSFUL partial run —
+            # the job returns to `queued` (the established pipeline-not-run
+            # state: a fresh intake job is `queued`, and runView(queued)
+            # still offers Auto-clip). report.state MIRRORS the job row (the
+            # invariant holds on every path); clip_count stays honest.
+            final_state = "queued"
+        else:
+            final_state = "awaiting_qc" if clip_count > 0 else "done"
         db.set_job_state(conn, job_id, final_state)
         report = JobReport(
             job_id=job_id,

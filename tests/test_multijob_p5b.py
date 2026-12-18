@@ -260,7 +260,7 @@ def test_runq_default_stays_one_at_a_time(tmp_path):
     release = threading.Event()
     started = threading.Event()
 
-    def run(job_id, retry):
+    def run(job_id, retry, stop_after=None):
         started.set()
         release.wait(10.0)
 
@@ -287,7 +287,7 @@ def test_runq_two_slots_run_two_jobs_concurrently(tmp_path):
     # proves two worker slots really execute concurrently
     pair = threading.Barrier(2, timeout=15.0)
 
-    def run(job_id, retry):
+    def run(job_id, retry, stop_after=None):
         with lock:
             n = len(calls)
             calls.append(job_id)
@@ -318,7 +318,7 @@ def test_runq_busy_when_all_slots_and_queue_full(tmp_path):
     calls: list[str] = []
     both_running = threading.Event()
 
-    def run(job_id, retry):
+    def run(job_id, retry, stop_after=None):
         with lock:
             calls.append(job_id)
             if len(calls) == 2:

@@ -183,6 +183,30 @@ export function StudioPage({
     }
   };
 
+  /* CF-2 (D-CF-2-5, clip-flow simplify 2026-12-18): "Generate transcript"
+     means TRANSCRIPT — the NEW /transcribe mirror runs a stop-after
+     transcript-only pipeline (no candidates, no clips; D-CF-2-4). The
+     SU-1 D-SU1-2 "no new endpoint" law is SUPERSEDED by the card;
+     Auto-clip keeps the full pipeline via the existing G3 mirrors. */
+  const transcribeOnly = async () => {
+    setStarting(true);
+    try {
+      const res = await postJson<{ ok: boolean; message?: string }>(
+        `/api/ui/jobs/${encodeURIComponent(jobId)}/transcribe`,
+        {},
+      );
+      toast(
+        res.message ?? "Transcription queued — transcript only.",
+        "ok",
+      );
+      void load();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), "err");
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const jobHref = `#/job/${encodeURIComponent(jobId)}`;
   /* UX-3 (D-UX3-1): the hash is the ONE selection channel — stage
      switches CARRY the clip tail, clip selections CARRY the stage. */
@@ -252,22 +276,24 @@ export function StudioPage({
       : { show: false, label: "", disabled: true, title: "" };
 
   /* SU-1 (D-SU1-3, honesty law): the manual-clip gate note becomes an
-     ACTION — the SAME run view drives a "Generate transcript" button
-     (it fires the page-owned autoClip → the EXISTING G3 mirrors).
-     Running shows the same honest disabled label; when the job state
-     offers no run affordance the button HIDES — SourceStage's fallback
-     copy survives, so the note never lies about a fix that isn't
-     available. Create itself stays gated on transcribe done
-     (D-SX3-5); convergence rides the existing 2.5 s poll (D-SU1-4). */
+     ACTION. CF-2 (D-CF-2-5) re-scoped it: the button fires the page-owned
+     transcribeOnly → the NEW /transcribe mirror (transcription ONLY —
+     the SU-1 tooltip "run the pipeline — the transcript stage runs
+     first" lied about scope and is gone). Running shows the same
+     honest disabled label; when the job state offers no run affordance
+     the button HIDES — SourceStage's fallback copy survives, so the
+     note never lies about a fix that isn't available. Create itself
+     stays gated on transcribe done (D-SX3-5); convergence rides the
+     existing 2.5 s poll (D-SU1-4). */
   const transcriptView: ActionButtonView = {
     show: rv.available || rv.running,
     label: rv.running ? "Running…" : "Generate transcript",
     disabled: starting || rv.running,
     title: rv.retry
-      ? "re-run the pipeline — the transcript stage runs first"
+      ? "re-runs transcription only — no candidates, no clips (Auto-clip retries the full pipeline)"
       : rv.running
         ? "the pipeline is running on this job — the note clears when the transcript lands"
-        : "run the pipeline — the transcript stage runs first; Create clip unlocks when it's done",
+        : "runs transcription only — no candidates, no clips; Create clip unlocks when the transcript lands (Auto-clip still runs the full pipeline)",
   };
 
   /* UX-2 (D-UX2-3): the honest audio chip — quiet for the healthy
@@ -476,6 +502,7 @@ export function StudioPage({
           selectedClipId={clipId ?? null}
           onSelectClip={selectClipAndSeek}
           onAutoClip={() => void autoClip()}
+          onTranscribe={() => void transcribeOnly()}
           autoClip={autoClipView}
           transcript={transcriptView}
           formatPick={formatPick}
@@ -542,6 +569,7 @@ function SourceStage({
   selectedClipId,
   onSelectClip,
   onAutoClip,
+  onTranscribe,
   autoClip,
   transcript,
   formatPick,
@@ -559,6 +587,9 @@ function SourceStage({
   onSelectClip: (region: UiStudioRegion) => void;
   /** SX-3 (D-SX3-6): the auto-clip trigger (run/rerun, page-owned). */
   onAutoClip: () => void;
+  /** CF-2 (D-CF-2-5): the transcript-only trigger (the NEW /transcribe
+   * mirror, page-owned) — NOT the full pipeline. */
+  onTranscribe: () => void;
   /** SX-3 (D-SX3-6): the page-computed button view (state + busy). */
   autoClip: ActionButtonView;
   /** SU-1 (D-SU1-3): the page-computed Generate-transcript view (the
@@ -1037,7 +1068,7 @@ function SourceStage({
                   data-role="transcript-run"
                   disabled={transcript.disabled}
                   title={transcript.title}
-                  onClick={onAutoClip}
+                  onClick={onTranscribe}
                   icon={<AudioLines size={12} aria-hidden />}
                 >
                   {transcript.label}
