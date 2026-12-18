@@ -633,6 +633,48 @@ confidence knob/threshold honestly if a verdict sanctions it. Any LIVE
 re-run proof (the failed `8ee5` job) is a BLOCKED.md GPU-window item —
 the lane ships code + CPU tests and records the proof as owed.
 
+#### CF-6 lane verdicts (spec-first, committed BEFORE code, 2026-12-18, session 71)
+
+- **D-CF-6-1 — GPU detection failure degrades LOUDLY to CPU in jobs; it
+  never kills the job** (= D-M6i-1/D-M6i-2 in `docs/spec/m6.md`). New
+  `GpuFaceDetectionError(FaceDetectorError)` marks the fallback-eligible
+  GPU-path failure class (ORT import / CUDA EP missing / session creation
+  / ANY `session.run` failure — the `8ee5` cuDNN class); a missing model
+  stays fail-loud (both paths need it). New
+  `get_face_detector_resilient(cfg)` (GPU → loud WARNING →
+  `Cv2CpuFaceDetector`) is used by the TWO job paths only
+  (`worker_stages._layout`, `rerender._run_layout_for_clip`); the CLI
+  `scripts/layout_job.py` keeps the fail-loud factory. Mid-run:
+  `_process_clip` discards the clip's partial detections and redoes them
+  from frame 0 on the CPU detector (seam `_fallback_cpu_detector(cfg)`);
+  the job fails only when BOTH paths are dead. Honesty chain: WARNING log
+  + artifact `detector` = the detector that ACTUALLY ran + additive
+  `gpu_fallback: bool = False` on `ClipLayoutArtifact` (schema_version
+  stays 1, additive-default precedent).
+- **D-CF-6-2 — the studio says so, honestly (zero new endpoints).** The
+  editor envelope + the studio region rows carry the clip's OWN
+  `layout.json` truth, additive: `face_track_count` (null = no layout
+  artifact — zero-is-valid), `gpu_fallback`, `detector`. ReframeStage
+  renders ONE honest note pair when the selected clip's layout exists:
+  `face_track_count === 0` → "no face tracking found — the crop stays
+  centered" + pointer to the EXISTING coarse-framing threshold knob
+  (CF-5 disclosure, which commits `score_threshold` via the `/layout`
+  mirror) + the subject-pick alternative; `gpu_fallback` → "tracking was
+  computed on CPU — GPU face detection failed on this run". The knob
+  SURFACE already ships (CF-5); the lane adds only the honesty notes —
+  no new fields on the form, no new mirrors.
+- **D-CF-6-3 — the threshold knob must actually reach the detector
+  (= D-M6i-3).** Latent bug: `_run_layout_for_clip` built the detector
+  from the BASE cfg while `run_layout` got the shadow cfg — the resolved
+  `score_threshold` never reached `session.run`/`FaceDetectorYN`, so
+  "lower the threshold and re-layout" was a no-op. Fix: build the
+  detector from the SAME shadow cfg via the resilient factory. (b)'s
+  honesty is worthless without this wiring.
+- **D-CF-6-4 — the live proof is OWED, recorded here.** The `8ee5`-class
+  re-run (real cuDNN failure → CPU fallback → completed job + honest UI
+  note) needs the user's GPU-free window; it stays a BLOCKED.md /
+  OPS-RUNBOOK §10 item. This lane ships code + CPU tests only.
+
 ## Cross-lane laws
 
 - Standing: red-green, pre-landing-review, gates (`pytest -q`, ruff,
