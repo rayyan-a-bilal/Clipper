@@ -110,6 +110,92 @@ transcript on a fresh job lands `transcribe`+`sentences` done and
 ZERO clips/candidates (CPU test over the queue + a fixture worker);
 suite green.
 
+#### CF-2 lane verdicts (spec-first, committed BEFORE code)
+
+- **D-CF-2-1 — the worker knob is `worker.run_job(..., stop_after:
+  str | None = None)`.** The run executes the job's mode plan up to and
+  INCLUDING the named coarse stage (skipped-if-done or executed — the
+  break fires either way) and then ends; later stages NEVER start.
+  `stop_after="transcribe"` therefore covers `prep` → `transcribe`
+  (fine stages `transcribe`+`sentences`) and never touches
+  `analyze`/`quick_split`/`candidates`/`clip_plans`/`layout`/`render`
+  in either plan (the knob is mode-agnostic; `transcribe` exists in
+  BOTH plans). An unknown stage name raises `ValueError` (naming the
+  valid vocabulary) BEFORE the lock is taken — nothing runs, nothing
+  is written. The STOP-event / `RunStopped` path is untouched
+  (orthogonal). `analyze` deliberately stays OUT of the transcript run:
+  the manual-clip path (V0 `create_clip_from_window`) needs ONLY
+  `sentences.json` (D-SX3-5 readiness), and a later full run picks
+  `analyze` up as its first unfinished stage.
+- **D-CF-2-2 — an early stop is a SUCCESSFUL partial run: the job
+  returns to `queued`** (the established "pipeline not run yet" state —
+  a fresh intake job is `queued`), and `JobReport.state` MIRRORS the
+  job row (the report-state == jobs-state invariant holds on every
+  path). Rationale: `done` would lie (the pipeline has not run) AND
+  would kill the run affordances (`runView(done)` offers NOTHING —
+  Auto-clip would vanish); `queued` needs ZERO new state vocabulary
+  (no filter/color/migration ripple) and a later full run resumes at
+  the first unfinished coarse stage — completed stages skip
+  (is_coarse_done). `clip_count` stays the honest zero.
+- **D-CF-2-3 — queue plumbing.** `RunQueue.enqueue(job_id, retry=False,
+  stop_after=None)` — the knob is validated here (same `ValueError`,
+  before ANY queue mutation — a bad knob is a caller error, never a
+  ghost entry); the queue tuple carries it; `run_fn` protocol extends
+  to `(job_id, retry, stop_after)` and `_loop` ALWAYS calls with three
+  args (ONE call shape — no conditional-arity shim); `default_run_fn`
+  passes it to `worker.run_job`. The ~8 two-arg test fakes are
+  RE-AIMED BY NAME (test_m12_runsvc `_FakeRun.__call__`,
+  test_multijob_p5b ×3, test_web_controls ×1, test_dashboard_fixes ×2).
+  RunBusy semantics unchanged — a transcript run occupies the queue
+  exactly like a full run (honest single-flight; the busy 409 rides the
+  existing dispatcher).
+- **D-CF-2-4 — mirror verdict (the verdict-first call): a NEW
+  endpoint, NOT a knob on `/run`.** `POST /api/ui/jobs/{job_id}/
+  transcribe` — the G3 run/rerun mirrors stay knob-free BYTE-IDENTICAL
+  (SU-3 D-SU3-3's frozen-`{}`-body law survives), the new mirror posts
+  the same `{}` grammar, and the shared halves + message live in
+  `web/runs.py` as the ONE copy: `submit_transcribe_run(app, job_id)`
+  = `submit_run(..., retry=False, stop_after="transcribe")` +
+  `TRANSCRIBE_QUEUED_MSG` ("Transcription queued — transcript only;
+  no candidates, no clips. Auto-clip still runs the full pipeline.").
+  Unknown job → 404 / busy → 409 via the EXISTING dispatcher (the
+  mirror adds no error handling of its own).
+- **D-CF-2-5 — frontend: the transcript button fires the NEW mirror.
+  ** New page-owned `transcribeOnly` handler on StudioPage (same toast
+  + reload shape as `autoClip`, minus the format-pick step — format is
+  a CLIP-generation knob, meaningless for a transcript run); the
+  `data-role="transcript-run"` button's `onClick` moves from
+  `onAutoClip` to a new `onTranscribe` prop threaded through
+  SourceStage. `transcriptView` copy becomes honest:
+  "runs transcription only — no candidates, no clips; Auto-clip still
+  runs the full pipeline" (retry shape: "re-runs transcription only…").
+  The label "Generate transcript" stays (it is NOW true). The SU-1
+  pins `test_transcript_button_rides_the_existing_run_handler` /
+  `onClick={onAutoClip}` are RE-AIMED — D-SU1-2's "no new endpoint"
+  law is SUPERSEDED by D-CF-2-4 (recorded here, the only sanctioned
+  deviation). The honest gate note + fallback copy + Create gate
+  (D-SX3-5) are untouched.
+- **D-CF-2-6 — Auto-clip is UNTOUCHED.** Full pipeline, format-pick
+  step, runView derivation, SU-3 pins all byte-identical.
+- **D-CF-2-7 — acceptance pins (CPU-only):** `run_job(stop_after=
+  "transcribe")` over the FakeStageRunner family: prep+transcribe run,
+  analyze/quick_split/candidates/clip_plans/layout/render runners are
+  NEVER called, job state `queued`, report state `queued` + clip_count
+  0, `transcribe`+`sentences` fine rows done; a FOLLOW-UP full run
+  resumes (prep/transcribe skipped, later stages run); unknown
+  `stop_after` → ValueError with NOTHING run/written; `RunQueue.
+  enqueue(stop_after=...)` reaches `run_fn` (re-aimed fake records it)
+  and a bad knob raises before the queue moves; the mirror: 404
+  unknown / 409 busy / 200 `{ok,message}` + an enqueued transcript run;
+  frontend fences (new endpoint string, honest title copy, SU-1
+  re-aims) + dist freshness + real-dist ban-guard.
+- **D-CF-2-8 — CDP check on the shipped UI** (standing harness law):
+  seeded throwaway server; clicking Generate transcript POSTs
+  `/api/ui/jobs/<id>/transcribe` ON THE WIRE (HTTP response stubbed via
+  Fetch.fulfill per the SU-1/UX-2 precedent so no pipeline runs on the
+  seed) + the honest toast renders; Auto-clip still POSTs `/run` with
+  `{}`; 390 px clean; console clean.
+
 ### CF-3 — Subject pick on every clip, gated by TRACKING not RENDER
 
 F3/D-CF-0c. The pick gate becomes "clip has tracking artifacts"
