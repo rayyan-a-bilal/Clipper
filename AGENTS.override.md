@@ -86,18 +86,17 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-17, session 65)
-- **Loop: PHASE SP COMPLETE — autonomous queue EMPTY (checkbox closeout done
-  session 65: session 64 missed the SP-4 loop-plan flip; now `[x]` — next run
-  prints LOOP-DONE).** SP-4 SHIPPED
-  (test triage: census of all 173 files → `docs/spec/test-triage-2026-
-  12-16.md`; ban-guard pin MERGED 34× into `tests/webdist.py` — every
-  node survives; 4 proven-redundant tests deleted; 2728→2724).
-  sources-polish card COMPLETE (SP-2/3 scrapped). NEXT = USER DECISION:
-  new card wave or the BLOCKED queue. Future cleanup candidate (noted):
-  `app.css` ≈2.6k lines mostly dead classic-UI CSS post-T1a.
-- **Repo:** `main` == `origin/main` (SP-4 merged under the standing GO);
-  suite **2723/1**, ruff clean.
+## Current status (EDIT IN PLACE — last updated 2026-12-18, session 66)
+- **Loop: PHASE SP COMPLETE; Phase CF QUEUED** — clip-flow simplify from
+  user live-testing 2026-12-18 (remove the 30 s clip fence; "Generate
+  transcript" must not run the full pipeline; subject pick per clip gated
+  by tracking not render; ONE player in reframe; page consolidation).
+  Binding discovery `docs/spec/clipflow-audit-2026-12-18.md` (F1–F8,
+  D-CF-0a…d); card `docs/spec/cards/clip-flow-simplify-2026-12-18.md`.
+  RUN ORDER CF-1→CF-6. Standing laws carry (glass, ban-guard,
+  compositor-only, spec-first verdicts, self-merge GO).
+- **Repo:** `main` == `origin/main`; suite **2723/1** (post SP-4 triage),
+  ruff+ban-guard+tsc+build clean.
 - **DATA ROOT RESET (2026-12-16):** `/mnt/rai-storage/clips` wiped/rebuilt —
   all old job IDs in docs are dead. Live: 1 queued job
   `172fc2dea407422698cbb27174dbe97a`, 1 vault source.
