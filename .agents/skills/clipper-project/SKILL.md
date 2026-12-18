@@ -248,7 +248,14 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - CDP drag law (CF-1 2026-12-18): scroll target into view BEFORE trusted `Input.dispatchMouseEvent`
   drags (below-the-fold tracks swallow un-scrolled rect coords); NEVER use synthetic `PointerEvent`
   dispatch for element pointer handlers — the app's `setPointerCapture` throws NotFoundError and
-  kills the React handler.
+  kills the React handler. Belt-and-braces (CF-2): set a TALL viewport
+  (`Emulation.setDeviceMetricsOverride`) before dragging.
+- CDP probe laws, round 2 (CF-2 2026-12-18): `Runtime.evaluate` WITHOUT `returnByValue: true`
+  returns `undefined` for OBJECTS — object probes silently lie (primitives are fine); a seeded
+  job with NO `probe.json` has `duration_s=0` → the studio manual toggle (and the transcript-run
+  button's home) never renders — seed a minimal probe.json. To prove a click's WIRED POST without
+  running the pipeline, HOLD the worker+job flocks from the seed (the real worker then fails at
+  the lock) — the request still rides the real route and the real message copy.
 - Throwaway servers MUST run from a CWD with a local `config.yaml` — yaml init-kwargs BEAT env
   vars (prod storage paths leak otherwise). Kill by the server's OWN pid from `ss -ltnp`;
   `pkill -f` self-matches the wrapper shell.

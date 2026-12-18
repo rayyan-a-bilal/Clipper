@@ -335,10 +335,12 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   captions (S5a/b; the burn engine consumes ONLY font/size/margins/max_words/max_chars/max_lines)
   · export (S7 — download/post/re-render/QC over existing mirrors).
 - **Manual clipping:** multi-range chip queue (SU-2 — commit logic reads a REF mirror, never the
-  state closure); ≥30 s enforced by clamping, server gate stays the authority; window→clip via
-  the V0 `clip-from-window` mirror; "Generate transcript" action (SU-1, `lib/runview.ts` is the
-  ONE state→view vocabulary); layout picker on auto-clip (SU-3 — `lib/formats.ts` drift-fenced
-  vs `sources._FORMAT_VALUES` BOTH directions).
+  state closure); ANY length is valid (CF-1 killed the 30–180 s fence — the only backstop is the
+  sub-click drag law); window→clip via the V0 `clip-from-window` mirror; "Generate transcript"
+  action (SU-1 button, `lib/runview.ts` is the ONE state→view vocabulary) fires the CF-2
+  transcript-only mirror `POST /api/ui/jobs/{id}/transcribe` (`stop_after="transcribe"` — the job
+  returns to `queued`; NOT the /run|/rerun mirrors, which stay knob-free); layout picker on
+  auto-clip (SU-3 — `lib/formats.ts` drift-fenced vs `sources._FORMAT_VALUES` BOTH directions).
 - **Sources vault (SX-1…4 + session-47):** `sources` table (migration v10) + `jobs.source_id`;
   URL import/upload → durable tasks → M1 ingest (content-hash dedupe); source cards start jobs
   (Auto-clip / Manual — SP-1 renamed the hand button from "Make clips

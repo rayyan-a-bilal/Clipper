@@ -86,14 +86,15 @@ sources-vault SX-1…6, studio-followups SU-1…3. Detail: `docs/spec/milestones
 - Frontend ship gates add: ban-guard + tsc + build; shipped UI gets a CDP real-browser check
   (clipper-project SKILL §Verification harness law)
 
-## Current status (EDIT IN PLACE — last updated 2026-12-18, session 66)
-- **Loop: Phase CF in flight — CF-1 SHIPPED; CF-2 next.** CF-1 removed the
-  30–180 s clip fence at SIX sites (audit's five + `lib/manualclip.ts`);
-  any length is valid, `legacy_ok`/`LEGACY_MIN_CLIP_S` dead; MIN/MAX_CLIP_S
-  live on as generation policy. Suite 2739/1, CDP 15/15. Ledger + verdicts:
-  `docs/spec/loop-plan-2026-12-12.md`, card `clip-flow-simplify-2026-12-18.md`.
+## Current status (EDIT IN PLACE — last updated 2026-12-18, session 67)
+- **Loop: Phase CF in flight — CF-1 + CF-2 SHIPPED; CF-3 next.** CF-2 made
+  "Generate transcript" mean TRANSCRIPT: `stop_after` worker/queue knob,
+  early stop → job back to `queued`, NEW `POST /api/ui/jobs/{id}/transcribe`
+  mirror, studio button fires only transcription (SU-1 D-SU1-2 superseded).
+  Suite 2757/1, CDP 13/13. Ledger + verdicts: `docs/spec/loop-plan-2026-12-12.md`,
+  card `clip-flow-simplify-2026-12-18.md`.
 - **Repo:** `main` == `origin/main`; ruff+ban-guard+tsc+build clean.
-- **Prod:** CF-1 needs the user's next `clipwebrestart` to go live
+- **Prod:** CF-1 + CF-2 need the user's next `clipwebrestart` to go live
   (systemd `clipper-web.service`, auth ON).
 - **User-supervised pending:** `clipwebrestart` · fresh dashboard job → M6/M7
   bench proofs + manual-crop NVENC proof + S6a eval (≥12 GB free VRAM) ·

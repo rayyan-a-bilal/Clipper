@@ -1,7 +1,7 @@
 # Card — clip-flow simplify (CF phase, 2026-12-18)
 
-Status: **IN FLIGHT** — CF-1 SHIPPED (2026-12-18, session 66); CF-2…CF-6
-queued in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **IN FLIGHT** — CF-1 + CF-2 SHIPPED (2026-12-18, sessions 66–67);
+CF-3…CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
 Binding discovery: `docs/spec/clipflow-audit-2026-12-18.md` (findings
 F1–F8 + verdicts D-CF-0a…d — read it first; it is the brief).
 
@@ -155,7 +155,9 @@ suite green.
   (SU-3 D-SU3-3's frozen-`{}`-body law survives), the new mirror posts
   the same `{}` grammar, and the shared halves + message live in
   `web/runs.py` as the ONE copy: `submit_transcribe_run(app, job_id)`
-  = `submit_run(..., retry=False, stop_after="transcribe")` +
+  (SHIPPED NAME: `submit_transcribe(app, job_id)` — mirrors the
+  `submit_run` shape; the verdict's `_run` suffix was shorthand) =
+  `submit_run(..., retry=False, stop_after="transcribe")` +
   `TRANSCRIBE_QUEUED_MSG` ("Transcription queued — transcript only;
   no candidates, no clips. Auto-clip still runs the full pipeline.").
   Unknown job → 404 / busy → 409 via the EXISTING dispatcher (the
@@ -195,6 +197,33 @@ suite green.
   Fetch.fulfill per the SU-1/UX-2 precedent so no pipeline runs on the
   seed) + the honest toast renders; Auto-clip still POSTs `/run` with
   `{}`; 390 px clean; console clean.
+
+#### CF-2 OUTCOME — SHIPPED 2026-12-18 (session 67)
+Branch `clip-flow-cf2-2026-12-18` (spec-first `2fbe4af`, red `55bc2d2`,
+code `0979a7f`, review-hardening `7d878b2`). All eight verdicts
+implemented as written; SU-1 D-SU1-2 SUPERSEDED by D-CF-2-4 exactly as
+the verdict prescribed (pin re-aimed by name,
+`test_studio_su1_2026_12_16.py`). Acceptance evidence: suite **2757
+passed / 1 skipped** + ruff + ban-guard + tsc + build clean; 18 new pins
+in `tests/test_clipflow_cf2_2026_12_18.py` (worker knob quick+smart,
+queued final state + resume, queue triple + pre-mutation ValueError,
+mirror 200/404/409 + knob-free /run fence, mode-plan hardening, frontend
+fences, bundle + dist-fresh thin ban-guard call); ~8 two-arg `run_fn`
+fakes re-aimed across 5 files. Review: 0 hard / 0 spec / **1 judgement
+FIXED IN-LANE** — a `stop_after` valid in the stage vocabulary but ABSENT
+from the job's mode plan ("scoring" on a quick job) would have degraded
+into a silent FULL run; now `WorkerError` before any state write + pin
+(D-CF-2-1 hardening). **CDP 13/13** — deviation from D-CF-2-8's fulfill
+stub: the worker/job flocks were HELD by the seed instead, so the click
+rode the REAL route → shared half → `TRANSCRIBE_QUEUED_MSG` to the
+browser (stronger than a stubbed response); wired POST to
+`/api/ui/jobs/<id>/transcribe` captured, no /run|/rerun POST, honest
+tooltip on the button, toast carries the ONE copy, 390 px + console
+clean. Harness discoveries for later CF lanes: (a) CDP
+`Runtime.evaluate` WITHOUT `returnByValue` returns `undefined` for
+objects — object probes silently lie; (b) a seeded job with NO
+probe.json has `duration_s=0` → the manual toggle (and the transcript
+button's home) never renders — seed a minimal probe.json.
 
 ### CF-3 — Subject pick on every clip, gated by TRACKING not RENDER
 
