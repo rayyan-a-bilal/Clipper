@@ -270,3 +270,13 @@ Update AGENTS.md progress. Paste outputs. STOP after <milestone>.
 - No `sqlite3` CLI on this box — query via `.venv/bin/python -c "import sqlite3…"`.
 - Python is `.venv/bin/python` (no bare `python` on PATH). Ban-guard: keep spec jargon ("mp4",
   "shadow", …) OUT of tsx comments — the scanner reads comments.
+- CDP probe laws, round 3 (CF-3 2026-12-18): multi-word `data-role` token lists
+  (`"subject-pick-panel subject-pick-empty"`) need `[data-role~=…]` — exact-attribute
+  selectors silently miss them; a CDP check that MUTATES is stateful against its seed (a
+  second run's "pin" click flips to "unpin" on the persisted selection) — reseed fresh per
+  run. Flock-law correction: the CF-2 "hold the flocks" trick applies to run-spawning
+  mirrors ONLY — the `/selection` mirror's service half (`qc_edits.set_selection`) takes
+  `worker.worker_lock` for its full duration, so a held flock 423s the very POST under
+  test; run WITHOUT flocks and let enqueued rerender tasks fail/quarantine in the throwaway
+  `/tmp` root. `pgrep -f`/`pkill -f` self-match the wrapper shell — use a bracketed pattern
+  (`898[1]`) or the server's own pid.

@@ -1,7 +1,7 @@
 # Card — clip-flow simplify (CF phase, 2026-12-18)
 
-Status: **IN FLIGHT** — CF-1 + CF-2 SHIPPED (2026-12-18, sessions 66–67);
-CF-3…CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
+Status: **IN FLIGHT** — CF-1 + CF-2 + CF-3 SHIPPED (2026-12-18, sessions
+66–68); CF-4…CF-6 queued in `docs/spec/loop-plan-2026-12-12.md`.
 Binding discovery: `docs/spec/clipflow-audit-2026-12-18.md` (findings
 F1–F8 + verdicts D-CF-0a…d — read it first; it is the brief).
 
@@ -312,6 +312,54 @@ so honestly; pins updated.
   ENABLED (not grey) → honest "no subjects detected" state +
   re-run button → click → `POST /rerender` `{relayout: "true"}` on
   the wire; 390 px + console clean.
+
+#### CF-3 OUTCOME — SHIPPED 2026-12-18 (session 68)
+Branch `clip-flow-cf3-2026-12-18` (spec-first `869f8b8`, red `98cacd0`
++ mirror-seed fix `5fa37bf`, code `874f168`, observation pin
+`1e6dec5`). All six verdicts implemented as written; the user's
+verbatim complaint ("I can't pick the subject on the second clip. It's
+greyed out.") is dead at its three root sites: the dead grey
+candidates-gate on the mode toggle (`ReframeStage`), the conflated
+`null`/`[]` pick-panel states + the lying model-install copy + the
+render-pointing "run the pipeline first" tooltip
+(`SubjectPickPanel`), and the mirror's lying zero-candidates refusal
+(`qc_edits._validate_selection` — `candidates == []` now gets its OWN
+honest sentence: the detector RAN and found no subjects; the
+model-install sentence stays reserved for `candidates is null`).
+Acceptance evidence: suite **2766 passed / 1 skipped** + ruff +
+ban-guard + tsc + build clean; 9 pins in
+`tests/test_clipflow_cf3_2026_12_18.py` (red-green verified — 4 red
+pre-implementation; the m9g mirror seed strips `render*.json`/
+`final.mp4`/`thumbnail.jpg` so the "unrendered" precondition is real —
+mid-lane fix `5fa37bf`); 3 stale pins re-aimed by name
+(`test_subjects_ur4a_2026_12_15.py::test_missing_candidates_names_the_
+detector` → the zero-detection sentence; two UR-4b pins →
+`subject-pick-empty`/`subject-rerun`/no-pipeline-first-copy + toggle
+no longer candidates-gated). Review: 0 hard / 0 spec-omission; the one
+gap found (D-CF-3-5's observation pin unshipped) was fixed in-lane
+(`1e6dec5` — the subject-candidate vocabulary stays confined to
+`SubjectPickPanel.tsx` + `ReframeStage.tsx` + `api.ts`). **CDP 20/20**
+— DEVIATION from D-CF-3-6's flock law, recorded as a discovery: the
+worker/job flocks were NOT held, because the `/selection` mirror's
+service half (`qc_edits.set_selection`) takes `worker.worker_lock` for
+its full duration — a held flock 423s the very POST under test (caught
+on first run). The rerender tasks the mirrors enqueue then run in the
+queue supervisor against the throwaway `/tmp/cf3-cdp` root only —
+harmless by construction. Proof: clip WITH candidates → toggle
+enabled → open → pin from strip → apply → **wired `POST
+/api/ui/clips/<id>/selection`** + badge flips to "1 pinned";
+`candidates: []` clip → toggle **NOT greyed** (the complaint) → honest
+"no subjects detected — the detector ran" panel → re-run → **wired
+`POST /api/ui/clips/<id>/rerender` with `relayout` in the body**;
+`candidates: null` clip → distinct "has not run" copy; 390 px zero
+overflow; console clean. Harness discoveries (3 new faces): (a)
+multi-word `data-role` token lists need `[data-role~=…]` — exact-
+attribute selectors silently miss `"subject-pick-panel
+subject-pick-empty"`; (b) the re-run button rides the CLIP-level
+mirror (`/api/ui/clips/{id}/rerender`, `base` is clip-scoped), not the
+job-level one; (c) the CDP check is STATEFUL against a live seed — a
+second run against the same root flips "pin" into "unpin" (the saved
+selection persists) — reseed fresh per run.
 
 ### CF-4 — ONE player reframe flow (the marquee UX lane)
 

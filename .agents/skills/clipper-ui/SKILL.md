@@ -331,7 +331,14 @@ reached 140 KB). Lane detail lives in its card (`docs/spec/cards/*.md`); session
   only, perf-fenced) · discover (honest EVAL-PENDING panel — S6a eval is user-gated GPU work) ·
   candidates (registry inside the studio, navigation-only) · reframe (format mirror + batch
   apply + manual crop G1–G5 + subject pick UR-4a/b; YOLO model IS installed at
-  `<data>/models/yolo11n.onnx` — layout auto-constructs the detector from file presence) ·
+  `<data>/models/yolo11n.onnx` — layout auto-constructs the detector from file presence).
+  **CF-3: the pick-subject mode toggle is NEVER candidates-gated** (`disabled={busy !== null}`);
+  `SubjectPickPanel` is a THREE-STATE honest machine keyed on `region.candidates` — non-empty =
+  the picker, `[]` = "detector ran, found nothing", `null` = "has not run"; both empty states
+  carry `data-role="subject-pick-empty"` + a re-run button riding the EXISTING clip-level
+  relayout mirror (`POST /api/ui/clips/{id}/rerender` `{relayout:"true"}` — no new endpoint);
+  the open button's old `hasPreview` gate + "run the pipeline first" tooltip are DEAD
+  (selection is timeline data, not pixels) ·
   captions (S5a/b; the burn engine consumes ONLY font/size/margins/max_words/max_chars/max_lines)
   · export (S7 — download/post/re-render/QC over existing mirrors).
 - **Manual clipping:** multi-range chip queue (SU-2 — commit logic reads a REF mirror, never the
