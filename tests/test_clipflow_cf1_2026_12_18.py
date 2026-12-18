@@ -15,8 +15,6 @@ CutError paths — CPU only (TestClient + fixture adapters, no GPU, no
 browser, no network).
 """
 
-# ruff: noqa: F811
-from __future__ import annotations
 
 import json
 import re

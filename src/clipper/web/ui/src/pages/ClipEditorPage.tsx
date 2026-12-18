@@ -9,9 +9,9 @@
  *    through the existing caption mirror — carrying every current knob
  *    (set_caption_overrides REPLACES the layer, so a partial body would
  *    silently clear the rest).
- *  - Trim handles as a track under the player; the cuts.py gate (min/max
- *    with legacy grandfathering, shipped by /editor) is enforced
- *    client-side AND server-side (the mirror re-validates verbatim).
+ *  - Trim handles as a track under the player; CF-1 (2026-12-18):
+ *    the cuts.py duration fence is DEAD — handles clamp to the WINDOW
+ *    bounds client-side and the server re-validates start < end only.
  *  - Shot markers on the track. Honest labels: the pipeline has NO
  *    transitions (M7 renders hard cuts); "tracking" = the existing
  *    face-follow layout — surfaced as-is, never invented.
