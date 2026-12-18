@@ -201,6 +201,26 @@ def test_panel_open_button_disables_only_on_busy():
     assert "disabled={busy || stageBusy || !hasPreview}" not in src
 
 
+def test_candidates_stay_at_the_subject_stage_only():
+    """D-CF-3-5 observation pin: the subject-candidate vocabulary lives
+    ONLY in the pick panel, its stage host, and the API types — a new
+    candidate surface elsewhere fails this pin (the user directive:
+    candidates at the subject stage only)."""
+    allowed = {"SubjectPickPanel.tsx", "ReframeStage.tsx", "api.ts"}
+    offenders = []
+    for path in sorted(UI_SRC.rglob("*")):
+        if path.suffix not in (".ts", ".tsx") or path.name in allowed:
+            continue
+        src = path.read_text(encoding="utf-8")
+        if (
+            "subject-candidate" in src
+            or "CandidateTrack" in src
+            or ".candidates" in src
+        ):
+            offenders.append(path.name)
+    assert offenders == []
+
+
 # ---------------------------------------------------------------------------
 # Shipped-UI gates
 # ---------------------------------------------------------------------------
