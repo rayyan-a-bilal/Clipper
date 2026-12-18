@@ -217,10 +217,13 @@ def test_video_preview_extracted_not_duplicated():
     studio and the editor must never grow two copies of the player."""
     vp = UI_SRC / "components" / "VideoPreview.tsx"
     assert vp.is_file(), "shared VideoPreview component missing"
-    editor = (UI_SRC / "pages" / "ClipEditorPage.tsx").read_text(
+    # CF-5 re-aim (D-CF-5-5): the R3 editor page retired; the rendered
+    # clip's player home is now the export stage — it consumes the SAME
+    # shared component (no second copy of the player).
+    editor = (UI_SRC / "components" / "ExportStage.tsx").read_text(
         encoding="utf-8"
     )
-    assert "VideoPreview" in editor, "R3 editor not refactored onto VideoPreview"
+    assert "VideoPreview" in editor, "export stage does not use the shared player"
     studio = (UI_SRC / "pages" / "StudioPage.tsx").read_text(encoding="utf-8")
     assert "VideoPreview" in studio, "studio does not use the shared player"
     # the six studio stages (audit §4 IA) exist exactly once, as vocabulary

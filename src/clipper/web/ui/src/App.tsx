@@ -7,7 +7,7 @@ import { parseStudioRoute } from "./lib/studionav";
 import { NotifyProvider } from "./lib/notify";
 import { ThemeProvider } from "./lib/theme";
 import { AssetLibraryPage } from "./pages/AssetLibraryPage";
-import { ClipEditorPage } from "./pages/ClipEditorPage";
+import { ClipRedirect } from "./components/ClipRedirect";
 import { ClipPostingPage } from "./pages/ClipPostingPage";
 import { GpuPage } from "./pages/GpuPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
@@ -46,7 +46,9 @@ import { UsersPage } from "./pages/UsersPage";
  *   #/job/<id>/studio[/<stage>][/clip/<clipId>]
  *                 studio workspace (studio-redesign S2; the clip tail
  *                 is the UX-3 selection channel — D-UX3-1)
- *   #/clip/<id>   player-first clip editor (lane R3)
+ *   #/clip/<id>   retired editor route — the CF-5 redirect shim
+ *                 (resolves the clip's job + the frozen destination
+ *                 law, lands in the studio; D-CF-5-1)
  *   #/posts       posting outbox (lane R4)
  *   #/clip/<id>/posting  clip posting sheet (lane R4)
  *   #/gpu         GPU monitor (lane R4)
@@ -141,7 +143,9 @@ function Shell() {
           ) : postingClipId ? (
             <ClipPostingPage key={postingClipId} clipId={postingClipId} />
           ) : clipId ? (
-            <ClipEditorPage key={clipId} clipId={clipId} />
+            /* CF-5 (D-CF-5-1): the editor page retired — old deep links
+               ride the honest redirect shim into the studio. */
+            <ClipRedirect key={clipId} clipId={clipId} />
           ) : route === "#/projects" || route.startsWith("#/projects?") ? (
             /* D1 (D-D1-1): the dedicated project view — the absorption
                point promised in D-D1-1 shipped in D2 (D-D2-1). The

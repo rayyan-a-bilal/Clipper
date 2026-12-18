@@ -138,10 +138,11 @@ def test_carry_helper_lives_in_lib_and_matches_the_mirror():
 
 
 def test_clip_editor_uses_the_shared_carry():
-    """ClipEditorPage imports the shared carry — no second copy of the
-    key list (one copy, never a fork)."""
-    src = _read("pages/ClipEditorPage.tsx")
-    assert "lib/captions" in src, "editor must import the shared carry"
+    """The caption surface imports the shared carry — no second copy of
+    the key list (one copy, never a fork). CF-5 re-aim (D-CF-5-5): the
+    editor page retired; CaptionsStage IS the caption home now."""
+    src = _read("components/CaptionsStage.tsx")
+    assert "lib/captions" in src, "caption stage must import the shared carry"
     assert "const CAPTION_KEYS" not in src, "local key list must be gone"
 
 

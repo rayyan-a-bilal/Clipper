@@ -179,11 +179,14 @@ def test_studio_page_renders_the_audio_indicator():
 
 
 def test_r3_editor_stays_unaffected():
-    """The clip editor keeps its burned-in-audio player: it grows
-    NEITHER the companion-audio prop NOR the indicator channel."""
-    editor = (SRC / "pages" / "ClipEditorPage.tsx").read_text(encoding="utf-8")
-    assert "audioSrc" not in editor
-    assert "onAudioState" not in editor
+    """The rendered-clip player keeps its burned-in-audio shape: it
+    grows NEITHER the companion-audio prop NOR the indicator channel.
+    CF-5 re-aim (D-CF-5-5): the editor page retired — the surviving
+    rendered-clip players are the stages."""
+    for name in ("CaptionsStage.tsx", "ExportStage.tsx"):
+        editor = (SRC / "components" / name).read_text(encoding="utf-8")
+        assert "audioSrc" not in editor, f"{name} grew audioSrc (UX-2 fence)"
+        assert "onAudioState" not in editor, f"{name} grew onAudioState"
 
 
 def test_m1_proxy_stays_video_only():

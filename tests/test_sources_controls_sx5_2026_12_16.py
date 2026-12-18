@@ -30,7 +30,9 @@ LIB = SRC / "lib" / "playerctl.ts"
 COMPONENT = SRC / "components" / "SourceControls.tsx"
 VIDEO_PREVIEW = SRC / "components" / "VideoPreview.tsx"
 STUDIO_PAGE = SRC / "pages" / "StudioPage.tsx"
-EDITOR_PAGE = SRC / "pages" / "ClipEditorPage.tsx"
+# CF-5 re-aim (D-CF-5-5): the editor page died; CaptionOverlay is the
+# surviving non-studio VideoPreview consumer that keeps native controls.
+EDITOR_PAGE = SRC / "components" / "CaptionOverlay.tsx"
 
 
 # -- node harness over the REAL TS module -------------------------------------

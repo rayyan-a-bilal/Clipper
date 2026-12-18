@@ -28,7 +28,7 @@
  *    through the G4 mirror (two-phase). The layout-override knobs stay
  *    as the coarse manual-framing path in the clip editor.
  */
-import { Camera, RefreshCw, Crop, Users } from "lucide-react";
+import { Camera, RefreshCw, ChevronRight, Crop, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { GlassPanel, QuietBadge } from "./bits";
@@ -36,6 +36,7 @@ import { GlassButton } from "./GlassButton";
 import { BatchReframeSection } from "./BatchReframeSection";
 import { ManualCropPanel } from "./ManualCropPanel";
 import { SubjectPickPanel } from "./SubjectPickPanel";
+import { TrimTrack } from "./TrimTrack";
 import type {
   SubjectOverlayTrack,
   TrackingHostState,
@@ -115,6 +116,11 @@ export function ReframeStage({
   const [previewAt, setPreviewAt] = useState<number | null>(null);
   /* the lifted boundary host state (UR-4b: subject boxes ride along) */
   const [hostState, setHostState] = useState<TrackingHostState | null>(null);
+  /* CF-5 (D-CF-5-2): the framing disclosure — the retired clip editor's
+     coarse-knob set (the job page's StyleForm field set), collapsed by
+     default. Draft state, prefilled per clip from the envelope. */
+  const [framingOpen, setFramingOpen] = useState(false);
+  const [framing, setFraming] = useState<Record<string, string>>({});
 
   /* keep a valid selection as regions change; UX-3 (D-UX3-7): the URL
      clip seeds/adopts first (invalid id falls through quietly). */
@@ -277,6 +283,64 @@ export function ReframeStage({
     }
   }
 
+  /* CF-5 (D-CF-5-2): the trim fold — the EXISTING /trim mirror; the
+     saved cut lands on the next re-render (the track says so). */
+  async function saveTrim(start: number, end: number) {
+    if (base === null || busy !== null) return false;
+    setBusy("trim");
+    try {
+      const r = await postJson<{ message: string }>(`${base}/trim`, {
+        start: start.toFixed(2),
+        end: end.toFixed(2),
+      });
+      toast(r.message || "trimmed — re-render to apply", "ok");
+      await loadEnv();
+      return true;
+    } catch (e) {
+      const text = e instanceof ApiError ? e.message : String(e);
+      toast(text, "err");
+      note(text, "err");
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /* CF-5 (D-CF-5-2): the framing knobs fold — the EXISTING /layout
+     mirror. CARRY rule (the merge law): the route merges font +
+     safe-zone platform onto the clip's caption layer, so the body
+     carries the clip's CURRENT font and platform even though the
+     disclosure only edits font visibly (the platform field is covered
+     by the caption studio's Effects knob — same caption-layer field). */
+  async function saveFraming() {
+    if (base === null || env === null || busy !== null) return;
+    setBusy("framing");
+    const caps = (env.clip.caption_overrides ?? {}) as Record<
+      string,
+      unknown
+    >;
+    try {
+      const r = await postJson<{ message: string }>(`${base}/layout`, {
+        style: framing.style ?? "",
+        font: framing.font ?? "",
+        safe_zone_platform:
+          typeof caps.safe_zone_platform === "string"
+            ? caps.safe_zone_platform
+            : "",
+        score_threshold: framing.score_threshold ?? "",
+        face_follow_enabled: framing.face_follow_enabled ?? "",
+      });
+      toast(r.message || "style / layout saved — re-render to apply", "ok");
+      await loadEnv();
+    } catch (e) {
+      const text = e instanceof ApiError ? e.message : String(e);
+      toast(text, "err");
+      note(text, "err");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function burnPreview() {
     if (base === null || busy !== null) return;
     setBusy("preview");
@@ -297,6 +361,36 @@ export function ReframeStage({
 
   const current = env?.clip.format ?? null;
   const aspect = ASPECTS.find((a) => a.id === current) ?? null;
+
+  /* CF-5 (D-CF-5-2): the framing draft seeds from the clip's committed
+     layers on every envelope load (a clip switch = a clean draft; the
+     post-save reload re-seeds from server truth). */
+  useEffect(() => {
+    if (env === null) return;
+    const caps = (env.clip.caption_overrides ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const layout = (env.clip.layout_overrides ?? {}) as Record<
+      string,
+      unknown
+    >;
+    setFraming({
+      style: env.clip.style_id ?? "",
+      font: typeof caps.font === "string" ? caps.font : "",
+      score_threshold:
+        typeof layout.score_threshold === "number"
+          ? String(layout.score_threshold)
+          : "",
+      face_follow_enabled:
+        layout.face_follow_enabled === undefined ||
+        layout.face_follow_enabled === null
+          ? ""
+          : layout.face_follow_enabled
+            ? "true"
+            : "false",
+    });
+  }, [env]);
 
   return (
     <GlassPanel className="min-w-0 p-4 sm:p-6">
@@ -366,6 +460,21 @@ export function ReframeStage({
               one-player law — the workspace player above IS the preview
               surface (boundary + editor overlay ride it). */}
           <div className="mt-4 flex min-w-0 flex-col gap-3">
+              {/* CF-5 (D-CF-5-2): the trim fold — WHICH part of the
+                  source becomes the clip (temporal shaping) comes
+                  before the crop shaping. The M15 gesture law rides
+                  verbatim; the playhead is the SOURCE playhead (the
+                  studio player is source-only, D-UX3-5). */}
+              {env !== null && clipId !== null && (
+                <TrimTrack
+                  key={clipId}
+                  data={env}
+                  busy={busy}
+                  playhead={vTime}
+                  onSave={(s, e) => saveTrim(s, e)}
+                />
+              )}
+
               {/* the aspect selector — commits via the V0 per-clip
                   format mirror (server message is the toast; the format
                   badge swaps instantly with the selection) */}
@@ -512,6 +621,122 @@ export function ReframeStage({
                 </figure>
               )}
 
+              {/* CF-5 (D-CF-5-2): the framing disclosure — the retired
+                  clip editor's coarse knob set, collapsed by default
+                  (the stage stays about the player; the knobs ride the
+                  existing /layout mirror). */}
+              <div className="min-w-0 rounded-r1 border border-line bg-paper">
+                <button
+                  type="button"
+                  aria-expanded={framingOpen}
+                  onClick={() => setFramingOpen((o) => !o)}
+                  className="flex w-full items-center gap-1.5 px-3 py-2 text-xs font-medium text-ink-soft hover:text-ink"
+                >
+                  <ChevronRight
+                    aria-hidden
+                    size={13}
+                    className={`transition-transform duration-150 ${framingOpen ? "rotate-90" : ""}`}
+                  />
+                  coarse framing (style · font · face knobs)
+                </button>
+                {framingOpen && env !== null && (
+                  <div className="grid grid-cols-1 gap-2 border-t border-line p-3 sm:grid-cols-2">
+                    <label className="min-w-0">
+                      <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">
+                        caption style
+                      </span>
+                      <select
+                        className="w-full min-w-0 rounded-r1 border border-line bg-card px-2 py-1.5 text-xs text-ink"
+                        value={framing.style ?? ""}
+                        onChange={(e) =>
+                          setFraming((f) => ({ ...f, style: e.target.value }))
+                        }
+                      >
+                        <option value="">none</option>
+                        {env.styles.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="min-w-0">
+                      <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">
+                        font
+                      </span>
+                      <select
+                        className="w-full min-w-0 rounded-r1 border border-line bg-card px-2 py-1.5 text-xs text-ink"
+                        value={framing.font ?? ""}
+                        onChange={(e) =>
+                          setFraming((f) => ({ ...f, font: e.target.value }))
+                        }
+                      >
+                        <option value="">inherit</option>
+                        {env.fonts.map((f) => (
+                          <option key={f.family} value={f.family}>
+                            {f.family}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="min-w-0">
+                      <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">
+                        face threshold
+                      </span>
+                      <input
+                        type="number"
+                        step="0.05"
+                        min="0"
+                        max="1"
+                        className="w-full min-w-0 rounded-r1 border border-line bg-card px-2 py-1.5 text-xs text-ink"
+                        value={framing.score_threshold ?? ""}
+                        placeholder="inherit"
+                        onChange={(e) =>
+                          setFraming((f) => ({
+                            ...f,
+                            score_threshold: e.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="min-w-0">
+                      <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">
+                        face follow
+                      </span>
+                      <select
+                        className="w-full min-w-0 rounded-r1 border border-line bg-card px-2 py-1.5 text-xs text-ink"
+                        value={framing.face_follow_enabled ?? ""}
+                        onChange={(e) =>
+                          setFraming((f) => ({
+                            ...f,
+                            face_follow_enabled: e.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">inherit</option>
+                        <option value="true">on</option>
+                        <option value="false">off</option>
+                      </select>
+                    </label>
+                    <div className="col-span-full flex flex-wrap items-center gap-2">
+                      <GlassButton
+                        type="button"
+                        disabled={busy !== null}
+                        title="save the framing knobs — re-render to apply"
+                        onClick={() => void saveFraming()}
+                      >
+                        save framing
+                      </GlassButton>
+                      <span className="text-[0.6875rem] text-ink-soft">
+                        saves immediately, applies on the next re-render —
+                        the safe-zone platform knob lives in the caption
+                        studio
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* the card's honest copy */}
               <div className="rounded-r1 border border-line bg-paper p-3 text-xs leading-relaxed text-ink-soft">
                 <p>
@@ -526,16 +751,9 @@ export function ReframeStage({
                 </p>
                 <p className="mt-1.5">
                   Manual crop (the drag window on the player) overrides the
-                  AI crop
-                  where you set it; coarse framing knobs (forced layout,
-                  face-follow) live in the clip editor —{" "}
-                  <a
-                    href={`#/clip/${encodeURIComponent(clipId ?? "")}`}
-                    className="font-medium text-ink underline hover:text-accent-deep"
-                  >
-                    open the clip editor
-                  </a>
-                  .
+                  AI crop where you set it; the coarse knobs (style, font,
+                  face-follow, threshold) live in the framing disclosure
+                  above.
                 </p>
               </div>
           </div>

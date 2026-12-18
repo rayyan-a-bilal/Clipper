@@ -9,20 +9,18 @@
  *    flight — the 2.5 s poll never drags the registry with it);
  *  - the classic UI stays the fallback until R4 (row links in the jobs
  *    list already pointed there; the head keeps a "classic" escape).
- * R3 replaces the per-clip edit forms below with the player-first
- * editor — this lane ships mutation PARITY, not the crown jewel. */
+ * CF-5 (clip-flow simplify, 2026-12-18, D-CF-5-3): this page is
+ * MANAGEMENT ONLY — the per-clip editing verbs (approve/reject/
+ * re-render/re-layout) and the trim/captions/style edit forms died in
+ * the page-consolidation lane; editing lives in the studio and the
+ * retired #/clip/<id> editor redirects there. */
 import {
-  Check,
   ChevronLeft,
-  ChevronRight,
-  Clapperboard,
   MonitorPlay,
-  RefreshCw,
   Send,
   Sparkles,
   Square,
   Trash2,
-  X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -41,10 +39,6 @@ import { BatchApplyPanel } from "../components/BatchApplyPanel";
 const POLL_MS = 2500;
 const IN_FLIGHT = new Set(["queued", "running"]);
 
-const inputCls =
-  "w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink placeholder:text-ink-soft/60";
-const labelCls =
-  "mb-1 block text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-soft";
 /* SP-11 (D-SP11-1): every pill action below rides the GlassButton
  * primitive; the per-file btnCls constant retired with its last site. */
 const sectionCls =
@@ -356,9 +350,6 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
                 clip={clip}
                 quick={job.mode === "quick"}
                 busy={busy}
-                styles={data.styles ?? []}
-                fonts={data.fonts ?? []}
-                safeZones={data.safe_zone_names ?? []}
                 batchSelected={batchSel.has(clip.clip_id)}
                 onToggleBatch={(id) =>
                   setBatchSel((prev) => {
@@ -524,9 +515,6 @@ function ClipCard({
   clip,
   quick,
   busy,
-  styles,
-  fonts,
-  safeZones,
   batchSelected,
   onToggleBatch,
   onMutate,
@@ -536,9 +524,6 @@ function ClipCard({
    * construction) — the gallery must not dress them up. */
   quick: boolean;
   busy: string | null;
-  styles: Array<{ id: string; label: string }>;
-  fonts: Array<{ family: string; file: string }>;
-  safeZones: string[];
   batchSelected: boolean;
   onToggleBatch: (clipId: string) => void;
   onMutate: (
@@ -549,27 +534,6 @@ function ClipCard({
   ) => Promise<boolean>;
 }) {
   const base = `/api/ui/clips/${encodeURIComponent(clip.clip_id)}`;
-  const caps = clip.caption_overrides ?? {};
-  const layout = (clip.layout_overrides ?? {}) as Record<string, unknown>;
-  const [open, setOpen] = useState(false);
-
-  async function approveReject(kind: "approve" | "reject") {
-    await onMutate(
-      `${clip.clip_id}:${kind}`,
-      `${base}/${kind}`,
-      {},
-      kind === "approve" ? "clip approved" : "clip rejected",
-    );
-  }
-
-  async function rerender(relayout: boolean) {
-    await onMutate(
-      `${clip.clip_id}:rerender`,
-      `${base}/rerender`,
-      { relayout: relayout ? "true" : "" },
-      "re-render queued — watch Activity",
-    );
-  }
 
   async function deleteClip() {
     if (
@@ -672,54 +636,10 @@ function ClipCard({
         </p>
       )}
 
-      {/* persistent action bar */}
+      {/* management action bar — CF-5 (D-CF-5-3): the EDITING verbs
+          (approve/reject/re-render/re-layout) and the player-editor link
+          live in the studio now; this bar carries management only. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        {clip.status === "pending_qc" && (
-          <GlassButton
-            type="button"
-            variant="primary"
-            disabled={busy !== null}
-            onClick={() => void approveReject("approve")}
-            icon={<Check size={13} aria-hidden />}
-          >
-            approve
-          </GlassButton>
-        )}
-        {clip.status !== "rejected" && (
-          <GlassButton
-            type="button"
-            disabled={busy !== null}
-            onClick={() => void approveReject("reject")}
-            icon={<X size={13} aria-hidden />}
-          >
-            reject
-          </GlassButton>
-        )}
-        <GlassButton
-          type="button"
-          disabled={busy !== null}
-          onClick={() => void rerender(false)}
-          title="queue a re-render (watch Activity)"
-          icon={<RefreshCw size={13} aria-hidden />}
-        >
-          re-render
-        </GlassButton>
-        <GlassButton
-          type="button"
-          disabled={busy !== null}
-          onClick={() => void rerender(true)}
-          title="queue a re-render WITH a fresh face/layout pass"
-          icon={<RefreshCw size={13} aria-hidden />}
-        >
-          re-layout
-        </GlassButton>
-        <a
-          href={`#/clip/${encodeURIComponent(clip.clip_id)}`}
-          title="open the player-first clip editor"
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-accent/50 bg-accent-deep/10 px-3 py-1.5 text-xs font-semibold text-accent-deep hover:opacity-90"
-        >
-          <Clapperboard size={13} aria-hidden /> player editor
-        </a>
         <a
           href={`#/clip/${encodeURIComponent(clip.clip_id)}/posting`}
           title="open the posting sheet (eligibility + payload preview)"
@@ -742,7 +662,7 @@ function ClipCard({
         >
           Regen metadata
         </GlassButton>
-        <label className="ml-1 inline-flex cursor-pointer select-none items-center gap-1.5 text-xs font-medium text-ink-soft" title="select for batch apply">
+        <label className="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs font-medium text-ink-soft" title="select for batch apply">
           <input
             type="checkbox"
             checked={batchSelected}
@@ -764,31 +684,9 @@ function ClipCard({
         </GlassButton>
       </div>
 
-      {/* edit forms (R2 parity; R3 replaces with the player-first editor) */}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-fit items-center gap-1 text-xs font-medium text-ink-soft hover:text-ink"
-      >
-        <ChevronRight
-          aria-hidden
-          size={13}
-          className={`transition-transform duration-150 ${open ? "rotate-90" : ""}`}
-        />
-        edit trim · captions · style
-      </button>
-      {open && (
-        <div className="flex min-w-0 flex-col gap-4 rounded border border-line bg-paper p-3">
-          <TrimForm clip={clip} base={base} busy={busy} onMutate={onMutate} />
-          <CaptionForm clip={clip} caps={caps} base={base} busy={busy} fonts={fonts} onMutate={onMutate} />
-          <StyleForm clip={clip} layout={layout} base={base} busy={busy} styles={styles} safeZones={safeZones} fonts={fonts} caps={caps} onMutate={onMutate} />
-        </div>
-      )}
     </li>
   );
 }
-
 function ClipPlaceholder({ clip }: { clip: UiClipCard }) {
   const [broken, setBroken] = useState(false);
   if (!broken) {
@@ -838,264 +736,4 @@ function PlatformMarks() {
       ))}
     </span>
   );
-}
-
-/* -- trim ---------------------------------------------------------------- */
-
-function TrimForm({
-  clip,
-  base,
-  busy,
-  onMutate,
-}: {
-  clip: UiClipCard;
-  base: string;
-  busy: string | null;
-  onMutate: (key: string, url: string, body?: Record<string, string>, ok?: string) => Promise<boolean>;
-}) {
-  const cut = clip.effective_cut ?? [clip.start, clip.end];
-  const [start, setStart] = useState(String(cut[0]));
-  const [end, setEnd] = useState(String(cut[1]));
-  const dur = Number(end) - Number(start);
-  // Mirror the classic gate hint (cuts.py 15 s floor / 75 s ceiling);
-  // the SERVER is the authority — this hint just saves a round trip.
-  const lenOk = dur >= 15 && dur <= 75;
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void onMutate(
-          `${clip.clip_id}:trim`,
-          `${base}/trim`,
-          { start, end },
-          "trimmed — re-render to apply",
-        );
-      }}
-      aria-label={`trim ${clip.clip_id}`}
-    >
-      <span className={labelCls}>Trim (seconds)</span>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="w-28">
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">start</span>
-          <input className={inputCls} type="number" step="0.1" min="0" required
-            value={start} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label className="w-28">
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">end</span>
-          <input className={inputCls} type="number" step="0.1" min="0" required
-            value={end} onChange={(e) => setEnd(e.target.value)} />
-        </label>
-        <GlassButton type="submit" disabled={busy !== null}>
-          save trim
-        </GlassButton>
-      </div>
-      <p className={`mt-1 text-[0.6875rem] ${lenOk ? "text-ink-soft" : "text-warn"}`}>
-        length {fmtTime(Number.isFinite(dur) ? dur : null)} — the gate keeps
-        clips between 15s and 75s (the server enforces it verbatim).
-      </p>
-    </form>
-  );
-}
-
-/* -- captions (a compact knob set; the full 20-knob wall is R3) ---------- */
-
-const inheritOpt = (
-  <option value="">inherit</option>
-);
-
-function CaptionForm({
-  clip,
-  caps,
-  base,
-  busy,
-  fonts,
-  onMutate,
-}: {
-  clip: UiClipCard;
-  caps: Record<string, unknown>;
-  base: string;
-  busy: string | null;
-  fonts: Array<{ family: string; file: string }>;
-  onMutate: (key: string, url: string, body?: Record<string, string>, ok?: string) => Promise<boolean>;
-}) {
-  const [enabled, setEnabled] = useState(
-    caps.enabled === undefined || caps.enabled === null ? "" : caps.enabled ? "true" : "false",
-  );
-  const [font, setFont] = useState(typeof caps.font === "string" ? caps.font : "");
-  const [size, setSize] = useState(numStr(caps.size));
-  const [marginV, setMarginV] = useState(numStr(caps.margin_v));
-  const [maxLines, setMaxLines] = useState(numStr(caps.max_lines));
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void onMutate(
-          `${clip.clip_id}:caption`,
-          `${base}/caption`,
-          { enabled, font, size, margin_v: marginV, max_lines: maxLines },
-          "caption knobs saved",
-        );
-      }}
-      aria-label={`captions for ${clip.clip_id}`}
-    >
-      <span className={labelCls}>Captions (empty = inherit)</span>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        <label>
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">on/off</span>
-          <select className={inputCls} value={enabled} onChange={(e) => setEnabled(e.target.value)}>
-            {inheritOpt}
-            <option value="true">on</option>
-            <option value="false">off</option>
-          </select>
-        </label>
-        <label className="col-span-2">
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">font</span>
-          <select className={inputCls} value={font} onChange={(e) => setFont(e.target.value)}>
-            {inheritOpt}
-            {fonts.map((f) => (
-              <option key={f.family} value={f.family}>{f.family}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">size</span>
-          <input className={inputCls} type="number" min="1" value={size}
-            onChange={(e) => setSize(e.target.value)} />
-        </label>
-        <label>
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">margin v</span>
-          <input className={inputCls} type="number" min="0" value={marginV}
-            onChange={(e) => setMarginV(e.target.value)} />
-        </label>
-        <label>
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">max lines</span>
-          <input className={inputCls} type="number" min="1" value={maxLines}
-            onChange={(e) => setMaxLines(e.target.value)} />
-        </label>
-      </div>
-      <div className="mt-2 flex items-center gap-2">
-        <GlassButton type="submit" disabled={busy !== null}>
-          save captions
-        </GlassButton>
-        <span className="text-[0.6875rem] text-ink-soft">re-render to see them</span>
-      </div>
-    </form>
-  );
-}
-
-/* -- style / layout ------------------------------------------------------- */
-
-function StyleForm({
-  clip,
-  layout,
-  base,
-  busy,
-  styles,
-  safeZones,
-  fonts,
-  caps,
-  onMutate,
-}: {
-  clip: UiClipCard;
-  layout: Record<string, unknown>;
-  base: string;
-  busy: string | null;
-  styles: Array<{ id: string; label: string }>;
-  safeZones: string[];
-  fonts: Array<{ family: string; file: string }>;
-  caps: Record<string, unknown>;
-  onMutate: (key: string, url: string, body?: Record<string, string>, ok?: string) => Promise<boolean>;
-}) {
-  // The layout route MERGES font/platform onto the clip's caption layer —
-  // the form must carry the CURRENT font or it would clear it (the
-  // classic mutations.js form has the same rule).
-  const [style, setStyle] = useState(clip.style_id ?? "");
-  const [font, setFont] = useState(typeof caps.font === "string" ? caps.font : "");
-  const [platform, setPlatform] = useState(
-    typeof caps.safe_zone_platform === "string" ? caps.safe_zone_platform : "",
-  );
-  const [threshold, setThreshold] = useState(numStr(layout.score_threshold));
-  const [follow, setFollow] = useState(
-    layout.face_follow_enabled === undefined || layout.face_follow_enabled === null
-      ? ""
-      : layout.face_follow_enabled
-        ? "true"
-        : "false",
-  );
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void onMutate(
-          `${clip.clip_id}:layout`,
-          `${base}/layout`,
-          {
-            style,
-            font,
-            safe_zone_platform: platform,
-            score_threshold: threshold,
-            face_follow_enabled: follow,
-          },
-          "style / layout saved — re-render to apply",
-        );
-      }}
-      aria-label={`style and layout for ${clip.clip_id}`}
-    >
-      <span className={labelCls}>Style &amp; layout (empty = inherit)</span>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <label>
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">style</span>
-          <select className={inputCls} value={style} onChange={(e) => setStyle(e.target.value)}>
-            <option value="">none</option>
-            {styles.map((s) => (
-              <option key={s.id} value={s.id}>{s.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="col-span-2">
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">font</span>
-          <select className={inputCls} value={font} onChange={(e) => setFont(e.target.value)}>
-            {inheritOpt}
-            {fonts.map((f) => (
-              <option key={f.family} value={f.family}>{f.family}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">platform</span>
-          <select className={inputCls} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            {inheritOpt}
-            {safeZones.map((z) => (
-              <option key={z} value={z}>{z}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="mb-0.5 block text-[0.6875rem] text-ink-soft">face threshold</span>
-          <input className={inputCls} type="number" step="0.05" min="0" max="1"
-            value={threshold} onChange={(e) => setThreshold(e.target.value)} />
-        </label>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
-          face follow
-          <select className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
-            value={follow} onChange={(e) => setFollow(e.target.value)}>
-            {inheritOpt}
-            <option value="true">on</option>
-            <option value="false">off</option>
-          </select>
-        </label>
-        <GlassButton type="submit" disabled={busy !== null}>
-          save style &amp; layout
-        </GlassButton>
-      </div>
-    </form>
-  );
-}
-
-/** number-or-empty for a form field (pydantic values → inputs; null stays
- * blank = inherit, never "null"). */
-function numStr(v: unknown): string {
-  return typeof v === "number" ? String(v) : "";
 }

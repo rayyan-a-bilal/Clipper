@@ -34,7 +34,9 @@ from tests.test_m9g_mutations import C1, JOB
 REPO = Path(__file__).resolve().parent.parent
 UI_SRC = REPO / "src" / "clipper" / "web" / "ui" / "src"
 MANUALCLIP_TS = UI_SRC / "lib" / "manualclip.ts"
-EDITOR_TSX = UI_SRC / "pages" / "ClipEditorPage.tsx"
+# CF-5 re-aim (D-CF-5-5): the clamp law left the retired editor page
+# and lives on in the TrimTrack component it folded into ReframeStage.
+EDITOR_TSX = UI_SRC / "components" / "TrimTrack.tsx"
 STUDIO_TSX = UI_SRC / "pages" / "StudioPage.tsx"
 
 C3 = f"{JOB}-clip03"  # the slot a new window-clip takes in the m9g tree
@@ -443,8 +445,9 @@ def test_manualclip_source_has_no_fence_mirror():
 
 
 def test_editor_page_has_no_gate_fence():
-    """D-CF-1-4: ClipEditorPage trims clamp to the WINDOW bounds only —
-    no gate.min_s/gate.max_s reads, no fence copy."""
+    """D-CF-1-4, CF-5 re-aim (D-CF-5-5): the trim clamp law lives on in
+    TrimTrack — it clamps to the WINDOW bounds only; no gate.min_s/
+    gate.max_s reads, no fence copy."""
     src = _strip_comments(EDITOR_TSX.read_text(encoding="utf-8"))
     assert "gate.min_s" not in src
     assert "gate.max_s" not in src

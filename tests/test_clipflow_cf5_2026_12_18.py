@@ -14,6 +14,7 @@ Source-level pins (the established lane pattern): CPU only, no browser,
 no network. The shipped-UI proof is the CDP walk (session report).
 """
 
+import re
 from pathlib import Path
 
 from tests.webdist import assert_dist_ban_clean
@@ -55,7 +56,7 @@ def test_app_renders_the_redirect_shim_not_an_editor() -> None:
     assert "ClipEditorPage" not in app, "the retired editor is still imported"
     assert "ClipRedirect" in app, "the bare clip route must render the shim"
     # posting precedence survives (the /posting suffix beats the bare route)
-    assert app.index("postingClipId") < app.index("ClipRedirect")
+    assert app.index("postingClipId ? (") < app.index("<ClipRedirect")
 
 
 def test_shim_redirects_via_the_frozen_destination_law() -> None:
@@ -120,20 +121,24 @@ def test_job_detail_sheds_every_editing_verb() -> None:
     NO editor link. Management verbs (metadata regen, batch, delete,
     post sheet, download) survive."""
     src = _read(JOB_DETAIL)
+    # the call-site shapes (template-literal mirror URLs) — comments
+    # naming the dead verbs are fine; MUTATION CALLS are not
     for dead in (
-        "/approve",
-        "/reject",
-        "/rerender",
-        "/trim",
-        "/caption",
-        "/layout",
+        "}/approve",
+        "}/reject",
+        "}/rerender",
+        "}/trim",
+        "}/caption",
+        "}/layout",
         "TrimForm",
         "CaptionForm",
         "StyleForm",
         "edit trim",
-        "#/clip/",
     ):
         assert dead not in src, f"job detail still carries editing verb {dead!r}"
+    # the ONLY sanctioned clip-family link is the posting sheet
+    for h in re.findall(r"href=\{`#/clip/[^`]*`", src):
+        assert h.endswith("/posting`"), f"dead editor link survived: {h}"
     # the management survivors stay
     for alive in ("metadata/regen", "batch", "delete", "/posting"):
         assert alive in src, f"management verb {alive!r} was lost"
@@ -158,7 +163,12 @@ def test_no_surface_links_the_retired_editor_route() -> None:
     links must be destinations, not redirects). HomePage's recent-clips
     links are the sanctioned exception (they predate the fold and the
     shim is their redirect; the D2 pin keeps them)."""
-    assert f"#/clip/${{encodeURIComponent(region.clip_id)}}" not in _read(EXPORT)
+    export = _read(EXPORT)
+    # the ONLY sanctioned bare-clip-family link is the posting sheet
+    hrefs = re.findall(r"href=\{`#/clip/[^`]*`", export)
+    assert hrefs, "the posting link should still exist"
+    for h in hrefs:
+        assert h.endswith("/posting`"), f"dead editor link survived: {h}"
     reframe = _read(REFRAME)
     assert "open the clip editor" not in reframe
     assert "#/clip/" not in reframe

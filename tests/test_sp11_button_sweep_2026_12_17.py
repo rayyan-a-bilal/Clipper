@@ -28,13 +28,15 @@ PRIMITIVE = UI_SRC / "components" / "GlassButton.tsx"
 #: D-SP11-2 — the documented keeps: file → exact raw `<button` count
 #: that REMAINS after the sweep (domain grammar, never migrated).
 CENSUS_KEEP: dict[str, int] = {
-    "pages/JobDetailPage.tsx": 1,  # section chevron disclosure
-    "pages/ClipEditorPage.tsx": 1,  # trim handles (one JSX site, M15)
+    # CF-5 (D-CF-5-5): JobDetailPage's keep died with the edit-form
+    # disclosures; TrimTrack inherits the editor's trim-handle keep.
+    "pages/JobDetailPage.tsx": 0,
+    "components/TrimTrack.tsx": 1,  # trim handles (one JSX site, M15)
     "pages/StudioPage.tsx": 6,  # D-SP6-4 rail/timeline grammar
     "pages/StudioPreviewPage.tsx": 0,
     "pages/NewJobForm.tsx": 1,  # file-remove micro ×
     "components/SubjectPickPanel.tsx": 1,  # candidate chips
-    "components/ReframeStage.tsx": 0,
+    "components/ReframeStage.tsx": 1,  # framing disclosure header (CF-5)
     "components/JobSettingsPanel.tsx": 1,  # disclosure header
     "components/CaptionsStage.tsx": 1,  # preset rows
     "pages/ClipPostingPage.tsx": 0,
@@ -55,12 +57,14 @@ CENSUS_KEEP: dict[str, int] = {
     "pages/GpuPage.tsx": 0,
     "components/bits.tsx": 1,  # GlassTabs (F6)
     "components/NavDrawer.tsx": 1,  # theme toggle (F7 nav grammar)
+    "components/ClipRedirect.tsx": 0,  # CF-5 shim — buttons-free
 }
 
 #: Files whose pill actions ALL migrated — they must import the primitive.
 FULLY_MIGRATED = [
     "pages/StudioPreviewPage.tsx",
     "components/ReframeStage.tsx",
+    "components/TrimTrack.tsx",
     "pages/ClipPostingPage.tsx",
     "components/ManualCropPanel.tsx",
     "components/JobRow.tsx",
@@ -75,7 +79,8 @@ FULLY_MIGRATED = [
 #: Per-file constants whose LAST raw site migrated (D-SP11-5).
 RETIRED_CONSTANTS = {
     "pages/JobDetailPage.tsx": ["btnCls"],
-    "pages/ClipEditorPage.tsx": ["btnCls"],
+    # CF-5 (D-CF-5-5): the editor page died; TrimTrack never grew a
+    # btnCls copy (it shipped on the primitive from day one).
     "components/ReframeStage.tsx": ["btnCls"],
     "components/JobSettingsPanel.tsx": ["btnCls", "btnPrimary"],
     "components/CaptionsStage.tsx": ["btnCls"],
@@ -157,10 +162,10 @@ def test_icon_variant_gets_its_documented_size() -> None:
 @pytest.mark.parametrize(
     ("rel", "needles"),
     [
-        ("pages/JobDetailPage.tsx", ["/metadata/regen", "save trim",
-                                     "save captions", "delete job"]),
-        ("pages/ClipEditorPage.tsx", ["/approve", "/reject", "/rerender",
-                                      "apply &amp; commit"]),
+        # CF-5 re-aim (D-CF-5-5): the editing verbs left job detail;
+        # the trim contract rode the editor page into TrimTrack.
+        ("pages/JobDetailPage.tsx", ["/metadata/regen", "delete job"]),
+        ("components/TrimTrack.tsx", ['data-role="trim-track"', "save trim"]),
         ("components/SubjectPickPanel.tsx", ['data-role="subject-open"',
                                              'data-role="subject-apply"',
                                              'data-role="subject-reset"',

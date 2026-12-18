@@ -34,7 +34,6 @@ REFRAME_STAGE = SRC / "components" / "ReframeStage.tsx"
 CAPTIONS_STAGE = SRC / "components" / "CaptionsStage.tsx"
 EXPORT_STAGE = SRC / "components" / "ExportStage.tsx"
 VIDEO_PREVIEW = SRC / "components" / "VideoPreview.tsx"
-CLIP_EDITOR = SRC / "pages" / "ClipEditorPage.tsx"
 JOB_DETAIL = SRC / "pages" / "JobDetailPage.tsx"
 
 
@@ -194,12 +193,11 @@ def test_video_preview_media_ref_is_additive():
 
 
 def test_editor_and_job_pages_are_out_of_scope():
-    """The lane does NOT touch the kept editor page or the job page
-    (retirement gate; UX-4 owns the editor surface later)."""
-    ed = CLIP_EDITOR.read_text(encoding="utf-8")
+    """The lane does NOT touch the job page (retirement gate). CF-5
+    note (D-CF-5-5): the editor page retired — its redirect shim rides
+    the FROZEN clipDestination law by design, so the old editor-side
+    half of this fence is retired with the page."""
     jd = JOB_DETAIL.read_text(encoding="utf-8")
-    assert "studionav" not in ed
-    assert "clip-rail" not in ed
     assert "studionav" not in jd
     assert "clip-rail" not in jd
 

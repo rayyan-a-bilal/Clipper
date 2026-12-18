@@ -204,8 +204,11 @@ def test_editor_captions_and_markers_from_real_artifacts(env, client):  # noqa: 
 
 
 def test_dist_contains_r3_editor():
-    """The committed bundle must carry the R3 editor (dist-freshness
-    discipline: prod runs no Node — a stale dist ships no editor)."""
+    """The committed bundle must carry the R3 editor surface
+    (dist-freshness discipline: prod runs no Node — a stale dist ships
+    no editor). CF-5 re-aim (D-CF-5-5): the standalone editor page
+    retired into the studio stages; the trim law now ships inside
+    TrimTrack (mounted by ReframeStage) — 'save trim' is its marker."""
     assets = list(
         (REPO / "src" / "clipper" / "web" / "ui" / "dist" / "assets").glob("*.js")
     )
@@ -213,7 +216,7 @@ def test_dist_contains_r3_editor():
     blob = "\n".join(
         p.read_text(encoding="utf-8", errors="replace") for p in assets
     )
-    assert "player editor" in blob, "R3 editor missing from dist — rebuild"
+    assert "save trim" in blob, "R3 trim surface missing from dist — rebuild"
 
 
 def test_editor_unknown_clip_404(env, client):  # noqa: ANN001

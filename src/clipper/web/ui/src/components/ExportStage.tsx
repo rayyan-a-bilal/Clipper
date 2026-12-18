@@ -25,7 +25,7 @@
  * off as render truth); a stale server without the S7 fields → the
  * stage says so instead of rendering blanks.
  */
-import { Check, Download, ExternalLink, RefreshCw, Send, X } from "lucide-react";
+import { Check, Download, RefreshCw, Send, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -311,14 +311,9 @@ export function ExportStage({
             )}
 
             <p className="mt-3 text-[0.6875rem] text-ink-soft">
-              Fine trims, caption styling and layout live in the{" "}
-              <a
-                href={`#/clip/${encodeURIComponent(region.clip_id)}`}
-                className="inline-flex items-center gap-0.5 text-ink underline decoration-line hover:text-accent-deep"
-              >
-                full clip editor <ExternalLink size={10} aria-hidden />
-              </a>{" "}
-              — this stage is the finish line, not the workbench.
+              Trim lives in the reframe stage; caption styling in the
+              captions stage — this stage is the finish line, not the
+              workbench.
             </p>
           </>
         )}

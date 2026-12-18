@@ -85,7 +85,9 @@ def test_identity_chip_fabricates_nothing():
 
 @pytest.mark.parametrize(
     "relpath",
-    ["src/pages/JobDetailPage.tsx", "src/pages/ClipEditorPage.tsx"],
+    # CF-5 re-aim (D-CF-5-5): the editor page died; its redirect shim
+    # is the surface that must keep sending users back to #/projects.
+    ["src/pages/JobDetailPage.tsx", "src/components/ClipRedirect.tsx"],
 )
 def test_back_links_reaimed_at_projects(relpath: str):
     src = (UI_SRC.parent / relpath).read_text(encoding="utf-8")

@@ -128,10 +128,13 @@ def test_studio_page_passes_audio_url():
 
 
 def test_r3_editor_unaffected():
-    """The clip editor keeps its burned-in-audio player: it must NOT
-    grow the companion-audio prop (final.mp4 already carries audio)."""
-    editor = (UI_SRC / "pages" / "ClipEditorPage.tsx").read_text(encoding="utf-8")
-    assert "audioSrc" not in editor
+    """The rendered-clip player keeps its burned-in-audio shape: it
+    must NOT grow the companion-audio prop (final.mp4 already carries
+    audio). CF-5 re-aim (D-CF-5-5): the editor page retired — the
+    surviving rendered-clip players are the stages."""
+    for name in ("CaptionsStage.tsx", "ExportStage.tsx"):
+        editor = (UI_SRC / "components" / name).read_text(encoding="utf-8")
+        assert "audioSrc" not in editor, f"{name} grew audioSrc (T2-audio fence)"
 
 
 # ---------------------------------------------------------------------------

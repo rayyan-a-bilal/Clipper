@@ -265,7 +265,9 @@ def test_spa_download_anchors_shipped():
     D1 ?download=1 route with the download attribute (server-derived
     filename; the D1 route pins live in test_downloads_d1)."""
     pages = _spa_sources()
-    for name in ("JobDetailPage.tsx", "ClipEditorPage.tsx", "StudioPage.tsx"):
+    # CF-5 re-aim (D-CF-5-5): the editor page retired; the rendered
+    # clip's download anchor now lives on the export stage.
+    for name in ("JobDetailPage.tsx", "ExportStage.tsx", "StudioPage.tsx"):
         assert "download=1" in pages[name], f"{name} lost its download anchor"
         assert "download" in pages[name]
 
